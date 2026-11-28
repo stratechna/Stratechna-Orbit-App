@@ -25,6 +25,23 @@ def _taxa(v) -> str:
     return (f"{v:.0f}" if v == int(v) else f"{v:.1f}".replace(".", ",")) + " %"
 
 
+# 28-11-2026: o espelho do importador traz atributos que são do fornecedor e não do produto («Local de entrega: 4011»)
+# e unidades vazias («2.26 kg ()»). Nunca aparecem ao cliente (regra do fornecedor invisível); valores enormes cortam-se.
+_INTERNAS = ("local de entrega", "armazem", "armazém", "fornecedor", "codigo do fornecedor", "código do fornecedor",
+             "referencia do fornecedor", "referência do fornecedor", "stock", "prazo de entrega do fornecedor",
+             "descricao do produto", "descrição do produto")
+
+
+def _caract_ok(k: str, v: str):
+    k = (k or "").strip()
+    v = re.sub(r"\s*\(\s*\)", "", v or "").strip()
+    if not v or k.lower() in _INTERNAS:
+        return None
+    if len(v) > 160:
+        v = v[:157].rsplit(" ", 1)[0] + "…"
+    return k, v
+
+
 def _caracteristicas(texto):
     linhas = []
     for bruto in (texto or "").splitlines():
@@ -33,9 +50,13 @@ def _caracteristicas(texto):
             continue
         if ":" in bruto:
             k, v = bruto.split(":", 1)
-            linhas.append((k.strip(), v.strip()))
+            par = _caract_ok(k, v)
+            if par:
+                linhas.append(par)
         else:
-            linhas.append(("", bruto))
+            par = _caract_ok("", bruto)
+            if par:
+                linhas.append(par)
     return linhas
 
 

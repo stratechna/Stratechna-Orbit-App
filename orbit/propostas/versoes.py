@@ -160,6 +160,14 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = ""):
     from frappe.core.doctype.communication.email import make
     from frappe.utils import escape_html
     corpo = "<br>".join(escape_html(l) for l in (mensagem or "").splitlines())
+    # 28-11-2026: orçamento vindo de uma loja — o carrinho com estes produtos abre a partir de agora (orbit.propostas.loja)
+    from orbit.propostas.loja import ao_enviar
+    carrinho = ao_enviar(d)
+    if carrinho:
+        corpo += (f'<p style="margin:18px 0"><a href="{escape_html(carrinho)}" style="background:#880000;color:#fff;'
+                  f'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Abrir o carrinho</a></p>'
+                  f'<p style="color:#555;font-size:13px">O carrinho na loja já tem estes produtos e os seus dados de faturação; '
+                  f'pode ajustar as quantidades antes de encomendar.</p>')
     make(doctype="Quotation", name=name, recipients=para, subject=(assunto or f"Proposta {name}")[:140], content=corpo,
          send_email=1, print_format="Proposta Orbit", attach_document_print=1, print_letterhead=0)
     return {"ok": True}

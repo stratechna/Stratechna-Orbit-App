@@ -1498,6 +1498,19 @@ def _linhas_portal(doc, linhas):
 
 
 @frappe.whitelist()
+def orcamento_loja(dados):
+    """28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS F2): pedido de orçamento de uma loja → Orçamento em rascunho."""
+    _so_portal()
+    quem = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        from orbit.propostas.loja import criar
+        return criar(_dados(dados) or {})
+    finally:
+        frappe.set_user(quem)
+
+
+@frappe.whitelist()
 def orcamento_portal(dados):
     _so_portal()
     # o ERPNext confirma permissões por dentro (modelos de IVA, listas de preços…) e a conta do portal não tem papéis

@@ -4923,7 +4923,10 @@ const ErpProposta = {
     const pdf = computed(() => doc.value && !novo.value ? `/api/method/frappe.utils.print_format.download_pdf?doctype=Quotation&name=${encodeURIComponent(doc.value.name)}&format=${encodeURIComponent("Proposta Orbit")}&no_letterhead=1` : "");
     const abrirEnvio = () => { if (sujo.value) { toast("Grave a proposta primeiro"); return; }
       const m = marcaSel.value?.name || ""; envio.value = { para: doc.value.contact_email || "", assunto: `Proposta ${doc.value.name}${m ? " — " + m : ""}`,
-        mensagem: `Bom dia,\n\nEnviamos em anexo a nossa proposta ${doc.value.name}.\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,` }; };
+        mensagem: doc.value.orbit_orcamento_loja
+          // 28-11-2026: orçamento de um pedido da loja — ao enviar, o carrinho abre com estes produtos (o botão vai no email)
+          ? `Bom dia,\n\nConforme o seu pedido, enviamos em anexo o orçamento ${doc.value.name}.\n\nPode encomendar já pelo botão «Abrir o carrinho», que tem estes produtos e os seus dados de faturação. Se precisar de uma pró-forma, basta responder a este email.\n\nCom os melhores cumprimentos,`
+          : `Bom dia,\n\nEnviamos em anexo a nossa proposta ${doc.value.name}.\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,` }; };
     const enviar = async () => { a.value = true; try { await apiP("versoes.enviar", { name: doc.value.name, ...envio.value }, true); toast("Proposta enviada"); envio.value = null; } finally { a.value = false; } };
     const titulo = computed(() => doc.value?.customer_name || doc.value?.party_name || "Nova proposta");
     const curtas = (l) => caractPares(l.orbit_caracteristicas).slice(0, 6);
@@ -4952,7 +4955,7 @@ const ErpProposta = {
         <button v-if="!ro && (novo || sujo)" class="btn prim" :disabled="a" @click="gravar">Gravar</button>
         <button v-if="!novo && !sujo && docstatus===0 && !ro" class="btn" :disabled="a" @click="submeter">Fechar proposta</button>
         <button v-if="docstatus===1" class="btn" @click="encomenda">Criar encomenda</button>
-        <button v-if="!novo" class="btn prim" :disabled="a || sujo" @click="abrirEnvio">Enviar ao cliente</button>
+        <button v-if="!novo" class="btn prim" :disabled="a || sujo" @click="abrirEnvio">{{ doc.orbit_orcamento_loja ? 'Aprovar e enviar' : 'Enviar ao cliente' }}</button>
       </div>
     </div>
     <div v-if="aviso" class="aviso">{{ aviso }}</div>

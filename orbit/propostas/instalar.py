@@ -65,6 +65,12 @@ CAMPOS = {
          "description": "Sai numa página própria no fim de cada proposta desta marca. Vazio = sem página anexa."},
     ],
     "Quotation": [
+        # 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS F2): orçamentos que nasceram de um pedido de orçamento de uma loja
+        {"fieldname": "orbit_orcamento_loja", "fieldtype": "Data", "label": "Pedido de orçamento da loja", "read_only": 1,
+         "insert_after": "orbit_marca", "depends_on": "orbit_orcamento_loja", "no_copy": 1,
+         "description": "Ao enviar ao cliente, o carrinho da loja abre com estes produtos e quantidades."},
+        {"fieldname": "orbit_carrinho", "fieldtype": "Data", "label": "Carrinho na loja", "options": "URL", "read_only": 1,
+         "insert_after": "orbit_orcamento_loja", "depends_on": "orbit_orcamento_loja", "no_copy": 1},
         {"fieldname": "orbit_marca", "fieldtype": "Link", "options": "Brand", "label": "Marca",
          "insert_after": "naming_series", "in_standard_filter": 1, "in_list_view": 1,
          "description": "Escolhe o logótipo, a série, o rodapé e os textos por omissão."},

@@ -1,0 +1,128 @@
+"""Pedido de orçamento de uma loja → Orçamento em rascunho no Orbit (28-11-2026).
+
+docs/PLANO-FUNIL-UNICO-ORCAMENTOS.md (F2, U5) e docs/PLANO-ORCAMENTOS-PRODUTOS-ORBIT.md.
+
+* `criar(dados)` — chamado pelo portal (`orbit.portal.orcamento_loja`) depois de a IA escolher os produtos:
+  negócio ligado ao lead do pedido, Orçamento em RASCUNHO com a marca, os artigos do espelho do catálogo
+  (procurados pela chave do importador «<fornecedor>:<ref>» — o código do artigo perde caracteres como o «+»),
+  quantidades, a razão de cada escolha como nota da linha e o pedido do cliente como comentário para quem revê.
+* `ao_enviar(doc)` — no «Aprovar e enviar» (`versoes.enviar`): manda ao portal os produtos e as quantidades finais;
+  o portal actualiza o carrinho, que só a partir daqui abre, e devolve a ligação, que segue no email com o PDF.
+
+Nada daqui envia ao cliente sozinho: o orçamento fica à espera da revisão do responsável (D4).
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+
+import frappe
+from frappe.utils import add_days, escape_html, flt, nowdate
+
+
+def _limpo(v):
+    v = (v or "").strip() if isinstance(v, str) else v
+    return v or None
+
+
+def _artigo(chave: str):
+    return frappe.db.get_value("Item", {"orbit_chave_importador": chave, "disabled": 0}, "name") if chave else None
+
+
+def criar(dados: dict) -> dict:
+    from orbit.portal import _orcamento_portal, criar_deal
+    d = dados or {}
+    chave = _limpo(d.get("chave"))
+    if not chave:
+        frappe.throw("Falta a chave do pedido de orçamento.")
+    existente = frappe.db.get_value("Quotation", {"orbit_orcamento_loja": chave, "docstatus": ["<", 2]}, ["name", "orbit_negocio"], as_dict=True)
+    if existente:
+        return {"orcamento": existente.name, "negocio": existente.orbit_negocio, "repetido": True}
+
+    cli = d.get("cliente") or {}
+    nome = " ".join(x for x in [cli.get("nome"), cli.get("apelido")] if x).strip()
+    marca = d.get("marca") if d.get("marca") and frappe.db.exists("Brand", d.get("marca")) else None
+    linhas, faltam = [], []
+    for it in d.get("itens") or []:
+        codigo = _artigo(_limpo(it.get("chave_importador")))
+        if not codigo:
+            faltam.append(it.get("chave_importador"))
+            continue
+        art = frappe.db.get_value("Item", codigo, ["item_name", "description"], as_dict=True)
+        lista = frappe.db.get_value("Canal de Venda", {"marca": marca}, "lista_precos") if marca else None
+        preco = flt(it.get("preco_sem_iva")) or flt(frappe.db.get_value("Item Price", {"item_code": codigo, "price_list": lista}, "price_list_rate") if lista else 0)
+        linhas.append({"codigo": codigo, "nome": art.item_name, "descricao": art.description, "quantidade": flt(it.get("quantidade")) or 1,
+                       "preco": preco, "nota": _limpo(it.get("porque"))})
+    if not linhas:
+        frappe.throw("Nenhum dos produtos escolhidos está no catálogo deste Orbit.")
+
+    dias = int(d.get("validade_dias") or 8)
+    negocio = criar_deal({"Deal_Name": f"Pedido de orçamento — {cli.get('empresa') or nome}", "Stage": "Proposta de valor",
+                          "Lead": _limpo(d.get("lead")), "Lead_Source": "Website", "marca": marca,
+                          "Closing_Date": add_days(nowdate(), dias),
+                          "Description": f"Pedido de orçamento em {d.get('origem') or 'loja'}:\n\n{d.get('pedido') or ''}"})["id"]
+    r = _orcamento_portal({"Referencia": f"OL-{chave[:8]}", "Negocio": negocio, "Linhas": linhas,
+                           "Closing_Date": add_days(nowdate(), dias)})
+    q = frappe.get_doc("Quotation", r["orcamento"])
+    q.flags.ignore_permissions = True
+    q.orbit_orcamento_loja = chave
+    if marca and not q.orbit_marca:
+        q.orbit_marca = marca
+    if _limpo(d.get("carrinho")):
+        q.orbit_carrinho = d["carrinho"][:240]
+    q.save()
+    texto = [f"Pedido de orçamento recebido em {d.get('origem') or 'loja'} — por rever antes de enviar.", "",
+             f"Cliente: {nome} · {cli.get('empresa') or '—'} · NIF {cli.get('nif') or '—'}",
+             f"Email: {cli.get('email') or '—'} · Telefone: {cli.get('telefone') or '—'}", "", "O que pediu:", d.get("pedido") or ""]
+    if _limpo(d.get("mensagem")):
+        texto += ["", "Mensagem proposta ao cliente (IA):", d["mensagem"]]
+    if _limpo(d.get("falta")):
+        texto += ["", f"Por cobrir: {d['falta']}"]
+    if faltam:
+        texto += ["", "Produtos escolhidos que não estão no catálogo deste Orbit: " + ", ".join(str(x) for x in faltam)]
+    q.add_comment("Comment", "<br>".join(escape_html(x) for x in texto))
+    frappe.db.commit()
+    return {"orcamento": q.name, "negocio": negocio}
+
+
+# ── «Aprovar e enviar» ────────────────────────────────────────────────────────────────────────────────
+def _portal(caminho: str, corpo: dict) -> dict:
+    base = (frappe.conf.get("orbit_portal_url") or "").rstrip("/")
+    seg = frappe.conf.get("orbit_portal_segredo")
+    if not base or not seg:
+        frappe.throw("Este Orbit não está ligado ao portal da Stratechna.")
+    import requests
+    b = json.dumps(corpo, ensure_ascii=False, default=str).encode()
+    r = requests.post(f"{base}{caminho}", data=b, timeout=30,
+                      headers={"Content-Type": "application/json",
+                               "X-Orbit-Assinatura": hmac.new(seg.encode(), b, hashlib.sha256).hexdigest()})
+    if r.status_code >= 300:
+        try:
+            msg = r.json().get("detail")
+        except Exception:  # noqa: BLE001
+            msg = r.text[:200]
+        frappe.throw(f"O portal recusou o envio: {msg}")
+    return r.json()
+
+
+def ao_enviar(doc) -> str | None:
+    """Antes de o email sair: o portal recebe os produtos e as quantidades finais e devolve a ligação do carrinho."""
+    if not doc.get("orbit_orcamento_loja"):
+        return None
+    itens = []
+    for l in doc.items or []:
+        if l.get("orbit_de") or l.get("is_alternative"):
+            continue
+        chave = frappe.db.get_value("Item", l.item_code, "orbit_chave_importador")
+        if chave:
+            itens.append({"chave_importador": chave, "quantidade": flt(l.qty), "preco_sem_iva": flt(l.rate), "nome": l.item_name})
+    if not itens:
+        frappe.throw("Este orçamento não tem produtos da loja para pôr no carrinho.")
+    r = _portal("/api/v1/orbit/orcamento-loja/enviado", {"site": frappe.local.site, "chave": doc.orbit_orcamento_loja,
+                                                          "orcamento": doc.name, "valido_ate": str(doc.valid_till or ""),
+                                                          "itens": itens})
+    url = (r or {}).get("carrinho")
+    if url and doc.get("orbit_carrinho") != url:
+        frappe.db.set_value("Quotation", doc.name, "orbit_carrinho", url[:240], update_modified=False)
+    return url
