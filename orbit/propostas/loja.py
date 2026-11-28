@@ -27,7 +27,17 @@ def _limpo(v):
 
 
 def _artigo(chave: str):
-    return frappe.db.get_value("Item", {"orbit_chave_importador": chave, "disabled": 0}, "name") if chave else None
+    """Pela chave «<fornecedor>:<ref>»; o mesmo produto em dois fornecedores é um só artigo no feed (fica a chave do
+    fornecedor que ganhou), por isso, sem a chave exacta, procura-se a mesma referência noutro fornecedor."""
+    if not chave:
+        return None
+    a = frappe.db.get_value("Item", {"orbit_chave_importador": chave, "disabled": 0}, "name")
+    if a or ":" not in chave:
+        return a
+    ref = chave.split(":", 1)[1]
+    achados = frappe.get_all("Item", filters={"orbit_chave_importador": ["like", f"%:{ref}"], "disabled": 0}, pluck="name", limit=5)
+    achados = [x for x in achados if frappe.db.get_value("Item", x, "orbit_chave_importador").split(":", 1)[1] == ref]
+    return achados[0] if len(achados) == 1 else None
 
 
 def criar(dados: dict) -> dict:
@@ -89,6 +99,10 @@ def criar(dados: dict) -> dict:
 # ── «Aprovar e enviar» ────────────────────────────────────────────────────────────────────────────────
 def _portal(caminho: str, corpo: dict) -> dict:
     base = (frappe.conf.get("orbit_portal_url") or "").rstrip("/")
+    if not base and frappe.conf.get("orbit_portal_tempo_url"):   # na Stratechna só há o endereço da ligação do tempo
+        from urllib.parse import urlsplit
+        u = urlsplit(frappe.conf.get("orbit_portal_tempo_url"))
+        base = f"{u.scheme}://{u.netloc}"
     seg = frappe.conf.get("orbit_portal_segredo")
     if not base or not seg:
         frappe.throw("Este Orbit não está ligado ao portal da Stratechna.")
