@@ -1568,19 +1568,48 @@ def _orcamento_portal(dados):
         doc.valid_till = fecho if fecho and getdate(fecho) >= hoje else add_days(hoje, 30)
         doc.flags.ignore_permissions = True
         doc.save() if not doc.is_new() else doc.insert()
-    # a fase que o portal indica manda no negócio (como antes); o valor vem dos orçamentos
+    # 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS, U1/F3): o portal informa o ORÇAMENTO (aceite, perdida, caducada) e o
+    # negócio segue o orçamento pelas regras de orbit/propostas/negocio.py — só para a frente, fase equivalente no funil
+    # do negócio, ganho/perdido pelo tipo. Antes o portal escrevia a fase do negócio por cima.
     fase = d.get("Stage")
-    if fase:
-        atualizar_deal(neg, {k: v for k, v in d.items() if k in ("Stage", "Closing_Date", "Lost_Reason", "Lost_Notes")})
     final = FASES.get(fase, fase) if fase else None
+    if d.get("Closing_Date") and final not in ("Won", "Lost"):
+        frappe.db.set_value("CRM Deal", neg, "expected_closure_date", d["Closing_Date"], update_modified=False)
     if final in ("Won", "Lost") and doc.docstatus == 0:
         try:
             doc.flags.ignore_permissions = True
             doc.submit()
         except Exception:
             frappe.log_error(title=f"Orçamento do portal {ref}: submeter")
-    if final in ("Won", "Lost") and doc.docstatus == 1 and doc.status != ("Ordered" if final == "Won" else "Lost"):
-        doc.db_set("status", "Ordered" if final == "Won" else "Lost", update_modified=False)
-    N.actualizar(neg)
+    if final in ("Won", "Lost") and doc.docstatus == 1:
+        alvo = "Ordered" if final == "Won" else "Lost"
+        if doc.status != alvo:
+            doc.db_set("status", alvo, update_modified=False)
+        if final == "Lost" and (d.get("Lost_Notes") or d.get("Lost_Reason")) and doc.meta.has_field("order_lost_reason"):
+            doc.db_set("order_lost_reason", (_limpo(d.get("Lost_Notes")) or _limpo(d.get("Lost_Reason")))[:140], update_modified=False)
+    if final == "Won":
+        N.actualizar(neg, "Won")
+    elif final == "Lost":
+        N.actualizar(neg)            # perdido só quando todos os orçamentos do negócio estão perdidos
+        _motivo_perda(neg, d)
+    else:
+        N.actualizar(neg, final)     # None: só o valor; «Proposal/Quotation», «Negotiation»…: só para a frente
     frappe.db.commit()
     return {"id": neg, "negocio": neg, "orcamento": doc.name}
+
+
+def _motivo_perda(neg, d):
+    """O negócio que ficou perdido leva o motivo que o portal indicou (o negocio.py põe «Outro» por omissão)."""
+    deal = frappe.get_doc("CRM Deal", neg)
+    if frappe.db.get_value("CRM Deal Status", deal.status, "type") != "Lost":
+        return
+    motivo = d.get("Lost_Reason") if frappe.db.exists("CRM Lost Reason", d.get("Lost_Reason") or "") else None
+    notas = _limpo(d.get("Lost_Notes"))
+    mudou = False
+    if motivo and deal.lost_reason in (None, "", "Other", "Outro"):
+        deal.lost_reason, mudou = motivo, True
+    if notas and (not deal.lost_notes or deal.lost_notes.startswith("Todos os orçamentos")):
+        deal.lost_notes, mudou = notas, True
+    if mudou:
+        deal.flags.ignore_permissions = True
+        deal.save()
