@@ -149,6 +149,20 @@ def marcas():
     return frappe.get_all("Brand", fields=campos, order_by="name asc", limit=50)
 
 
+def _remetente(d):
+    """28-11-2026: a caixa da marca para as propostas (`orbit_email_envio`), se for uma conta do Orbit com envio ligado;
+    senão a conta por omissão (o servidor de correio recusa enviar em nome de uma caixa sem a conta dela)."""
+    marca = d.get("orbit_marca")
+    email = frappe.db.get_value("Brand", marca, "orbit_email_envio") if marca and frappe.get_meta("Brand").has_field("orbit_email_envio") else None
+    if not email:
+        return None
+    conta = frappe.db.get_value("Email Account", {"email_id": email, "enable_outgoing": 1}, ["name", "email_account_name"], as_dict=True)
+    if not conta:
+        return None
+    nome = frappe.db.get_value("Brand", marca, "name") or ""
+    return f"{nome} <{email}>" if nome else email
+
+
 @frappe.whitelist(methods=["POST"])
 def enviar(name: str, para: str, assunto: str, mensagem: str = ""):
     """Envia a proposta em PDF (modelo «Proposta Orbit») pela caixa de saída do Orbit; fica na cronologia."""
@@ -169,7 +183,7 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = ""):
                   f'<p style="color:#555;font-size:13px">O carrinho na loja já tem estes produtos e os seus dados de faturação; '
                   f'pode ajustar as quantidades antes de encomendar.</p>')
     make(doctype="Quotation", name=name, recipients=para, subject=(assunto or f"Proposta {name}")[:140], content=corpo,
-         send_email=1, print_format="Proposta Orbit", attach_document_print=1, print_letterhead=0)
+         send_email=1, print_format="Proposta Orbit", attach_document_print=1, print_letterhead=0, sender=_remetente(d))
     return {"ok": True}
 
 

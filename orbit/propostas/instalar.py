@@ -34,6 +34,10 @@ CAMPOS = {
         {"fieldname": "orbit_email", "fieldtype": "Data", "label": "Email", "options": "Email",
          "insert_after": "orbit_whatsapp"},
         {"fieldname": "orbit_iban", "fieldtype": "Data", "label": "IBAN", "insert_after": "orbit_email"},
+        # 28-11-2026 (Vítor: «devem sair de info@»): a caixa de onde saem os emails das propostas desta marca
+        {"fieldname": "orbit_email_envio", "fieldtype": "Data", "label": "Enviar as propostas a partir de", "options": "Email",
+         "insert_after": "orbit_iban",
+         "description": "Tem de ser uma conta de email do Orbit com envio ligado. Vazio = a conta de envio por omissão do Orbit."},
         # 28-11-2026 (docs/PLANO-FUNIL-UNICO-ORCAMENTOS.md, U3): o mesmo modelo para todos, com dois aspectos à escolha
         {"fieldname": "orbit_aspecto_sec", "fieldtype": "Section Break", "label": "Aspecto do documento",
          "insert_after": "orbit_iban", "collapsible": 1},
