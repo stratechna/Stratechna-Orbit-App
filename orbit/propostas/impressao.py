@@ -131,6 +131,25 @@ def _colunas(html):
     return ["".join(partes[:corte]), "".join(partes[corte:])]
 
 
+def _timbre(m):
+    """Papel timbrado da marca (28-11-2026, U3): ficheiro no disco do site e margens da área livre, ou None.
+    O PDF sai sem faixas; `orbit.propostas.timbre` assenta depois cada página sobre a imagem."""
+    if not m or m.get("orbit_aspecto") != "Papel timbrado" or not m.get("orbit_papel_timbrado"):
+        return None
+    url = m.orbit_papel_timbrado
+    if url.startswith("/private/files/"):
+        caminho = frappe.get_site_path(url.lstrip("/"))
+    elif url.startswith("/files/"):
+        caminho = frappe.get_site_path("public", url.lstrip("/"))
+    else:
+        caminho = None
+    if not caminho or not __import__("os").path.exists(caminho):
+        return None
+    num = [flt(x) for x in re.findall(r"\d+(?:\.\d+)?", m.get("orbit_timbre_margens") or "")][:4]
+    topo, direita, fundo, esquerda = num + [52, 16, 32, 24][len(num):]
+    return frappe._dict({"ficheiro": caminho, "topo": topo, "direita": direita, "fundo": fundo, "esquerda": esquerda})
+
+
 def _marca(doc):
     nome = doc.get("orbit_marca")
     m = frappe.get_cached_doc("Brand", nome) if nome and frappe.db.exists("Brand", nome) else None
@@ -152,6 +171,7 @@ def _marca(doc):
         "iban": (m.get("orbit_iban") if m else None) or "",
         "condicoes": (m.get("orbit_condicoes") if m else None) or "",
         "condicoes_colunas": _colunas((m.get("orbit_condicoes") if m else None) or ""),
+        "timbre": _timbre(m),
         "ligacoes": _contactos(m, (m.get("orbit_email") if m else None) or (empresa.email if empresa else ""),
                                (m.get("orbit_site") if m else None) or "", (m.get("orbit_morada") if m else None) or ""),
     })

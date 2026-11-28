@@ -223,8 +223,8 @@ has_permission = {
 
 # 23-11-2026: os emails enviados pelas caixas ligadas ao CRM entram como «Enviado» (o Frappe deitava-os fora) —
 # remendo aplicado em cada pedido e em cada trabalho de fundo (a recolha do correio corre no agendador).
-before_request = ["orbit.remendo_enviados.aplicar"]
-before_job = ["orbit.remendo_enviados.aplicar"]
+before_request = ["orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar"]
+before_job = ["orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar"]
 
 # 23-11-2026: o service worker do Orbit (avisos no telemóvel) pode cuidar de /orbit (orbit/interface/push.py)
 after_request = ["orbit.interface.push.cabecalhos"]

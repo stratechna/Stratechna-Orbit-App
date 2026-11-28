@@ -4,6 +4,9 @@
     O PDF sai pelo wkhtmltopdf (WebKit antigo): só tabelas e blocos, nada de grid nem flex. -#}
 {%- set p = orbit_proposta(doc) -%}
 {%- set m = p.marca -%}
+{#- 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS, U3): com «Papel timbrado» na marca não há barra nem rodapé de cor; as margens
+    são as da área livre e `orbit.propostas.timbre` assenta cada página do PDF sobre a imagem (data-orbit-timbre). -#}
+{%- set t = m.timbre -%}
 <style>
   .orbit-prop, .orbit-prop td, .orbit-prop th { font-family: "DM Sans", "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1d2125; }
   .orbit-prop { font-size: 10.5px; line-height: 1.45; padding: 0 13mm; }
@@ -88,7 +91,15 @@
   .op-rodape .pag { text-align: right; white-space: nowrap; vertical-align: bottom; font-weight: bold; padding-right: 0; }
   /* 27-11-2026 (Vítor): margem em cima em todas as páginas (a 2.ª começava encostada ao topo) e a barra da marca
      no cabeçalho, que o wkhtmltopdf repete em cada página */
+  {% if t -%}
+  .print-format { padding: 0 !important; margin-top: {{ t.topo }}mm; margin-bottom: {{ t.fundo }}mm; margin-left: 0mm; margin-right: 0mm; }
+  .orbit-prop { padding: 0 {{ t.direita }}mm 0 {{ t.esquerda }}mm; }
+  html, body, .print-format, .print-format-gutter, .page-break, .wrapper, .container, .row { background: transparent !important; }
+  .op-tcab { padding-top: {{ [t.topo - 15, 4] | max }}mm; text-align: right; }
+  .op-tpag { text-align: right; font-size: 8.5px; font-weight: bold; color: #4a535c; padding-bottom: {{ [t.fundo - 10, 0] | max }}mm; }
+  {%- else -%}
   .print-format { padding: 0 !important; margin-top: 40mm; margin-bottom: 45mm; }
+  {%- endif %}
   .op-fim { page-break-inside: avoid; }
   /* 27-11-2026 (Vítor): o último produto fecha com o traço azul, que fica sempre com ele (nunca passa sozinho à página seguinte) */
   .op-prod.ultimo, .op-serv.ultimo { border-bottom: 3px solid {{ m.cor }}; }
@@ -99,6 +110,7 @@
 </style>
 
 <div class="orbit-prop">
+<div data-orbit-proposta{% if t %} data-orbit-timbre="{{ t.ficheiro }}"{% endif %} style="display:none"></div>
 
   <table class="op-blocos"><tr>
     <td class="b">
@@ -215,7 +227,11 @@
 </div>
 
 {# 27-11-2026 (Vítor): o cabeçalho — barra, logótipo e identificação da proposta — repete-se em todas as páginas #}
-<div id="header-html"><div class="orbit-prop op-cabeca"><div class="op-barra"></div>
+<div id="header-html">{% if t %}<style>html, body { background: transparent !important; }</style><div class="orbit-prop op-tcab">
+    <div class="op-tipo">PROPOSTA COMERCIAL</div>
+    <div class="op-num">{{ doc.name }}{% if p.versao %} · versão {{ p.versao }}{% endif %}</div>
+    <div class="op-data">{{ p.data }}{% if p.valido_ate %} · válida até {{ p.valido_ate }}{% endif %}</div>
+  </div>{% else %}<div class="orbit-prop op-cabeca"><div class="op-barra"></div>
   <table class="op-cab"><tr>
     <td>{% if m.logo %}<img class="op-logo" src="{{ m.logo }}">{% else %}<span class="op-nome">{{ m.nome }}</span>{% endif %}</td>
     <td class="op-doc">
@@ -224,9 +240,10 @@
       <div class="op-data">{{ p.data }}{% if p.valido_ate %} · válida até {{ p.valido_ate }}{% endif %}</div>
     </td>
   </tr></table>
-</div></div>
+</div>{% endif %}</div>
 
 <div id="footer-html">
+  {% if t %}<style>html, body { background: transparent !important; }</style><div class="orbit-prop op-tpag"><span class="page"></span> / <span class="topage"></span></div>{% else %}
   {# 27-11-2026 (Vítor): o rodapé cortava-se na impressão — fica cerca de 5 mm acima do fundo da folha #}
   <div class="op-rodape"><table><tr>
     {%- set lg = m.ligacoes -%}
@@ -241,6 +258,7 @@
     <td class="pag"><span class="page"></span> / <span class="topage"></span></td>
   </tr></table></div>
   <div class="op-rodape-folga"></div>
+  {% endif %}
   <script>
     /* Páginas «02 / 07» (regra da casa): o subst() do Frappe escreve os números; este embrulho só os completa. */
     (function () {
