@@ -169,10 +169,21 @@ def _do_pedido(chave):
 def _responsavel(doc):
     neg = doc.get("orbit_negocio")
     dono = frappe.db.get_value("CRM Deal", neg, "deal_owner") if neg else None
-    for u in (dono, doc.owner):
+    # o orçamento da loja nasce como Administrador (pelo portal): quem o aprovou e enviou fica em modified_by
+    for u in (dono, doc.get("modified_by"), doc.owner):
         if u and u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled"):
             return u
     return None
+
+
+def _tarefa(doc, u, descricao):
+    """Uma tarefa por assunto (a atribuição do Frappe só admite uma por pessoa e documento)."""
+    if frappe.db.exists("ToDo", {"reference_type": "Quotation", "reference_name": doc.name, "allocated_to": u,
+                                 "status": "Open", "description": descricao}):
+        return
+    frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": "Quotation", "reference_name": doc.name,
+                    "description": descricao, "priority": "High", "date": nowdate(),
+                    "assigned_by": "Administrator"}).insert(ignore_permissions=True)
 
 
 def _nota(doc, texto):
@@ -200,12 +211,7 @@ def encomenda(dados: dict) -> dict:
             _nota(doc, f"{marca} {rot} na loja. O orçamento e o negócio ficam como estão — rever à mão.")
             u = _responsavel(doc)
             if u:
-                from frappe.desk.form.assign_to import DuplicateToDoError, add as atribuir
-                try:
-                    atribuir({"doctype": "Quotation", "name": doc.name, "assign_to": [u],
-                              "description": f"A encomenda {ref} do orçamento {doc.name} foi {rot}: rever o orçamento e o negócio."})
-                except DuplicateToDoError:
-                    pass
+                _tarefa(doc, u, f"A encomenda {ref} do orçamento {doc.name} foi {rot}: rever o orçamento e o negócio.")
         frappe.db.commit()
         return {"orcamento": doc.name, "estado": doc.status}
     if doc.docstatus == 0:
@@ -235,11 +241,6 @@ def proforma_pedida(dados: dict) -> dict:
     _nota(doc, texto)
     u = _responsavel(doc)
     if u:
-        from frappe.desk.form.assign_to import DuplicateToDoError, add as atribuir
-        try:
-            atribuir({"doctype": "Quotation", "name": doc.name, "assign_to": [u],
-                      "description": f"Emitir a pró-forma do orçamento {doc.name} (pedida pelo cliente)" + (f": {obs}" if obs else "")})
-        except DuplicateToDoError:
-            pass
+        _tarefa(doc, u, f"Emitir a pró-forma do orçamento {doc.name} (pedida pelo cliente)" + (f": {obs}" if obs else ""))
     frappe.db.commit()
     return {"orcamento": doc.name, "responsavel": u}
