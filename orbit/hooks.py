@@ -99,6 +99,8 @@ scheduler_events = {
         "* * * * *": ["orbit.marketing.envio.processar"],
         # 27-11-2026: o Stratechna Chat no CRM — tópicos ligados e reacções :crm: (orbit/chat_crm.py)
         "*/2 * * * *": ["orbit.chat_crm.periodico"],
+        # 29-11-2026: marca por omissão a quem entrou há 1–8 dias sem sinal de marca (listas separadas, L7)
+        "20 5 * * *": ["orbit.interface.marcas.por_omissao_diaria"],
         # 05-11-2026 (DP8): faturação certificada — repetir o que ficou por emitir e ler anulações do programa
         "*/15 * * * *": ["orbit.faturacao.emissao.periodico", "orbit.faturacao.sincronizacao.periodico", "orbit.interface.trabalho.lembretes",
                          "orbit.interface.desk.enviar_inqueritos"],

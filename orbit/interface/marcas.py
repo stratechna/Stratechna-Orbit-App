@@ -232,3 +232,73 @@ def preencher(simular: int = 1):
     if not simular:
         frappe.db.commit()
     return conta
+
+
+# ── Marca por omissão (29-11-2026, plano das listas separadas, L7) ───────────────────────────────────────
+def _sem_marca(criados_desde=None, ate=None) -> list:
+    """Leads (não convertidas) e contactos com email e sem marca nenhuma — nem própria nem da empresa."""
+    saida = []
+    org_marca = {o.name: o.marca for o in frappe.get_all("CRM Organization", fields=["name", "marca"], limit_page_length=0)} \
+        if frappe.get_meta("CRM Organization").has_field("marca") else {}
+    filtros = {"email": ["is", "set"], "converted": 0}
+    if criados_desde:
+        filtros["creation"] = ["between", [criados_desde, ate]]
+    if frappe.get_meta("CRM Lead").has_field("marca"):
+        for l in frappe.get_all("CRM Lead", filters=filtros, fields=["name", "marca", "organization", "email"],
+                                limit_page_length=0):
+            if not l.marca and not org_marca.get(l.organization):
+                saida.append(("CRM Lead", l.name, l.email))
+    com_marca = {r.parent for r in frappe.get_all(FILHO, filters={"parenttype": "Contact"}, fields=["parent"],
+                                                   limit_page_length=0)}
+    filtros = {"email_id": ["is", "set"]}
+    if criados_desde:
+        filtros["creation"] = ["between", [criados_desde, ate]]
+    for c in frappe.get_all("Contact", filters=filtros, fields=["name", "company_name", "email_id"], limit_page_length=0):
+        if c.name not in com_marca and not org_marca.get(c.company_name):
+            saida.append(("Contact", c.name, c.email_id))
+    return saida
+
+
+def marca_mais_comum() -> str | None:
+    """A marca com mais contactos: a que fica a quem não deu sinal de outra."""
+    if not frappe.db.exists("DocType", FILHO):
+        return None
+    r = frappe.db.sql(f"""SELECT marca, COUNT(*) n FROM `tab{FILHO}` WHERE parenttype = 'Contact'
+                          GROUP BY marca ORDER BY n DESC LIMIT 1""", as_dict=True)
+    return r[0].marca if r else (lista()[0] if lista() else None)
+
+
+@frappe.whitelist()
+def por_omissao(simular: int = 1, marca: str | None = None) -> dict:
+    """Dá a marca mais comum (ou a indicada) a quem continua sem marca depois das regras do email e dos negócios.
+    `simular=1` só conta e mostra uma amostra. Nunca troca nem apaga uma marca."""
+    frappe.only_for("System Manager")
+    if len(lista()) < 2:
+        return {"marca": None, "registos": 0, "nota": "uma só marca: as listas não dependem dela"}
+    marca = marca or marca_mais_comum()
+    if not marca or not frappe.db.exists("Brand", marca):
+        frappe.throw("Marca desconhecida.")
+    regs = _sem_marca()
+    if not int(simular or 0):
+        for dt, nome, _ in regs:
+            _aplicar(dt, nome, marca)
+        frappe.db.commit()
+    return {"marca": marca, "registos": len(regs), "leads": sum(1 for r in regs if r[0] == "CRM Lead"),
+            "contactos": sum(1 for r in regs if r[0] == "Contact"), "amostra": [r[2] for r in regs[:25]]}
+
+
+def por_omissao_diaria() -> None:
+    """Todos os dias: quem entrou há 1 a 8 dias e continua sem marca (o email e o negócio já tiveram tempo de a dar)
+    fica com a mais comum. Só em contas com várias marcas; os mais antigos ficam para a passagem aprovada."""
+    try:
+        if len(lista()) < 2:
+            return
+        from frappe.utils import add_days, now_datetime
+        marca = marca_mais_comum()
+        if not marca:
+            return
+        for dt, nome, _ in _sem_marca(add_days(now_datetime(), -8), add_days(now_datetime(), -1)):
+            _aplicar(dt, nome, marca)
+        frappe.db.commit()
+    except Exception:
+        frappe.log_error(title="Orbit: marca por omissão")

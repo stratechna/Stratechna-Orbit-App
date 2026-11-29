@@ -32,10 +32,11 @@ def _r(regra: str, valor: str = "", negar: int = 0) -> dict:
     return {"regra": regra, "valor": valor, "negar": negar}
 
 
-def definicoes(marca: str | None, lojas: list[str]) -> list[dict]:
-    """As listas de uma marca (ou do tenant sem marcas): chave, nome, descrição e regras de base."""
+def definicoes(marca: str | None, lojas: list[str], com_regra_da_marca: bool = True) -> list[dict]:
+    """As listas de uma marca (ou do tenant sem marcas): chave, nome, descrição e regras de base. Numa conta com uma
+    só marca o nome leva-a, mas a regra não (um contacto sem marca também é dela)."""
     pre = f"{marca} · " if marca else ""
-    base = [_r("É da marca", marca)] if marca else []
+    base = [_r("É da marca", marca)] if (marca and com_regra_da_marca) else []
     chave = (marca or "").lower()
     saida = [{"chave": f"{chave}|{CLIENTES}", "publico": CLIENTES, "loja": None, "nome": f"{pre}Clientes",
               "descricao": "Quem já comprou fora da loja online (serviços, propostas, vendas directas) ou tem conta de cliente.",
@@ -68,7 +69,7 @@ def todas() -> list[dict]:
     for m in marcas:
         # As lojas da marca; uma loja sem marca conhecida só entra numa conta com uma marca.
         da_marca = [s for s, mk in lojas.items() if mk == m or (not mk and len(marcas) == 1)]
-        for d in definicoes(m, da_marca):
+        for d in definicoes(m, da_marca, com_regra_da_marca=len(marcas) > 1):
             saida.append({**d, "marca": m})
     return saida
 
