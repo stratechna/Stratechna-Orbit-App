@@ -56,7 +56,7 @@ _POR_DE_PE = ["orbit.marca.sincronizar", "orbit.marca.achatar",
 # os tenants por aqui — é o que o torna transversal, e o que faz um tenant novo
 # já nascer com ele.
 _MARKETING = ["orbit.marketing.consentimento.garantir", "orbit.marketing.menu.garantir",
-              "orbit.marketing.segmentos.converter_segmento_texto"]
+              "orbit.marketing.segmentos.converter_segmento_texto", "orbit.marketing.listas.gerar"]
 # A marcação de reuniões precisa de dois campos próprios — a referência no
 # `Event` e o segredo do feed no `User`. Pela mesma razão que o consentimento:
 # um tenant novo tem de nascer com eles.
@@ -105,7 +105,7 @@ scheduler_events = {
     },
     # 23-11-2026: menções por ver há mais de 3 h seguem por email (orbit/interface/conversa.py)
     "hourly": ["orbit.marketing.envio.contagens_do_dia", "orbit.marketing.automacoes.correr",
-               "orbit.marketing.segmentos.marcadores_automaticos",
+               "orbit.marketing.segmentos.marcadores_automaticos", "orbit.marketing.listas.gerar",
                "orbit.interface.conversa.avisos_por_email", "orbit.interface.desk.sem_resposta"],
 }
 

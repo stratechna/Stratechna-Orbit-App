@@ -32,6 +32,7 @@ TIPOS = {
     "Tem faturas vencidas": "nenhum", "Grupo de cliente": "lista", "Abriu nos últimos N dias": "numero",
     "Clicou nos últimos N dias": "numero", "Idioma": "lista", "Base legal": "lista", "Tipo de registo": "lista",
     "Estado do lead": "lista", "Campo do CRM": "texto",
+    "Comprou na loja": "lista", "Cliente fora da loja": "nenhum",
 }
 GRUPOS = [
     ("Marcadores e marca", ["Tem o marcador", "É da marca", "Assunto de interesse"]),
@@ -40,7 +41,8 @@ GRUPOS = [
     ("Negócios", ["Tem negócio aberto na fase", "Tem negócio aberto no funil", "Ganhou negócio nos últimos N dias", "Perdeu negócio (motivo)"]),
     ("Compras e faturação", ["Comprou nos últimos N dias", "Não compra há mais de N dias", "Comprou no grupo de artigos",
                              "Comprou artigos da marca", "Comprou o artigo", "Tem pelo menos N encomendas",
-                             "Faturado pelo menos (€, 12 meses)", "Tem faturas vencidas", "Grupo de cliente"]),
+                             "Faturado pelo menos (€, 12 meses)", "Tem faturas vencidas", "Grupo de cliente",
+                             "Comprou na loja", "Cliente fora da loja"]),
     ("Correio", ["Abriu nos últimos N dias", "Clicou nos últimos N dias", "Idioma", "Base legal"]),
     ("Avançado", ["Campo do CRM"]),
 ]
@@ -80,7 +82,27 @@ def _valores() -> dict:
         "Base legal": ["consentimento", "cliente", "b2b"],
         "Tipo de registo": ["lead", "contacto"],
         "Estado do lead": _todos("CRM Lead Status", "name"),
+        "Comprou na loja": sorted(lojas_conhecidas()),
     }
+
+
+def lojas_conhecidas() -> dict:
+    """As lojas do tenant e a marca de cada uma: os Canais de Venda e os sites que aparecem nas referências das
+    encomendas que chegaram ao CRM («<site>#<número>»). {site: marca ou None}."""
+    lojas: dict = {}
+    if frappe.db.exists("DocType", "Canal de Venda"):
+        meta = frappe.get_meta("Canal de Venda")
+        for c in frappe.get_all("Canal de Venda", fields=["name"] + (["marca"] if meta.has_field("marca") else [])):
+            lojas[c.name.strip().lower()] = c.get("marca")
+    if frappe.db.exists("DocType", "CRM Deal") and frappe.get_meta("CRM Deal").has_field("orbit_referencia_loja"):
+        tem_marca = frappe.get_meta("CRM Deal").has_field("marca")
+        for d in frappe.db.sql(f"""SELECT DISTINCT SUBSTRING_INDEX(LOWER(orbit_referencia_loja), '#', 1) AS site
+                {", marca" if tem_marca else ""} FROM `tabCRM Deal` WHERE orbit_referencia_loja LIKE '%%#%%'""", as_dict=True):
+            if d.site and d.site.strip():
+                lojas.setdefault(d.site.strip(), d.get("marca"))
+                if not lojas[d.site.strip()] and d.get("marca"):
+                    lojas[d.site.strip()] = d.get("marca")
+    return lojas
 
 
 @frappe.whitelist()
@@ -158,6 +180,9 @@ def guardar(nome: str, regras="[]", logica="Todas", descricao=None, marcador_aut
 def apagar(nome: str) -> dict:
     if not frappe.has_permission("Segmento de Marketing", "delete"):
         frappe.throw(_("Sem permissão."), frappe.PermissionError)
+    if frappe.db.get_value("Segmento de Marketing", nome, "lista_modelo") if \
+            frappe.get_meta("Segmento de Marketing").has_field("lista_modelo") else None:
+        frappe.throw(_("Esta lista é criada pelo Orbit para cada marca e não se apaga. Pode acrescentar-lhe regras."))
     usado = frappe.get_all("Segmento da Campanha", filters={"segmento": nome}, pluck="parent", limit=3)
     if usado:
         frappe.throw(_("Está em uso nas campanhas {0}.").format(", ".join(usado)))

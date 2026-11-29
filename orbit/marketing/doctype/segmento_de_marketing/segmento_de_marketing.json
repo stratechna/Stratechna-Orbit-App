@@ -35,6 +35,14 @@
    "description": "Opcional: de hora a hora, quem cumprir as regras ganha este marcador (nunca é tirado sozinho)"
   },
   {
+   "fieldname": "lista_modelo",
+   "fieldtype": "Data",
+   "label": "Lista do Orbit",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Criada e mantida pelo Orbit (marca · público). Não se apaga; pode acrescentar regras."
+  },
+  {
    "fieldname": "regras",
    "fieldtype": "Table",
    "label": "Regras — todas têm de se cumprir",
@@ -84,7 +92,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-11-25 20:00:00.000000",
+ "modified": "2026-11-29 14:55:58.874833",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,
@@ -95,6 +103,7 @@
   "descricao",
   "logica",
   "marcador_auto",
+  "lista_modelo",
   "regras",
   "contactaveis"
  ]

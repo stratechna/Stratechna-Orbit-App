@@ -9,6 +9,10 @@ from frappe.model.document import Document
 
 
 class SegmentodeMarketing(Document):
+    def on_trash(self):
+        if self.get("lista_modelo") and not frappe.flags.in_uninstall:
+            frappe.throw("Esta lista é criada pelo Orbit para cada marca e não se apaga. Pode acrescentar-lhe regras.")
+
     @frappe.whitelist()
     def contar(self) -> int:
         from orbit.marketing import destinatarios

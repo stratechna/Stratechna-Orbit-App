@@ -411,3 +411,32 @@ class TestMarketing(IntegrationTestCase):
         self.assertEqual(frappe.local.response.get("location"), "https://exemplo.invalid/a")
         with self.assertRaises(frappe.DoesNotExistError):
             publico.ir(t, 7)
+
+
+class TestListasSeparadas(IntegrationTestCase):
+    """29-11-2026: listas por marca e público; serviços e loja da mesma marca em listas diferentes."""
+
+    def test_loja_da_referencia(self):
+        from orbit.marketing.destinatarios import loja_da_referencia
+        self.assertEqual(loja_da_referencia("stratechna.pt#217147"), "stratechna.pt")
+        self.assertEqual(loja_da_referencia("Shopinox.EU#12"), "shopinox.eu")
+        self.assertIsNone(loja_da_referencia("P-2026-0012"))
+        self.assertIsNone(loja_da_referencia(None))
+
+    def test_listas_de_uma_marca_com_loja(self):
+        from orbit.marketing import listas
+        ds = listas.definicoes("Stratechna", ["stratechna.pt"])
+        nomes = [d["nome"] for d in ds]
+        self.assertEqual(nomes, ["Stratechna · Clientes", "Stratechna · Compradores stratechna.pt",
+                                 "Stratechna · Contactos profissionais", "Stratechna · Newsletter"])
+        for d in ds:
+            self.assertEqual(d["regras"][0], {"regra": "É da marca", "valor": "Stratechna", "negar": 0})
+        prof = ds[2]["regras"]
+        self.assertIn({"regra": "Cliente fora da loja", "valor": "", "negar": 1}, prof)
+        self.assertIn({"regra": "Comprou na loja", "valor": "", "negar": 1}, prof)
+
+    def test_sem_marcas_sem_prefixo(self):
+        from orbit.marketing import listas
+        ds = listas.definicoes(None, [])
+        self.assertEqual([d["nome"] for d in ds], ["Clientes", "Contactos profissionais", "Newsletter"])
+        self.assertFalse(any(r["regra"] == "É da marca" for d in ds for r in d["regras"]))

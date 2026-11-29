@@ -19,7 +19,7 @@ import json
 import frappe
 from frappe.utils import cint, get_datetime
 
-from orbit.marketing import destinatarios, modelos
+from orbit.marketing import destinatarios, listas, modelos
 
 _DEFINICOES = {
     "marca_nome": str, "logo_url": str, "cor_primaria": str, "cor_acento": str,
@@ -69,6 +69,9 @@ def opcoes(pedido: dict) -> dict:
                       for s in frappe.get_all("Segmento de Marketing", pluck="name", order_by="name")],
         "assuntos": frappe.get_all("Assunto de Marketing", pluck="name", order_by="name"),
         "modelos": [m["nome"] for m in modelos.MODELOS.values()],
+        # 29-11-2026: as listas por marca e público, para o portal escolher a de cada proposta
+        "listas": listas.para_portal(),
+        "marcas": destinatarios.marcas_da_conta(),
     }
 
 

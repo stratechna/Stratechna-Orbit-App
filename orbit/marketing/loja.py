@@ -56,6 +56,7 @@ def encomendas(pagas: bool = True, desde=None, email: str | None = None) -> list
         SELECT so.name, {_email_expr()} AS email, so.transaction_date AS data, so.creation,
                so.grand_total AS total, so.customer
                {", so.woocommerce_server" if woo else ""}
+               {", so.orbit_referencia_loja" if _tem_campo("Sales Order", "orbit_referencia_loja") else ""}
         FROM `tabSales Order` so LEFT JOIN `tabCustomer` cu ON cu.name = so.customer
         WHERE {cond}{extra}
         ORDER BY so.transaction_date DESC""", filtros, as_dict=True)
@@ -73,8 +74,12 @@ def ultima_compra() -> dict:
     """Por email, a data da última compra paga e quantas encomendas tem."""
     saida: dict = {}
     for e in encomendas(True):
-        x = saida.setdefault(e["email"], {"ultima": e["data"], "n": 0, "grupos": set()})
+        x = saida.setdefault(e["email"], {"ultima": e["data"], "n": 0, "grupos": set(), "lojas": set()})
         x["n"] += 1
+        from orbit.marketing.destinatarios import loja_da_referencia
+        site = loja_da_referencia(e.get("orbit_referencia_loja"))
+        if site:
+            x["lojas"].add(site)
         x["ultima"] = max(x["ultima"], e["data"])
         x["grupos"] |= {i["item_group"] for i in e["itens"] if i.get("item_group")}
     return saida

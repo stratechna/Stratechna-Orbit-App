@@ -41,7 +41,7 @@ def _registos(todos: bool = False) -> list[dict]:
     orgs = {}
     if frappe.db.exists("DocType", "CRM Organization"):
         cols = [c for c in ("name", "industry", "territory", "no_of_employees", "orbit_ciclo", "orbit_responsavel",
-                            "nipc", "customer", "marca", "_user_tags") if c in ("name", "_user_tags") or _tem("CRM Organization", c)]
+                            "nipc", "customer", "marca", "tipo_conta", "_user_tags") if c in ("name", "_user_tags") or _tem("CRM Organization", c)]
         orgs = {o.name: o for o in frappe.get_all("CRM Organization", fields=cols, limit_page_length=0)}
     if _tem("CRM Lead", "mkt_estado"):
         cols = ["name", "email", "first_name", "last_name", "organization", "status", "converted", "_user_tags"] + NOMES
@@ -61,7 +61,8 @@ def _registos(todos: bool = False) -> list[dict]:
                 "setor": l.get("industry") or o.get("industry"), "territorio": l.get("territory") or o.get("territory"),
                 "distrito": l.get("distrito"), "empregados": l.get("no_of_employees") or o.get("no_of_employees"),
                 "ultima_atividade": l.get("orbit_ultima_atividade"), "nif": l.get("nipc") or o.get("nipc"),
-                "cliente_erp": o.get("customer"), "org_crm": l.organization if l.organization in orgs else None}
+                "cliente_erp": o.get("customer"), "org_crm": l.organization if l.organization in orgs else None,
+                "tipo_conta": o.get("tipo_conta")}
     if _tem("Contact", "mkt_estado"):
         cols = ["name", "email_id", "first_name", "last_name", "company_name", "unsubscribed", "_user_tags"] + NOMES
         cols += [c for c in ("orbit_ciclo", "orbit_responsavel", "orbit_ultima_atividade") if _tem("Contact", c)]
@@ -87,7 +88,7 @@ def _registos(todos: bool = False) -> list[dict]:
                 "setor": o.get("industry"), "territorio": o.get("territory"), "distrito": None,
                 "empregados": o.get("no_of_employees"), "ultima_atividade": c.get("orbit_ultima_atividade"),
                 "nif": o.get("nipc"), "cliente_erp": clientes.get(c.name) or o.get("customer"),
-                "org_crm": c.company_name if c.company_name in orgs else None}
+                "org_crm": c.company_name if c.company_name in orgs else None, "tipo_conta": o.get("tipo_conta")}
     return list(saida.values())
 
 
@@ -146,7 +147,8 @@ def _negocios(cache: dict) -> dict:
     saida: dict = {}
     if frappe.db.exists("DocType", "CRM Deal"):
         meta = frappe.get_meta("CRM Deal")
-        cols = ["name", "status", "modified", "lead"] + [c for c in ("lost_reason", "closed_date", "orbit_funil") if meta.has_field(c)]
+        cols = ["name", "status", "modified", "lead"] + [c for c in ("lost_reason", "closed_date", "orbit_funil",
+                                                                     "orbit_referencia_loja") if meta.has_field(c)]
         deals = {d.name: d for d in frappe.get_all("CRM Deal", fields=cols, limit_page_length=0)}
         tipos = {}
         if frappe.db.exists("DocType", "CRM Deal Status"):
@@ -155,7 +157,9 @@ def _negocios(cache: dict) -> dict:
         def _info(d):
             return {"fase": d.status, "tipo": tipos.get(d.status) or ("Won" if d.status == "Won" else
                                                                      "Lost" if d.status == "Lost" else "Open"),
-                    "em": d.get("closed_date") or d.modified, "motivo": d.get("lost_reason"), "funil": d.get("orbit_funil")}
+                    "em": d.get("closed_date") or d.modified, "motivo": d.get("lost_reason"), "funil": d.get("orbit_funil"),
+                    # 29-11-2026: um negócio que veio de uma encomenda da loja traz «<site>#<número>»
+                    "loja": loja_da_referencia(d.get("orbit_referencia_loja"))}
         for r in frappe.get_all("CRM Contacts", filters={"parenttype": "CRM Deal"}, fields=["parent", "contact"],
                                 limit_page_length=0):
             if r.parent in deals and r.contact:
@@ -165,6 +169,14 @@ def _negocios(cache: dict) -> dict:
                 saida.setdefault(("CRM Lead", d.lead), []).append(_info(d))
     cache["negocios"] = saida
     return saida
+
+
+def loja_da_referencia(ref) -> str | None:
+    """«stratechna.pt#1234» → «stratechna.pt». Vazio quando o negócio ou a encomenda não vieram de uma loja."""
+    ref = (ref or "").strip().lower()
+    if "#" not in ref:
+        return None
+    return ref.split("#", 1)[0].strip() or None
 
 
 def _erp(cache: dict) -> dict:
@@ -276,6 +288,23 @@ def _cumpre(r: dict, regra: str, valor: str, cache: dict) -> bool:
         return cint(_do_erp(r, cache).get("vencidas")) > 0
     if regra == "Campo do CRM":
         return _campo(r, v, cache)
+    if regra in ("Comprou na loja", "Cliente fora da loja"):
+        # 29-11-2026 (listas separadas): o mesmo negócio pode vender serviços (stratechna.com) e produtos numa loja
+        # (stratechna.pt) com a mesma marca. As encomendas da loja chegam como negócios ganhos com a referência
+        # «<site>#<número>» (e, com inventário, como encomendas de venda); o resto das vendas não a tem.
+        ns = _negocios(cache).get((r["doctype"], r["name"]), [])
+        if regra == "Cliente fora da loja":
+            if (r.get("tipo_conta") or "") == "Cliente" or any(n["tipo"] == "Won" and not n["loja"] for n in ns):
+                return True
+            # A fase «Cliente» também conta (clientes vindos do Zoho, marcados à mão), salvo quando só a ganhou por
+            # encomendas da loja: essa pessoa é compradora da loja, não cliente dos serviços.
+            return (r.get("ciclo") or "") == "Cliente" and not any(n["tipo"] == "Won" and n["loja"] for n in ns)
+        lojas = {n["loja"] for n in ns if n["tipo"] == "Won" and n["loja"]}
+        from orbit.marketing import loja
+        if "compras" not in cache:
+            cache["compras"] = loja.ultima_compra()
+        lojas |= (cache["compras"].get(r["email"]) or {}).get("lojas") or set()
+        return bool(lojas) if not baixo else baixo in lojas
     if regra in ("Comprou nos últimos N dias", "Não compra há mais de N dias", "Comprou no grupo de artigos",
                  "Tem pelo menos N encomendas"):
         from orbit.marketing import loja
