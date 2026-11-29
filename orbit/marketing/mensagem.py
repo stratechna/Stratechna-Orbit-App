@@ -27,7 +27,7 @@ def definicoes():
     return frappe.get_cached_doc("Definicoes de Marketing")
 
 
-def identidade(d=None) -> dict:
+def identidade(d=None, marca: str | None = None) -> dict:
     d = d or definicoes()
 
     def _json(v):
@@ -35,11 +35,35 @@ def identidade(d=None) -> dict:
             return json.loads(v) if v else {}
         except ValueError:
             return {}
-    return {"nome": d.marca_nome or "",
-            "logotipos": {"claro": d.logo_url} if d.logo_url else {},
-            "cores": {k: v for k, v in (("primaria", d.cor_primaria), ("acento", d.cor_acento)) if v},
-            "fontes": {k: v for k, v in (("titulos", d.fonte_titulos), ("texto", d.fonte_texto)) if v},
-            "redes": _json(d.redes), "contactos": _json(d.contactos)}
+    ident = {"nome": d.marca_nome or "",
+             "logotipos": {"claro": d.logo_url} if d.logo_url else {},
+             "cores": {k: v for k, v in (("primaria", d.cor_primaria), ("acento", d.cor_acento)) if v},
+             "fontes": {k: v for k, v in (("titulos", d.fonte_titulos), ("texto", d.fonte_texto)) if v},
+             "redes": _json(d.redes), "contactos": _json(d.contactos)}
+    return _da_marca(ident, marca)
+
+
+def _da_marca(ident: dict, marca: str | None) -> dict:
+    """29-11-2026 (listas separadas): numa conta com várias marcas, a campanha de uma marca desenha-se com a cara
+    DESSA marca — nome, logótipo e cor da ficha da Marca (os mesmos das propostas) e os contactos dela. O que a
+    marca não tiver preenchido fica o das Definições; a identificação legal do remetente é sempre a das Definições."""
+    if not marca or not frappe.db.exists("Brand", marca):
+        return ident
+    if len(frappe.get_all("Brand", pluck="name", limit=2)) < 2:
+        return ident   # uma só marca: as Definições já são dela
+    if (ident.get("nome") or "").strip().lower() == marca.strip().lower():
+        return ident   # a marca das Definições (a identidade do portal) fica como está
+    b = frappe.get_cached_doc("Brand", marca)
+    # Outra marca: nunca com o logótipo das Definições (era o da marca principal). Sem logótipo na ficha, o modelo
+    # escreve o nome; a cor só muda se a marca tiver uma.
+    out = {**ident, "nome": marca, "logotipos": {"claro": _absoluto(b.image)} if b.get("image") else {},
+           "cores": dict(ident.get("cores") or {}), "contactos": dict(ident.get("contactos") or {})}
+    if b.get("orbit_cor"):
+        out["cores"]["primaria"] = b.orbit_cor
+    for chave, campo in (("site", "orbit_site"), ("email", "orbit_email"), ("telefone", "orbit_telefones")):
+        if b.get(campo):
+            out["contactos"][chave] = b.get(campo)
+    return out
 
 
 def _absoluto(u: str | None) -> str | None:
@@ -117,7 +141,7 @@ def compor(c, r: dict, token: str | None = None, dados: dict | None = None) -> d
 
     remover = get_url(f"/deixar-de-receber?t={token}") if token else get_url("/deixar-de-receber")
     html = modelos.gerar(
-        k, identidade(d), ir=ir, remover=remover,
+        k, identidade(d, c.get("marca")), ir=ir, remover=remover,
         motivo=MOTIVO.get(r.get("mkt_base_legal") or "", ""),
         legal_texto=d.legal_texto or "",
         pixel=url_publico("aberto", t=token) if token and cint(d.medir_aberturas) else None,
