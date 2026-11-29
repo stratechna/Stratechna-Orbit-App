@@ -139,4 +139,105 @@ def ao_enviar(doc) -> str | None:
     url = (r or {}).get("carrinho")
     if url and doc.get("orbit_carrinho") != url:
         frappe.db.set_value("Quotation", doc.name, "orbit_carrinho", url[:240], update_modified=False)
+    doc.flags.orbit_proforma = (r or {}).get("proforma")      # «Pedir pró-forma» no email (página do portal)
     return url
+
+
+def depois_de_enviar(doc):
+    """O orçamento da loja enviado ao cliente fica submetido («Aberto»): deixa de mudar sem nova versão e o ERPNext
+    dá-o como «Expirado» no dia a seguir à validade (8 dias, D2). O negócio fica na fase «Proposta»."""
+    if not doc.get("orbit_orcamento_loja") or doc.docstatus != 0:
+        return
+    try:
+        doc.reload()
+        doc.flags.ignore_permissions = True
+        doc.submit()
+    except Exception:  # noqa: BLE001
+        frappe.log_error(title=f"Orbit: submeter o orçamento da loja {doc.name}")
+
+
+def _do_pedido(chave):
+    nome = frappe.db.get_value("Quotation", {"orbit_orcamento_loja": chave, "docstatus": ["<", 2]}, "name",
+                               order_by="creation desc")
+    if not nome:
+        frappe.throw("Não há orçamento no Orbit para este pedido.")
+    return frappe.get_doc("Quotation", nome)
+
+
+def _responsavel(doc):
+    neg = doc.get("orbit_negocio")
+    dono = frappe.db.get_value("CRM Deal", neg, "deal_owner") if neg else None
+    for u in (dono, doc.owner):
+        if u and u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled"):
+            return u
+    return None
+
+
+def _nota(doc, texto):
+    doc.add_comment("Comment", texto)
+    neg = doc.get("orbit_negocio")
+    if neg and frappe.db.exists("CRM Deal", neg):
+        frappe.get_doc("CRM Deal", neg).add_comment("Comment", texto)
+
+
+def encomenda(dados: dict) -> dict:
+    """A encomenda feita com o carrinho do orçamento (F2): orçamento «Encomendado» e negócio ganho. Idempotente — a
+    loja manda a encomenda de cada vez que muda de estado. Cancelada/reembolsada: só fica registada para o responsável."""
+    from orbit.propostas import negocio as N
+    d = dados or {}
+    doc = _do_pedido(_limpo(d.get("chave")))
+    ref = _limpo(d.get("encomenda")) or "?"
+    estado = _limpo(d.get("estado")) or ""
+    rot = {"processing": "paga", "completed": "concluída", "on-hold": "por pagar", "cancelled": "cancelada",
+           "refunded": "reembolsada"}.get(estado, estado)
+    marca = f"[encomenda {ref}]"
+    ja = frappe.db.exists("Comment", {"reference_doctype": "Quotation", "reference_name": doc.name,
+                                      "content": ["like", f"%{marca} {rot}%"]})
+    if estado in ("cancelled", "refunded"):
+        if not ja:
+            _nota(doc, f"{marca} {rot} na loja. O orçamento e o negócio ficam como estão — rever à mão.")
+            u = _responsavel(doc)
+            if u:
+                from frappe.desk.form.assign_to import DuplicateToDoError, add as atribuir
+                try:
+                    atribuir({"doctype": "Quotation", "name": doc.name, "assign_to": [u],
+                              "description": f"A encomenda {ref} do orçamento {doc.name} foi {rot}: rever o orçamento e o negócio."})
+                except DuplicateToDoError:
+                    pass
+        frappe.db.commit()
+        return {"orcamento": doc.name, "estado": doc.status}
+    if doc.docstatus == 0:
+        doc.flags.ignore_permissions = True
+        doc.submit()
+    if doc.status != "Ordered":
+        doc.db_set("status", "Ordered", update_modified=False)
+    if not ja:
+        total = flt(d.get("total"))
+        _nota(doc, f"{marca} {rot} na loja"
+              + (f" — {total:,.2f} € com IVA".replace(",", " ").replace(".", ",") if total else "")
+              + (f". <a href=\"{escape_html(d['url_admin'])}\" target=\"_blank\">Abrir a encomenda</a>" if d.get("url_admin") else "."))
+    N.actualizar(doc.get("orbit_negocio"), "Won")
+    frappe.db.commit()
+    return {"orcamento": doc.name, "estado": "Ordered", "negocio": doc.get("orbit_negocio")}
+
+
+def proforma_pedida(dados: dict) -> dict:
+    """«Pedir pró-forma» no email (F3): fica no orçamento e no negócio e vai como tarefa ao responsável, que a emite
+    pelos ecrãs de emissão (Moloni, D5)."""
+    d = dados or {}
+    doc = _do_pedido(_limpo(d.get("chave")))
+    obs = (_limpo(d.get("observacoes")) or "")[:1000]
+    texto = (f"O cliente pediu a <b>pró-forma</b> do orçamento {doc.name}"
+             + (f" ({escape_html(d['nif'])})" if d.get("nif") else "")
+             + (f":<br>{escape_html(obs)}" if obs else "."))
+    _nota(doc, texto)
+    u = _responsavel(doc)
+    if u:
+        from frappe.desk.form.assign_to import DuplicateToDoError, add as atribuir
+        try:
+            atribuir({"doctype": "Quotation", "name": doc.name, "assign_to": [u],
+                      "description": f"Emitir a pró-forma do orçamento {doc.name} (pedida pelo cliente)" + (f": {obs}" if obs else "")})
+        except DuplicateToDoError:
+            pass
+    frappe.db.commit()
+    return {"orcamento": doc.name, "responsavel": u}

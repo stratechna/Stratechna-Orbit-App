@@ -1518,6 +1518,32 @@ def servicos_espelho(dados):
 
 
 @frappe.whitelist()
+def orcamento_loja_encomenda(dados):
+    """29-11-2026 (PLANO-ORCAMENTOS-PRODUTOS-ORBIT F2): encomenda feita com o carrinho do orçamento."""
+    _so_portal()
+    quem = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        from orbit.propostas.loja import encomenda
+        return encomenda(_dados(dados) or {})
+    finally:
+        frappe.set_user(quem)
+
+
+@frappe.whitelist()
+def orcamento_loja_proforma(dados):
+    """29-11-2026 (PLANO-ORCAMENTOS-PRODUTOS-ORBIT F3): o cliente pediu a pró-forma pelo email do orçamento."""
+    _so_portal()
+    quem = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        from orbit.propostas.loja import proforma_pedida
+        return proforma_pedida(_dados(dados) or {})
+    finally:
+        frappe.set_user(quem)
+
+
+@frappe.whitelist()
 def orcamento_loja(dados):
     """28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS F2): pedido de orçamento de uma loja → Orçamento em rascunho."""
     _so_portal()

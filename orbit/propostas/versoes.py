@@ -185,8 +185,14 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = ""):
                   f'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Abrir o carrinho</a></p>'
                   f'<p style="color:#555;font-size:13px">O carrinho na loja já tem estes produtos e os seus dados de faturação; '
                   f'pode ajustar as quantidades antes de encomendar.</p>')
+        if d.flags.get("orbit_proforma"):
+            corpo += (f'<p style="color:#555;font-size:13px">Precisa de uma fatura pró-forma para aprovar a despesa? '
+                      f'<a href="{escape_html(d.flags.orbit_proforma)}" style="color:#880000;font-weight:bold">Pedir a pró-forma</a></p>')
     make(doctype="Quotation", name=name, recipients=para, subject=(assunto or f"Proposta {name}")[:140], content=corpo,
          send_email=1, print_format="Proposta Orbit", attach_document_print=1, print_letterhead=0, sender=_remetente(d))
+    if carrinho:
+        from orbit.propostas.loja import depois_de_enviar
+        depois_de_enviar(d)
     return {"ok": True}
 
 
