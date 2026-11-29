@@ -23,6 +23,8 @@ ROT_SI = {"Draft": "Rascunho", "Unpaid": "Por pagar", "Overdue": "Em atraso", "P
           "Cancelled": "Anulada", "Return": "Devolução", "Credit Note Issued": "Com nota de crédito"}
 ROT_P = {"rascunho": "Rascunho", "enviada": "Enviada", "vista": "Vista", "aprovada": "Aprovada", "recusada": "Recusada",
          "expirada": "Expirada", "pedido": "Pedido"}
+ROT_S = {"ativa": "Activa", "suspensa": "Suspensa", "cancelada": "Cancelada", "concluida": "Concluída", "ensaio": "Em ensaio",
+         "pendente": "Pendente"}
 ROT_F = {"paga": "Paga", "emitida": "Por pagar", "isenta": "Isenta", "cancelada": "Anulada", "erro": "Por emitir",
          "retida_fiscal": "Retida"}
 
@@ -61,7 +63,7 @@ def do_registo(doctype: str, name: str):
     orgs = list(rel["CRM Organization"])
     clientes = {c for c in (frappe.db.get_value("CRM Organization", o, "customer") for o in orgs) if c}
     contas = sorted({c for c in (frappe.db.get_value("CRM Organization", o, "crm_account_id") for o in orgs) if c})
-    propostas, faturas, em_divida, origem = [], [], 0.0, []
+    propostas, faturas, subscricoes, em_divida, origem = [], [], [], 0.0, []
 
     # ERPNext
     partes = list(clientes) + list(rel["CRM Deal"])
@@ -102,6 +104,13 @@ def do_registo(doctype: str, name: str):
                             "aberto": f["estado"] in ("emitida", "erro", "retida_fiscal") and not f.get("paga_at"),
                             "periodo": f"{f.get('periodo_inicio') or ''} a {f.get('periodo_fim') or ''}" if f.get("periodo_inicio") else ""})
         em_divida += flt(pt.get("em_divida"))
+        # 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U2): as subscrições vivem no portal; aqui só se consultam
+        for x in pt.get("subscricoes", []):
+            subscricoes.append({"id": x.get("id"), "nome": x.get("nome") or x.get("plan_code"), "estado": ROT_S.get(x.get("estado"), x.get("estado")),
+                                "estado_raw": x.get("estado"), "valor": flt(x.get("valor")), "ciclo": x.get("ciclo") or "",
+                                "renova": x.get("data_proxima_renovacao") or "", "fim": x.get("data_fim") or "",
+                                "dominio": x.get("dominio") or x.get("website_url") or "", "incluida": bool(x.get("incluida_em")),
+                                "url": f"{base}/admin/subscricoes"})
     propostas.sort(key=lambda x: x["data"] or "", reverse=True)
     faturas.sort(key=lambda x: x["data"] or "", reverse=True)
     nova = None
@@ -109,5 +118,5 @@ def do_registo(doctype: str, name: str):
         nova = f"/app/quotation/new?quotation_to=Customer&party_name={sorted(clientes)[0]}"
     elif pt is not None:
         nova = "https://portal.stratechna.com/admin/propostas"
-    return {"propostas": propostas[:15], "faturas": faturas[:20], "em_divida": round(em_divida, 2), "origem": origem,
+    return {"propostas": propostas[:15], "faturas": faturas[:20], "subscricoes": subscricoes, "em_divida": round(em_divida, 2), "origem": origem,
             "nova_proposta": nova, "tem_cliente": bool(clientes or contas)}

@@ -173,6 +173,9 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = ""):
         frappe.throw("Indique o email do cliente.")
     from frappe.core.doctype.communication.email import make
     from frappe.utils import escape_html
+    # 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do portal aceitam-se pela proposta do portal
+    from orbit.propostas.servicos import recusar_envio_com_servicos
+    recusar_envio_com_servicos(d)
     corpo = "<br>".join(escape_html(l) for l in (mensagem or "").splitlines())
     # 28-11-2026: orçamento vindo de uma loja — o carrinho com estes produtos abre a partir de agora (orbit.propostas.loja)
     from orbit.propostas.loja import ao_enviar

@@ -1471,7 +1471,11 @@ def acertar_linguas(pessoas):
 # (as linhas e o valor acompanham o portal); ganha → submetido e «Ordered»; perdida → submetido e «Lost».
 # ═══════════════════════════════════════════════════════════════════════════
 def _artigo_portal(codigo, nome):
+    # 28-11-2026 (F4/D6): os serviços vêm do espelho do catálogo (orbit/propostas/servicos.py); só um código que o
+    # espelho ainda não trouxe nasce aqui, e o espelho acerta-o na volta seguinte. Sem código: o artigo genérico.
+    from orbit.propostas.servicos import sem_emoji
     codigo = (codigo or "").strip()[:140] or "SERVICO-PORTAL"
+    nome = sem_emoji(nome) if codigo != "SERVICO-PORTAL" else "Serviço da proposta do portal"
     if frappe.db.exists("Item", codigo):
         return codigo
     grupo = "Services" if frappe.db.exists("Item Group", "Services") else \
@@ -1488,13 +1492,29 @@ def _linhas_portal(doc, linhas):
     for l in linhas or []:
         cod = _artigo_portal(l.get("codigo"), l.get("nome"))
         preco = flt(l.get("preco"))
-        doc.append("items", {"item_code": cod, "item_name": (l.get("nome") or cod)[:140],
-                             "description": l.get("descricao") or l.get("nome") or cod,
+        from orbit.propostas.servicos import sem_emoji
+        nome = sem_emoji(l.get("nome")) or cod
+        doc.append("items", {"item_code": cod, "item_name": nome[:140],
+                             "description": sem_emoji(l.get("descricao")) or nome,
                              "qty": flt(l.get("quantidade")) or 1, "rate": preco, "price_list_rate": preco,
                              "orbit_observacoes": _limpo(l.get("nota"))})
     if not doc.items:
         cod = _artigo_portal("SERVICO-PORTAL", "Serviços da proposta")
         doc.append("items", {"item_code": cod, "qty": 1, "rate": 0, "price_list_rate": 0})
+
+
+@frappe.whitelist()
+def servicos_espelho(dados):
+    """28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS F4/D6): o catálogo de serviços do portal → artigos só de leitura."""
+    _so_portal()
+    d = _dados(dados) or {}
+    quem = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        from orbit.propostas.servicos import aplicar
+        return aplicar(d.get("servicos") or [], todos=d.get("todos") or None)
+    finally:
+        frappe.set_user(quem)
 
 
 @frappe.whitelist()

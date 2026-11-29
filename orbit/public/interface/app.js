@@ -2366,6 +2366,10 @@ const Ficha = {
         <div v-for="x in orcs.itens" :key="x.name" class="assoc"><a :href="irErp('Quotation', x.name)" style="text-decoration:none;color:inherit"><b>{{ x.name }}<span v-if="x.versao"> · {{ x.versao }}</span></b></a><small><span class="etq" :class="COR_ORC[x.estado]" style="font-size:11px">{{ x.estado }}</span> · {{ eur(x.valor_negocio || x.sem_iva) }}<span v-if="x.valor_negocio"> (negócio)</span> · {{ data(x.data,false) }} · <a :href="x.pdf" target="_blank">PDF</a><a v-if="x.link_portal" :href="x.link_portal" target="_blank"> · {{ x.ref_portal }}</a></small></div>
       </template>
       <template v-if="vendas && vendas.tem_cliente">
+        <template v-if="vendas.subscricoes && vendas.subscricoes.length">
+          <div class="bloco-tit">Subscrições <span class="sub" style="font-weight:400" title="Vivem no portal da Stratechna; aqui só se consultam">no portal · {{ vendas.subscricoes.filter((x) => x.estado_raw==='ativa').length }} activas</span></div>
+          <a v-for="x in vendas.subscricoes" :key="x.id" class="assoc" :href="x.url" target="_blank" rel="noopener" style="display:block;text-decoration:none;color:inherit"><b>{{ x.nome }}</b><small><span class="etq" :class="x.estado_raw==='ativa' ? 'verde' : x.estado_raw==='suspensa' ? 'ambar' : ''" style="font-size:11px">{{ x.estado }}</span> · {{ x.incluida ? 'incluída' : eur(x.valor) + (x.ciclo ? '/' + x.ciclo : '') }}<template v-if="x.dominio"> · {{ x.dominio }}</template><template v-if="x.renova && x.estado_raw==='ativa'"> · renova {{ data(x.renova,false) }}</template><template v-else-if="x.fim"> · fim {{ data(x.fim,false) }}</template></small></a>
+        </template>
         <div class="bloco-tit">Propostas <a v-if="vendas.nova_proposta" class="sub" style="font-weight:400" :href="vendas.nova_proposta" target="_blank">+ Nova</a></div>
         <div v-if="!vendas.propostas.length" class="sub" style="font-size:13px">—</div>
         <a v-for="x in vendas.propostas" :key="x.ref" class="assoc" :href="x.url" target="_blank" style="display:block;text-decoration:none;color:inherit"><b>{{ x.ref }}</b><small><span class="etq" :class="COR_V[x.estado]" style="font-size:11px">{{ x.estado }}</span> · {{ x.mensal ? eur(x.mensal)+'/mês' + (x.unico ? ' + '+eur(x.unico) : '') : eur(x.valor) }} · {{ data(x.data,false) }}</small></a>
@@ -4928,6 +4932,26 @@ const ErpProposta = {
           ? `Bom dia,\n\nConforme o seu pedido, enviamos em anexo o orçamento ${doc.value.name}.\n\nPode encomendar já pelo botão «Abrir o carrinho», que tem estes produtos e os seus dados de faturação. Se precisar de uma pró-forma, basta responder a este email.\n\nCom os melhores cumprimentos,`
           : `Bom dia,\n\nEnviamos em anexo a nossa proposta ${doc.value.name}.\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,` }; };
     const enviar = async () => { a.value = true; try { await apiP("versoes.enviar", { name: doc.value.name, ...envio.value }, true); toast("Proposta enviada"); envio.value = null; } finally { a.value = false; } };
+    // 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do catálogo do portal aceitam-se pela proposta do portal
+    const codServ = ref([]);
+    watch(() => (doc.value?.items || []).map((l) => l.item_code).join("|"), async (k) => {
+      const cods = [...new Set(k.split("|").filter(Boolean))];
+      if (!cods.length || doc.value?.orbit_ref_portal) { codServ.value = []; return; }
+      try { codServ.value = await apiP("servicos.no_orcamento", { codigos: JSON.stringify(cods) }) || []; } catch (e) { codServ.value = []; }
+    }, { immediate: true });
+    const linhasServ = computed(() => linhas.value.filter((l) => codServ.value.includes(l.item_code)));
+    const passarServicos = async () => {
+      if (sujo.value || novo.value) { toast("Grave a proposta primeiro"); return; }
+      const so = linhasServ.value.length === linhas.value.length;
+      if (!confirm("Criar no portal uma proposta em rascunho com " + (linhasServ.value.length === 1 ? "este serviço" : "estes " + linhasServ.value.length + " serviços") + ", no mesmo negócio?\n\n"
+        + (so ? "Este orçamento só tem serviços: deixa de ser preciso e é apagado." : "As linhas de serviço saem deste orçamento, que fica só com os produtos.")
+        + "\n\nO admin revê a proposta e envia-a no portal.")) return;
+      a.value = true;
+      try { const r = await apiP("servicos.criar_proposta", { name: doc.value.name }, true);
+        toast("Proposta " + r.ref + " criada no portal (rascunho)");
+        if (r.apagado) { location.hash = r.negocio ? link("CRM Deal", r.negocio) : irErp("Quotation"); return; }
+        await carregar();
+      } finally { a.value = false; } };
     const titulo = computed(() => doc.value?.customer_name || doc.value?.party_name || "Nova proposta");
     const curtas = (l) => caractPares(l.orbit_caracteristicas).slice(0, 6);
     const nCaract = (l) => caractPares(l.orbit_caracteristicas).length;
@@ -4938,7 +4962,7 @@ const ErpProposta = {
       "orbit_transporte_total", "orbit_montagem_total", "items"];
     const NA_LINHA = ["item_code", "item_name", "qty", "rate", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de"];
     return { NA_PROPOSTA, NA_LINHA, linhaMais, aSugerir, sugDe, fab, rever, eUrl, lerPagina, lerComIa, depoisDeCriar, statusPt, link, doc, novo, sujo, a, aviso, marcas, versoes, ro, linhas, docstatus, moeda, totais, marcaSel, corMarca, q, sug, procurando, acrescentar, internet, remover,
-      gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC };
+      gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC };
   },
   template: `<div v-if="doc" class="pad prop">
     <div class="sub"><a :href="irErp('Quotation')">← Propostas</a> · <a v-if="!novo" :href="irErp('Quotation', doc.name) + '/completa'">ficha completa</a></div>
@@ -4959,6 +4983,11 @@ const ErpProposta = {
       </div>
     </div>
     <div v-if="aviso" class="aviso">{{ aviso }}</div>
+    <div v-if="doc.orbit_proposta_servicos" class="aviso" style="border-color:var(--linha)">Os serviços deste orçamento seguem na proposta do portal <a :href="doc.orbit_proposta_servicos_link || '#'" target="_blank" rel="noopener"><b>{{ doc.orbit_proposta_servicos }}</b></a> (o admin revê e envia no portal).</div>
+    <div v-if="linhasServ.length && !doc.orbit_ref_portal" class="aviso" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <span><b>{{ linhasServ.length === 1 ? 'Um serviço' : linhasServ.length + ' serviços' }} do catálogo do portal</b> ({{ linhasServ.map((l) => l.item_name || l.item_code).join(', ') }}). Os serviços aceitam-se pela proposta do portal; este orçamento só envia produtos.</span>
+      <button v-if="!doc.orbit_proposta_servicos" class="btn" :disabled="a || sujo || novo" @click="passarServicos">Passar os serviços à proposta do portal</button>
+    </div>
     <div class="prop-corpo">
       <div class="prop-principal">
         <section class="cartao prop-dados" aria-label="Dados da proposta">
