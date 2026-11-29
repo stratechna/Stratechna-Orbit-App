@@ -67,6 +67,13 @@ def garantir() -> None:
         frappe.log_error(title="orbit.portal.garantir")
 
 
+def site_real() -> str:
+    """O nome verdadeiro da pasta do site. Num atalho (orbit.stratechna.com → stratechna.orbit.stratechna.com) o
+    `frappe.local.site` é o nome do atalho, que o portal não conhece em `orbit_contas.site`."""
+    import os
+    return os.path.basename(os.path.realpath(frappe.get_site_path())) or frappe.local.site
+
+
 def _so_portal() -> None:
     u = frappe.session.user
     if u in PORTAL_UTILIZADORES or u == "Administrator" or "System Manager" in frappe.get_roles(u):
@@ -553,7 +560,7 @@ def _payload_tempo(ts, accao: str) -> dict:
     return {"accao": accao, "timesheet": ts.name, "utilizador": ts.get("user") or ts.owner, "bilhete": bilhete,
             "equipa": equipa, "marca": marca, "projeto": projeto,
             "projeto_zoho_id": frappe.db.get_value("Project", projeto, "zoho_id") if projeto else None,
-            "crm_account_id": crm_id, "nota": ts.get("note"), "linhas": linhas, "site": frappe.local.site,
+            "crm_account_id": crm_id, "nota": ts.get("note"), "linhas": linhas, "site": site_real(),
             "info_bilhete": info_bilhete}
 
 
@@ -566,7 +573,7 @@ def enviar_tempo(timesheet: str, accao: str) -> None:
         return
     import requests
     corpo = json.dumps(_payload_tempo(frappe.get_doc("Timesheet", timesheet), accao) if frappe.db.exists("Timesheet", timesheet)
-                       else {"accao": accao, "timesheet": timesheet, "linhas": [], "site": frappe.local.site},
+                       else {"accao": accao, "timesheet": timesheet, "linhas": [], "site": site_real()},
                        ensure_ascii=False, default=str).encode()
     assinatura = hmac.new(seg.encode(), corpo, hashlib.sha256).hexdigest()
     r = requests.post(url, data=corpo, timeout=20,

@@ -133,7 +133,9 @@ def ao_enviar(doc) -> str | None:
             itens.append({"chave_importador": chave, "quantidade": flt(l.qty), "preco_sem_iva": flt(l.rate), "nome": l.item_name})
     if not itens:
         frappe.throw("Este orçamento não tem produtos da loja para pôr no carrinho.")
-    r = _portal("/api/v1/orbit/orcamento-loja/enviado", {"site": frappe.local.site, "chave": doc.orbit_orcamento_loja,
+    from orbit.portal import site_real
+    site = site_real()      # orbit.stratechna.com é um atalho: o portal só conhece o nome verdadeiro
+    r = _portal("/api/v1/orbit/orcamento-loja/enviado", {"site": site, "chave": doc.orbit_orcamento_loja,
                                                           "orcamento": doc.name, "valido_ate": str(doc.valid_till or ""),
                                                           "itens": itens})
     url = (r or {}).get("carrinho")

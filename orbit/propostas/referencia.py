@@ -32,7 +32,7 @@ def _portal(modo: str, referencia: str, marca: str | None):
     if not base or not seg:
         return None
     import requests
-    corpo = json.dumps({"site": frappe.local.site, "modo": modo, "referencia": referencia, "marca": marca},
+    corpo = json.dumps({"site": __import__("orbit.portal", fromlist=["site_real"]).site_real(), "modo": modo, "referencia": referencia, "marca": marca},
                        ensure_ascii=False).encode()
     r = requests.post(f"{base}/api/v1/orbit/produto-referencia", data=corpo, timeout=110 if modo == "internet" else _TEMPO,
                       headers={"Content-Type": "application/json",
