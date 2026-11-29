@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import re
 
+import html
+
 import frappe
 from frappe.utils import flt
 
@@ -128,7 +130,7 @@ def aplicar(servicos: list, todos: list | None = None) -> dict:
                        "disabled": 0, MARCA: 1, "orbit_ciclo": (s.get("ciclo") or "")[:40]}
             if frappe.db.exists("Item", codigo):
                 doc = frappe.get_doc("Item", codigo)
-                if any(str(doc.get(k) or "") != str(v or "") for k, v in valores.items()):
+                if any(html.unescape(str(doc.get(k) or "")) != html.unescape(str(v or "")) for k, v in valores.items()):
                     doc.update(valores)
                     doc.flags.orbit_espelho = True
                     doc.save(ignore_permissions=True)
@@ -277,6 +279,11 @@ def criar_proposta(name: str):
         doc.db_set({"orbit_proposta_servicos": ref, "orbit_proposta_servicos_link": url})
     doc.add_comment("Comment", f"Serviços passados à proposta do portal {ref} (rascunho; o admin revê e envia no portal).")
     frappe.db.commit()
+    if neg:
+        # o rascunho perdeu as linhas de serviço (gravar um rascunho não refaz as contas do negócio)
+        from orbit.propostas import negocio as N
+        N.actualizar(neg)
+        frappe.db.commit()
     return {"ref": ref, "url": url, "orcamento": doc.name, "negocio": neg}
 
 
