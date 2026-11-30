@@ -9,7 +9,9 @@ let src = fs.readFileSync(fonte, "utf8");
 src = src.replace(/^import .*?from "\.\/vendor\/vue\.esm-browser\.prod\.js";/m,
   "const createApp=()=>{const a={mount(){},component(){return a},config:{globalProperties:{}}};return a},reactive=(x)=>x,ref=(x)=>({value:x}),computed=()=>({}),watch=()=>{},onMounted=()=>{},nextTick=()=>{};");
 globalThis.window = { addEventListener() {}, innerWidth: 1400 };
-globalThis.document = { documentElement: { dataset: {} }, querySelector() {} };
+globalThis.document = { documentElement: { dataset: {} }, querySelector() {}, querySelectorAll() { return []; }, getElementById() { return null; }, addEventListener() {}, removeEventListener() {} };
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+globalThis.requestAnimationFrame = () => 0;
 globalThis.localStorage = { getItem() { return null; }, setItem() {} };
 globalThis.matchMedia = () => ({ matches: false });
 globalThis.location = { hash: "" };
