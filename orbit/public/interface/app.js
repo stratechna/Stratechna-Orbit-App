@@ -4945,8 +4945,14 @@ const ErpProposta = {
         mensagem: doc.value.orbit_orcamento_loja
           // 28-11-2026: orçamento de um pedido da loja — ao enviar, o carrinho abre com estes produtos (o botão vai no email)
           ? `Bom dia,\n\nConforme o seu pedido, enviamos em anexo o orçamento ${doc.value.name}.\n\nPode encomendar já pelo botão «Abrir o carrinho», que tem estes produtos e os seus dados de faturação. Se precisar de uma pró-forma, basta responder a este email.\n\nCom os melhores cumprimentos,`
-          : `Bom dia,\n\nEnviamos em anexo a nossa proposta ${doc.value.name}.\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,` }; };
-    const enviar = async () => { a.value = true; try { await apiP("versoes.enviar", { name: doc.value.name, ...envio.value }, true); toast("Orçamento enviado"); envio.value = null; } finally { a.value = false; } };
+          : `Bom dia,\n\nEnviamos em anexo a nossa proposta ${doc.value.name}.\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,` };
+      // 30-11-2026: de que caixa sai, resposta ao email do cliente e a mensagem já revista
+      apiP("versoes.envio_sugerido", { name: doc.value.name }).then((s) => { if (!envio.value || !s) return;
+        envio.value.de = s.de || ""; envio.value.resposta = s.resposta || null; envio.value.responder = !!s.resposta;
+        if (s.assunto) envio.value.assunto = s.assunto; if (s.mensagem) envio.value.mensagem = s.mensagem; }).catch(() => {}); };
+    const enviar = async () => { a.value = true; try { const e = envio.value;
+      await apiP("versoes.enviar", { name: doc.value.name, para: e.para, assunto: e.assunto, mensagem: e.mensagem,
+        em_resposta_a: e.responder && e.resposta ? e.resposta.name : "" }, true); toast("Orçamento enviado"); envio.value = null; } finally { a.value = false; } };
     // 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do catálogo do portal aceitam-se pela proposta do portal
     const codServ = ref([]);
     watch(() => (doc.value?.items || []).map((l) => l.item_code).join("|"), async (k) => {
@@ -5096,7 +5102,9 @@ const ErpProposta = {
     <div v-if="envio" class="modal-fundo" @click.self="envio=null"><div class="modal" style="max-width:560px">
       <header><b>Enviar o orçamento {{ doc.name }}</b><button class="btn sm" @click="envio=null">Fechar</button></header>
       <div class="prop-envio">
+        <div v-if="envio.de" class="sub">De: {{ envio.de }}</div>
         <label>Para<input v-model="envio.para" placeholder="email do cliente"></label>
+        <label v-if="envio.resposta" style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" v-model="envio.responder" style="width:auto">Em resposta a «{{ envio.resposta.assunto }}» ({{ envio.resposta.de }}, {{ envio.resposta.data }})</label>
         <label>Assunto<input v-model="envio.assunto"></label>
         <label>Mensagem<textarea rows="7" v-model="envio.mensagem"></textarea></label>
         <div class="sub">Segue com o PDF do orçamento em anexo e fica registado na cronologia do cliente.</div>

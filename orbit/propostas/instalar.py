@@ -94,6 +94,10 @@ CAMPOS = {
          "description": "Ao enviar ao cliente, o carrinho da loja abre com estes produtos e quantidades."},
         {"fieldname": "orbit_carrinho", "fieldtype": "Data", "label": "Carrinho na loja", "options": "URL", "read_only": 1,
          "insert_after": "orbit_orcamento_loja", "depends_on": "orbit_orcamento_loja", "no_copy": 1},
+        # 30-11-2026: texto do email já revisto (preenche o diálogo «Enviar»; «[carrinho]» marca onde vai o botão)
+        {"fieldname": "orbit_mensagem_envio", "fieldtype": "Small Text", "label": "Mensagem do email de envio",
+         "insert_after": "orbit_carrinho", "no_copy": 1,
+         "description": "Preenche o diálogo «Enviar». Uma linha só com [carrinho] marca onde vai o botão do carrinho."},
         {"fieldname": "orbit_marca", "fieldtype": "Link", "options": "Brand", "label": "Marca",
          "insert_after": "naming_series", "in_standard_filter": 1, "in_list_view": 1,
          "description": "Escolhe o logótipo, a série, o rodapé e os textos por omissão."},

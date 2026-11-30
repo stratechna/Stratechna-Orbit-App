@@ -163,8 +163,51 @@ def _remetente(d):
     return f"{nome} <{email}>" if nome else email
 
 
+def _email_do_cliente(d):
+    """30-11-2026: o último email recebido do cliente sobre este orçamento (do lead ou do negócio), para a proposta
+    seguir como resposta a ele (In-Reply-To) e não como conversa nova."""
+    alvos = []
+    neg = d.get("orbit_negocio")
+    if neg and frappe.db.exists("CRM Deal", neg):
+        alvos.append(("CRM Deal", neg))
+        lead = frappe.db.get_value("CRM Deal", neg, "lead")
+        if lead:
+            alvos.append(("CRM Lead", lead))
+    alvos.append(("Quotation", d.name))
+    nomes = set()
+    for dt, dn in alvos:
+        nomes.update(frappe.get_all("Communication", filters={"reference_doctype": dt, "reference_name": dn,
+                                                              "sent_or_received": "Received", "communication_medium": "Email"}, pluck="name"))
+        nomes.update(frappe.get_all("Communication Link", filters={"link_doctype": dt, "link_name": dn}, pluck="parent"))
+    if not nomes:
+        return None
+    filtros = {"name": ["in", list(nomes)], "sent_or_received": "Received", "communication_medium": "Email",
+               "message_id": ["is", "set"]}
+    email = (d.get("contact_email") or "").strip()
+    linhas = frappe.get_all("Communication", filters=filtros, fields=["name", "subject", "sender", "communication_date"],
+                            order_by="communication_date desc", limit=20)
+    if email:
+        linhas = [l for l in linhas if email.lower() in (l.sender or "").lower()] or linhas
+    return linhas[0] if linhas else None
+
+
+@frappe.whitelist()
+def envio_sugerido(name: str):
+    """O que o diálogo «Enviar» mostra: de que caixa sai, a que email responde e a mensagem já revista (se houver)."""
+    d = frappe.get_doc("Quotation", name)
+    d.check_permission("read")
+    orig = _email_do_cliente(d)
+    assunto = None
+    if orig and orig.subject:
+        assunto = orig.subject if orig.subject.lower().startswith(("re:", "re :")) else f"Re: {orig.subject}"
+    return {"de": _remetente(d) or "", "mensagem": d.get("orbit_mensagem_envio") or "",
+            "resposta": {"name": orig.name, "assunto": orig.subject, "de": orig.sender,
+                         "data": str(orig.communication_date)[:16]} if orig else None,
+            "assunto": assunto}
+
+
 @frappe.whitelist(methods=["POST"])
-def enviar(name: str, para: str, assunto: str, mensagem: str = ""):
+def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a: str = None):
     """Envia a proposta em PDF (modelo «Proposta Orbit») pela caixa de saída do Orbit; fica na cronologia."""
     d = frappe.get_doc("Quotation", name)
     d.check_permission("read")
@@ -176,7 +219,13 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = ""):
     # 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do portal aceitam-se pela proposta do portal
     from orbit.propostas.servicos import recusar_envio_com_servicos
     recusar_envio_com_servicos(d)
-    corpo = "<br>".join(escape_html(l) for l in (mensagem or "").splitlines())
+    linhas_msg = (mensagem or "").splitlines()
+    marca_carrinho = next((i for i, l in enumerate(linhas_msg) if l.strip().lower() == "[carrinho]"), None)
+    if marca_carrinho is not None:
+        antes, depois = linhas_msg[:marca_carrinho], linhas_msg[marca_carrinho + 1:]
+    else:
+        antes, depois = linhas_msg, []
+    corpo = "<br>".join(escape_html(l) for l in antes)
     # 28-11-2026: orçamento vindo de uma loja — o carrinho com estes produtos abre a partir de agora (orbit.propostas.loja)
     from orbit.propostas.loja import ao_enviar
     carrinho = ao_enviar(d)
@@ -188,8 +237,17 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = ""):
         if d.flags.get("orbit_proforma"):
             corpo += (f'<p style="color:#555;font-size:13px">Precisa de uma fatura pró-forma para aprovar a despesa? '
                       f'<a href="{escape_html(d.flags.orbit_proforma)}" style="color:#880000;font-weight:bold">Pedir a pró-forma</a></p>')
+    if depois:
+        corpo += "<br>".join(escape_html(l) for l in depois)
+    # 30-11-2026: resposta ao email do cliente (In-Reply-To) — só a um email recebido e ligado a este orçamento
+    resposta = None
+    if em_resposta_a:
+        orig = _email_do_cliente(d)
+        if orig and orig.name == em_resposta_a:
+            resposta = em_resposta_a
     make(doctype="Quotation", name=name, recipients=para, subject=(assunto or f"Proposta {name}")[:140], content=corpo,
-         send_email=1, print_format="Proposta Orbit", attach_document_print=1, print_letterhead=0, sender=_remetente(d))
+         send_email=1, print_format="Proposta Orbit", attach_document_print=1, print_letterhead=0, sender=_remetente(d),
+         in_reply_to=resposta)
     if carrinho:
         from orbit.propostas.loja import depois_de_enviar
         depois_de_enviar(d)
