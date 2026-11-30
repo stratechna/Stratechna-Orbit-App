@@ -108,17 +108,36 @@ def _linhas_automaticas(doc):
         if not l.get("orbit_chave"):
             l.orbit_chave = uuid.uuid4().hex[:12]
     modo = doc.get("orbit_transporte_modo") or "Por produto"
+    marca = _marca(doc)
+    sem_montagem = bool(marca and cint(marca.get("orbit_sem_montagem")))
     novas = []
-    if modo == "Por produto":
+    if modo != _SEM_MODO and portes_da_marca(marca):
+        # 30-11-2026: a marca tem a regra de portes da loja — o transporte segue-a (o total do PDF = o do carrinho)
+        valor = portes_a_cobrar(doc, marca)
+        if valor:
+            novas.append(("TRANSPORTE", valor, "regra", "Portes de envio" + (
+                f" — {marca.orbit_portes_zona}" if marca.get("orbit_portes_zona") else "")))
+        if not sem_montagem and modo == "No total" and flt(doc.get("orbit_montagem_total")) > 0:
+            novas.append(("MONTAGEM", flt(doc.orbit_montagem_total), "total", SERVICOS["MONTAGEM"]))
+        elif not sem_montagem and modo == "Por produto":
+            for l in manuais:
+                if not l.is_alternative and l.item_code not in SERVICOS and flt(l.get("orbit_montagem")) > 0:
+                    novas.append(("MONTAGEM", flt(l.orbit_montagem), l.orbit_chave,
+                                  f"{SERVICOS['MONTAGEM']} — {l.item_name or l.item_code}"))
+    elif modo == "Por produto":
         for l in manuais:
             if l.is_alternative or l.item_code in SERVICOS:
                 continue   # a alternativa mostra o transporte dela na impressão, mas não soma
             for codigo, valor in (("TRANSPORTE", l.get("orbit_transporte")), ("MONTAGEM", l.get("orbit_montagem"))):
+                if codigo == "MONTAGEM" and sem_montagem:
+                    continue
                 if flt(valor) > 0:
                     novas.append((codigo, flt(valor), l.orbit_chave, f"{SERVICOS[codigo]} — {l.item_name or l.item_code}"))
     elif modo == "No total":
         for codigo, valor in (("TRANSPORTE", doc.get("orbit_transporte_total")),
                               ("MONTAGEM", doc.get("orbit_montagem_total"))):
+            if codigo == "MONTAGEM" and sem_montagem:
+                continue
             if flt(valor) > 0:
                 novas.append((codigo, flt(valor), "total", SERVICOS[codigo]))
 
@@ -140,6 +159,29 @@ def _linhas_automaticas(doc):
         })
     for i, l in enumerate(doc.items, 1):
         l.idx = i
+
+
+def portes_da_marca(marca) -> bool:
+    return bool(marca and (flt(marca.get("orbit_portes_gratis_acima")) > 0 or flt(marca.get("orbit_portes_valor")) > 0))
+
+
+def produtos_com_iva(doc) -> float:
+    """Os produtos (sem alternativas nem linhas automáticas) com o IVA de cada linha — o que a loja compara com o
+    mínimo dos portes grátis."""
+    total = 0.0
+    for l in doc.items or []:
+        if l.get("orbit_de") or l.is_alternative or l.item_code in SERVICOS:
+            continue
+        total += flt(l.qty) * flt(l.rate) * (1 + taxa_iva(doc, l) / 100)
+    return total
+
+
+def portes_a_cobrar(doc, marca) -> float:
+    """0 com os portes grátis (acima do mínimo); senão o valor da marca."""
+    minimo = flt(marca.get("orbit_portes_gratis_acima"))
+    if minimo and produtos_com_iva(doc) >= minimo:
+        return 0.0
+    return flt(marca.get("orbit_portes_valor"))
 
 
 def taxa_iva(doc, linha) -> float:

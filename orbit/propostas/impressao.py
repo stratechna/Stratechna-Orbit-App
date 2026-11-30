@@ -193,6 +193,11 @@ def _marca(doc):
         "condicoes": (m.get("orbit_condicoes") if m else None) or "",
         "condicoes_colunas": _colunas((m.get("orbit_condicoes") if m else None) or ""),
         "timbre": _timbre(m),
+        "disposicao": (m.get("orbit_disposicao") if m else None) or "Produto a produto",
+        "sem_montagem": bool(m and cint(m.get("orbit_sem_montagem"))),
+        "portes_regra": bool(m and (flt(m.get("orbit_portes_gratis_acima")) > 0 or flt(m.get("orbit_portes_valor")) > 0)),
+        "portes_minimo": _eur(m.get("orbit_portes_gratis_acima")) if m and flt(m.get("orbit_portes_gratis_acima")) else "",
+        "portes_zona": (m.get("orbit_portes_zona") if m else None) or "",
         "ligacoes": _contactos(m, (m.get("orbit_email") if m else None) or (empresa.email if empresa else ""),
                                (m.get("orbit_site") if m else None) or "", (m.get("orbit_morada") if m else None) or ""),
     })
@@ -214,6 +219,8 @@ def proposta(doc):
         extras = []
         if modo == "Por produto":
             for rotulo, v in (("Transporte", l.get("orbit_transporte")), ("Montagem", l.get("orbit_montagem"))):
+                if (rotulo == "Montagem" and marca.sem_montagem) or (rotulo == "Transporte" and marca.portes_regra):
+                    continue
                 if flt(v) > 0:
                     extras.append(frappe._dict(rotulo=rotulo, valor=_eur(v)))
         taxa = taxa_iva(doc, l)
@@ -225,6 +232,7 @@ def proposta(doc):
             "qtd": (f"{flt(l.qty):g}".replace(".", ",")), "unidade": l.uom,
             "preco": _eur(l.rate), "total": _eur(l.amount), "iva": _taxa(taxa),
             "observacoes": l.get("orbit_observacoes") or "", "extras": extras,
+            "resumo": (l.get("orbit_resumo") or "").strip() or _resumo(l.description, l.item_name, 110),
             "servico": not l.image and not (l.get("orbit_caracteristicas") or "").strip(),
             "fabricante": frappe.db.get_value("Item", l.item_code, "orbit_fabricante")
             if l.item_code and frappe.get_meta("Item").has_field("orbit_fabricante") else "",
@@ -239,6 +247,15 @@ def proposta(doc):
         if flt(t.tax_amount):
             rotulo = f"IVA {_taxa(t.rate)}" if t.charge_type == "On Net Total" and flt(t.rate) else (t.description or "")
             ivas.append(frappe._dict(rotulo=rotulo, valor=_eur(t.tax_amount)))
+    portes = None
+    if marca.portes_regra and modo != "Não incluir":
+        incluidos = not transporte
+        portes = frappe._dict({
+            "nome": "Portes de envio" + (f" — {marca.portes_zona}" if marca.portes_zona else ""),
+            "sub": (f"Incluídos em encomendas a partir de {marca.portes_minimo} (com IVA)" if marca.portes_minimo
+                    else ""),
+            "valor": "incluídos" if incluidos else _eur(transporte),
+        })
     total_com = doc.rounded_total if flt(doc.rounded_total) and not cint(doc.disable_rounded_total) else doc.grand_total
     validade = ""
     if doc.valid_till and doc.transaction_date:
@@ -262,7 +279,47 @@ def proposta(doc):
         "valido_ate": formatdate(doc.valid_till, "dd-MM-yyyy") if doc.valid_till else "",
         "telefone_comercial": frappe.db.get_value("User", doc.owner, "mobile_no") if doc.owner else "",
         "email_comercial": doc.owner if doc.owner and "@" in doc.owner and doc.owner != "Administrator" else "",
+        # 30-11-2026: disposição «Resumo e fichas em anexo» (maqueta v2)
+        "resumo": marca.disposicao == "Resumo e fichas em anexo",
+        "assunto": (doc.get("orbit_assunto") or "").strip(),
+        "portes": portes,
+        "ha_transporte": bool(transporte) and modo != "Não incluir",
+        "tem_montagem": bool(montagem) and not marca.sem_montagem,
+        "ao_cuidado": _ao_cuidado(doc),
+        "pedido": (doc.get("orbit_pedido") or "").strip(),
+        "resposta": _resposta(doc),
+        "nao_incluido": [x.strip().lstrip("•-– ").strip() for x in (doc.get("orbit_nao_incluido") or "").splitlines()
+                         if x.strip()],
+        "fichas": [l for l in linhas if not l.servico],
     })
+
+
+_SELOS = {"Cumpre": "ok", "Equivalente": "ok", "A confirmar": "conf", "Não incluído": "nao"}
+
+
+def _resposta(doc):
+    """Linhas da resposta à listagem, já com os títulos de grupo intercalados."""
+    out, grupo = [], None
+    for r in doc.get("orbit_resposta") or []:
+        g = (r.get("grupo") or "").strip()
+        if g and g != grupo:
+            out.append(frappe._dict(titulo=g))
+            grupo = g
+        out.append(frappe._dict(pedido=r.pedido or "", proposta=(r.proposta or "").strip() or "—",
+                                situacao=r.situacao or "", selo=_SELOS.get(r.situacao, "nao")))
+    return out
+
+
+def _ao_cuidado(doc):
+    """«Ilda Neves — Serviços Administrativos»: o nome do contacto e o cargo/departamento dele."""
+    nome = (doc.get("contact_display") or "").strip()
+    if not nome or nome == (doc.customer_name or doc.party_name):
+        return ""
+    if doc.get("contact_person"):
+        cargo = frappe.db.get_value("Contact", doc.contact_person, "designation")
+        if cargo and cargo not in nome:
+            nome = f"{nome} — {cargo}"
+    return nome
 
 
 def _outras_versoes(doc):

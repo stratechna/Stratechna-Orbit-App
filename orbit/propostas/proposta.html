@@ -100,6 +100,66 @@
   {%- else -%}
   .print-format { padding: 0 !important; margin-top: 40mm; margin-bottom: 45mm; }
   {%- endif %}
+  /* 30-11-2026 — disposição «Resumo e fichas em anexo» (maqueta v2 aprovada pelo Vítor) */
+  .rz-cab td { vertical-align: bottom; border-bottom: 1px solid #dfe3e6; padding: 0 0 5px; }
+  .rz-sec { font-size: 13px; font-weight: bold; color: #1d2125; }
+  .rz-sec small { display: block; font-size: 7.5px; letter-spacing: .12em; color: {{ m.cor_letra }}; font-weight: bold; text-transform: uppercase; }
+  .rz-doc { text-align: right; font-size: 8.5px; color: #4a535c; line-height: 1.35; }
+  .rz-doc b { display: block; font-size: 11.5px; color: #1d2125; }
+  .rz-titulo { font-size: 13px; font-weight: bold; border-bottom: 1px solid #dfe3e6; padding-bottom: 5px; margin: 0 0 12px; }
+  .rz-titulo small { display: block; font-size: 7.5px; letter-spacing: .12em; color: {{ m.cor_letra }}; font-weight: bold; text-transform: uppercase; }
+  .orbit-prop.rz { font-size: 9.6px; }
+  .rz-pedido { margin-top: 8px; border-left: 3px solid {{ m.cor }}; padding: 4px 10px; font-size: 9px; color: #2b3238; background: #f6f7f8; }
+  .rz-tab th { font-size: 7px; letter-spacing: .1em; text-transform: uppercase; color: #4a535c; text-align: left; padding: 5px 6px; border-bottom: 2px solid #1d2125; }
+  .rz-tab td { padding: 7px 6px; border-bottom: 1px solid #e6e9ec; vertical-align: top; }
+  .rz-tab tr { page-break-inside: avoid; }
+  .rz-tab .n { width: 22px; font-weight: bold; color: {{ m.cor_letra }}; }
+  .rz-tab .ref { font-size: 7.8px; color: #4a535c; letter-spacing: .03em; text-transform: uppercase; }
+  .rz-tab .nome { font-weight: bold; font-size: 9.8px; }
+  .rz-tab .sub { font-size: 8.5px; color: #4a535c; }
+  .rz-tab .num { text-align: right; white-space: nowrap; width: 72px; }
+  .rz-tab .q { text-align: center; width: 34px; }
+  .rz-tab tr.cinza td { color: #3d454d; background: #f6f7f8; }
+  .rz-tab tr.cinza .nome { font-weight: normal; }
+  .rz-tab tr.alt td { color: #4a535c; }
+  .rz-totais { width: 52% !important; margin: 10px 0 0 auto; page-break-inside: avoid; }
+  .rz-totais td { padding: 2px 0; font-size: 9.5px; border: 0; }
+  .rz-totais td.v { text-align: right; white-space: nowrap; }
+  .rz-totais tr.sem td { border-top: 1px solid #dfe3e6; font-weight: bold; padding-top: 5px; }
+  .rz-final { background: #1d2125; border-radius: 6px; margin-top: 4px; }
+  .rz-final td { color: #fff !important; font-weight: bold; padding: 7px 12px !important; vertical-align: middle; }
+  .rz-final td.v { font-size: 14px; text-align: right; }
+  .rz-cond { margin-top: 14px; page-break-inside: avoid; }
+  .rz-cond td.c { width: 48.5%; vertical-align: top; border-left: 3px solid {{ m.cor }}; padding: 1px 0 1px 8px; font-size: 8.8px; color: #2b3238; }
+  .rz-cond td.s { width: 3%; border: 0; }
+  .rz-cond tr.e td { height: 7px; border: 0 !important; padding: 0; }
+  .rz-cond .op-rot { color: {{ m.cor_letra }}; display: block; margin-bottom: 1px; }
+  .rz-lista th { font-size: 7px; letter-spacing: .1em; text-transform: uppercase; color: #4a535c; text-align: left; padding: 5px 6px; border-bottom: 2px solid #1d2125; }
+  .rz-lista td { padding: 5px 6px; border-bottom: 1px solid #e6e9ec; vertical-align: top; font-size: 8.8px; }
+  .rz-lista tr { page-break-inside: avoid; }
+  .rz-lista tr.art td { background: #f6f7f8; border-bottom: 0; padding-top: 7px; font-size: 9.5px; font-weight: bold; }
+  .rz-lista .pd { width: 38%; color: #3d454d; } .rz-lista .pp { width: 44%; } .rz-lista .st { width: 18%; white-space: nowrap; }
+  .rz-selo { display: inline-block; font-size: 7.2px; font-weight: bold; letter-spacing: .05em; text-transform: uppercase; padding: 1px 6px; border-radius: 9px; }
+  .rz-selo.ok { background: #e3f3e8; color: #1c6b3a; } .rz-selo.conf { background: #fdf1dc; color: #8a5a00; } .rz-selo.nao { background: #eceef0; color: #4a535c; }
+  .rz-legenda { font-size: 8px; color: #4a535c; margin-top: 6px; }
+  .rz-fora { margin-top: 14px; background: #f6f7f8; border-radius: 6px; padding: 9px 12px; page-break-inside: avoid; }
+  .rz-fora ul { margin: 4px 0 0; padding-left: 15px; } .rz-fora li { margin: 1px 0; }
+  .rz-ficha { border-bottom: 1px solid #dfe3e6; page-break-inside: avoid; }
+  .rz-ficha.ultima { border-bottom: 0; }
+  .rz-ficha > tbody > tr > td, .rz-ficha > tr > td { vertical-align: top; padding: 12px 0; }
+  .rz-ficha td.f { width: 134px; padding-right: 14px; }
+  .rz-ficha td.f div { width: 120px; height: 120px; border: 1px solid #e3e6e9; border-radius: 6px; text-align: center; line-height: 118px; background: #fff; }
+  .rz-ficha td.f img { max-width: 108px !important; max-height: 108px; width: auto; height: auto; vertical-align: middle; }
+  .rz-ficha .ref { font-size: 7.8px; font-weight: bold; letter-spacing: .04em; color: {{ m.cor_letra }}; text-transform: uppercase; }
+  .rz-ficha h3 { margin: 1px 0 3px; font-size: 12px; line-height: 1.25; }
+  .rz-ficha p { margin: 0 0 6px; color: #3d454d; }
+  .rz-specs td { padding: 3px 6px; font-size: 8.8px; vertical-align: top; border: 0; }
+  .rz-specs td.k { color: #4a535c; width: 28%; }
+  .rz-specs tr.z td { background: #f6f7f8; }
+  .rz .op-cg td { font-size: 8.2px; line-height: 1.4; }
+  .rz .op-cg h4 { font-size: 8.4px; color: #1d2125; margin: 6px 0 2px; }
+  .rz .op-cg p { margin: 0 0 6px; }
+  .rz-nota { font-size: 8px; color: #4a535c; margin-top: 10px; border-top: 1px solid #dfe3e6; padding-top: 6px; }
   .op-fim { page-break-inside: avoid; }
   /* 27-11-2026 (Vítor): o último produto fecha com o traço azul, que fica sempre com ele (nunca passa sozinho à página seguinte) */
   .op-prod.ultimo, .op-serv.ultimo { border-bottom: 3px solid {{ m.cor }}; }
@@ -109,8 +169,140 @@
   body[onload] .print-format { margin-top: 0 !important; margin-bottom: 0 !important; }
 </style>
 
-<div class="orbit-prop">
+<div class="orbit-prop{% if p.resumo %} rz{% endif %}">
 <div data-orbit-proposta{% if t %} data-orbit-timbre="{{ t.ficheiro }}"{% endif %} style="display:none"></div>
+{% if p.resumo %}
+  {#- ═══ 1. Resumo ═══ -#}
+  {% if not t %}<div class="rz-titulo"><small>Orçamento</small>{{ p.assunto or doc.name }}</div>{% endif %}
+  <table class="op-blocos"><tr>
+    <td class="b">
+      <div class="op-rot">PARA</div>
+      <div class="op-quem">{{ doc.customer_name or doc.party_name or "" }}</div>
+      <div class="op-mais">
+        {%- if p.ao_cuidado %}Ao cuidado de {{ p.ao_cuidado }}<br>{% endif -%}
+        {%- if doc.contact_email %}{{ doc.contact_email }}{% endif %}{% if doc.contact_mobile %} · {{ doc.contact_mobile }}{% endif -%}
+        {%- if doc.address_display %}<br>{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}{% endif %}
+      </div>
+    </td>
+    <td class="s"></td>
+    <td class="b">
+      <div class="op-rot">DE</div>
+      <div class="op-quem">{{ p.comercial }}{% if p.comercial %} · {% endif %}{{ m.nome }}</div>
+      <div class="op-mais">
+        {{ m.email or p.email_comercial }}{% if m.ligacoes.tels %} · {{ m.ligacoes.tels[0].texto }}{% elif p.telefone_comercial %} · {{ p.telefone_comercial }}{% endif %}
+        {%- if m.site or m.nif %}<br>{% if m.site %}{{ m.ligacoes.site_texto }}{% endif %}{% if m.site and m.nif %} · {% endif %}{% if m.nif %}NIF {{ m.nif }}{% endif %}{% endif %}
+      </div>
+    </td>
+  </tr></table>
+
+  {% if p.pedido %}<div class="rz-pedido"><b>V/ pedido:</b> {{ p.pedido }}</div>{% endif %}
+
+  {% if doc.orbit_texto_intro or p.outras %}<div class="op-intro">
+    {{ doc.orbit_texto_intro or "" }}
+    {%- if p.outras %}<p>Segue também {{ "a versão" if p.outras | length == 1 else "as versões" }}
+      {% for o in p.outras %}{{ o.versao }} ({{ o.nome }}){{ ", " if not loop.last else "" }}{% endfor %}, para comparação.</p>{% endif %}
+  </div>{% endif %}
+
+  <table class="rz-tab" style="margin-top:8px">
+    <thead><tr><th>N.º</th><th>Artigo</th><th class="q">Qtd.</th><th class="num">Preço unit.</th><th class="num">Total</th></tr></thead>
+    <tbody>
+    {% for l in p.linhas %}
+      <tr class="{{ 'alt' if l.alternativa else '' }}"><td class="n">{{ l.numero }}</td>
+        <td>{% if l.referencia not in ("MONTAGEM", "TRANSPORTE") %}<div class="ref">Ref. {{ l.referencia }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}</div>{% endif %}
+          <div class="nome">{{ l.nome }}</div>
+          {% if l.alternativa %}<div class="sub"><span class="op-selo">Alternativa à linha {{ l.de }}</span> — não incluída no total</div>
+          {% elif l.resumo %}<div class="sub">{{ l.resumo }}</div>{% endif %}
+          {% if l.observacoes %}<div class="sub">Nota: {{ l.observacoes }}</div>{% endif %}</td>
+        <td class="q">{{ l.qtd }}</td><td class="num">{{ l.preco }}</td><td class="num">{{ l.total }}</td></tr>
+    {% endfor %}
+    {% if p.portes %}
+      <tr class="cinza"><td></td><td><div class="nome">{{ p.portes.nome }}</div>{% if p.portes.sub %}<div class="sub">{{ p.portes.sub }}</div>{% endif %}</td>
+        <td class="q"></td><td class="num"></td><td class="num">{{ p.portes.valor }}</td></tr>
+    {% elif p.ha_transporte %}
+      <tr class="cinza"><td></td><td><div class="nome">Transporte</div></td><td class="q"></td><td class="num"></td><td class="num">{{ p.transporte }}</td></tr>
+    {% endif %}
+    {% if p.tem_montagem %}
+      <tr class="cinza"><td></td><td><div class="nome">Montagem</div></td><td class="q"></td><td class="num"></td><td class="num">{{ p.montagem }}</td></tr>
+    {% endif %}
+    </tbody>
+  </table>
+
+  {% if p.imprimir_total %}
+  <table class="rz-totais">
+    {% if p.desconto %}<tr><td>Desconto</td><td class="v">− {{ p.desconto }}</td></tr>{% endif %}
+    <tr class="sem"><td>Total sem IVA</td><td class="v">{{ p.sem_iva }}</td></tr>
+    {% if p.mostrar_iva %}
+      {% for i in p.ivas %}<tr><td>{{ i.rotulo }}</td><td class="v">{{ i.valor }}</td></tr>{% endfor %}
+      <tr><td colspan="2" style="padding:0"><table class="rz-final"><tr><td>Total com IVA</td><td class="v">{{ p.com_iva }}</td></tr></table></td></tr>
+    {% endif %}
+    {% if p.modo == "Não incluir" %}<tr><td colspan="2" style="font-size:8.5px;color:#4a535c">Transporte{% if not m.sem_montagem %} e montagem{% endif %} não incluídos.</td></tr>{% endif %}
+  </table>
+  {% endif %}
+
+  <table class="rz-cond">
+    <tr>
+      <td class="c"><span class="op-rot">VALIDADE</span>{{ p.validade or "—" }}</td><td class="s"></td>
+      <td class="c"><span class="op-rot">PAGAMENTO</span>{{ doc.orbit_pagamento or "—" }}</td>
+    </tr>
+    <tr class="e"><td></td><td></td><td></td></tr>
+    <tr>
+      <td class="c"><span class="op-rot">PRAZO DE ENTREGA</span>{{ doc.orbit_prazo or "—" }}</td><td class="s"></td>
+      <td class="c"><span class="op-rot">GARANTIA</span>{{ doc.orbit_garantia or "—" }}</td>
+    </tr>
+  </table>
+
+  {%- set assinaturas -%}
+  <table class="op-aceite" style="margin-top:28px"><tr>
+    <td><div>Pela {{ m.nome }}{% if p.comercial %} — {{ p.comercial }}{% endif %}</div></td>
+    <td class="s"></td>
+    <td><div>Aceite pelo cliente (data, nome e assinatura)</div></td>
+  </tr></table>
+  {%- endset -%}
+
+  {#- ═══ 2. Resposta à listagem (só quando o orçamento responde a uma lista do cliente) ═══ -#}
+  {% if p.resposta or p.nao_incluido %}
+  <div style="page-break-before: always"></div>
+  <div class="rz-titulo"><small>Resposta à listagem</small>Especificação pedida e proposta</div>
+  {% if p.resposta %}
+  <table class="rz-lista">
+    <thead><tr><th class="pd">Pedido</th><th class="pp">Proposta</th><th class="st">Situação</th></tr></thead>
+    <tbody>
+    {% for r in p.resposta %}
+      {% if r.titulo %}<tr class="art"><td colspan="3">{{ r.titulo }}</td></tr>
+      {% else %}<tr><td class="pd">{{ r.pedido }}</td><td class="pp">{{ r.proposta }}</td><td class="st"><span class="rz-selo {{ r.selo }}">{{ r.situacao }}</span></td></tr>{% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="rz-legenda"><b>Cumpre</b> — o artigo proposto responde ao pedido. <b>Equivalente</b> — responde ao pedido com outra solução.
+    <b>A confirmar</b> — confirmamos junto do fabricante antes da encomenda. <b>Não incluído</b> — não fornecemos este ponto.</div>
+  {% endif %}
+  {% if p.nao_incluido %}
+  <div class="rz-fora"><span class="op-rot">NÃO INCLUÍDO NESTE ORÇAMENTO</span>
+    <ul>{% for x in p.nao_incluido %}<li>{{ x }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% endif %}
+  <div class="op-fim">{{ assinaturas }}</div>
+
+  {#- ═══ 3. Anexo — fichas técnicas ═══ -#}
+  {% if p.fichas %}
+  <div style="page-break-before: always"></div>
+  <div class="rz-titulo"><small>Anexo</small>Fichas técnicas</div>
+  {% for l in p.fichas %}
+  <table class="rz-ficha{% if loop.last %} ultima{% endif %}"><tr>
+    <td class="f">{% if l.imagem %}<div><img src="{{ l.imagem }}"></div>{% endif %}</td>
+    <td>
+      <div class="ref">{{ l.numero }} · Ref. {{ l.referencia }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}{% if l.alternativa %} · alternativa à linha {{ l.de }}{% endif %}</div>
+      <h3>{{ l.nome }}</h3>
+      {% if l.descricao %}<p>{{ l.descricao }}</p>{% endif %}
+      {% if l.caracteristicas %}<table class="rz-specs">
+        {% for k, v in l.caracteristicas[:10] %}<tr class="{{ 'z' if loop.index is odd else '' }}"><td class="k">{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+      </table>{% endif %}
+    </td>
+  </tr></table>
+  {% endfor %}
+  {% endif %}
+{% else %}
 
   <table class="op-blocos"><tr>
     <td class="b">
@@ -217,17 +409,29 @@
 
   </div>{# fim de .op-fim #}
 
+  {% endif %}{# fim de «Produto a produto» #}
+
   {% if p.anexar %}
   <div class="op-anexo">
+    {% if p.resumo %}<div class="rz-titulo"><small>Condições gerais de venda</small>Fazem parte deste orçamento</div>
+    <table class="op-cg"><tr><td>{{ m.condicoes_colunas[0] }}</td><td class="s"></td><td>{{ m.condicoes_colunas[1] }}</td></tr></table>
+    <div class="rz-nota">{{ m.empresa }} · NIF {{ m.nif }}{% if m.email %} · {{ m.email }}{% endif %}{% if m.ligacoes.tels %} · {{ m.ligacoes.tels[0].texto }}{% endif %}{% if m.site %} · {{ m.ligacoes.site_texto }}{% endif %}</div>
+    {% else %}
     <h2>Condições Gerais de Venda</h2>
     <div class="ent">{{ m.nome }} — {{ m.empresa }} · NIF {{ m.nif }}{% if m.morada %} · {{ " ".join(m.morada.split()) }}{% endif %}</div>
     <table class="op-cg"><tr><td>{{ m.condicoes_colunas[0] }}</td><td class="s"></td><td>{{ m.condicoes_colunas[1] }}</td></tr></table>
+    {% endif %}
   </div>
   {% endif %}
 </div>
 
 {# 27-11-2026 (Vítor): o cabeçalho — barra, logótipo e identificação da proposta — repete-se em todas as páginas #}
-<div id="header-html">{% if t %}<style>html, body { background: transparent !important; }</style><div class="orbit-prop op-tcab">
+<div id="header-html">{% if t and p.resumo %}<style>html, body { background: transparent !important; }</style><div class="orbit-prop op-tcab" style="text-align:left; padding-top: {{ [t.topo - 11, 4] | max }}mm">
+    <table class="rz-cab"><tr>
+      <td><div class="rz-sec"><small>Orçamento</small>{{ p.assunto or m.nome }}</div></td>
+      <td class="rz-doc"><b>{{ doc.name }}{% if p.versao %} · versão {{ p.versao }}{% endif %}</b>{{ p.data }}{% if p.valido_ate %} · válido até {{ p.valido_ate }}{% endif %}</td>
+    </tr></table>
+  </div>{% elif t %}<style>html, body { background: transparent !important; }</style><div class="orbit-prop op-tcab">
     <div class="op-tipo">PROPOSTA COMERCIAL</div>
     <div class="op-num">{{ doc.name }}{% if p.versao %} · versão {{ p.versao }}{% endif %}</div>
     <div class="op-data">{{ p.data }}{% if p.valido_ate %} · válida até {{ p.valido_ate }}{% endif %}</div>
@@ -235,7 +439,7 @@
   <table class="op-cab"><tr>
     <td>{% if m.logo %}<img class="op-logo" src="{{ m.logo }}">{% else %}<span class="op-nome">{{ m.nome }}</span>{% endif %}</td>
     <td class="op-doc">
-      <div class="op-tipo">PROPOSTA COMERCIAL</div>
+      <div class="op-tipo">{{ "ORÇAMENTO" if p.resumo else "PROPOSTA COMERCIAL" }}</div>
       <div class="op-num">{{ doc.name }}{% if p.versao %} · versão {{ p.versao }}{% endif %}</div>
       <div class="op-data">{{ p.data }}{% if p.valido_ate %} · válida até {{ p.valido_ate }}{% endif %}</div>
     </td>

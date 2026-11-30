@@ -1,0 +1,27 @@
+{
+ "doctype": "DocType",
+ "name": "Resposta ao Pedido",
+ "module": "Orbit",
+ "custom": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "creation": "2026-11-30 12:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "description": "30-11-2026: resposta ponto a ponto à listagem do cliente, no Orçamento (disposição «Resumo e fichas em anexo»).",
+ "fields": [
+  {"fieldname": "grupo", "fieldtype": "Data", "label": "Grupo", "in_list_view": 1, "columns": 2,
+   "description": "Abre um título novo (ex.: 1 · Painel 65\" → artigo 1). Vazio = continua o grupo anterior."},
+  {"fieldname": "pedido", "fieldtype": "Small Text", "label": "Pedido", "reqd": 1, "in_list_view": 1, "columns": 3},
+  {"fieldname": "proposta", "fieldtype": "Small Text", "label": "Proposta", "in_list_view": 1, "columns": 3},
+  {"fieldname": "situacao", "fieldtype": "Select", "label": "Situação", "options": "Cumpre\nEquivalente\nA confirmar\nNão incluído",
+   "default": "Cumpre", "reqd": 1, "in_list_view": 1, "columns": 2}
+ ],
+ "istable": 1,
+ "editable_grid": 1,
+ "naming_rule": "Random",
+ "permissions": []
+}
