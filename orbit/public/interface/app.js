@@ -3169,7 +3169,13 @@ const DefEmpresas = {
       catch (x) { toast((x && x.message) || "Não foi possível mudar."); }
       await carregar();
     }
-    return { d, form, aGravar, erro, abrirNova, gravar, mudar, empresaDe, contab, mudarContab };
+    async function mudarDisp(m, v) {
+      const antes = m.orbit_disposicao;
+      try { await e("mudar_disposicao", { marca: m.name, disposicao: v }, true); m.orbit_disposicao = v; toast("Orçamentos da " + m.name + ": " + v + "."); }
+      catch (x) { toast((x && x.message) || "Não foi possível mudar."); m.orbit_disposicao = antes; await carregar(); }
+    }
+    const fichaMarca = (n) => "#/erp/Brand/" + encodeURIComponent(n);
+    return { d, form, aGravar, erro, abrirNova, gravar, mudar, empresaDe, contab, mudarContab, mudarDisp, fichaMarca };
   },
   template: `
   <div class="pad" style="max-width:980px">
@@ -3190,10 +3196,14 @@ const DefEmpresas = {
         <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" :checked="contab" @change="mudarContab($event.target.checked)">{{ contab ? 'Ligada' : 'Desligada' }}</label>
       </div>
       <h2 style="font-size:15px;margin:18px 0 8px">Marcas</h2>
+      <div class="sub" style="margin:-4px 0 8px" v-if="d.disposicoes && d.disposicoes.length">«Aspecto dos orçamentos»: <b>Produto a produto</b> põe cada artigo num bloco com imagem, características e preço; <b>Resumo e fichas em anexo</b> põe a tabela de preços e os totais na 1.ª página, a resposta à listagem do cliente, as fichas técnicas em anexo e as condições gerais no fim.</div>
       <div class="cartao" style="padding:6px 16px">
-        <div v-for="m in d.marcas" :key="m.name" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
-          <b>{{ m.name }}</b>
-          <select class="btn" :value="empresaDe(m)" @change="mudar(m.name, $event.target.value)"><option v-for="c in d.empresas" :key="c.name" :value="c.name">{{ c.name }}</option></select>
+        <div v-for="m in d.marcas" :key="m.name" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap">
+          <div><b>{{ m.name }}</b> <a class="sub" style="margin-left:6px" :href="fichaMarca(m.name)">Todas as opções da marca</a></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <label v-if="d.disposicoes && d.disposicoes.length" class="erp-campo" style="margin:0"><span>Aspecto dos orçamentos</span><select :value="m.orbit_disposicao" @change="mudarDisp(m, $event.target.value)"><option v-for="x in d.disposicoes" :key="x" :value="x">{{ x }}</option></select></label>
+            <label class="erp-campo" style="margin:0"><span>Empresa que fatura</span><select :value="empresaDe(m)" @change="mudar(m.name, $event.target.value)"><option v-for="c in d.empresas" :key="c.name" :value="c.name">{{ c.name }}</option></select></label>
+          </div>
         </div>
       </div>
     </template>

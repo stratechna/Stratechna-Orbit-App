@@ -123,9 +123,29 @@ def lista():
     for c in frappe.get_all("Company", fields=["name", "tax_id", "abbr", "country", "default_currency", "creation"],
                             order_by="creation asc"):
         out.append({**c, "principal": c.name == p, "marcas": marcas_de(c.name)})
-    marcas = frappe.get_all("Brand", fields=["name"] + (["orbit_empresa"] if frappe.get_meta("Brand").has_field("orbit_empresa") else []),
+    meta = frappe.get_meta("Brand")
+    marcas = frappe.get_all("Brand", fields=["name"] + [c for c in ("orbit_empresa", "orbit_disposicao") if meta.has_field(c)],
                             order_by="name asc")
-    return {"empresas": out, "marcas": marcas, "principal": p}
+    for m in marcas:
+        m["orbit_disposicao"] = m.get("orbit_disposicao") or DISPOSICOES[0]
+    return {"empresas": out, "marcas": marcas, "principal": p,
+            "disposicoes": DISPOSICOES if meta.has_field("orbit_disposicao") else []}
+
+
+# 30-11-2026 (pedido do Vítor): o aspecto dos orçamentos escolhe-se por marca nas Definições › Empresas e marcas
+DISPOSICOES = ["Produto a produto", "Resumo e fichas em anexo"]
+
+
+@frappe.whitelist(methods=["POST"])
+def mudar_disposicao(marca: str, disposicao: str):
+    _so_admin()
+    if not frappe.db.exists("Brand", marca) or disposicao not in DISPOSICOES:
+        frappe.throw("Marca ou aspecto desconhecido.")
+    if not frappe.get_meta("Brand").has_field("orbit_disposicao"):
+        frappe.throw("Este Orbit ainda não tem a opção do aspecto dos orçamentos.")
+    frappe.db.set_value("Brand", marca, "orbit_disposicao", disposicao)
+    frappe.db.commit()
+    return {"ok": True, "marca": marca, "disposicao": disposicao}
 
 
 def nif_pt_valido(nif: str) -> bool:
