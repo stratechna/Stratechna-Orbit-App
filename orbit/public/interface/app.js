@@ -2222,6 +2222,11 @@ const Ficha = {
           <button v-for="s in f.estados" :key="s.name" class="btn sm" :class="{prim: f.props.find(p=>p.campo==='status')?.valor===s.name}" @click="mudarFase(s.name)" :disabled="!f.pode_editar">{{ s.rotulo }}</button>
         </div>
       </div>
+      <div v-if="doctype==='CRM Deal' && orcs && orcs.erp" class="orc-estreito">
+        <div class="bloco-tit">Orçamentos <a v-if="orcs.pode_criar" class="sub" style="font-weight:400" href="javascript:void(0)" @click="criarOrcamento">+ Criar orçamento</a></div>
+        <div v-if="!orcs.itens.length" class="sub" style="font-size:13px">—</div>
+        <div v-for="x in orcs.itens" :key="x.name" class="assoc"><a :href="irErp('Quotation', x.name)" style="text-decoration:none;color:inherit"><b>{{ x.name }}<span v-if="x.versao"> · {{ x.versao }}</span></b></a><small><span class="etq" :class="COR_ORC[x.estado]" style="font-size:11px">{{ x.estado }}</span> · {{ eur(x.valor_negocio || x.sem_iva) }}<span v-if="x.valor_negocio"> (negócio)</span> · {{ data(x.data,false) }} · <a :href="x.pdf" target="_blank">PDF</a><a v-if="x.link_portal" :href="x.link_portal" target="_blank"> · {{ x.ref_portal }}</a></small></div>
+      </div>
       <div class="bloco-tit">Sobre este registo</div>
       <template v-for="(p, i) in f.props" :key="p.campo">
       <template v-if="f.morada && p.secao && !(f.props[i-1] || {}).secao">
@@ -2360,11 +2365,11 @@ const Ficha = {
         <div class="assoc"><b>{{ fmtH(tempo.mes) }} este mês</b><small>{{ fmtH(tempo.tres_meses) }} nos últimos 3 meses</small></div>
         <div v-for="(u,i) in tempo.ultimos" :key="i" class="sub" style="font-size:12px;margin:2px 0 6px">{{ fmtH(u.hours) }} · {{ data(u.from_time,false) }} — {{ (u.description||'').slice(0,60) }}</div>
       </template>
-      <template v-if="doctype==='CRM Deal' && orcs && orcs.erp">
+      <div v-if="doctype==='CRM Deal' && orcs && orcs.erp" class="orc-largo">
         <div class="bloco-tit">Orçamentos <a v-if="orcs.pode_criar" class="sub" style="font-weight:400" href="javascript:void(0)" @click="criarOrcamento">+ Criar orçamento</a></div>
         <div v-if="!orcs.itens.length" class="sub" style="font-size:13px">—</div>
         <div v-for="x in orcs.itens" :key="x.name" class="assoc"><a :href="irErp('Quotation', x.name)" style="text-decoration:none;color:inherit"><b>{{ x.name }}<span v-if="x.versao"> · {{ x.versao }}</span></b></a><small><span class="etq" :class="COR_ORC[x.estado]" style="font-size:11px">{{ x.estado }}</span> · {{ eur(x.valor_negocio || x.sem_iva) }}<span v-if="x.valor_negocio"> (negócio)</span> · {{ data(x.data,false) }} · <a :href="x.pdf" target="_blank">PDF</a><a v-if="x.link_portal" :href="x.link_portal" target="_blank"> · {{ x.ref_portal }}</a></small></div>
-      </template>
+      </div>
       <template v-if="vendas && vendas.tem_cliente">
         <template v-if="vendas.subscricoes && vendas.subscricoes.length">
           <div class="bloco-tit">Subscrições <span class="sub" style="font-weight:400" title="Vivem no portal da Stratechna; aqui só se consultam">no portal · {{ vendas.subscricoes.filter((x) => x.estado_raw==='ativa').length }} activas</span></div>
@@ -4363,7 +4368,7 @@ const EditorRico = {
 // O mesmo desenho da proposta: marca que vende → empresa e série; «Importar de…» outro documento do cliente (as
 // funções de conversão do ERPNext); documentos associados nos dois sentidos; pró-forma a partir da fatura em rascunho.
 const apiE = (m, a = {}, post = false) => api("emitir." + m, a, post);
-const ROT_DT = { "Quotation": "Proposta", "Sales Order": "Encomenda", "Delivery Note": "Guia", "Sales Invoice": "Fatura", "Payment Entry": "Recibo" };
+const ROT_DT = { "Quotation": "Orçamento", "Sales Order": "Encomenda", "Delivery Note": "Guia", "Sales Invoice": "Fatura", "Payment Entry": "Recibo" };
 // 27-11-2026 (Vítor: «cada ecrã alterado tem que ter TODOS os campos que existiam originalmente»): os ecrãs próprios
 // (proposta, fatura/guia, recibo) mostram aqui, arrumados como na ficha completa, todos os campos do documento que o
 // ecrã não desenha — tabelas, campos só de leitura com valor e condições incluídos. Nada fica só na ficha completa.
@@ -4907,7 +4912,7 @@ const ErpProposta = {
     const remover = (l) => { doc.value.items = doc.value.items.filter((x) => x !== l); };
     const gravar = async () => {
       // 27-11-2026 (Vítor): sem marca não se grava — a marca dá o logótipo, a série, as condições e o rodapé
-      if (marcas.value.length && !doc.value.orbit_marca) { toast("Escolha a marca que envia a proposta"); aviso.value = "Escolha a marca que envia a proposta (em cima, «Marca que envia»)."; window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      if (marcas.value.length && !doc.value.orbit_marca) { toast("Escolha a marca que envia o orçamento"); aviso.value = "Escolha a marca que envia o orçamento (em cima, «Marca que envia»)."; window.scrollTo({ top: 0, behavior: "smooth" }); return; }
       if (!doc.value.party_name) { toast("Escolha o cliente"); return; }
       if (!linhas.value.length) { toast("Acrescente pelo menos um produto"); return; }
       a.value = true;
@@ -4916,22 +4921,22 @@ const ErpProposta = {
         doc.value = r.doc; await nextTick(); sujo.value = false; ultima = assin(); } finally { a.value = false; }
     };
     const alternativa = async () => {
-      if (sujo.value || novo.value) { toast("Grave a proposta primeiro"); return; }
+      if (sujo.value || novo.value) { toast("Grave o orçamento primeiro"); return; }
       const r = await apiP("versoes.criar_alternativa", { name: doc.value.name }, true);
       toast("Versão nova criada — troque o produto"); location.hash = irErp("Quotation", r.name);
     };
-    const submeter = async () => { if (!confirm("Fechar esta versão da proposta? Depois de fechada já não se altera (pode criar outra versão).")) return;
-      a.value = true; try { const r = await api("erp.submeter", { doctype: "Quotation", name: doc.value.name }, true); doc.value = r.doc; await nextTick(); sujo.value = false; toast("Proposta fechada"); } finally { a.value = false; } };
+    const submeter = async () => { if (!confirm("Fechar esta versão do orçamento? Depois de fechada já não se altera (pode criar outra versão).")) return;
+      a.value = true; try { const r = await api("erp.submeter", { doctype: "Quotation", name: doc.value.name }, true); doc.value = r.doc; await nextTick(); sujo.value = false; toast("Orçamento fechado"); } finally { a.value = false; } };
     const encomenda = async () => { const r = await api("erp.criar_de", { doctype: "Quotation", name: doc.value.name, destino: "Sales Order" }, true);
       try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {} location.hash = irErp("Sales Order", "novo"); };
     const pdf = computed(() => doc.value && !novo.value ? `/api/method/frappe.utils.print_format.download_pdf?doctype=Quotation&name=${encodeURIComponent(doc.value.name)}&format=${encodeURIComponent("Proposta Orbit")}&no_letterhead=1` : "");
-    const abrirEnvio = () => { if (sujo.value) { toast("Grave a proposta primeiro"); return; }
+    const abrirEnvio = () => { if (sujo.value) { toast("Grave o orçamento primeiro"); return; }
       const m = marcaSel.value?.name || ""; envio.value = { para: doc.value.contact_email || "", assunto: `Proposta ${doc.value.name}${m ? " — " + m : ""}`,
         mensagem: doc.value.orbit_orcamento_loja
           // 28-11-2026: orçamento de um pedido da loja — ao enviar, o carrinho abre com estes produtos (o botão vai no email)
           ? `Bom dia,\n\nConforme o seu pedido, enviamos em anexo o orçamento ${doc.value.name}.\n\nPode encomendar já pelo botão «Abrir o carrinho», que tem estes produtos e os seus dados de faturação. Se precisar de uma pró-forma, basta responder a este email.\n\nCom os melhores cumprimentos,`
           : `Bom dia,\n\nEnviamos em anexo a nossa proposta ${doc.value.name}.\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,` }; };
-    const enviar = async () => { a.value = true; try { await apiP("versoes.enviar", { name: doc.value.name, ...envio.value }, true); toast("Proposta enviada"); envio.value = null; } finally { a.value = false; } };
+    const enviar = async () => { a.value = true; try { await apiP("versoes.enviar", { name: doc.value.name, ...envio.value }, true); toast("Orçamento enviado"); envio.value = null; } finally { a.value = false; } };
     // 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do catálogo do portal aceitam-se pela proposta do portal
     const codServ = ref([]);
     watch(() => (doc.value?.items || []).map((l) => l.item_code).join("|"), async (k) => {
@@ -4941,7 +4946,7 @@ const ErpProposta = {
     }, { immediate: true });
     const linhasServ = computed(() => linhas.value.filter((l) => codServ.value.includes(l.item_code)));
     const passarServicos = async () => {
-      if (sujo.value || novo.value) { toast("Grave a proposta primeiro"); return; }
+      if (sujo.value || novo.value) { toast("Grave o orçamento primeiro"); return; }
       const so = linhasServ.value.length === linhas.value.length;
       if (!confirm("Criar no portal uma proposta em rascunho com " + (linhasServ.value.length === 1 ? "este serviço" : "estes " + linhasServ.value.length + " serviços") + ", no mesmo negócio?\n\n"
         + (so ? "Este orçamento só tem serviços: deixa de ser preciso e é apagado." : "As linhas de serviço saem deste orçamento, que fica só com os produtos.")
@@ -4952,7 +4957,7 @@ const ErpProposta = {
         if (r.apagado) { location.hash = r.negocio ? link("CRM Deal", r.negocio) : irErp("Quotation"); return; }
         await carregar();
       } finally { a.value = false; } };
-    const titulo = computed(() => doc.value?.customer_name || doc.value?.party_name || "Nova proposta");
+    const titulo = computed(() => doc.value?.customer_name || doc.value?.party_name || "Novo orçamento");
     const curtas = (l) => caractPares(l.orbit_caracteristicas).slice(0, 6);
     const nCaract = (l) => caractPares(l.orbit_caracteristicas).length;
     // 27-11-2026: todos os campos do Orçamento e da linha que este ecrã não desenha aparecem em «Todos os outros campos»
@@ -4965,19 +4970,19 @@ const ErpProposta = {
       gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC };
   },
   template: `<div v-if="doc" class="pad prop">
-    <div class="sub"><a :href="irErp('Quotation')">← Propostas</a> · <a v-if="!novo" :href="irErp('Quotation', doc.name) + '/completa'">ficha completa</a></div>
+    <div class="sub"><a :href="irErp('Quotation')">← Orçamentos</a> · <a v-if="!novo" :href="irErp('Quotation', doc.name) + '/completa'">ficha completa</a></div>
     <div class="prop-topo">
       <div>
         <div class="prop-tit"><h1>{{ titulo }}</h1><span v-if="!novo" class="etq" :class="ESTADO_DOC[docstatus][1]">{{ docstatus===0 ? 'Rascunho' : (doc.status ? statusPt(doc.status) : ESTADO_DOC[docstatus][0]) }}</span><span v-if="sujo" class="etq ambar">Por gravar</span></div>
         <div class="sub" v-if="!novo">{{ doc.name }}<template v-if="doc.orbit_versao"> · versão {{ doc.orbit_versao }}</template> · {{ doc.transaction_date }}</div>
-        <div v-if="versoes.length" class="prop-versoes" role="tablist" aria-label="Versões desta proposta">
+        <div v-if="versoes.length" class="prop-versoes" role="tablist" aria-label="Versões deste orçamento">
           <a v-for="v in versoes" :key="v.name" role="tab" :aria-selected="v.name===doc.name" :class="{ativo: v.name===doc.name}" :href="irErp('Quotation', v.name)">{{ v.versao }} · {{ v.principal || v.name }} — {{ moeda(v.total) }}</a>
         </div>
       </div>
       <div class="prop-accoes">
         <a v-if="pdf" class="btn" :href="pdf" target="_blank">Pré-visualizar PDF</a>
         <button v-if="!ro && (novo || sujo)" class="btn prim" :disabled="a" @click="gravar">Gravar</button>
-        <button v-if="!novo && !sujo && docstatus===0 && !ro" class="btn" :disabled="a" @click="submeter">Fechar proposta</button>
+        <button v-if="!novo && !sujo && docstatus===0 && !ro" class="btn" :disabled="a" @click="submeter">Fechar orçamento</button>
         <button v-if="docstatus===1" class="btn" @click="encomenda">Criar encomenda</button>
         <button v-if="!novo" class="btn prim" :disabled="a || sujo" @click="abrirEnvio">{{ doc.orbit_orcamento_loja ? 'Aprovar e enviar' : 'Enviar ao cliente' }}</button>
       </div>
@@ -4990,11 +4995,11 @@ const ErpProposta = {
     </div>
     <div class="prop-corpo">
       <div class="prop-principal">
-        <section class="cartao prop-dados" aria-label="Dados da proposta">
+        <section class="cartao prop-dados" aria-label="Dados do orçamento">
           <div class="prop-marcas" v-if="marcas.length"><div class="sub">Marca que envia</div>
             <div class="prop-chips"><button v-for="m in marcas" :key="m.name" type="button" :disabled="ro" :class="{ativo: doc.orbit_marca===m.name}" :style="doc.orbit_marca===m.name ? {borderColor: corMarca(m)} : {}" @click="doc.orbit_marca=m.name"><span :style="{background: corMarca(m)}"></span>{{ m.name }}</button></div></div>
           <div class="prop-campos">
-            <label>Proposta para<select v-model="doc.quotation_to" :disabled="ro" @change="doc.party_name=''"><option value="Customer">Empresa/Cliente</option><option value="Lead">Lead / potencial cliente</option><option v-if="doc.quotation_to==='Prospect'" value="Prospect">Potencial cliente (antigo)</option></select></label>
+            <label>Orçamento para<select v-model="doc.quotation_to" :disabled="ro" @change="doc.party_name=''"><option value="Customer">Empresa/Cliente</option><option value="Lead">Lead / potencial cliente</option><option v-if="doc.quotation_to==='Prospect'" value="Prospect">Potencial cliente (antigo)</option></select></label>
             <label>{{ doc.quotation_to==='Lead' ? 'Lead / potencial cliente' : doc.quotation_to==='Prospect' ? 'Potencial cliente' : 'Empresa/Cliente' }}<ClienteProcura v-if="doc.quotation_to!=='Prospect'" :key="doc.quotation_to" :modo="doc.quotation_to==='Lead' ? 'lead' : 'cliente'" v-model="doc.party_name" :ro="ro" @contacto="(c)=>{ if(!doc.contact_person) doc.contact_person=c }"/><ErpLigacao v-else v-model="doc.party_name" alvo="Prospect" :ro="ro"/></label>
             <label>Ao cuidado de<ContactoProcura v-model="doc.contact_person" :parte="doc.party_name" :tipo="doc.quotation_to" :ro="ro"/></label>
             <label>Válida até<input type="date" v-model="doc.valid_till" :disabled="ro"></label>
@@ -5046,7 +5051,7 @@ const ErpProposta = {
             </template>
             <label class="cresce">Observações<input v-model="l.orbit_observacoes" :disabled="ro" placeholder="Ex.: precisa de tomada 230 V a menos de 1,5 m"></label>
             <button type="button" class="btn sm" @click="linhaMais[i] = !linhaMais[i]">{{ linhaMais[i] ? 'Menos campos' : 'Todos os campos da linha' }}</button>
-            <button v-if="!novo && i===0 && !ro" type="button" class="btn sm" @click="alternativa">Criar proposta alternativa com outro produto</button>
+            <button v-if="!novo && i===0 && !ro" type="button" class="btn sm" @click="alternativa">Criar orçamento alternativo com outro produto</button>
             <button v-if="!ro" type="button" class="btn sm" @click="remover(l)">Remover</button>
           </div>
           <ErpLinhaCampos v-if="linhaMais[i]" doctype="Quotation Item" :linha="l" :parent="doc" :ro="ro" :excluir="NA_LINHA"/>
@@ -5066,7 +5071,7 @@ const ErpProposta = {
             <div class="prop-chips"><button v-for="o in ['Por produto','No total','Não incluir']" :key="o" type="button" :class="{ativo: (doc.orbit_transporte_modo||'Por produto')===o}" @click="doc.orbit_transporte_modo=o">{{ o }}</button></div>
             <div v-if="doc.orbit_transporte_modo==='No total'" class="prop-qp" style="margin-top:8px"><label>Transporte<input type="number" min="0" step="0.01" v-model.number="doc.orbit_transporte_total"></label><label>Montagem<input type="number" min="0" step="0.01" v-model.number="doc.orbit_montagem_total"></label></div>
           </fieldset>
-          <label class="prop-check"><input type="checkbox" :true-value="1" :false-value="0" v-model="doc.orbit_imprimir_total" :disabled="ro">Imprimir o total na proposta</label>
+          <label class="prop-check"><input type="checkbox" :true-value="1" :false-value="0" v-model="doc.orbit_imprimir_total" :disabled="ro">Imprimir o total no orçamento</label>
           <label class="prop-check"><input type="checkbox" :true-value="1" :false-value="0" v-model="doc.orbit_mostrar_iva" :disabled="ro">Mostrar o IVA</label>
         </section>
         <section class="cartao prop-cond">
@@ -5079,12 +5084,12 @@ const ErpProposta = {
       </aside>
     </div>
     <div v-if="envio" class="modal-fundo" @click.self="envio=null"><div class="modal" style="max-width:560px">
-      <header><b>Enviar a proposta {{ doc.name }}</b><button class="btn sm" @click="envio=null">Fechar</button></header>
+      <header><b>Enviar o orçamento {{ doc.name }}</b><button class="btn sm" @click="envio=null">Fechar</button></header>
       <div class="prop-envio">
         <label>Para<input v-model="envio.para" placeholder="email do cliente"></label>
         <label>Assunto<input v-model="envio.assunto"></label>
         <label>Mensagem<textarea rows="7" v-model="envio.mensagem"></textarea></label>
-        <div class="sub">Segue com o PDF da proposta em anexo e fica registado na cronologia do cliente.</div>
+        <div class="sub">Segue com o PDF do orçamento em anexo e fica registado na cronologia do cliente.</div>
         <div style="text-align:right"><button class="btn prim" :disabled="a" @click="enviar">Enviar</button></div>
       </div>
     </div></div>
@@ -5399,7 +5404,7 @@ const ErpFicha = {
     // lote 1 (25-11): anexos, atribuir, etiquetas, partilhar, histórico, ligações, «⋯», anterior/seguinte
     const ext = ref(null); const viz = ref({}); const separador = ref("conversa");
     // lote 6 (25-11): atalhos para o que está ligado a este registo (como os «Connections»/«View» do ecrã antigo)
-    const ATALHOS = { Customer: [["Propostas", "Quotation", "party_name"], ["Encomendas", "Sales Order", "customer"], ["Faturas", "Sales Invoice", "customer"], ["Guias", "Delivery Note", "customer"], ["Recibos", "Payment Entry", "party"], ["Em dívida", "#/contas/receber"]],
+    const ATALHOS = { Customer: [["Orçamentos", "Quotation", "party_name"], ["Encomendas", "Sales Order", "customer"], ["Faturas", "Sales Invoice", "customer"], ["Guias", "Delivery Note", "customer"], ["Recibos", "Payment Entry", "party"], ["Em dívida", "#/contas/receber"]],
       Supplier: [["Encomendas", "Purchase Order", "supplier"], ["Receções", "Purchase Receipt", "supplier"], ["Faturas de compra", "Purchase Invoice", "supplier"], ["Pagamentos", "Payment Entry", "party"], ["Em dívida", "#/contas/pagar"]],
       Item: [["Stock e movimentos", "#/erp-stock/"], ["Preços", "Item Price", "item_code"]],
       Employee: [["Ausências", "Leave Application", "employee"], ["Despesas", "Expense Claim", "employee"], ["Assiduidade", "Attendance", "employee"], ["Horas", "Timesheet", "employee"]],
@@ -6068,7 +6073,7 @@ const APPS = {
   operacoes: { nome: "Operações", sub: "Comprar, produzir, vender", ic: "cubo", inicio: "",
     // 27-11-2026 (Vítor: «têm que existir todo o tipo de documentos… devoluções, notas de crédito»): cada tipo com a sua
     // lista (o 4.º elemento são os filtros com que abre) e o seu «+ Nova…» a partir do documento original
-    nav: [["sec", "Vendas"], ["erp/Quotation", "nota", "Propostas"], ["erp/Sales Order", "nota", "Encomendas"], ["erp/Sales Invoice", "euro", "Faturas", [["is_return", "=", 0]]],
+    nav: [["sec", "Vendas"], ["erp/Quotation", "nota", "Orçamentos"], ["erp/Sales Order", "nota", "Encomendas"], ["erp/Sales Invoice", "euro", "Faturas", [["is_return", "=", 0]]],
       ["erp/Sales Invoice", "euro", "Notas de crédito", [["is_return", "=", 1]]], ["erp/Delivery Note", "cubo", "Guias de transporte", [["is_return", "=", 0]]],
       ["erp/Delivery Note", "cubo", "Guias de devolução", [["is_return", "=", 1]]], ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Receive"]]], ["erp/Customer", "pessoas", "Clientes"],
       ["sec", "Compras"], ["compras", "euro", "Faturas de compra"], ["erp/Purchase Invoice", "euro", "Faturas de fornecedor", [["is_return", "=", 0]]],
@@ -6322,3 +6327,23 @@ _app.config.errorHandler = (err, inst, info) => {
   if (aoAbrir) estado.erroEcra = (err && err.message) || "Não foi possível abrir este ecrã.";
 };
 _app.mount("#app");
+
+// 30-11-2026 (auditoria #22 e #23): tabelas e separadores que não cabem na largura rolam para o lado; a margem do lado
+// onde há mais conteúdo esbate-se (classes `rola-dir` / `rola-esq`), para se ver que há mais. Só lê as medidas.
+(() => {
+  const SEL = ".tabela-wrap, .vistas";
+  let pendente = false;
+  const marcar = () => {
+    pendente = false;
+    document.querySelectorAll(SEL).forEach((el) => {
+      const mais = el.scrollWidth - el.clientWidth > 2;
+      el.classList.toggle("rola-esq", mais && el.scrollLeft > 2);
+      el.classList.toggle("rola-dir", mais && el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+    });
+  };
+  const pedir = () => { if (!pendente) { pendente = true; requestAnimationFrame(marcar); } };
+  document.addEventListener("scroll", (e) => { if (e.target && e.target.matches && e.target.matches(SEL)) pedir(); }, true);
+  window.addEventListener("resize", pedir);
+  new MutationObserver(pedir).observe(document.getElementById("app"), { childList: true, subtree: true });
+  pedir();
+})();

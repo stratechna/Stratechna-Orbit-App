@@ -164,6 +164,11 @@ def foto(email: str):
             if not frappe.cache().get_value(f"orbit:av:pedido:{k}"):
                 frappe.cache().set_value(f"orbit:av:pedido:{k}", 1, expires_in_sec=600)
                 frappe.enqueue("orbit.avatares.buscar_fundo", queue="short", timeout=60, email=email)
+    if not res:
+        # 30-11-2026 (auditoria #24): sem fotografia responde 204 (sem conteúdo) em vez de 404 — a imagem falha na
+        # mesma e o ecrã fica com as iniciais, mas o browser deixa de pôr um erro na consola por cada contacto.
+        from werkzeug.wrappers import Response
+        return Response(status=204, headers={"Cache-Control": "private, max-age=600"})
     _responder(res)
 
 

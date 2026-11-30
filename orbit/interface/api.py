@@ -68,7 +68,7 @@ def _nome_user(u, _cache={}):
 
 _PT = {"Urgent": "Urgente", "High": "Alta", "Medium": "Média", "Low": "Baixa", "Incident": "Incidente",
        "Bug": "Erro", "Question": "Pergunta", "Unspecified": "Não especificado",
-       "Qualification": "Qualificação", "Demo/Making": "Demonstração", "Proposal/Quotation": "Proposta",
+       "Qualification": "Qualificação", "Demo/Making": "Demonstração", "Proposal/Quotation": "Orçamento",
        "Negotiation": "Negociação", "Ready to Close": "Pronto a fechar", "Won": "Ganho", "Lost": "Perdido",
        "New": "Nova", "Contacted": "Contactada", "Nurture": "Em acompanhamento", "Qualified": "Qualificada",
        "Unqualified": "Não qualificada", "Junk": "Descartada", "Open": "Aberto", "Replied": "Respondido",
@@ -235,7 +235,7 @@ def pesquisa(q: str):
     ERP = [("Customer", ["customer_name", "tax_id"], ["name", "customer_name", "tax_id"], "customer_name", "tax_id", "Cliente"),
            ("Supplier", ["supplier_name", "tax_id"], ["name", "supplier_name", "tax_id"], "supplier_name", "tax_id", "Fornecedor"),
            ("Item", ["item_name", "item_code"], ["name", "item_name", "item_code"], "item_name", "item_code", "Artigo"),
-           ("Quotation", ["party_name", "status"], ["name", "party_name"], "name", "party_name", "Proposta"),
+           ("Quotation", ["party_name", "status"], ["name", "party_name"], "name", "party_name", "Orçamento"),
            ("Sales Order", ["customer", "status"], ["name", "customer"], "name", "customer", "Encomenda"),
            ("Sales Invoice", ["customer", "status"], ["name", "customer"], "name", "customer", "Fatura"),
            ("Delivery Note", ["customer", "status"], ["name", "customer"], "name", "customer", "Guia"),

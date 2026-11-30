@@ -2354,7 +2354,7 @@ It expires in {0} minutes.,Expira dentro de {0} minutos.
 It will be removed when you click Update.,Será removido quando clicar em Atualizar.
 "It will make deal's ""Expected Closure Date"" & ""Expected Deal Value"" mandatory to get accurate forecasting insights",Tornará obrigatórios a «Data de fecho prevista» e o «Valor previsto do negócio» para obter previsões rigorosas
 Italic,Itálico
-Item,Item
+Item,Artigo
 Item Group,Grupo de artigos
 "Item definitions (shortcuts / charts / cards ...) backing blocks the site added, so they can be rendered. Managed by the workspace editor.","Definições de itens (atalhos / gráficos / cartões ...) que suportam os blocos adicionados pelo site, para poderem ser apresentados. Gerido pelo editor da área de trabalho."
 Items are required,Os artigos são obrigatórios
@@ -3423,7 +3423,7 @@ Projects,Projetos
 Promise that fails,Promessa que falha
 Promise that succeeds,Promessa que é cumprida
 Property Setter,Definidor de propriedade
-Proposal/Quotation,Proposta/Orçamento
+Proposal/Quotation,Orçamento
 Protect,Proteger
 "Provide a list of allowed Doctypes for file uploads. Each line should contain one allowed Doctype. If unset, uploads to all doctypes are allowed. Example: <br>User<br>Item<br>Quotation","Indique uma lista de DocTypes permitidos para carregamento de ficheiros. Cada linha deve conter um DocType permitido. Se não for definida, são permitidos carregamentos para todos os DocTypes. Exemplo: <br>User<br>Item<br>Quotation"
 Public View,Vista pública
@@ -5789,7 +5789,7 @@ Weekly time to send,Hora semanal de envio
 Wiki Broken Links,Ligações partidas do Wiki
 Wiki Feedback,Opiniões do Wiki
 Wiki Page,Página do Wiki
-Wiki Page Configurations,Configurações das páginas do Wiki
+Wiki Page Configurations,Definições das páginas do Wiki
 Wiki Page Patch,Alteração de página do Wiki
 Wiki Page Patches,Alterações de páginas do Wiki
 Wiki Page Revision,Revisão de página do Wiki
@@ -5808,7 +5808,7 @@ Item-wise Purchase Register,Registo de compras por artigo
 Item-wise Sales Register,Registo de vendas por artigo
 Registers,Registos
 Salary Register,Registo salarial
-Update Billed Amount in Delivery Note,Atualizar valor faturado na guia de remessa
+Update Billed Amount in Delivery Note,Atualizar valor faturado na guia de transporte
 Ticket fields update,Campos dos bilhetes atualizados
 Some fields are now hidden from customers,Alguns campos passaram a estar escondidos dos clientes
 Search,Pesquisar
@@ -6463,3 +6463,1224 @@ You can email this offer letter to the applicant once the job offer is submitted
 ""IAM e administração"" &gt; ""Definições""
 </a>"
 Read Only,Só de leitura
+"A Frappe Framework instance can function as an OAuth Client, Resource, or Authorization server. This DocType contains settings related to all three.","Uma instância do Frappe Framework pode funcionar como um Cliente OAuth, Recurso ou servidor de Autorização. Este DocType contém definições relacionadas aos três."
+About Us Settings,Definições Sobre Nós
+Amended Document Naming Settings,Definições de nomenclatura de documentos corrigidos
+Attachment Settings,Definições de Anexo
+"Controls whether new users can sign up using this Social Login Key. If unset, Website Settings is respected.","Controla se novos utilizadores podem registar-se utilizando esta chave de login social. Se não definido, as Definições do Website são respeitadas."
+Dashboard Settings,Definições do painel
+Desk Settings,Definições do Ambiente de Trabalho
+Desktop Settings,Definições da área de trabalho
+Document Naming Settings,Definições de Nomenclatura de Documentos
+Domain Settings,Definições do domínio
+Form Settings,Definições do Formulário
+Geolocation Settings,Definições de geolocalização
+Global Search Settings,Definições de pesquisa global
+Go to Notification Settings List,Ir para Lista de Definições de notificação
+Google Settings,Definições do Google
+Home Settings,Definições da Página Inicial
+"If enabled,  user can login from any IP Address using Two Factor Auth, this can also be set for all users in System Settings","Se ativado, o utilizador pode iniciar sessão a partir de qualquer endereço IP utilizando Autenticação de dois fatores. Isto também pode ser definido para todos os utilizadores nas Definições do sistema."
+Kanban Settings,Definições do Kanban,Button in kanban view menu
+LDAP Custom Settings,Definições personalizadas LDAP
+LDAP Server Settings,Definições do servidor LDAP
+LDAP Settings,Definições LDAP
+List / Search Settings,Definições de lista / pesquisa
+List Settings,Definições da Lista
+List Settings,Definições da Lista,Button in list view menu
+List View Settings,Definições da Vista de Lista
+Navbar Settings,Definições da Barra de Navegação
+Notification Settings,Definições de notificação
+Page Settings,Definições da Página
+Portal Settings,Definições do Portal
+Print Settings,Definições de impressão
+Push Notification Settings,Definições de Notificações Push
+Relay Settings,Definições de retransmissão
+Security Settings,Definições de Segurança
+Session Default Settings,Definições Padrão da Sessão
+Setting,Definição
+Style Settings,Definições de estilo
+System Settings,Definições do sistema
+To allow more reports update limit in System Settings.,"Para permitir mais relatórios, atualize o limite nas Definições do sistema."
+Website Settings,Definições do Website
+You can increase the limit from System Settings.,Pode aumentar o limite nas Definições do sistema.
+{0} List View Settings,Definições da Vista de Lista de {0}
+"{0}: Failed to attach new recurring document. To enable attaching document in the auto repeat notification email, enable {1} in Print Settings","{0}: Falha ao anexar novo documento recorrente. Para ativar a anexação de documento no e-mail de notificação de repetição automática, ative {1} nas Definições de impressão"
+"\n			The Batch {0} of an item {1} has negative stock in the warehouse {2}{3}.\n			Please add a stock quantity of {4} to proceed with this entry.\n			If it is not possible to make an adjustment entry, please enable 'Allow Negative Stock for Batch' in the batch {0} or in the Stock Settings to proceed.\n			However, enabling this setting may lead to negative stock in the system.\n			So please ensure the stock levels are adjusted as soon as possible to maintain the correct valuation rate.","\n			O Lote {0} do artigo {1} tem stock negativo no armazém {2}{3}.\n			Por favor, adicione uma quantidade de stock de {4} para prosseguir com este lançamento.\n			Se não for possível efetuar um lançamento de ajuste, ative 'Permitir stock negativo' no lote {0} ou nas Definições de stock para prosseguir.\n			No entanto, ativar esta definição pode levar a stock negativo no sistema.\n			Por isso, certifique-se de que os níveis de stock são ajustados o mais rapidamente possível para manter a taxa de avaliação correta."
+"""Customer Provided Item"" cannot be Purchase Item also","""Artigo fornecido pelo cliente"" também não pode ser um Artigo de Compra"
+"""Customer Provided Item"" cannot have Valuation Rate","""Artigo fornecido pelo cliente"" não pode ter Taxa de avaliação"
+"""Is Fixed Asset"" cannot be unchecked, as Asset record exists against the item","""É ativo fixo"" não pode ser desmarcado, pois existe um registo de ativo associado ao artigo."
+# Req'd Items,# Artigos Necessários
+% Finished Item Quantity,% Quantidade de Artigo Finalizado
+'Has Serial No' can not be 'Yes' for non-stock item,'Possui Número de Série' não pode ser 'Sim' para artigo não estocado
+"'Inspection Required before Delivery' has disabled for the item {0}, no need to create the QI","'Inspeção Necessária antes da Entrega' foi desativada para o artigo {0}, não é necessário criar o QI"
+"'Inspection Required before Purchase' has disabled for the item {0}, no need to create the QI","'Inspeção Necessária antes da Compra' foi desativada para o artigo {0}, não é necessário criar o QI"
+'Update Stock' can not be checked because items are not delivered via {0},'Atualizar Estoque' não pode ser marcado porque os artigos não são entregues por {0}
+"<b>Cannot create asset.</b><br><br>You're trying to create <b>{0} asset(s)</b> from {2} {3}.<br>However, only <b>{1} item(s)</b> were purchased and <b>{4} asset(s)</b> already exist against {5}.","<b>Não é possível criar o ativo.</b><br><br>Você está tentando criar <b>{0} ativo(s)</b> de {2} {3}.<br>No entanto, apenas <b>{1} artigo(ns)</b> foram comprados e <b>{4} ativo(s)</b> já existem contra {5}."
+<b>Row #{0}:</b> Bundle {1} in warehouse {2} has insufficient packed items:<br><div style='margin-top: 15px;'><ul style='line-height: 0.8;'>{3}</ul></div>,<b>Linha #{0}:</b> O pacote {1} no armazém {2} possui artigos embalados insuficientes:<br><div style='margin-top: 15px;'><ul style='line-height: 0.8;'>{3}</ul></div>
+"<div id=\""item-prices-container\""></div>","<div id=\""artigo-prices-container\""></div>"
+"<div style=""margin-bottom:10px; color: var(--gray-500) !important;"">Define alternate units for this item. Eg: 1 Box = 12 Nos, set conversion factor as 12. (Will also apply for variants) <a href=""https://docs.frappe.io/erpnext/uom"" target=""_blank"">Learn more &#8594;</a></div>","<div style=""margin-bottom:10px; color: var(--gray-500) !important;"">Defina unidades alternativas para este artigo. Ex.: 1 Caixa = 12 Unidades, defina o fator de conversão como 12. (Também será aplicado às variantes) <a href=""https://docs.frappe.io/erpnext/uom"" target=""_blank"">Saiba mais &#8594;</a></div>"
+"<h3>About Product Bundle</h3>\n\n<p>Aggregate group of <b>Items</b> into another <b>Item</b>. This is useful if you are bundling a certain <b>Items</b> into a package and you maintain stock of the packed <b>Items</b> and not the aggregate <b>Item</b>.</p>\n<p>The package <b>Item</b> will have <code>Is Stock Item</code> as <b>No</b> and <code>Is Sales Item</code> as <b>Yes</b>.</p>\n<h4>Example:</h4>\n<p>If you are selling Laptops and Backpacks separately and have a special price if the customer buys both, then the Laptop + Backpack will be a new Product Bundle Item.</p>","<h3>Sobre o Pacote de Produtos</h3>\n\n<p>Agrupar um conjunto de <b>Artigos</b> noutro <b>Artigo</b>. Isto é útil se estiver a agregar determinados <b>Artigos</b> num pacote e mantiver o stock do pacote de <b>Artigos</b> e não do <b>Artigo</b> agregado.</p>\n<p>O <b>Artigo</b> do pacote terá <code>É Artigo de</code> como <b>Não</b> e <code>É Artigo de Venda</code> como <b>Sim</b>.</p>\n<h4>Exemplo:</h4>\n<p>Se estiver a vender portáteis e mochilas separadamente, mas tiver um preço especial se o cliente comprar ambos, então a ""Mochila + Portátil"" será um novo Artigo de Pacote de Produto.</p>"
+<li>Item {0} in row(s) {1} billed more than {2}</li>,<li>Artigo {0} nas linhas {1} faturado acima de {2}</li>
+"<li>Packed Item {0}: Required {1}, Available {2}</li>","<li>Artigo embalado {0}: Obrigatório {1}, Disponível {2}</li>"
+<p>Cannot overbill for the following Items:</p>,<p>Não é possível faturar em excesso para os seguintes Artigos:</p>
+"<p>Price List Rate has not been set as editable in Selling Settings. In this scenario, setting <strong>Update Price List Based On</strong> to <strong>Price List Rate</strong> will prevent auto-updation of Item Price.</p>Are you sure you want to continue?","<p>O Preço de lista não foi definido como editável nas Definições de Vendas. Neste cenário, definir <strong>Atualizar lista de preços com base em</strong> como <strong>Preço de lista</strong> impedirá a atualização automática do Preço do artigo.</p>Tem a certeza de que pretende continuar?"
+"<p>To allow over-billing, please set allowance in Accounts Settings.</p>","<p>Para permitir a sobrefaturação, defina a tolerância em Definições de contabilidade.</p>"
+A naming series conflict occurred while creating serial numbers. Please change the naming series for the item {0}.,Ocorreu um conflito de série de nomenclatura ao criar números de série. Altere a série de nomenclatura do artigo {0}.
+A product or a service you sell. See [Item](https://docs.frappe.io/erpnext/user/manual/en/item).,Um produto ou serviço que vende. Consulte [Artigo](https://docs.frappe.io/erpnext/user/manual/en/artigo).
+A quality inspection must be completed before generating a Delivery Note for this item.,A Inspeção de Qualidade deve ser concluída antes de gerar uma Guia de transporte para este artigo.
+A quality inspection must be completed before generating a Purchase Receipt for this item.,Uma Inspeção de Qualidade deve ser concluída antes de gerar uma Receção de compra para este artigo.
+Accepted Warehouse,Armazém de artigos aceites
+"According to the BOM {0}, the Item '{1}' is missing in the stock entry.","De acordo com a Lista de Materiais {0}, o Artigo '{1}' está em falta no movimento de stock."
+Account to record additional purchase expenses like freight or customs for this item,"Conta para registar despesas de compra adicionais, como frete ou alfândega, para este artigo"
+Account where cost of goods sold will be posted when this item is sold,Conta onde o custo das mercadorias vendidas será lançado quando este artigo for vendido
+Account where revenue from selling this item will be credited,Conta na qual a receita da venda deste artigo será creditada
+Account where the cost of this item will be debited on purchase,Conta onde o custo deste artigo será debitado na compra
+Accounts Settings,Definições de contabilidade
+Activate Serial / Batch No for Item,Ativar Nº de série / lote para Artigo
+Actual type tax cannot be included in Item rate in row {0},Imposto do tipo Real não pode ser incluído no Preço do Artigo na linha {0}
+Add Item,Adicionar artigo
+Add Items,Adicionar artigos
+Add Items in the Purpose Table,Adicione artigos na tabela de Finalidade
+Add an item you sell,Adicione um artigo que você vende
+Add an item you stock,Adicione um artigo que você mantém em stock
+Add items in the Item Locations table,Adicione artigos na tabela Localizações dos artigos
+Additional {0} {1} of item {2} required as per BOM to complete this transaction,{0} {1} adicional(is) do artigo {2} necessário(s) conforme a Lista de Materiais para concluir esta transação
+Against Delivery Note Item,Contra Artigo da Guia de transporte
+Against Sales Invoice Item,Contra Artigo da fatura de venda
+Against Sales Order Item,Contra Artigo da ordem de venda
+All Items,Todos os artigos
+All active prices for this item across buying and selling price lists.,Todos os preços ativos deste artigo nas listas de preços de compra e de venda.
+All items are already requested,Todos os artigos já foram solicitados
+All items have already been Invoiced/Returned,Todos os artigos já foram Faturados/Devolvidos
+All items have already been received,Todos os artigos já foram recebidos
+All items have already been transferred for this Work Order.,Todos os artigos já foram transferidos para esta Ordem de trabalho.
+All items in this document already have a linked Quality Inspection.,Todos os artigos deste documento já possuem uma Inspeção de Qualidade vinculada.
+All items must be linked to a Sales Order or Subcontracting Inward Order for this Sales Invoice.,Todos os artigos devem estar vinculados a uma Encomenda de venda ou a uma Ordem de subcontratação de entrada para esta Fatura de venda.
+All picked items have already been transferred against this Pick List,Todos os artigos separados já foram transferidos em relação a esta Lista de Separação
+"All required items have already been transferred, requested or picked.","Todos os artigos necessários já foram transferidos, solicitados ou separados."
+All the items have been already returned.,Todos os artigos já foram devolvidos.
+"All the required items (raw materials) will be fetched from BOM and populated in this table. Here you can also change the Source Warehouse for any item. And during the production, you can track transferred raw materials from this table.","Todos os artigos obrigatórios (matérias-primas) serão obtidos da Lista de Materiais e preenchidos nesta tabela. Aqui você também pode alterar o Armazém de origem de qualquer artigo. E durante a produção, você pode rastrear as matérias-primas transferidas desta tabela."
+All these items have already been Invoiced/Returned,Todos esses artigos já foram faturados / devolvidos
+Allow Alternative Item must be checked on Item {},Permitir Artigo Alternativo deve ser verificado no Artigo {}
+Allow Editing of Items and Quantities in Work Order,Permitir a edição de Artigos e Quantidades na Ordem de trabalho
+Allow Item to Be Added Multiple Times in a Transaction,Permitir adicionar Artigo várias vezes numa Transação
+Allow Item to be added multiple times in a transaction,Permitir que o Artigo seja adicionado várias vezes numa transação
+Allow Resetting Service Level Agreement from Support Settings.,Permitir a redefinição do Acordo de Nível de Serviço nas Definições de suporte.
+Allow UOM with conversion rate defined in Item,Permitir UdM com taxa de conversão definida no Artigo
+Allow negative rates for Items,Permitir preços negativos para artigos
+Allow sales invoice creation without delivery note,Permitir a criação de fatura de venda sem guia de transporte
+Allow same Item to be added multiple times in a transaction,Permitir que o mesmo Artigo seja adicionado várias vezes numa transação
+"Allow stock to go below zero for this item, even if negative stock is disabled in Stock Settings.","Permitir que o stock deste artigo fique abaixo de zero, mesmo que o stock negativo esteja desativado nas Definições de Stock."
+Allow substituting this item with an alternative from the Item Alternative list when stock is unavailable.,Permitir substituir este artigo por uma alternativa da lista Artigo Alternative quando o stock não estiver disponível.
+Allow this item to be used in purchase transactions.,Permitir que este artigo seja utilizado em transações de compra.
+Allow this item to be used in sales transactions.,Permitir que este artigo seja usado em transações de venda.
+Allowed Items,Artigos permitidos
+Already record exists for the item {0},Já existe registro para o artigo {0}
+"Already set default in pos profile {0} for user {1}, kindly disabled default",Já está definido o padrão no perfil de ponto de venda {0} para o utilizador {1}. Desative o padrão
+Also you can't switch back to FIFO after setting the valuation method to Moving Average for this item.,"Além disso, não é possível voltar para FIFO depois de definir o método de avaliação como Média móvel para este artigo."
+Alternate Item,Artigo alternativo
+Alternative For Item,Alternativo para Artigo
+Alternative item must not be same as item code,O artigo alternativo não pode ser igual ao código do artigo.
+An error has been appeared while reposting item valuation via {0},Ocorreu um erro durante o relançamento da avaliação do artigo via {0}
+An error occurred for certain Items while creating Material Requests based on Re-order level. Please rectify these issues :,Ocorreu um erro em alguns Artigos ao criar Requisições de material com base no Nível de reaprovisionamento. Corrija estes problemas:
+"Any one of following filters required: warehouse, Item Code, Item Group","É obrigatório um dos seguintes filtros: Armazém, Código do artigo, Grupo de artigos"
+Anything you keep on shelves and count. See [Item](https://docs.frappe.io/erpnext/user/manual/en/item).,Tudo o que guarda em prateleiras e conta. Veja [Artigo](https://docs.frappe.io/erpnext/user/manual/en/artigo).
+Applicable on POS Invoice,Aplicável à Fatura de ponto de venda
+Apply Rule On Item Group,Aplicar regra no grupo de artigos
+"Applying a Discount Amount? When this Sales Order is partially fulfilled through multiple Delivery Notes and Sales Invoices, the Discount Amount is allocated on a FIFO basis. The earlier transactions receive a larger share of the discount. To spread the discount proportionally across item prices, use Additional Discount Percentage instead.","Aplicar um Valor do desconto? Quando esta Encomenda de venda é parcialmente cumprida através de várias Guias de transporte e Faturas de venda, o Valor do desconto é alocado com base em FIFO. As transações anteriores recebem uma parte maior do desconto. Para distribuir o desconto proporcionalmente pelos preços dos artigos, utilize antes a Percentagem de desconto adicional."
+Appointment Booking Portal Settings,Definições do portal de reserva de marcações
+Appointment Booking Settings,Definições de reserva de marcações
+"As there are existing submitted transactions against item {0}, you can not change the value of {1}.","Como existem transações submetidas contra o artigo {0}, não é possível alterar o valor de {1}."
+Assembly Items,Artigos de montagem
+Asset Capitalization Service Item,Artigo de serviço de capitalização de ativos
+Asset Movement Item,Artigo de movimento de ativos
+Asset Repair Consumed Item,Artigo consumido na reparação de ativo
+Asset {0} does not belong to Item {1},O Ativo {0} não pertence ao Artigo {1}
+At Row #{0}: The picked quantity {1} for the item {2} is greater than available stock {3} for the batch {4} in the warehouse {5}. Please restock the item.,Na linha #{0}: A quantidade separada {1} do artigo {2} é maior que o stock disponível {3} do lote {4} no armazém {5}. Queira repor o stock do artigo.
+At Row #{0}: The picked quantity {1} for the item {2} is greater than available stock {3} in the warehouse {4}.,Na Linha #{0}: A quantidade separada {1} para o artigo {2} é maior que o stock disponível {3} no armazém {4}.
+At least one item should be entered with negative quantity in return document,Pelo menos um artigo deve ser introduzido com quantidade negativa no documento de devolução
+At least one mode of payment is required for POS invoice.,É necessário pelo menos um meio de pagamento para a fatura de ponto de venda.
+At least one raw material item must be present in the stock entry for the type {0},Deve existir pelo menos um artigo de matéria-prima no movimento de stock para o tipo {0}
+At row {0}: Batch No is mandatory for Item {1},Na linha {0}: o N.º do lote é obrigatório para o Artigo {1}
+At row {0}: Serial No is mandatory for Item {1},Na linha {0}: o Nº de série é obrigatório para o Artigo {1}
+Auto insert Item Price if missing,Inserir automaticamente o Preço do artigo se estiver em falta
+Automatically Add Filtered Item To Cart,Adicionar Automaticamente o Artigo Filtrado ao Carrinho
+Automatically add Taxes and Charges from Item Tax Template,Adicionar automaticamente Impostos e Encargos a partir do Modelo de Imposto do Artigo
+Available Stock for Packing Items,Stock disponível para artigos embalados
+BOM Creator Item,Artigo do Criador de Lista de Materiais
+BOM Explosion Item,Artigo de Explosão de Lista de Materiais
+BOM Item,Artigo da Lista de Materiais
+BOM Secondary Item,Artigo secundário da Lista de Materiais
+BOM Secondary Item Reference,Referência de artigo secundário da Lista de Materiais
+BOM Website Item,Artigo do Website da Lista de Materiais
+BOM {0} does not belong to Item {1},A Lista de Materiais {0} não pertence ao Artigo {1}
+BOM {0} not found for the item {1},Lista de Materiais {0} não encontrada para o artigo {1}
+Barcode {0} already used in Item {1},Código de barras {0} já utilizado no artigo {1}.
+Batch Item Expiry Status,Status de Expiração de Artigo com Lote
+Batch Item settings,Definições do artigo com lote
+Batch No {0} is linked with Item {1} which has serial no. Please scan serial no instead.,"O N.º do lote {0} está vinculado ao Artigo {1}, que possui nº de série. Digitalize o nº de série em vez disso."
+Batch {0} of Item {1} has expired.,O lote {0} do artigo {1} está expirado.
+Batch {0} of Item {1} is disabled.,O lote {0} do artigo {1} está desativado.
+"Bill your customer for the item. Submit it, then use **Print** to see it on paper or send it as a PDF. See [Sales Invoice](https://docs.frappe.io/erpnext/user/manual/en/sales-invoice).","Fature o seu cliente pelo artigo. Submeta-a e, em seguida, use **Imprimir** para a ver em papel ou enviá-la como PDF. Consulte [Fatura de venda](https://docs.frappe.io/erpnext/user/manual/en/sales-invoice)."
+Billed Items To Be Received,Artigos Faturados a Receber
+Blanket Order Item,Artigo da Encomenda aberta
+"Blocks saving or submitting Sales Orders, Delivery Notes, Sales Invoices and POS Invoices for this customer.","Bloqueia a gravação ou submissão de encomendas de venda, guias de transporte, faturas de venda e faturas de ponto de venda para este cliente."
+"Books Purchase Expense and Expenses Added To Stock account pairs against stock value. On enabling this, the accounts become mandatory in Company or Item Defaults for Purchase Receipt, Purchase Invoice, Stock Entry, Stock Reconciliation and Landed Cost Voucher","Lança os pares de contas Despesa de compra e Despesas Adicionadas ao Stock contra o valor do stock. Ao ativar, as contas tornam-se obrigatórias na Empresa ou nas Predefinições do artigo para Receção de compra, Fatura de compra, Movimento de stock, Reconciliação de stock e Comprovativo de custo de desembarque"
+Bundle Items,Artigos do pacote
+COGS By Item Group,COGS por grupo de artigos
+Calculate Product Bundle price based on child Item's rates,Calcular o preço do Pacote de produtos com base nos preços do Artigo filho
+Campaign Item,Artigo de Campanha
+"Can not filter based on POS Profile, if grouped by POS Profile","Não é possível filtrar com base no Perfil de ponto de venda, se agrupado por Perfil de ponto de venda"
+"Can't change the valuation method, as there are transactions against some items which do not have its own valuation method","Não é possível alterar o método de avaliação, pois existem transações contra alguns artigos que não possuem método de avaliação próprio"
+Cannot be a fixed asset item as Stock Ledger is created.,"Não pode ser um artigo de ativo fixo, pois o razão de stock já foi criado."
+Cannot cancel POS Closing Entry,Não é possível anular o Fecho de ponto de venda
+Cannot cancel the transaction. Reposting of item valuation on submission is not completed yet.,Não é possível cancelar a transação. O relançamento da Avaliação do Artigo na Submissão ainda não foi concluído.
+Cannot change Attributes after stock transaction. Make a new Item and transfer stock to the new Item,Não é possível alterar os atributos após a transação de stock. Crie um novo artigo e transfira o stock para o novo artigo
+Cannot change Item {0} from serialized to non-serialized because a Serial and Batch Bundle exists for it. Please delete or cancel the Serial and Batch Bundle first.,"Não é possível alterar o Artigo {0} de serializado para não serializado, pois existe um Pacote de série e lote para ele. Elimine ou cancele primeiro o Pacote de série e lote."
+Cannot change Service Stop Date for item in row {0},Não é possível alterar a Data de Paragem do Serviço para o artigo na linha {0}
+Cannot change Variant properties after stock transaction. You will have to make a new Item to do this.,Não é possível alterar as propriedades da variante após uma transação de stock. Será necessário criar um novo artigo para isso.
+Cannot create Intercompany {0}. All items in the source {1} have already been fully invoiced. Please check the existing linked {2}s.,Não é possível criar {0} Intercompanhia. Todos os artigos do {1} de origem já foram totalmente faturados. Verifique os {2} vinculados existentes.
+Cannot create Material Request for item {0} in group warehouse {1}.,Não é possível criar Requisição de material para o artigo {0} no armazém de grupo {1}.
+"Cannot disable Serial and Batch No for Item, as there are existing records for serial / batch.","Não é possível desativar o N.º de série e lote para o Artigo, pois existem registos para o N.º de série / lote."
+"Cannot disable Serial and Batch No for Item, as there are items with serial / batch enabled.","Não é possível desativar o N.º de série e lote para o Artigo, pois existem artigos com série / lote ativado."
+"Cannot enable Item-wise Inventory Account, as there are existing Stock Ledger Entries for the company {0} with Warehouse-wise Inventory Account. Please cancel the stock transactions first and try again.","Não é possível ativar a Conta de inventário por artigo, pois existem Lançamentos do razão de stock para a empresa {0} com Conta de inventário por armazém. Cancele primeiro as transações de stock e tente novamente."
+Cannot ensure delivery by Serial No as Item {0} is added with and without Ensure Delivery by Serial No.,"Não é possível garantir a entrega por Nº de série, pois o Artigo {0} foi adicionado com e sem Garantir entrega por Nº de série."
+Cannot find Item or Warehouse with this Barcode,Não foi possível encontrar um Artigo ou Armazém com este Código de barras
+Cannot find Item with this Barcode,Não é possível localizar o Artigo com este código de barras
+"Cannot find a default warehouse for item {0}. Please select one in the Update Items dialog, or set a default in the Item Master or in the Company.",Não foi possível encontrar um armazém predefinido para o artigo {0}. Selecione um na caixa de diálogo Atualizar artigos ou defina um padrão na Ficha do artigo ou na Empresa.
+Cannot set multiple Item Defaults for a company.,Não é possível definir várias predefinições do Artigo para uma empresa.
+Cannot update rate as item {0} is already ordered or purchased against this quotation,"Não é possível atualizar o preço, pois o artigo {0} já foi encomendado ou comprado contra este orçamento"
+Cashier is currently assigned to another POS.,O operador de caixa está atualmente atribuído a outro de ponto de venda.
+Categorize by Item,Categorizar por Artigo
+Charge of type 'Actual' in row {0} cannot be included in Item Rate or Paid Amount,O Encargo do tipo 'Real' na linha {0} não pode ser incluído no Preço do Artigo ou no Montante pago
+Charges are updated in Purchase Receipt against each item,Os encargos são atualizados na Receção de compra para cada artigo
+"Charges will be distributed proportionately based on item qty or amount, as per your selection","Os encargos serão distribuídos proporcionalmente com base na qtd do artigo ou no montante, conforme a sua seleção."
+Check if this tax is not applicable to items (distinct from 0% rate),Verificar se este imposto não é aplicável aos artigos (distinto da taxa de 0%)
+Click on 'Get Finished Goods for Manufacture' to fetch the items from the above Sales Orders. Items only for which a BOM is present will be fetched.,Clique em 'Obter Produtos Acabados para Fabrico' para obter os artigos das Encomendas de venda acima. Serão obtidos apenas os artigos para os quais exista uma Lista de Materiais.
+Click this button if you encounter a negative stock error for a serial or batch item. The system will fetch the available serials or batches automatically.,Clique neste botão se encontrar um erro de stock negativo para um artigo com número de série ou com lote. O sistema irá obter automaticamente os números de série ou lotes disponíveis.
+Close the POS,Fechar o de ponto de venda
+Compact Item Print,Impressão compacta de artigos
+Company {} does not match with POS Profile Company {},A Empresa {} não corresponde à Empresa do Perfil de ponto de venda {}
+Conditions will be applied on all the selected items combined. ,As condições serão aplicadas a todos os artigos selecionados em conjunto. 
+Configure the default Price List when creating a new Purchase transaction. Item prices will be fetched from this Price List.,Configure a lista de preços predefinida ao criar uma nova transação de compra. Os preços dos artigos serão obtidos a partir desta lista de preços.
+Consolidate Sales Order Items,Consolidar Artigos de Pedido de Venda
+Consolidate Sub Assembly Items,Consolidar artigos de subconjunto
+Consumed Items,Artigos consumidos
+Consumed Items Cost,Custo dos Artigos Consumidos
+Consumed quantity of item {0} exceeds transferred quantity.,A quantidade consumida do artigo {0} excede a quantidade transferida.
+Conversion factor for item {0} has been reset to 1.0 as the uom {1} is same as stock uom {2}.,"O fator de conversão do artigo {0} foi redefinido para 1.0, pois a UdM {1} é igual à UdM de stock {2}."
+Convert Item description to clean HTML in transactions,Converter a descrição do Artigo em HTML limpo nas transações
+Convert to Item Based Reposting,Converter para Relançamento baseado em Artigos
+Cost Center for Item rows has been updated to {0},O Centro de custo das linhas do Artigo foi atualizado para {0}
+Cost allocation between finished goods and secondary items should equal 100%,A alocação de custos entre produtos acabados e artigos secundários deve ser igual a 100%
+Cost center used for tracking purchase expenses for this item,Centro de custo usado para acompanhar as despesas de compra deste artigo
+Cost center used for tracking sales revenue for this item,Centro de custo usado para acompanhar a receita de vendas deste artigo
+Cost of Delivered Items,Custo dos artigos entregues
+Cost of Goods Sold Account in Items Table,Conta de Custo das Mercadorias Vendidas na Tabela de Artigos
+Cost of Issued Items,Custo dos artigos emitidos
+Cost of Purchased Items,Custo dos artigos comprados
+Create Delivery Note,Criar Guia de transporte
+Create POS Opening Entry,Criar Abertura de ponto de venda
+Create Payment Entry for Consolidated POS Invoices.,Crie um lançamento de pagamento para as Faturas de ponto de venda consolidadas.
+Create an incoming stock transaction for the Item.,Crie uma transação de stock de entrada para o artigo.
+Creates an Item Price automatically when the item is saved,Cria automaticamente um Preço do artigo ao salvar o artigo
+Creating Delivery Note ...,A criar Guia de transporte ...
+Cross Listing of Item in multiple groups,Listagem cruzada de Artigo em vários grupos
+Currency Exchange Settings,Definições de Câmbio
+Currency Exchange Settings Details,Definições de Câmbio de Moeda Detalhes
+Currency Exchange Settings Result,Definições de Câmbio de Moeda Resultado
+Customer / Item / Item Group,Cliente / Artigo / Grupo de artigos
+Customer Group Item,Artigo do grupo de clientes
+Customer Item,Artigo do cliente
+Customer Items,Artigos do cliente
+Customer POS ID,ID de ponto de venda do Cliente
+Customer Provided Item Cost,Custo do artigo fornecido pelo cliente
+Customer or Item,Cliente ou artigo
+Customer-wise Item Price,Preço do artigo por cliente
+Default BOM ({0}) must be active for this item or its template,A lista de materiais predefinida ({0}) deve estar ativa para este artigo ou para o seu modelo.
+Default BOM not found for Item {0} and Project {1},Lista de materiais predefinida não encontrada para o Artigo {0} e o Projeto {1}
+Default Item Group,Grupo de artigos predefinido
+Default Item Manufacturer,Fabricante do artigo predefinido
+Default Unit of Measure for Item {0} cannot be changed directly because you have already made some transaction(s) with another UOM. You will need to create a new Item to use a different Default UOM.,"A Unidade de medida padrão do artigo {0} não pode ser alterada diretamente, pois já foram realizadas algumas transações com outra unidade de medida. Será necessário criar um novo Artigo para usar uma Unidade de medida padrão diferente."
+Default account will be automatically updated in POS Invoice when this mode is selected.,A conta padrão será atualizada automaticamente na Fatura de ponto de venda quando este modo de pagamento for selecionado.
+Default price list for buying or selling this item,Lista de preços predefinida para compra ou venda deste artigo
+Default warehouse from Item Defaults.,Armazém predefinido das Predefinições do artigo.
+Defines the date after which the item can no longer be used in transactions or manufacturing,Define a data após a qual o artigo já não pode ser utilizado em transações ou fabricação
+Delayed Item Report,Relatório de Artigos Atrasados
+Deliver secondary Items,Entregar artigos secundários
+Delivered Items To Be Billed,Artigos Entregues a Faturar
+Delivered Qty cannot be increased by more than {0} for item {1},A Qtd. entregue não pode ser aumentada em mais de {0} para o artigo {1}
+Delivered Qty cannot be reduced by more than {0} for item {1},A Qtd. entregue não pode ser reduzida em mais de {0} para o artigo {1}
+Delivery Note,Guia de transporte
+Delivery Note Item,Artigo da Guia de transporte
+Delivery Note No,Nº da guia de transporte
+Delivery Note Packed Item,Artigo embalado da guia de transporte
+Delivery Note Trends,Tendências de Guia de transporte
+Delivery Note {0} is not submitted,A Guia de transporte {0} não foi submetida
+Delivery Notes,Guias de transporte
+Delivery Notes should not be in draft state when submitting a Delivery Trip. The following Delivery Notes are still in draft state: {0}. Please submit them first.,"As Guias de transporte não devem estar no estado RASCUNHO ao submeter uma Viagem de entrega. As seguintes Guias de transporte ainda estão no estado RASCUNHO: {0}. Por favor, submeta-as primeiro."
+Delivery Notes {0} updated,Guias de transporte {0} atualizadas
+Delivery Schedule Item,Artigo do cronograma de entrega
+Delivery Settings,Definições de entrega
+Difference Account in Items Table,Conta de diferença na tabela de artigos
+Different UOM for items will lead to incorrect (Total) Net Weight value. Make sure that Net Weight of each item is in the same UOM.,UdM diferentes para os artigos resultarão em um valor incorreto de Peso Líquido (Total). Certifique-se de que o Peso Líquido de cada artigo esteja na mesma UdM.
+Disabled Item {0} cannot be used in BOMs.,O Artigo desativado {0} não pode ser usado em Listas de Materiais.
+Discount on Other Item,Desconto em outro artigo
+"Due to stock closing entry {0}, you cannot repost item valuation before {1}","Devido ao lançamento de fecho de stock {0}, não é possível relançar a avaliação de artigos antes de {1}"
+Duplicate Item Group,Grupo de Artigos Duplicado
+Duplicate POS Fields,Campos de ponto de venda duplicados
+Duplicate POS Invoices found,Faturas de ponto de venda duplicadas encontradas
+Duplicate POS Search Fields,Campos de pesquisa de ponto de venda duplicados
+Duplicate entry against the item code {0} and manufacturer {1},Entrada duplicada para o código do artigo {0} e o fabricante {1}
+Duplicate item group found in the item group table,Grupo de artigos duplicado encontrado na tabela de grupos de artigos
+ERPNext will make a stock ledger entry for each transaction of this item. Keep unchecked for non-stock or service items.,O ERPNext criará um lançamento do razão de stock para cada transação deste artigo. Mantenha desmarcado para artigos não stockáveis ou de serviço.
+Editing {0} is not allowed as per POS Profile settings,A edição de {0} não é permitida de acordo com as definições do Perfil de ponto de venda
+Enable <b>{0}</b> on the Item master to proceed with {1} inspection.,Ative <b>{0}</b> na Ficha do artigo para prosseguir com a inspeção de {1}.
+Enable Item Search Index,Ativar índice de pesquisa de artigo
+Enable Item-wise Inventory Account,Ativar Conta de inventário por artigo
+Enable Provisional Accounting For Non Stock Items,Ativar Contabilidade Provisória para Artigos Não de Stock
+"Enable Urchin Tracking Module parameters in Quotation, Sales Order, Sales Invoice, POS Invoice, Lead,  and Delivery Note.","Ativar os parâmetros do Urchin Tracking Module em Orçamento, Encomenda de venda, Fatura de venda, Fatura de ponto de venda, Lead e Guia de transporte."
+Enable cut-off date on creating bulk Delivery Notes,Ativar data de corte ao criar Guias de transporte em massa
+Enable for raw material items used in BOM. Uncheck for additional services like 'washing' used in manufacturing.,"Ativar para artigos de matéria-prima utilizados na lista de materiais. Desmarcar para serviços adicionais, como 'lavagem', utilizados na fabricação."
+Enable if a vendor manufactures this item for you. You can choose to provide them raw materials using the default BOM.,Ative se um fornecedor fabricar este artigo para si. Pode optar por fornecer-lhe matérias-primas utilizando a lista de materiais predefinida.
+Enable if this item is a company asset like machinery or furniture.,"Ative se este artigo for um ativo da empresa, como maquinaria ou mobiliário."
+Enable if this item is provided by a customer and received via Stock Entry.,Ative se este artigo for fornecido por um cliente e recebido através de um Movimento de stock.
+"Enable this option to permit the use of negative rates for items in sales transactions. This setting is useful for applying substantial discounts, processing refunds or returns, and handling special promotional pricing.","Ative esta opção para permitir o uso de preços negativos para artigos em transações de venda. Esta configuração é útil para aplicar descontos substanciais, processar reembolsos ou devoluções e lidar com preços promocionais especiais."
+Enable to make this supplier selectable as a transporter on Delivery Notes and Stock Entries,Ativar para tornar este fornecedor selecionável como transportador em Guias de transporte e Entradas de Stock
+"Enabling this will do the following:\n<ul style=""padding-left:16px"">\n<li>Make the rate column of all Packed/Bundle Items tables editable.</li>\n<li>Calculate the prices of all <a href=""/desk/product-bundle"" rel=""noopener noreferrer"">Product Bundles</a> in the Items table, based on the prices of its child Items, specified in the Packed/Bundle Items table. </li>\n</ul>\nNote: If this is enabled, updating the rate of the Product Bundle in the Items table will not change its price. It will get reset to the price based on its Child Items on saving the doc.","Ativar esta opção irá realizar o seguinte:\n<ul style=""padding-left:16px"">\n<li>Tornar editável a coluna de taxa em todas as tabelas de Artigos Embalados/Pacote.</li>\n<li>Calcular os preços de todos os <a href=""/desk/product-bundle"" rel=""noopener noreferrer"">pacotes de produtos</a> na tabela de Artigos, com base nos preços dos seus Artigos filhos, especificados na tabela de Artigos Embalados/Pacote. </li>\n</ul>\nNota: se esta opção estiver ativada, a atualização da taxa do pacote de produtos na tabela de Artigos não alterará o seu preço. Ele será redefinido para o preço com base nos seus Artigos filhos ao guardar o documento."
+Enter API key in Google Settings.,Introduza a chave API nas Definições do Google.
+"Enter an Item Code, the name will be auto-filled the same as Item Code on clicking inside the Item Name field.",Introduza um Código de Artigo; o nome será preenchido automaticamente com o mesmo valor do Código de Artigo ao clicar no campo Nome do Artigo.
+Enter the quantity of the Item that will be manufactured from this Bill of Materials.,Introduza a quantidade do Artigo que será fabricado a partir desta Lista de materiais.
+Enter the quantity to manufacture. Raw material Items will be fetched only when this is set.,Introduza a quantidade a fabricar. Os artigos de matéria-prima só serão obtidos quando este campo estiver definido.
+Error while reposting item valuation,Erro durante o relançamento da Avaliação do Artigo
+"Every movement of every item, in and out, with the balance after each. See [Stock Ledger](https://docs.frappe.io/erpnext/user/manual/en/stock-ledger).","Cada movimento de cada artigo, de entrada e de saída, com o saldo após cada um. Consulte o [Razão de stock](https://docs.frappe.io/erpnext/user/manual/en/stock-ledger)."
+"Every movement of every item, in and out.","Cada movimento de cada artigo, de entrada e de saída."
+"Example: ABCD.#####\nIf series is set and Serial No is not mentioned in transactions, then automatic serial number will be created based on this series. If you always want to explicitly mention Serial Nos for this item. leave this blank.","Exemplo: ABCD.#####\nSe a série estiver definida e o Nº de série não for mencionado nas transações, será criado automaticamente um número de série com base nesta série. Se pretender sempre indicar explicitamente os Nºs de série deste artigo, deixe este campo em branco."
+"Example: ABCD.#####. If series is set and Batch No is not mentioned in transactions, then automatic batch number will be created based on this series. If you always want to explicitly mention Batch No for this item, leave this blank. Note: this setting will take priority over the Naming Series Prefix in Stock Settings.","Exemplo: ABCD.#####. Se a série estiver definida e o Nº de Lote não for indicado nas transações, então será criado automaticamente um número de lote com base nesta série. Se quiser indicar sempre explicitamente o Nº de Lote para este artigo, deixe em branco. Nota: esta definição terá prioridade sobre o Prefixo de Série de Nomes nas Definições de Stock."
+Expense account is mandatory for item {0},A Conta de Despesas é obrigatória para o artigo {0}
+Expense for this item will be recognized over a period of months. Eg: prepaid insurance or annual software license,A despesa deste artigo será reconhecida ao longo de um período de meses. Ex.: seguro pré-pago ou licença anual de software
+Expenses Added To Stock for Item {0},Despesas Adicionadas ao Stock para o Artigo {0}
+Exploded Items,Artigos Expandidos
+Fetch Items from Warehouse,Obter artigos do armazém
+Finished Good Item is not specified for service item {0},O Artigo de produto acabado não está especificado para o artigo de serviço {0}
+Finished Good {0} must be a sub-contracted item.,O Produto acabado {0} deve ser um artigo subcontratado.
+Focus on Item Group filter,Focar no filtro Grupo de artigos
+Following Material Requests have been raised automatically based on Item's re-order level,As seguintes Requisições de material foram criadas automaticamente com base no nível de reaprovisionamento do artigo
+"For 'Product Bundle' items, Warehouse, Serial No and Batch No will be considered from the 'Packing List' table. If Warehouse and Batch No are same for all packing items for any 'Product Bundle' item, those values can be entered in the main Item table, values will be copied to 'Packing List' table.","Para artigos de 'Pacote de produtos', o Armazém, o Nº de série e o N.º do lote serão considerados a partir da tabela 'Lista de embalagem'. Se o Armazém e o N.º do lote forem iguais para todos os artigos embalados de qualquer artigo de 'Pacote de produtos', esses valores podem ser introduzidos na tabela principal de artigos; os valores serão copiados para a tabela 'Lista de embalagem'."
+For Item,Para o Artigo
+"For Return Invoices with Stock effect, '0' qty Items are not allowed. Following rows are affected: {0}","Para Faturas de Devolução com efeito em Stock, não são permitidos Artigos com quantidade '0'. As seguintes linhas são afetadas: {0}"
+"For an item {0}, quantity must be negative number","Para um artigo {0}, a quantidade deve ser um número negativo"
+"For an item {0}, quantity must be positive number","Para um artigo {0}, a quantidade deve ser um número positivo"
+"For row {0} in {1}. To include {2} in Item rate, rows {3} must also be included","Para a linha {0} em {1}. Para incluir {2} no Preço do Artigo, as linhas {3} também devem ser incluídas"
+For service item,Para artigo de serviço
+"For the convenience of customers, these codes can be used in print formats like Invoices and Delivery Notes","Para a comodidade dos clientes, estes códigos podem ser usados em formatos de impressão, como Faturas e Guias de transporte"
+From Delivery Note,Da guia de transporte
+Get Item Locations,Obter localizações dos artigos
+Get Items From,Obter artigos de
+Get Items for Purchase / Transfer,Obter artigos para Compra / Transferência
+Get Items for Purchase Only,Obter apenas artigos para Compra
+Get Items from BOM,Obter artigos da lista de materiais
+Get Items from Material Requests against this Supplier,Obter Artigos de Requisições de material contra este Fornecedor
+Get Items from Product Bundle,Obter artigos do pacote de produtos
+Get Secondary Items,Obter artigos secundários
+Get Sub Assembly Items,Obter artigos de subconjunto
+Getting Secondary Items,A obter artigos secundários
+Goods or services you buy from suppliers. See [Item](https://docs.frappe.io/erpnext/user/manual/en/item).,Mercadorias ou serviços que compra aos fornecedores. Consulte [Artigo](https://docs.frappe.io/erpnext/user/manual/en/artigo).
+Group Same Items,Agrupar artigos iguais
+Group by Item,Agrupar por Artigo
+Group same items,Agrupar artigos iguais
+"Group the report by Purchase Order or by Item, not both.","Agrupe o relatório por Encomenda de compra ou por Artigo, e não por ambos."
+Has Item Scanned,Artigo digitalizado
+Has Unit Price Items,Possui artigos com preço unitário
+Hide Item Quantity in Print,Ocultar quantidade do artigo na impressão
+Hide Unavailable Items,Ocultar artigos indisponíveis
+Hide the item quantity and rate on the printed proforma.,Ocultar a quantidade do artigo e a taxa na pró-forma impressa.
+"How much of each item is on your shelves, and what it is worth. From here, every receipt and delivery keeps it up to date. See [Stock Reconciliation](https://docs.frappe.io/erpnext/user/manual/en/stock-reconciliation).","Quantidade de cada artigo nas suas prateleiras e o respetivo valor. A partir daqui, cada receção e entrega mantém isso atualizado. Consulte [Reconciliação de stock](https://docs.frappe.io/erpnext/user/manual/en/stock-reconciliation)."
+"If checked, the entire amount (e.g. Freight) is allocated to the valuation of stock & asset items only. If unchecked, the amount is distributed across all items and the portion belonging to non-stock items is not added to valuation.","Se marcado, todo o montante (por ex. Frete) é alocado apenas à valorização de artigos de stock e de artigos de ativo. Se desmarcado, o montante é distribuído por todos os artigos e a parte correspondente a artigos não stockáveis não é adicionada à valorização."
+"If checked, this Item is only available for transactions in the companies listed below.","Se marcado, este Artigo está disponível apenas para transações nas empresas listadas abaixo."
+"If checked, updates inventory; stock and accounting entries are created together. Leave unchecked if a Delivery Note is created separately.","Se marcado, atualiza o inventário; as entradas de stock e os lançamentos contabilísticos são criados em conjunto. Deixe desmarcado se a Guia de transporte for criada separadamente."
+If enabled then system won't apply the pricing rule on the delivery note which will be create from the pick list,"Se ativado, o sistema não aplicará a regra de preços na Guia de transporte que será criada a partir da Lista de Separação."
+"If enabled, a weekly scheduler scans the Stock Ledger Variance for item-warehouses with incorrect valuation in the current financial year and auto-creates Item & Warehouse based reposts to fix them.","Se ativado, um agendador semanal analisa o Desvio do Razão de stock para armazéns de artigos com valorização incorreta no ano financeiro atual e cria automaticamente recontabilizações por Artigo e Armazém para corrigi-los."
+"If enabled, ledger entries will be posted for change amount in POS transactions","Se ativado, serão lançados movimentos contabilísticos para o troco nas transações de ponto de venda."
+"If enabled, sales from this item will be included in Sales Person and Sales Partner commission calculations","Se ativado, as vendas deste artigo serão incluídas nos cálculos de comissão do vendedor e do parceiro de vendas"
+"If enabled, system will set incoming rate as zero for stand-alone credit notes with expired batch item.","Se ativado, o sistema definirá a taxa de entrada como zero para notas de crédito autónomas com artigo com lote expirado."
+"If enabled, the Secondary Items generated against a Finished Good will also be added in the Stock Entry when delivering that Finished Good.","Se ativado, os Artigos secundários gerados contra um Produto acabado também serão adicionados ao Movimento de stock ao entregar esse Produto acabado."
+"If enabled, the item rate won't adjust to the valuation rate during internal transfers, but accounting will still use the valuation rate. This will allow the user to specify a different rate for printing or taxation purposes.","Se ativado, o preço do artigo não será ajustado à taxa de avaliação durante as transferências internas, mas a contabilidade continuará a usar a taxa de avaliação. Isto permitirá ao utilizador especificar uma taxa diferente para fins de impressão ou tributação."
+"If enabled, the system will allow selecting UOMs in sales and purchase transactions only if the conversion rate is set in the item master.","Se ativado, o sistema permitirá selecionar UdM em transações de venda e compra apenas se a taxa de conversão estiver definida na ficha do Artigo."
+"If enabled, the system will use the inventory account set in the Item Master or Item Group or Brand. Otherwise, it will use the inventory account set in the Warehouse.","Se ativado, o sistema usará a conta de inventário definida na Ficha do artigo, no Grupo de artigos ou na Marca. Caso contrário, usará a conta de inventário definida no Armazém."
+"If enabled, the system will use the moving average valuation method to calculate the valuation rate for the batched items and will not consider the individual batch-wise incoming rate.","Se ativado, o sistema utilizará o método de avaliação de média móvel para calcular a taxa de avaliação dos artigos em lote e não considerará a taxa de entrada individual por lote."
+"If item is a variant of another item then description, image, pricing, taxes etc will be set from the template unless explicitly specified","Se o artigo for uma variante de outro artigo, a descrição, a imagem, os preços, os impostos etc. serão definidos a partir do modelo, salvo se especificado explicitamente"
+"If items in stock, proceed with Material Transfer or Purchase.","Se houver artigos em stock, prossiga com a Transferência de material ou a Compra."
+"If mentioned, the system will allow only the users with this Role to create or modify any stock transaction earlier than the latest stock transaction for a specific item and warehouse. If set as blank, it allows all users to create/edit back-dated transactions.","Se mencionado, o sistema permitirá apenas aos utilizadores com esta Função criar ou modificar qualquer transação de stock anterior à transação de stock mais recente para um determinado artigo e armazém. Se deixado em branco, permitirá a todos os utilizadores criar/editar transações retroativas."
+"If no Item Price is found for an item in the Price List set in the transaction, prices from the Default Price List will be fetched.","Se nenhum Preço do artigo for encontrado para um artigo na Lista de preços definida na transação, os preços da Lista de preços predefinida serão obtidos."
+"If rate is zero then item will be treated as ""Free Item""","Se o preço for zero, o artigo será tratado como ""Artigo gratuito""."
+"If the item is transacting as a Zero Valuation Rate item in this entry, please enable 'Allow Zero Valuation Rate' in the {0} Item table.","Se o artigo estiver sendo movimentado como artigo de Taxa de avaliação zero nesta entrada, ative 'Permitir taxa de avaliação zero' na tabela de Artigos de {0}."
+"If this item has variants, then it cannot be selected in sales orders etc.","Se este artigo tiver variantes, não poderá ser selecionado em encomendas de venda, etc."
+"If you are maintaining stock of this Item in your Inventory, ERPNext will make a stock ledger entry for each transaction of this item.","Se você mantiver o estoque deste Artigo no seu Inventário, o ERPNext criará um lançamento do razão de stock para cada transação deste artigo."
+"If you {0} {1} quantities of the item {2}, the scheme {3} will be applied on the item.","Se você {0} {1} quantidades do artigo {2}, o programa {3} será aplicado no artigo."
+"If you {0} {1} worth item {2}, the scheme {3} will be applied on the item.","Se você {0} artigo {2} no valor de {1}, o programa {3} será aplicado ao artigo."
+In Words (Export) will be visible once you save the Delivery Note.,Por extenso (Exportar) ficará visível assim que guardar a Guia de transporte.
+In Words will be visible once you save the Delivery Note.,Por extenso ficará visível após guardar a Guia de transporte.
+"In this section, you can define Company-wide transaction-related defaults for this Item. Eg. Default Warehouse, Default Price List, Supplier, etc.","Nesta secção, pode definir valores predefinidos ao nível da Empresa relacionados com transações para este Artigo. Ex.: Armazém predefinido, Lista de preços predefinida, Fornecedor, etc."
+Inactive Sales Items,Artigos de Vendas Inativos
+Include Exploded Items,Incluir Artigos Expandidos
+Include Item In Manufacturing,Incluir Artigo na Fabricação
+Include Non Stock Items,Incluir artigos que não são de stock
+Include POS Transactions,Incluir transações de ponto de venda
+Include Subcontracted Items,Incluir artigos subcontratados
+Include Zero Stock Items,Incluir Artigos com Stock Zero
+Including items for sub assemblies,Incluir artigos para subconjuntos
+Income from this item will be recognized over a period of months instead of all at once. Eg: annual subscription paid upfront.,"As receitas deste artigo serão reconhecidas ao longo de um período de meses, em vez de tudo de uma só vez. Ex.: subscrição anual paga antecipadamente."
+Incorrect Reference Document (Purchase Receipt Item),Documento de Referência Incorreto (Artigo da Receção de Compra)
+Installation Note Item,Artigo da nota de instalação
+Installation date cannot be before delivery date for Item {0},A data de instalação não pode ser anterior à data de entrega do artigo {0}
+Insufficient Stock for Product Bundle Items,Stock insuficiente para os artigos do pacote de produtos
+Invalid Barcode. There is no Item attached to this barcode.,Código de barras inválido. Não há nenhum Artigo associado a este código de barras.
+Invalid Blanket Order for the selected Customer and Item,Encomenda aberta inválida para o cliente e o artigo selecionados
+Invalid Disassembly Item,Artigo de desmontagem inválido
+Invalid Item,Artigo inválido
+Invalid Item Defaults,Predefinições do artigo inválidas
+Invalid POS Field,Campo de ponto de venda inválido
+Invalid POS Fields,Campos de ponto de venda inválidos
+Invalid POS Invoices,Faturas de ponto de venda Inválidas
+Invalid POS Search Field,Campo de pesquisa de ponto de venda inválido
+Invoice Type Created via POS Screen,Tipo de fatura criada através do ecrã de ponto de venda
+Is Additional Item,É um artigo adicional
+Is Customer Provided Item,É artigo fornecido pelo cliente
+Is Delivery Note required to create Sales Invoice?,A Guia de transporte é obrigatória para criar uma Fatura de venda?
+Is Packed Item,É artigo embalado
+Is Phantom Item,É Artigo Fantasma
+Is Sales Order required to create Sales Invoice/Delivery Note?,A Encomenda de venda é obrigatória para criar a Fatura de venda/Guia de transporte?
+Is Sub Assembly Item,É artigo de subconjunto
+Is Subcontracted Item,É artigo subcontratado
+Is created using POS,Criado usando de ponto de venda
+Issued Items Against Work Order,Artigos emitidos contra ordem de trabalho
+It can take upto few hours for accurate stock values to be visible after merging items.,Pode levar até algumas horas para que os valores de stock precisos fiquem visíveis após a fusão de artigos.
+It is needed to fetch Item Details.,É preciso buscar os Dados do Artigo.
+Item 1,Artigo 1
+Item 2,Artigo 2
+Item 3,Artigo 3
+Item 4,Artigo 4
+Item 5,Artigo 5
+Item Alternative,Alternativa de Artigo
+Item Attribute,Atributo de Artigo
+Item Attribute Value,Valor do Atributo do Artigo
+Item Attribute Values,Valores do atributo do artigo
+Item Attributes,Atributos do Artigo
+Item Balance (Simple),Saldo de Artigos (Simples)
+Item Barcode,Código de barras do artigo
+Item Cart,Carrinho de artigos
+Item Code,Código do artigo
+Item Code > Item Group > Brand,Código do artigo > Grupo de artigos > Marca
+Item Code required at Row No {0},Código do artigo obrigatório na linha n.º {0}
+Item Code: {0} is not available under warehouse {1}.,Código do Artigo: {0} não está disponível no armazém {1}.
+Item Customer Detail,Detalhe do Artigo do Cliente
+Item Default,Padrão do Artigo
+Item Defaults,Predefinições do artigo
+Item Description,Descrição do artigo
+Item Details,Detalhes do Artigo
+Item Group Defaults,Predefinições do grupo de artigos
+Item Group Name,Nome do grupo de artigos
+Item Group Tree,Árvore de Grupos de Artigos
+Item Group not mentioned in item master for item {0},Grupo de artigos não mencionado na ficha do artigo {0}
+Item Group wise Discount,Desconto por grupo de artigos
+Item Groups,Grupos de artigos
+Item Image (if not slideshow),Imagem do artigo (se não for apresentação de diapositivos)
+Item Information,Informações do artigo
+Item Lead Time,Lead time do Artigo
+Item Locations,Localizações dos artigos
+Item Manufacturer,Fabricante do Artigo
+Item Name,Nome do Artigo
+Item Naming By,Nomenclatura de artigo por
+Item Out of Stock,Artigo sem stock
+Item Price,Preço do artigo
+Item Price Settings,Definições do preço do artigo
+Item Price Stock,Preço do artigo e stock
+Item Price added for {0} in Price List - {1},Preço do artigo adicionado para {0} na lista de preços - {1}
+"Item Price appears multiple times based on Price List, Supplier/Customer, Currency, Item, Batch, UOM, Qty, and Dates.","Preço do artigo aparece várias vezes com base em Lista de preços, Fornecedor/Cliente, Moeda, Artigo, Lote, UdM, Qtd e Datas."
+Item Price created at rate {0},Preço do artigo criado com a taxa {0}
+Item Price updated for {0} in Price List {1},Preço do artigo atualizado para {0} na lista de preços {1}
+Item Prices,Preços do artigo
+Item Quality Inspection Parameter,Parâmetro de inspeção de qualidade do artigo
+Item Reference,Referência do Artigo
+Item Reorder,Reposição de Artigo
+Item Reports,Relatórios de Artigo
+Item Restricted for Party,Artigo restrito para a Parte
+Item Row,Linha do Artigo
+Item Row {0}: {1} {2} does not exist in above '{1}' table,Linha do Artigo {0}: {1} {2} não existe na tabela '{1}' acima
+Item Serial No,Nº de série do artigo
+Item Shortage Report,Relatório de falta de artigos
+Item Supplier,Fornecedor de Artigo
+Item Tax,Imposto do Artigo
+Item Tax Amount Included in Value,Montante do Imposto do Artigo Incluído no Valor
+Item Tax Rate,Taxa do imposto do artigo
+Item Tax Row {0} must have account of type Tax or Income or Expense or Chargeable,"A linha {0} do Imposto do Artigo deve ter uma conta do tipo Imposto, Receita, Despesa ou Debitável"
+Item Tax Row {0}: Account must belong to Company - {1},Linha de Imposto do Artigo {0}: a conta deve pertencer à empresa - {1}
+Item Tax Template,Modelo de Imposto do Artigo
+Item Tax Template Detail,Detalhe do Modelo de Imposto do Artigo
+Item To Manufacture,Artigo a Fabricar
+Item Variant,Variante do Artigo
+Item Variant Attribute,Atributo da Variante do Artigo
+Item Variant Details,Detalhes da Variante do Artigo
+Item Variant Settings,Definições de variante do artigo
+Item Variant {0} already exists with same attributes,A Variante do Artigo {0} já existe com os mesmos atributos
+Item Variants updated,Variantes do Artigo atualizadas
+Item Warehouse based reposting has been enabled.,O relançamento baseado em Artigo e Armazém foi ativado.
+Item Website Specification,Especificação do artigo para website
+Item Weight Details,Detalhes do peso do artigo
+Item Where Used,Onde o artigo é utilizado
+Item Wise Consumption,Consumo por artigo
+Item Wise Tax Detail,Detalhe de imposto por artigo
+Item Wise Tax Details,Detalhes de impostos por artigo
+Item Wise Tax Details do not match with Taxes and Charges at the following rows:,Os detalhes de impostos por artigo não correspondem a Impostos e encargos nas seguintes linhas:
+Item and Warehouse,Artigo e armazém
+Item and Warranty Details,Detalhes do artigo e da garantia
+Item for row {0} does not match Material Request,O artigo da linha {0} não corresponde à Requisição de material
+Item has variants.,O Artigo possui variantes.
+Item is removed since no serial / batch no selected.,"Artigo foi removido, pois nenhum Nº de série / lote foi selecionado."
+Item must be added using 'Get Items from Purchase Receipts' button,O Artigo deve ser adicionado utilizando o botão 'Obter Artigos de Receção de Compra'
+Item name,Nome do artigo
+Item operation,Operação do artigo
+Item rate has been updated to zero as Allow Zero Valuation Rate is checked for item {0},O Preço do Artigo foi atualizado para zero porque Permitir taxa de avaliação zero está marcado para o artigo {0}.
+Item rates have been updated based on the selected Buying Price List {0},Os preços dos artigos foram atualizados com base na Lista de preços de compra selecionada {0}
+Item to Manufacture,Artigo a fabricar
+Item valuation rate is recalculated considering landed cost voucher amount,O preço de avaliação do artigo é recalculado considerando o montante do comprovativo de custo de desembarque.
+Item valuation reposting in progress. Report might show incorrect item valuation.,Relançamento da Avaliação do Artigo em andamento. O Relatório pode exibir uma Avaliação do Artigo incorreta.
+Item variant {0} exists with same attributes,A variante do artigo {0} existe com os mesmos atributos
+Item with name {0} not found in the Purchase Order,Artigo com o nome {0} não encontrado na Encomenda de compra
+Item {0} cannot be ordered more than once,O artigo {0} não pode ser encomendado mais de uma vez
+Item {0} cannot be ordered more than {1} against Blanket Order {2}.,O Artigo {0} não pode ser encomendado acima de {1} em relação à Encomenda aberta {2}.
+Item {0} does not exist,O Artigo {0} não existe.
+Item {0} does not exist in the system or has expired,O Artigo {0} não existe no sistema ou está expirado.
+Item {0} does not exist.,O artigo {0} não existe.
+Item {0} entered multiple times.,Artigo {0} foi inserido várias vezes.
+Item {0} has already been returned,O Artigo {0} já foi devolvido.
+Item {0} has been disabled,O Artigo {0} foi desativado
+Item {0} has no Serial No. Only serialized items can have delivery based on Serial No,O artigo {0} não tem Nº de série. Somente artigos serializados podem ter entrega baseada no Nº de série
+Item {0} has no changes in delivered quantity. Please unselect the row if you do not wish to update its quantity.,O artigo {0} não tem alterações na quantidade entregue. Desmarque a linha caso não deseje atualizar a sua quantidade.
+Item {0} has reached its end of life on {1},O Artigo {0} chegou ao fim de vida em {1}.
+Item {0} ignored since it is not a stock item,O Artigo {0} foi ignorado por não ser um artigo de stock.
+Item {0} is already reserved/delivered against Sales Order {1}.,Artigo {0} já está reservado/entregue contra a Encomenda de venda {1}.
+Item {0} is cancelled,O Artigo {0} está cancelado
+Item {0} is disabled,O Artigo {0} está desativado
+Item {0} is not a drop ship item. Only drop ship items can have Delivered Qty updated.,O artigo {0} não é um artigo de drop ship. Somente artigos de drop ship podem ter a Qtd. entregue atualizada.
+Item {0} is not a serialized Item,O Artigo {0} não é um Artigo serializado
+Item {0} is not a stock Item,O Artigo {0} não é um Artigo de stock
+Item {0} is not a subcontracted item,O Artigo {0} não é um artigo subcontratado.
+Item {0} is not a template item.,O artigo {0} não é um artigo modelo.
+Item {0} is not active or end of life has been reached,O Artigo {0} não está ativo ou atingiu o fim de vida
+Item {0} must be a Fixed Asset Item,O Artigo {0} deve ser um artigo de ativo fixo
+Item {0} must be a Non-Stock Item,O Artigo {0} deve ser um Artigo Não Stockável.
+Item {0} must be a Sub-contracted Item,O artigo {0} deve ser um artigo subcontratado
+Item {0} must be a non-stock item,O Artigo {0} deve ser um Artigo Não Stockável
+Item {0} not found,Artigo {0} não encontrado
+Item {0} not found in 'Raw Materials Supplied' table in {1} {2},Artigo {0} não encontrado na tabela 'Raw Materials Supplied' em {1} {2}
+Item {0} not found.,Artigo {0} não encontrado.
+Item {0}: Ordered qty {1} cannot be less than minimum order qty {2} (defined in Item).,Artigo {0}: A quantidade encomendada {1} não pode ser menor que a quantidade mínima de encomenda {2} (definida no Artigo).
+Item {0}: Ordered qty {1} {2} exceeds the minimum order qty {3} {2} by {4} {2} due to purchase UOM rounding.,Artigo {0}: A quantidade encomendada {1} {2} excede a quantidade mínima de encomenda {3} {2} em {4} {2} devido ao arredondamento da UdM de compra.
+Item {0}: {1} qty produced. ,Artigo {0}: quantidade produzida {1}. 
+Item-wise Price List Rate,Preço de lista por artigo
+Item-wise Purchase History,Histórico de compras por artigo
+Item-wise Sales History,Histórico de vendas por artigo
+Item-wise sales Register,Registo de vendas por artigo
+Item/Item Code required to get Item Tax Template.,Artigo/Código do Artigo necessário para obter o Modelo de Imposto do Artigo.
+Item: {0} does not exist in the system,O Artigo: {0} não existe no sistema
+Items & Pricing,Artigos e preços
+Items Filter,Filtro de artigos
+Items Required,Artigos obrigatórios
+Items To Be Received,Artigos a Receber
+Items To Be Requested,Artigos a requisitar
+Items cannot be updated as Subcontracting Inward Order(s) exist against this Subcontracted Sales Order.,"Não é possível atualizar os artigos, pois existem Ordens de subcontratação de entrada para esta Encomenda de venda subcontratada."
+Items cannot be updated as Subcontracting Order is created against the Purchase Order {0}.,"Os artigos não podem ser atualizados, pois foi criada uma Ordem de subcontratação para a Encomenda de compra {0}."
+Items for Raw Material Request,Artigos para pedido de matéria-prima
+Items must be a list of Item codes,Os artigos devem ser uma lista de códigos de artigo.
+Items rate has been updated to zero as Allow Zero Valuation Rate is checked for the following items: {0},"A taxa dos artigos foi atualizada para zero, pois a opção Permitir taxa de avaliação zero está marcada para os seguintes artigos: {0}"
+Items to Be Repost,Artigos a relançar
+Items to Manufacture are required to pull the Raw Materials associated with it.,Os artigos a fabricar são necessários para obter as matérias-primas associadas.
+Items to Reserve,Artigos a reservar
+Items under this warehouse will be suggested,Os artigos neste armazém serão sugeridos
+Items {0} do not exist in the Item master.,Os artigos {0} não existem na ficha do artigo.
+Itemwise Discount,Desconto por artigo
+Itemwise Recommended Reorder Level,Nível de Reposição Recomendado por Artigo
+Job Card Item,Artigo da ficha de trabalho
+Job Card Secondary Item,Artigo secundário da Ficha de trabalho
+Job Worker Delivery Note,Guia de transporte do Subcontratado
+Landed Cost Item,Artigo de custo de desembarque
+Last Stock Transaction for item {0} under warehouse {1} was on {2}.,A última transação de stock do artigo {0} no armazém {1} foi em {2}.
+Leave blank to use the standard Delivery Note format,Deixe em branco para usar o formato padrão da Guia de transporte
+List items that form the package.,Liste os artigos que compõem o pacote.
+Main Item Code,Código do Artigo Principal
+Maintenance Schedule Item,Artigo do Plano de manutenção
+Maintenance Schedule is not generated for all the items. Please click on 'Generate Schedule',O plano de manutenção não foi gerado para todos os artigos. Clique em 'Gerar cronograma'
+Manual entry cannot be created! Disable automatic entry for deferred accounting in accounts settings and try again,Não é possível criar uma entrada manual! Desative a entrada automática para contabilidade diferida nas definições de contabilidade e tente novamente
+Manufacturing Settings,Definições de Fabrico
+Master Production Schedule Item,Artigo do Plano Mestre de Produção
+Material Consumption is not set in Manufacturing Settings.,O Consumo de material não está definido nas Definições de Fabrico.
+Material Request Item,Artigo de requisição de material
+Material Request Plan Item,Artigo do plano de requisição de material
+Material Request of maximum {0} can be made for Item {1} against Sales Order {2},Pode ser feita uma Requisição de material com máximo de {0} para o Artigo {1} contra a Encomenda de venda {2}
+Max discount allowed for item: {0} is {1}%,O desconto máximo permitido para o artigo: {0} é {1}%
+Maximum Producible Items,Máximo de Artigos Produzíveis
+Maximum Samples - {0} can be retained for Batch {1} and Item {2}.,Amostras máximas - {0} podem ser retidas para o Lote {1} e o Artigo {2}.
+Maximum Samples - {0} can be retained for Item {1}.,Amostras máximas – {0} podem ser retidas para o Artigo {1}.
+Maximum Samples - {0} have already been retained for Batch {1} and Item {2} in Batch {3}.,Quantidade máxima de amostras – {0} já foram retidas para o Lote {1} e o Artigo {2} no Lote {3}.
+"Maximum discount % allowed when selling this item. Eg: if set to 20%, a discount greater than 20% cannot be applied in sales transactions.","Desconto máximo % permitido ao vender este artigo. Ex.: se definido para 20%, não pode ser aplicado um desconto superior a 20% em transações de venda."
+Maximum discount for Item {0} is {1}%,O desconto máximo para o Artigo {0} é {1}%
+Maximum quantity scanned for item {0}.,Quantidade máxima digitalizada para o artigo {0}.
+Mention Valuation Rate in the Item master.,Indique a Taxa de avaliação na Ficha do artigo.
+Missing Item,Artigo em falta
+Missing email template for dispatch. Please set one in Delivery Settings.,Modelo de e-mail para expedição em falta. Defina um em Definições de entrega.
+Move Item,Mover artigo
+Multiple POS Opening Entry,Múltiplas Entradas de Abertura de ponto de venda
+Multiple items cannot be marked as finished item,Vários artigos não podem ser marcados como artigo acabado
+New Sales Invoices are blocked when the customer's overdue amount exceeds this. Requires 'Restrict Customer Over Billing' in Accounts Settings.,As novas faturas de venda são bloqueadas quando o montante vencido do cliente exceder este valor. Requer 'Restringir faturação em excesso ao cliente' nas Definições de contabilidade.
+No Item with Barcode {0},Nenhum Artigo com o código de barras {0}
+No Item with Serial No {0},Nenhum Artigo com Nº de série {0}
+No Items selected for transfer.,Nenhum artigo selecionado para transferência.
+No Items with Bill of Materials to Manufacture or all items already manufactured,Não existem artigos com lista de materiais a fabricar ou todos os artigos já foram fabricados
+No Items with Bill of Materials.,Não há artigos com lista de materiais.
+No POS Profile found. Please create a New POS Profile first,Nenhum Perfil de ponto de venda encontrado. Crie primeiro um novo Perfil de ponto de venda
+No active BOM found for item {0}. Delivery by Serial No cannot be ensured,Nenhuma Lista de Materiais ativa encontrada para o artigo {0}. A entrega por Nº de série não pode ser garantida
+No active item prices found.,Nenhum preço de Artigo ativo encontrado.
+No availability of slots are found. Please add on Appointment Booking Settings.,Nenhuma disponibilidade de intervalos encontrada. Adicione-os em Definições de Reserva de Compromissos.
+No available quantity to reserve for item {0} in warehouse {1},Não há quantidade disponível para reservar para o artigo {0} no armazém {1}
+No item available for transfer.,Nenhum artigo disponível para transferência.
+No items found. Scan barcode again.,Nenhum artigo encontrado. Digitalize o código de barras novamente.
+No items in cart,Nenhum artigo no carrinho
+No of Items to Repost,Nº de artigos a relançar
+No of Parallel Reposting (Per Item),Nº de Relançamentos Paralelos (Por Artigo)
+No open POS Opening Entry found for POS Profile {0}.,Não foi encontrada nenhuma Entrada de Abertura de ponto de venda aberta para o Perfil de ponto de venda {0}.
+No pending Material Requests found to link for the given items.,Nenhuma Requisição de material pendente encontrada para vincular aos artigos informados.
+No stock ledger entries were created. Please set the quantity or valuation rate for the items properly and try again.,Nenhum lançamento do razão de stock foi criado. Defina corretamente a quantidade ou a taxa de avaliação dos Artigos e tente novamente.
+No warehouse found for company {0}. Please set a Default Warehouse in Item Defaults or Company.,Não foi encontrado nenhum armazém para a empresa {0}. Defina um Armazém predefinido em Predefinições do artigo ou em Empresa.
+Non stock items,Artigos não de stock
+None of the items have any change in quantity or value.,Nenhum dos artigos tem alteração de quantidade ou valor.
+Not allow to set alternative item for the item {0},Não permite definir artigo alternativo para o artigo {0}
+"Note: If you want to use the finished good {0} as a raw material, then enable the 'Do Not Explode' checkbox in the Items table against the same raw material.","Nota: Se pretender utilizar o produto acabado {0} como matéria-prima, ative a caixa de seleção 'Do Not Explode' na tabela de artigos, junto da mesma matéria-prima."
+Note: Item {0} added multiple times,Nota: o artigo {0} foi adicionado várias vezes
+"Note: To merge the items, create a separate Stock Reconciliation for the old item {0}","Nota: Para fundir os artigos, crie uma Reconciliação de stock separada para o artigo antigo {0}"
+On Item Quantity,Pela quantidade do artigo
+"On expanding a row in the Items to Manufacture table, you'll see an option to 'Include Exploded Items'. Ticking this includes raw materials of the sub-assembly items in the production process.","Ao expandir uma linha na tabela Artigos a fabricar, verá a opção 'Incluir Artigos Expandidos'. Ao marcar esta opção, são incluídas no processo de produção as matérias-primas dos subconjuntos."
+Only show Items from these Item Groups,Mostrar apenas artigos destes grupos de artigos
+Open Item {0},Abrir Artigo {0}
+Opening Invoice Creation Tool Item,Ferramenta de Criação de Fatura de Abertura Artigo
+Opening Invoice Item,Fatura de Abertura Artigo
+Opening Stock cannot be created as stock transactions already exist for item {0}.,"Não é possível criar o Stock inicial, pois já existem transações de stock para o artigo {0}."
+Opening Stock for serialised or batch items must be set via the Stock Reconciliation form.,O Stock inicial de artigos com números de série ou lote deve ser definido através do formulário de Reconciliação de stock.
+Opportunity Item,Oportunidade Artigo
+Original Item,Artigo original
+Outdated POS Opening Entry,Abertura de ponto de venda desatualizada
+Over Billing Allowance exceeded for Purchase Receipt Item {0} ({1}) by {2}%,Tolerância de faturação em excesso excedida para o artigo da receção de compra {0} ({1}) em {2}%
+Over Receipt/Delivery of {0} {1} ignored for item {2} because you have {3} role.,Receção/Entrega excedente de {0} {1} ignorada para o artigo {2} porque tem a função {3}.
+Overbilling of {0} {1} ignored for item {2} because you have {3} role.,A sobrefaturação de {0} {1} do artigo {2} foi ignorada porque você possui a função {3}.
+PO Supplied Item,PO Artigo fornecido
+POS,Ponto de venda
+POS Additional Fields,Campos adicionais de ponto de venda
+POS Closed,Ponto de venda Fechado
+POS Closing Entry,Fecho de ponto de venda
+POS Closing Entry Detail,Detalhe de Fecho de ponto de venda
+POS Closing Entry Taxes,Impostos do Fecho de ponto de venda
+POS Closing Failed,Falha no encerramento do ponto de venda
+POS Closing failed while running in a background process. You can resolve the {0} and retry the process again.,O encerramento do ponto de venda falhou durante a execução em um processo em segundo plano. Pode resolver o {0} e tentar novamente o processo.
+POS Configurations,Definições de ponto de venda
+POS Customer Group,Ponto de venda grupo de clientes
+POS Field,Campo de ponto de venda
+POS Invoice,Fatura de ponto de venda
+POS Invoice Item,Fatura de ponto de venda Artigo
+POS Invoice Merge Log,Registo de fusão de faturas de ponto de venda
+POS Invoice Reference,Referência de Fatura de ponto de venda
+POS Invoice is already consolidated,A Fatura de ponto de venda já está consolidada
+POS Invoice is not submitted,A Fatura de ponto de venda não está submetida
+POS Invoice isn't created by user {},A fatura de ponto de venda não foi criada pelo usuário {}
+POS Invoice should have the field {0} checked.,A Fatura de ponto de venda deve ter o campo {0} marcado.
+POS Invoices,Faturas de ponto de venda
+POS Invoices can't be added when Sales Invoice is enabled,Não é possível adicionar faturas de ponto de venda quando a fatura de venda está ativada
+POS Invoices will be consolidated in a background process,As Faturas de ponto de venda serão consolidadas num processo em segundo plano
+POS Invoices will be unconsolidated in a background process,As faturas de ponto de venda serão desconsolidadas em um processo em segundo plano.
+POS Item Details,Detalhes do artigo de ponto de venda
+POS Item Group,Ponto de venda grupo de artigos
+POS Item Selector,Seletor de artigo de ponto de venda
+POS Opening Entry,Abertura de ponto de venda
+POS Opening Entry - {0} is outdated. Please close the POS and create a new POS Opening Entry.,A Abertura de ponto de venda - {0} está desatualizada. Feche o de ponto de venda e crie uma nova Abertura de ponto de venda.
+POS Opening Entry Cancellation Error,Erro no cancelamento da Abertura de ponto de venda
+POS Opening Entry Cancelled,Abertura de ponto de venda cancelada
+POS Opening Entry Detail,Detalhe de Abertura de ponto de venda
+POS Opening Entry Exists,Já existe uma Abertura de ponto de venda
+POS Opening Entry Missing,Abertura de ponto de venda em falta
+POS Opening Entry cannot be cancelled as unconsolidated Invoices exists.,"A Abertura de ponto de venda não pode ser cancelada, pois existem Faturas não consolidadas."
+POS Opening Entry has been cancelled. Please refresh the page.,A Abertura de ponto de venda foi cancelada. Atualize a página.
+POS Payment Method,Forma de Pagamento de ponto de venda
+POS Profile,Perfil de ponto de venda
+POS Profile - {0} has multiple open POS Opening Entries. Please close or cancel the existing entries before proceeding.,O Perfil de ponto de venda - {0} tem várias Aberturas de ponto de venda abertas. Feche ou cancele as entradas existentes antes de prosseguir.
+POS Profile - {0} is currently open. Please close the POS or cancel the existing POS Opening Entry before cancelling this POS Closing Entry.,Perfil de ponto de venda - {0} está atualmente aberto. Feche o de ponto de venda ou cancele a Abertura de ponto de venda existente antes de cancelar este Fecho de ponto de venda.
+POS Profile User,Utilizador do Perfil de ponto de venda
+POS Profile doesn't match {},Perfil de ponto de venda não corresponde a {}
+POS Profile is mandatory to mark this invoice as POS Transaction.,O Perfil de ponto de venda é obrigatório para marcar esta fatura como Transação de ponto de venda.
+POS Profile required to make POS Entry,É necessário colocar o Perfil de ponto de venda para efetuar um Registo de ponto de venda
+POS Profile {0} cannot be disabled as there are ongoing POS sessions.,"O Perfil de ponto de venda {0} não pode ser desativado, pois há sessões de ponto de venda em andamento."
+POS Profile {} contains Mode of Payment {}. Please remove them to disable this mode.,O Perfil de ponto de venda {} contém o Método de Pagamento {}. Remova-os para desativar este modo.
+POS Profile {} does not belong to company {},O Perfil de ponto de venda {} não pertence à empresa {}
+POS Profile {} does not exist.,O Perfil de ponto de venda {} não existe.
+POS Profile {} is disabled.,O Perfil de ponto de venda {} está desativado.
+POS Register,Registo de ponto de venda
+POS Search Fields,Campos de pesquisa do ponto de venda
+POS Settings,Definições do ponto de venda
+POS Transactions,Transações de ponto de venda
+POS has been closed at {0}. Please refresh the page.,"O de ponto de venda foi fechado em {0}. Por favor, atualize a página."
+POS invoice {0} created successfully,Fatura de ponto de venda {0} criada com sucesso
+Packaging Slip From Delivery Note,Packing Slip a partir da Guia de transporte
+Packed Item,Artigo embalado
+Packed Items,Artigos embalados
+Packed Items cannot be transferred internally,Artigos embalados não podem ser transferidos internamente
+Packing Slip Item,Artigo da lista de embalagem
+Parent Item,Artigo pai
+Parent Item Group,Grupo de artigo pai
+Parent Item {0} must not be a Fixed Asset,O artigo pai {0} não pode ser um ativo fixo
+Parent Item {0} must not be a Stock Item,O artigo pai {0} não deve ser um artigo de stock
+Partial Payment in POS Transactions are not allowed.,Pagamentos parciais em Transações de ponto de venda não são permitidos.
+Party Item Code,Código do artigo da entidade
+Party Specific Item,Artigo Específico da Parte
+Pending SO Items For Purchase Request,Artigos de SO Pendentes para Pedido de Compra
+"Percentage by which over-billing is allowed against a Sales/Purchase Order for this item. If not set, value from Accounts Settings will be used.","Percentagem em que é permitida a sobrefaturação em relação a uma Encomenda de venda ou Encomenda de compra para este artigo. Se não definido, será utilizado o valor das Definições de contabilidade."
+"Percentage by which over-delivery or over-receipt is allowed against a Sales/Purchase Order for this item. If not set, value from Stock Settings will be used.","Percentagem em que é permitida a sobre-entrega ou sobre-receção face a uma Encomenda de Venda/Compra para este artigo. Se não definida, será utilizado o valor das Definições de stock."
+Phantom Item,Artigo Fantasma
+Pick List Item,Artigo da lista de separação
+Plaid Settings,Definições do Plaid
+"Please Restock Items and Update the Pick List to continue. To discontinue, cancel the Pick List.","Para continuar, por favor, reponha os artigos em stock e atualize a Lista de Separação. Para descontinuar, cancele a Lista de Separação."
+Please add Request for Quotation to the sidebar in Portal Settings.,Adicione o Pedido de Cotação à barra lateral nas Definições do Portal.
+Please add at least one row in Item Defaults with a Company before setting opening stock.,Adicione pelo menos uma linha em Predefinições do artigo com uma Empresa antes de definir o stock inicial.
+Please click on 'Generate Schedule' to fetch Serial No added for Item {0},Clique em 'Gerar cronograma' para obter o Nº de série adicionado ao artigo {0}
+Please create purchase receipt or purchase invoice for the item {0},Crie uma receção de compra ou uma fatura de compra para o artigo {0}
+Please do not create more than 500 items at a time,"Por favor, não crie mais de 500 artigos de uma só vez"
+Please enter Item Code to get Batch Number,Insira o código do artigo para obter o número do lote
+Please enter Item Code to get batch no,Insira o código do artigo para obter o N.º do lote
+Please enter Item first,Insira primeiro o artigo
+Please enter a quantity or amount for at least one item.,Insira uma quantidade ou valor para pelo menos um artigo.
+Please enter quantity for item {0},"Por favor, insira a quantidade para o artigo {0}"
+Please pull items from Delivery Note,"Por favor, obtenha os artigos da Guia de transporte."
+Please select BOM against item {0},"Por favor, selecione a Lista de Materiais contra o artigo {0}."
+Please select BOM for Item in Row {0},"Por favor, selecione a Lista de Materiais para o artigo na linha {0}."
+Please select Finished Good Item for Service Item {0},Selecione o Artigo de produto acabado para o Artigo de serviço {0}
+Please select Item Code first,"Por favor, selecione primeiro o Código do Artigo."
+Please select Qty against item {0},Selecione a Qtd para o artigo {0}
+Please select Start Date and End Date for Item {0},Selecione a Data de início e a Data de término para o artigo {0}
+Please select a Delivery Note,Selecione uma Guia de transporte
+Please select an item code before setting the warehouse.,Selecione um código de artigo antes de definir o armazém.
+"Please select at least one filter: Item Code, Batch, or Serial No.","Selecione pelo menos um filtro: Código do Artigo, Lote ou N.º de Série."
+Please select at least one item to update delivered quantity.,Selecione pelo menos um artigo para atualizar a quantidade entregue.
+Please select either the Item or Warehouse or Warehouse Type filter to generate the report.,"Selecione o filtro Artigo, Armazém ou Tipo de armazém para gerar o relatório."
+Please select item code,Selecione o código do artigo
+Please select items to reserve.,Selecione os artigos a reservar.
+Please select items to unreserve.,Selecione os artigos para anular a reserva.
+Please set an Expense Account in the Items table,Defina uma Conta de Despesas na tabela de artigos.
+"Please set default inventory account for item {0}, or their item group or brand.","Defina a conta de inventário predefinida para o artigo {0}, ou para o seu grupo de artigos ou marca."
+Please set filter based on Item or Warehouse,"Por favor, defina o filtro com base no Artigo ou no Armazém"
+Please set the Item Code first,"Por favor, defina primeiro o Código do Artigo"
+"Please set {0} for Batched Item {1}, which is used to set {2} on Submit.","Por favor, defina {0} para o Artigo em lote {1}, que é usado para definir {2} ao Submeter."
+Please set {0} in Company {1} or in the Item Defaults of Item {2},Defina {0} na Empresa {1} ou nas Predefinições do artigo do Artigo {2}
+Price is not set for the item.,Preço não definido para o artigo.
+Pricing Rule Item Code,Regra de preços – Código do Artigo
+Pricing Rule Item Group,Regra de preços – Grupo de artigos
+"Pricing Rule is first selected based on 'Apply On' field, which can be Item, Item Group or Brand.","A Regra de preços é selecionada inicialmente com base no campo 'Aplicar Em', que pode ser Artigo, Grupo de artigos ou Marca."
+Product Bundle Item,Artigo do pacote de produtos
+Production Plan Item,Artigo do plano de produção
+Production Plan Item Reference,Referência do Artigo do Plano de produção
+Production Plan Sub Assembly Item,Artigo de subconjunto do plano de produção
+Proforma Invoice Item,Artigo de fatura pró-forma
+Proforma Invoice is not enabled in Selling Settings.,A Fatura pró-forma não está ativada nas Definições de Vendas.
+Projects Settings,Definições de projetos
+Proposal Writing,Preparação de orçamentos
+Proposal/Price Quote,Orçamento
+Provisional liability account used for service items before invoice is received,Conta de passivo provisória utilizada para artigos de serviço antes da receção da fatura
+Purchase Expense for Item {0},Despesa de compra do artigo {0}
+Purchase Invoice Item,Artigo da fatura de compra
+Purchase Order Item,Artigo do pedido de compra
+Purchase Order Item Supplied,Artigo Fornecido da Ordem de Compra
+Purchase Order Item reference is missing in Subcontracting Receipt {0},A referência ao artigo da ordem de compra está em falta na receção de subcontratação {0}
+Purchase Order Items not received on time,Artigos de Pedido de Compra não recebidos no prazo
+Purchase Order Required for item {},Pedido de compra necessário para o artigo {}
+Purchase Order already created for all Sales Order items,Encomenda de compra já criada para todos os artigos da encomenda de venda
+Purchase Order number required for Item {0},Número de Encomenda de compra obrigatório para o Artigo {0}
+Purchase Orders Items Overdue,Artigos de encomendas de compra vencidos
+Purchase Receipt Item,Artigo de receção de compra
+Purchase Receipt Item Supplied,Artigo fornecido de receção de compra
+Purchase Receipt Required for item {},Recibo de compra necessário para o artigo {}
+Purchase Receipt doesn't have any Item for which Retain Sample is enabled.,O recibo de compra não possui nenhum artigo para o qual a opção Retain Sample esteja ativada.
+Putaway Rule already exists for Item {0} in Warehouse {1}.,Já existe uma Regra de Armazenamento para o Artigo {0} no Armazém {1}.
+Qty of Finished Goods Item should be greater than 0.,A quantidade do artigo Produto acabado deve ser maior que 0.
+Qty of raw materials will be decided based on the qty of the Finished Goods Item,A quantidade de matérias-primas será definida com base na quantidade do artigo Produto acabado
+Quantity cannot be greater than {0} for Item {1},A quantidade não pode ser maior que {0} para o artigo {1}
+Quantity for Item {0} must be greater than zero and cannot exceed {1},A quantidade do artigo {0} deve ser maior que zero e não pode exceder {1}
+Quantity for Item {0} must be greater than zero and cannot exceed {1},A quantidade do artigo {0} deve ser maior que zero e não pode exceder {1},<b>${pending_qty}</b>
+Quantity is mandatory for the selected items.,A quantidade é obrigatória para os artigos selecionados.
+Quantity required for Item {0} in row {1},Quantidade obrigatória para o artigo {0} na linha {1}
+Quotation Item,Artigo de cotação
+"Quotations are proposals, bids you have sent to your customers",Orçamentos são as ofertas enviadas aos seus clientes.
+Raw Material Item,Artigo de matéria-prima
+Raw Material Item Code,Código do artigo de matéria-prima
+Receipt Items,Artigos de receção
+Received Items To Be Billed,Artigos recebidos a faturar
+"Reference: {0}, Item Code: {1} and Customer: {2}","Referência: {0}, Código do Artigo: {1} e Cliente: {2}"
+Related Item,Artigo relacionado
+Remove item if charges is not applicable to that item,Remova o artigo se o encargo não for aplicável a esse artigo.
+Removed items with no change in quantity or value.,Artigos removidos sem alteração de quantidade ou valor.
+Rename Attribute Value in Item Attribute.,Renomear valor do atributo em Atributo do Artigo.
+Repost Accounting Ledger Items,Artigos de Relançamento do Razão Contabilístico
+Repost Item Valuation,Relançamento da avaliação de artigos
+Repost Item Valuation restarted for selected failed records.,O Relançamento da avaliação de artigos foi reiniciado para os registos selecionados com estado Falhou.
+Repost Payment Ledger Items,Artigos de Relançamento do Razão de Pagamentos
+Reposting Item and Warehouse,Relançamento de artigo e armazém
+Reposting for Item-Wh Completed {0}%,Relançamento para Artigo-Armazém concluído {0}%
+Request for Quotation Item,Artigo de pedido de cotação
+Requested Items To Be Transferred,Artigos Solicitados para Transferência
+Requested Items to Order and Receive,Artigos Solicitados a Encomendar e Receber
+Required Items,Artigos obrigatórios
+Reserved Qty for Production: Raw materials quantity to make manufacturing items.,Qtd. reservada para produção: Quantidade de matéria-prima para fabricar artigos de produção.
+Reserved Qty for Subcontract: Raw materials quantity to make subcontracted items.,Qtd. reservada para Subcontratação: Quantidade de matéria-prima para fabricar os artigos subcontratados.
+Reserved for POS Transactions,Reservado para Transações de ponto de venda
+Restrict Items Based On,Restringir artigos baseado em
+Return Against Delivery Note,Devolução de Guia de transporte
+Row # {0}: Cannot return more than {1} for Item {2},Linha n.º {0}: Não é possível devolver mais do que {1} para o Artigo {2}
+Row # {0}: Please add Serial and Batch Bundle for Item {1},Linha n.º {0}: Adicione o pacote de série e lote para o artigo {1}
+Row # {0}: Please enter quantity for Item {1} as it is not zero.,"Linha n.º {0}: Introduza a quantidade do Artigo {1}, pois não é zero."
+Row # {0}: Returned Item {1} does not exist in {2} {3},Linha n.º {0}: O Artigo devolvido {1} não existe em {2} {3}
+Row #{0}: % of Component Cost needs a BOM secondary item. Choose Valuation Rate or Manual for {1}.,Linha #{0}: % do Custo do Componente requer um Artigo Secundário da Lista de Materiais. Escolha Taxa de avaliação ou Manual para {1}.
+Row #{0}: '{1}' cannot be used to search items.,Linha #{0}: '{1}' não pode ser usado para pesquisar artigos.
+Row #{0}: Accepted Warehouse and Rejected Warehouse cannot be same,Linha #{0}: O armazém de artigos aceites e o armazém de rejeitados não podem ser iguais
+Row #{0}: Accepted Warehouse is mandatory for the accepted Item {1},Linha #{0}: o Armazém de artigos aceites é obrigatório para o artigo aceite {1}
+Row #{0}: Cannot cancel this Manufacturing Stock Entry as billed quantity of Item {1} cannot be greater than consumed quantity.,"Linha #{0}: Não é possível cancelar este Movimento de stock de fabricação, pois a quantidade faturada do Artigo {1} não pode ser superior à quantidade consumida."
+Row #{0}: Cannot cancel this Manufacturing Stock Entry as quantity of Secondary Item {1} produced cannot be less than quantity delivered.,"Linha #{0}: Não é possível cancelar este movimento de stock de fabrico, pois a quantidade produzida do artigo secundário {1} não pode ser inferior à quantidade entregue."
+Row #{0}: Cannot cancel this Stock Entry as returned quantity cannot be greater than delivered quantity for Item {1} in the linked Subcontracting Inward Order,"Linha #{0}: Não é possível cancelar este Movimento de stock, pois a quantidade devolvida não pode ser maior que a quantidade entregue para o Artigo {1} na Ordem de subcontratação de entrada vinculada"
+Row #{0}: Cannot delete item {1} which has already been billed.,Linha #{0}: Não é possível eliminar o artigo {1} que já foi faturado.
+Row #{0}: Cannot delete item {1} which has already been delivered,Linha #{0}: Não é possível eliminar o artigo {1} que já foi entregue
+Row #{0}: Cannot delete item {1} which has already been received,Linha #{0}: Não é possível eliminar o artigo {1} que já foi recebido
+Row #{0}: Cannot delete item {1} which has an issued Proforma Invoice.,"Linha #{0}: Não é possível eliminar o artigo {1}, que tem uma Fatura pró-forma emitida."
+Row #{0}: Cannot delete item {1} which has work order assigned to it.,Linha #{0}: Não é possível eliminar o artigo {1} que tem uma ordem de trabalho atribuída.
+Row #{0}: Cannot delete item {1} which is already ordered against this Sales Order.,"Linha #{0}: Não é possível eliminar o artigo {1}, que já foi encomendado contra esta Encomenda de venda."
+Row #{0}: Cannot set Rate if the billed amount is greater than the amount for Item {1}.,Linha #{0}: Não é possível definir o Preço se o valor faturado for maior que o montante do Artigo {1}.
+Row #{0}: Cannot transfer more than Required Qty {1} for Item {2} against Job Card {3},Linha #{0}: Não é possível transferir mais do que a Qtd. necessária {1} para o artigo {2} contra a ficha de trabalho {3}
+Row #{0}: Cannot transfer {1} {2} of Item {3}. Maximum transferable quantity is {4} {2}.,Linha #{0}: Não é possível transferir {1} {2} do Artigo {3}. A quantidade máxima transferível é {4} {2}.
+Row #{0}: Child Item should not be a Product Bundle. Please remove Item {1} and Save,Linha #{0}: O artigo filho não deve ser um Pacote de produtos. Remova o artigo {1} e guarde.
+Row #{0}: Customer Provided Item {1} against Subcontracting Inward Order Item {2} ({3}) cannot be added multiple times.,Linha #{0}: Artigo fornecido pelo cliente {1} contra o Artigo {2} da Ordem de subcontratação de entrada ({3}) não pode ser adicionado várias vezes.
+Row #{0}: Customer Provided Item {1} cannot be added multiple times in the Subcontracting Inward process.,Linha #{0}: O Artigo fornecido pelo cliente {1} não pode ser adicionado várias vezes no processo de Subcontratação de entrada.
+Row #{0}: Customer Provided Item {1} cannot be added multiple times.,Linha #{0}: O Artigo fornecido pelo cliente {1} não pode ser adicionado várias vezes.
+Row #{0}: Customer Provided Item {1} does not exist in the Required Items table linked to the Subcontracting Inward Order.,Linha #{0}: O Artigo fornecido pelo cliente {1} não existe na Tabela de artigos obrigatórios vinculada à Ordem de subcontratação de entrada.
+Row #{0}: Customer Provided Item {1} exceeds quantity available through Subcontracting Inward Order,Linha #{0}: Artigo fornecido pelo cliente {1} excede a quantidade disponível através da Ordem de subcontratação de entrada
+Row #{0}: Customer Provided Item {1} has insufficient quantity in the Subcontracting Inward Order. Available quantity is {2}.,Linha #{0}: O Artigo fornecido pelo cliente {1} tem quantidade insuficiente na Ordem de subcontratação de entrada. A quantidade disponível é {2}.
+Row #{0}: Customer Provided Item {1} is not a part of Subcontracting Inward Order {2},Linha #{0}: O Artigo fornecido pelo cliente {1} não faz parte da Ordem de subcontratação de entrada {2}
+Row #{0}: Customer Provided Item {1} is not a part of Work Order {2},Linha #{0}: O artigo fornecido pelo cliente {1} não faz parte da ordem de trabalho {2}
+"Row #{0}: Delivery of Item {1} is ensured by produced Serial No, but no Serial No is reserved against Sales Order {2}. Reserve the produced Serial Nos from the Sales Order.","Linha #{0}: A entrega do Artigo {1} é garantida por Nº de série produzido, mas nenhum Nº de série está reservado para a Encomenda de venda {2}. Reserve os Nºs de série produzidos a partir da Encomenda de venda."
+Row #{0}: Expense Account not set for the Item {1}. {2},Linha #{0}: Conta de Despesas não definida para o Artigo {1}. {2}
+Row #{0}: Finished Good Item is not specified for service item {1},Linha #{0}: O artigo de produto acabado não está especificado para o artigo de serviço {1}
+Row #{0}: Finished Good reference is mandatory for Secondary Item {1}.,Linha #{0}: a referência de Produto acabado é obrigatória para o Artigo secundário {1}.
+"Row #{0}: For Customer Provided Item {1}, Source Warehouse must be {2}","Linha #{0}: Para o artigo fornecido pelo cliente {1}, o armazém de origem deve ser {2}"
+Row #{0}: Item added,Linha #{0}: Artigo adicionado
+Row #{0}: Item {1} cannot be transferred more than {2} against {3} {4},Linha #{0}: O artigo {1} não pode ser transferido em mais de {2} contra {3} {4}
+Row #{0}: Item {1} does not exist,Linha #{0}: Artigo {1} não existe
+"Row #{0}: Item {1} has been picked, please reserve stock from the Pick List.","Linha #{0}: O Artigo {1} foi separado, reserve o stock a partir da Lista de Separação."
+Row #{0}: Item {1} has no stock in warehouse {2}.,Linha #{0}: O Artigo {1} não tem stock no armazém {2}.
+Row #{0}: Item {1} has zero rate but '{2}' is not enabled.,"Linha #{0}: O artigo {1} tem taxa zero, mas '{2}' não está ativado."
+"Row #{0}: Item {1} in warehouse {2}: Available {3}, Needed {4}.","Linha #{0}: Artigo {1} no armazém {2}: Disponível {3}, Necessário {4}."
+Row #{0}: Item {1} is already added with the same Type in the Secondary Items table.,Linha #{0}: O artigo {1} já foi adicionado com o mesmo tipo na tabela de artigos secundários.
+Row #{0}: Item {1} is not a Customer Provided Item.,Linha #{0}: o Artigo {1} não é um Artigo fornecido pelo cliente.
+Row #{0}: Item {1} is not a Serialized/Batched Item. It cannot have a Serial No/Batch No against it.,Linha #{0}: O Artigo {1} não é um Artigo Serializado/com Lote. Não pode ter um N.º de série/N.º do lote associado.
+Row #{0}: Item {1} is not a part of Subcontracting Inward Order {2},Linha #{0}: Artigo {1} não faz parte da Ordem de subcontratação de entrada {2}
+Row #{0}: Item {1} is not a service item,Linha #{0}: Artigo {1} não é um artigo de serviço
+Row #{0}: Item {1} is not a stock item,Linha #{0}: Artigo {1} não é um artigo de stock
+Row #{0}: Item {1} is not part of the source manufacture entry and cannot be added to this disassembly.,Linha #{0}: O Artigo {1} não faz parte do lançamento de fabrico de origem e não pode ser adicionado a esta desmontagem.
+"Row #{0}: Item {1} quantity ({2} in stock UOM) does not match the quantity derived from the source ({3}). Do not change the UOM, conversion factor or quantity of disassembly rows.","Linha #{0}: A quantidade do Artigo {1} ({2} na UdM de stock) não corresponde à quantidade derivada da origem ({3}). Não altere a UdM, o fator de conversão nem a quantidade das linhas de desmontagem."
+Row #{0}: Only {1} available to reserve for the Item {2},Linha #{0}: Apenas {1} disponível para reservar para o artigo {2}
+Row #{0}: Overconsumption of Customer Provided Item {1} against Work Order {2} is not allowed in the Subcontracting Inward process.,Linha #{0}: Consumo excessivo do artigo fornecido pelo cliente {1} contra a ordem de trabalho {2} não é permitido no processo de subcontratação de entrada.
+Row #{0}: Planned Qty must be greater than 0 for Item {1}.,Linha #{0}: a Qtd. planeada deve ser maior que 0 para o artigo {1}.
+Row #{0}: Please select Item Code in Assembly Items,Linha #{0}: Selecione o Código do Artigo em Artigos de montagem
+Row #{0}: Please select a valid Quality Inspection with Item Code {1}.,Linha #{0}: Selecione uma Inspeção de Qualidade válida com o Código do Artigo {1}.
+Row #{0}: Please select the BOM No in Assembly Items,Linha #{0}: Selecione o N.º da Lista de Materiais em Artigos de montagem
+Row #{0}: Please update deferred revenue/expense account in item row or default account in company master,Linha #{0}: Atualize a conta de receita/despesa diferida na linha do artigo ou a conta padrão nos dados mestre da empresa.
+Row #{0}: Process Loss Percentage should be less than 100% for {1} Item {2},Linha #{0}: A Percentagem de Perda de Processo deve ser inferior a 100% para {1} Artigo {2}
+Row #{0}: Quality Inspection is required for Item {1},Linha #{0}: A Inspeção de Qualidade é obrigatória para o Artigo {1}
+Row #{0}: Quality Inspection {1} is not submitted for the item: {2},Linha #{0}: A Inspeção de Qualidade {1} não foi submetida para o artigo: {2}
+Row #{0}: Quality Inspection {1} was rejected for item {2},Linha #{0}: A Inspeção de Qualidade {1} foi rejeitada para o artigo {2}
+Row #{0}: Quantity cannot be a non-positive number. Please increase the quantity or remove the Item {1},Linha n.º {0}: A quantidade não pode ser um número não positivo. Aumente a quantidade ou remova o Artigo {1}
+Row #{0}: Quantity for Item {1} cannot be zero.,Linha #{0}: A Quantidade do Artigo {1} não pode ser zero.
+Row #{0}: Quantity must be greater than 0 for Item {1},Linha #{0}: A Quantidade deve ser maior que 0 para o Artigo {1}
+Row #{0}: Quantity of Item {1} cannot be more than {2} {3} against Subcontracting Inward Order {4},Linha #{0}: A quantidade do artigo {1} não pode ser superior a {2} {3} em relação à ordem de subcontratação de entrada {4}
+Row #{0}: Quantity to reserve for the Item {1} should be greater than 0.,Linha #{0}: A quantidade a reservar para o Artigo {1} deve ser maior que 0.
+Row #{0}: Rejected Qty cannot be set for Secondary Item {1}.,Linha #{0}: Não é possível definir a quantidade rejeitada para o artigo secundário {1}.
+Row #{0}: Rejected Warehouse is mandatory for the rejected Item {1},Linha #{0}: Armazém de rejeitados é obrigatório para o artigo rejeitado {1}
+Row #{0}: Returned quantity cannot be greater than available quantity for Item {1},Linha #{0}: A quantidade devolvida não pode ser superior à quantidade disponível para o artigo {1}
+Row #{0}: Returned quantity cannot be greater than available quantity to return for Item {1},Linha #{0}: A quantidade devolvida não pode ser superior à quantidade disponível para devolução do artigo {1}
+Row #{0}: Secondary Item Qty cannot be zero,Linha #{0}: a Qtd. do artigo secundário não pode ser zero
+"Row #{0}: Selling rate for item {1} is lower than its {2}.\n					Selling {3} should be atleast {4}.<br><br>Alternatively,\n					you can disable '{5}' in {6} to bypass\n					this validation.","Linha #{0}: O preço de venda do artigo {1} é inferior ao seu {2}.\n					{3} de Vendas deve ser no mínimo {4}.<br><br>Alternativamente,\n					pode desativar '{5}' em {6} para ignorar\n					esta validação."
+Row #{0}: Serial No {1} for Item {2} is not available in {3} {4} or might be reserved in another {5}.,Linha #{0}: O Nº de série {1} do Artigo {2} não está disponível em {3} {4} ou pode estar reservado em outro {5}.
+Row #{0}: Set Supplier for item {1},Linha #{0}: Defina o fornecedor do Artigo {1}
+Row #{0}: Source Warehouse {1} for item {2} cannot be a customer warehouse.,Linha #{0}: O armazém de origem {1} para o artigo {2} não pode ser um armazém do cliente.
+Row #{0}: Source Warehouse {1} for item {2} must be same as Source Warehouse {3} in the Work Order.,Linha #{0}: Armazém de origem {1} para o artigo {2} deve ser o mesmo que o Armazém de origem {3} na Ordem de trabalho.
+Row #{0}: Stock cannot be reserved for Item {1} against a disabled Batch {2}.,Linha #{0}: Não é possível reservar stock para o artigo {1} no lote desativado {2}.
+Row #{0}: Stock cannot be reserved for the Item {1} as its delivery is ensured based on the produced Serial Nos. The Work Order will reserve them on manufacture.,"Linha #{0}: Não é possível reservar stock para o artigo {1}, pois a sua entrega está garantida com base nos números de série produzidos. A Ordem de Trabalho irá reservá-los na fabricação."
+Row #{0}: Stock is already reserved for the Item {1}.,Linha #{0}: O Stock já está reservado para o Artigo {1}.
+Row #{0}: Stock is reserved for item {1} in warehouse {2}.,Linha #{0}: O stock está reservado para o artigo {1} no armazém {2}.
+Row #{0}: Stock not available to reserve for Item {1} against Batch {2} in Warehouse {3}.,Linha #{0}: Stock não disponível para reservar o Artigo {1} contra o Lote {2} no Armazém {3}.
+Row #{0}: Stock not available to reserve for the Item {1} in Warehouse {2}.,Linha #{0}: Stock não disponível para reservar para o Artigo {1} no Armazém {2}.
+Row #{0}: Stock quantity {1} ({2}) for item {3} cannot exceed {4},Linha #{0}: Quantidade em stock {1} ({2}) para o artigo {3} não pode exceder {4}
+Row #{0}: Work Order exists against full or partial quantity of Item {1},Linha #{0}: Existe uma Ordem de trabalho para a quantidade total ou parcial do artigo {1}
+Row #{0}: You must select an Asset for Item {1}.,Linha #{0}: Deve selecionar um Ativo para o Artigo {1}.
+Row #{0}: {1} can not be negative for item {2},Linha #{0}: {1} não pode ser negativo para o Artigo {2}
+Row #{0}:Quantity for Item {1} cannot be zero.,Linha #{0}: A quantidade do Artigo {1} não pode ser zero.
+Row #{idx}: Item rate has been updated as per valuation rate since its an internal stock transfer.,"Linha #{idx}: O preço do artigo foi atualizado conforme a taxa de avaliação, pois se trata de uma transferência interna de stock."
+Row #{idx}: Received Qty must be equal to Accepted + Rejected Qty for Item {item_code}.,Linha #{idx}: a Qtd. recebida deve ser igual à Qtd. aceite + Qtd. rejeitada para o Artigo {item_code}.
+Row #{idx}: {field_label} can not be negative for item {item_code}.,Linha #{idx}: {field_label} não pode ser negativo para o artigo {item_code}.
+Row #{}: POS Invoice {} has been {},Linha nº {}: A fatura de ponto de venda {} foi {}
+Row #{}: POS Invoice {} is not against customer {},Linha nº {}: Fatura de ponto de venda {} não é contra o cliente {}
+Row #{}: POS Invoice {} is not submitted yet,Linha nº {}: Fatura de ponto de venda {} ainda não foi enviada
+Row #{}: You cannot add positive quantities in a return invoice. Please remove item {} to complete the return.,"Linha #{}: Não pode adicionar quantidades positivas numa fatura de devolução. Por favor, remova o artigo {} para concluir a devolução."
+Row No {0}: Warehouse is required. Please set a Default Warehouse for Item {1} and Company {2},Linha n.º {0}: Armazém é obrigatório. Defina um armazém predefinido para o artigo {1} e a empresa {2}
+Row {0} : Operation is required against the raw material item {1},Linha {0} : Operação é obrigatória para o artigo de matéria-prima {1}
+"Row {0}: Accounting Dimension {1} is mandatory for account {2}. Set it on this Taxes and Charges row, or on Item Row {3} ({4}).",Linha {0}: A dimensão contabilística {1} é obrigatória para a conta {2}. Defina-a nesta linha de Impostos e encargos ou na Linha do Artigo {3} ({4}).
+Row {0}: Bill of Materials not found for the Item {1},Linha {0}: Lista de materiais não encontrada para o artigo {1}
+Row {0}: Cannot sell item {1} from Sample Retention Warehouse {2},Linha {0}: Não é possível vender o Artigo {1} do Armazém de Retenção de Amostras {2}
+Row {0}: Cost center is required for an item {1},Linha {0}: Centro de custo é obrigatório para o artigo {1}
+Row {0}: Delivery Warehouse cannot be same as Customer Warehouse for Item {1}.,Linha {0}: O armazém de entrega não pode ser igual ao armazém do cliente para o artigo {1}.
+Row {0}: Either Delivery Note Item or Packed Item reference is mandatory.,Linha {0}: É obrigatória a referência ao Artigo da Guia de transporte ou ao Artigo embalado.
+Row {0}: Expense Head changed to {1} as no Purchase Receipt is created against Item {2}.,"Linha {0}: Despesa Head alterada para {1}, pois não foi criada nenhuma Receção de compra para o Artigo {2}."
+Row {0}: Item rate has been updated as per valuation rate since its an internal stock transfer,"Linha {0}: O Preço do Artigo foi atualizado de acordo com a Taxa de avaliação, pois trata-se de uma transferência interna de stock"
+Row {0}: Item {1} is not allowed for {2} {3}.,Linha {0}: o Artigo {1} não é permitido para {2} {3}.
+Row {0}: Item {1} must be a stock item.,Linha {0}: O Artigo {1} deve ser um artigo de stock.
+Row {0}: Item {1} must be a subcontracted item.,Linha {0}: O Artigo {1} deve ser um artigo subcontratado.
+Row {0}: Item {1} must be linked to a {2}.,Linha {0}: o Artigo {1} deve estar vinculado a um {2}.
+Row {0}: Item {1}'s quantity cannot be higher than the available quantity.,Linha {0}: a quantidade do artigo {1} não pode ser superior à quantidade disponível.
+Row {0}: Packing Slip is already created for Item {1}.,Linha {0}: A Lista de Embalagem já foi criada para o Artigo {1}.
+Row {0}: Please provide a valid Delivery Note Item or Packed Item reference.,Linha {0}: Forneça uma referência válida de Artigo da Guia de transporte ou Artigo Embalado.
+Row {0}: Please select a BOM for Item {1}.,Linha {0}: Selecione uma Lista de Materiais para o Artigo {1}.
+Row {0}: Qty cannot be greater than {1} for the Item {2}.,Linha {0}: A Qtd não pode ser maior que {1} para o Artigo {2}.
+Row {0}: Subcontracted Item is mandatory for the raw material {1},Linha {0}: O artigo subcontratado é obrigatório para a matéria-prima {1}
+"Row {0}: The item {1}, quantity must be positive number","Linha {0}: O artigo {1}, a quantidade deve ser um número positivo"
+Row {0}: Update Stock must be checked for item {1} because it is against Pick List {2}.,"Linha {0}: Atualizar stock deve estar marcado para o artigo {1}, porque está associado à Lista de Separação {2}."
+Row {0}: user has not applied the rule {1} on the item {2},Linha {0}: o utilizador não aplicou a regra {1} ao artigo {2}
+Row {0}: {2} Item {1} does not exist in {2} {3},Linha {0}: o artigo {1} de {2} não existe em {2} {3}
+Row {idx}: Asset Naming Series is mandatory for the auto creation of assets for item {item_code}.,Linha {idx}: a Série de nomenclatura de Ativo é obrigatória para a criação automática de ativos para o artigo {item_code}.
+SCO Supplied Item,SCO Artigo fornecido
+Sales Forecast Item,Artigo de previsão de vendas
+Sales Invoice Item,Artigo da Fatura de Venda
+Sales Invoice is not created using POS,A Fatura de venda não foi criada através do ponto de venda
+Sales Invoice mode is activated in POS. Please create Sales Invoice instead.,O modo Fatura de venda está ativado no de ponto de venda. Crie uma Fatura de venda em vez disso.
+Sales Order Item,Artigo do Pedido de Venda
+Sales Order Packed Item,Artigo embalado da encomenda de venda
+Sales Order required for Item {0},É necessária uma encomenda de venda para o artigo {0}
+Sales Partner Item,Artigo de parceiro de vendas
+Sales Partner Target Variance Based On Item Group,Parceiro de vendas Destino Desvio Baseado em Grupo de artigos
+Sales Partner Target Variance based on Item Group,Desvio de destino do parceiro de vendas baseado no grupo de artigos
+Sales Person Target Variance Based On Item Group,Desvio de destino do vendedor baseado no grupo de artigos
+"Sales by customer, item or territory, over any period.","Vendas por cliente, artigo ou território, em qualquer período."
+"Sales by customer, item or territory, over any period. See [Sales Analytics](https://docs.frappe.io/erpnext/user/manual/en/sales-analytics).","Vendas por cliente, artigo ou território, em qualquer período. Consulte [Análise de Vendas](https://docs.frappe.io/erpnext/user/manual/en/sales-analytics)."
+Same Item,Mesmo artigo
+Same item and warehouse combination already entered.,Esta combinação de Artigo e Armazém já foi inserida.
+Same item cannot be entered multiple times.,O mesmo artigo não pode ser inserido várias vezes.
+Scan barcode for item {0},Ler código de barras do artigo {0}
+"Search by item code, serial number or barcode","Pesquisar por código do artigo, número de série ou código de barras"
+Secondary Item Code,Código do artigo secundário
+Secondary Item Name,Nome do artigo secundário
+Secondary Items,Artigos secundários
+Secondary Items Cost,Custo dos artigos secundários
+Secondary Items Cost (Company Currency),Custo dos artigos secundários (moeda da empresa)
+Secondary Items Cost Per Qty,Custo de artigos secundários por quantidade
+Secondary Items Generated,Artigos secundários gerados
+Select Alternate Item,Selecionar artigo alternativo
+Select Items,Selecionar Artigos
+Select Items based on Delivery Date,Selecionar artigos com base na Data de Entrega
+Select Items for Quality Inspection,Selecionar artigos para Inspeção de Qualidade
+Select Items to Manufacture,Selecionar Artigos a Fabricar
+Select Items to Receive,Selecionar Artigos a Receber
+Select Items up to Delivery Date,Selecionar Artigos até a Data de Entrega
+Select Supplier for Items,Selecionar fornecedor para os artigos
+Select a Supplier for Item {0},Selecione um fornecedor para o artigo {0}
+Select an Item Group.,Selecione um Grupo de artigos.
+Select an item from each set to be used in the Sales Order.,Selecione um artigo de cada conjunto a ser utilizado na Encomenda de venda.
+Select at least one Item,Selecione pelo menos um artigo
+Select finance book for the item {0} at row {1},Selecione o livro contabilístico para o artigo {0} na linha {1}
+Select item group,Selecionar grupo de artigos
+Select the Item to be manufactured.,Selecione o Artigo a ser fabricado.
+"Select the Item to be manufactured. The Item name, UoM, Company, and Currency will be fetched automatically.","Selecione o Artigo a ser fabricado. O nome do Artigo, a UdM, a Empresa e a Moeda serão preenchidos automaticamente."
+Select the raw materials (Items) required to manufacture the Item,Selecione as matérias-primas (Artigos) necessárias para fabricar o Artigo
+Select whether to get items from a Sales Order or a Material Request. For now select <b>Sales Order</b>.\n A Production Plan can also be created manually where you can select the Items to manufacture.,"Selecione se pretende obter artigos de uma Encomenda de venda ou de uma Requisição de material. Por agora, selecione <b>Encomenda de venda</b>.\n Também é possível criar manualmente um Plano de produção, onde é possível selecionar os artigos a fabricar."
+Selected POS Opening Entry should be open.,A Abertura de ponto de venda selecionada deve estar aberta.
+Selected {0} does not contain the Item Code {1},O {0} selecionado não contém o Código do artigo {1}
+Sell quantity cannot exceed the asset quantity. Asset {0} has only {1} item(s).,A quantidade vendida não pode exceder a quantidade de ativos. O ativo {0} tem apenas {1} artigo(ns).
+Selling Settings,Definições de Vendas
+"Serial No Wise Valuation cannot be enabled for Item {0} because Serial Nos already exist for it. Valuation for those Serial Nos was not tracked, so enabling it now would value outward entries incorrectly.","A Avaliação por Nº de Série não pode ser ativada para o Artigo {0} porque já existem Nºs de Série para ele. A avaliação desses Nºs de Série não foi registrada, por isso ativá-la agora avaliaria incorretamente as saídas."
+Serial No is mandatory for Item {0},O Nº de série é obrigatório para o artigo {0}
+Serial No {0} does not belong to Delivery Note {1},O Nº de série {0} não pertence à Guia de transporte {1}
+Serial No {0} does not belong to Item {1},O Nº de série {0} não pertence ao artigo {1}
+Serial No: {0} has already been transacted into another POS Invoice.,O Nº de série: {0} já foi utilizado noutra Fatura de ponto de venda.
+Serial and Batch No for Item Disabled,N.º de série e lote para artigo desativado
+Serial numbers unavailable for Item {0} under warehouse {1}. Please try changing warehouse.,Números de série indisponíveis para o Artigo {0} no armazém {1}. Tente alterar o armazém.
+Serialized items are valued at Moving Average once stock transactions exist and Serial No Wise Valuation is disabled.,Os artigos serializados são avaliados pela Média móvel assim que existirem transações de stock e a Avaliação por Nº de Série estiver desativada.
+Service Item,Artigo de serviço
+Service Item Qty,Qtd artigo de serviço
+Service Item Qty / Finished Good Qty,Qtd artigo de serviço / Qtd produto acabado
+Service Item UOM,UdM do artigo de serviço
+Service Item {0} is disabled.,O artigo de serviço {0} está desativado.
+Service Item {0} must be a non-stock item.,O artigo de serviço {0} deve ser um Artigo Não Stockável.
+Service Items,Artigos de serviço
+Set Accepted Warehouse,Definir armazém de artigos aceites
+Set Dropship Items Delivered Quantity,Definir quantidade entregue dos artigos de dropshipping
+Set Item Group-wise budgets on this Territory. You can also include seasonality by setting the Distribution.,Defina orçamentos por grupo de artigos neste Território. Também pode incluir a sazonalidade definindo a Distribuição.
+Set Operating Cost / Secondary Items From Sub-assemblies,Definir custo operacional / artigos secundários a partir de subconjuntos
+Set Process Loss Item Quantity,Definir Quantidade do Artigo de Perda de processo
+Set Supplier for All Items,Definir fornecedor para todos os artigos
+Set by Item Tax Template,Definido pelo Modelo de Imposto do Artigo
+Set default {0} account for non stock items,Defina a conta {0} padrão para artigos que não são de stock
+Set quantity of process loss item:,Definir a quantidade do artigo de perda de processo:
+Set rate of sub-assembly item based on BOM,Definir preço do artigo subconjunto baseado na Lista de Materiais
+Set targets Item Group-wise for this Sales Person.,Defina metas por grupo de artigos para este vendedor.
+Sets 'Accepted Warehouse' in each row of the Items table.,Define 'Armazém de artigos aceites' em cada linha da tabela de artigos.
+Sets 'Rejected Warehouse' in each row of the Items table.,Define 'Armazém de rejeitados' em cada linha da tabela de artigos.
+Sets 'Reserve Warehouse' in each row of the Supplied Items table.,Define 'Armazém de reserva' em cada linha da tabela de artigos fornecidos.
+Sets 'Source Warehouse' in each row of the items table.,Define 'Armazém de origem' em cada linha da tabela de artigos.
+Sets 'Target Warehouse' in each row of the items table.,Define 'Armazém de destino' em cada linha da tabela de artigos.
+Sets 'Warehouse' in each row of the Items table.,Define 'Armazém' em cada linha da tabela de artigos.
+Setting Item Locations...,A definir localizações dos artigos...
+Shipment Delivery Note,Remessa Guia de transporte
+Show Item Name,Mostrar nome do artigo
+Show Items,Mostrar Artigos
+Show Linked Delivery Notes,Mostrar Guias de transporte Vinculadas
+Show availability of exploded items,Mostrar disponibilidade de artigos expandidos
+Show only POS,Mostrar apenas de ponto de venda
+"Since there is a process loss of {0} units for the finished good {1}, you should reduce the quantity by {0} units for the finished good {1} in the Items Table.","Como há uma perda de processo de {0} unidades para o produto acabado {1}, deve reduzir a quantidade em {0} unidades para o produto acabado {1} na tabela de artigos."
+"Since {0} are Serial No/Batch No items, you cannot enable 'Recreate Stock Ledgers' in Repost Item Valuation.","Como {0} são artigos com Nº de série/N.º do lote, não é possível ativar 'Recriar razões de stock' em Relançamento da avaliação de artigos."
+"Since {0} has 'Update Stock' disabled, you cannot create repost item valuation against it","Como {0} tem 'Atualizar stock' desativado, não é possível criar um relançamento da avaliação de artigos para o mesmo"
+Skip Delivery Note,Ignorar guia de transporte
+"Something you use to make your products, kept in the Raw Material group. See [Item](https://docs.frappe.io/erpnext/user/manual/en/item).","Algo utilizado para fabricar os seus produtos, mantido no grupo Matéria-prima. Consulte [Artigo](https://docs.frappe.io/erpnext/user/manual/en/artigo)."
+Source Warehouse is mandatory for the Item {0}.,O Armazém de origem é obrigatório para o Artigo {0}.
+South Africa VAT Settings,Definições de IVA da África do Sul
+"Speeds up Item search on large catalogues. Requires a single app server: the index is a file on that server's disk, and several servers would each answer from a different copy. Building it takes about 20 minutes for 3 million items, and runs in the background.","Acelera a pesquisa de Artigo em catálogos grandes. Requer um único servidor de aplicação: o índice é um ficheiro no disco desse servidor, e vários servidores responderiam cada um a partir de uma cópia diferente. A construção demora cerca de 20 minutos para 3 milhões de artigos e é executada em segundo plano."
+Start date should be less than end date for Item {0},A data de início deve ser menor que a data de término para o artigo {0}
+Stock Entry Item,Artigo de movimento de stock
+Stock Reconciliation Item,Artigo de reconciliação de stock
+Stock Value by Item Group,Valor do stock por grupo de artigos
+Stock cannot be updated against the following Delivery Notes: {0},O stock não pode ser atualizado em relação às seguintes Guias de transporte: {0}
+Stock cannot be updated because the invoice contains a drop shipping item. Please disable 'Update Stock' or remove the drop shipping item.,O stock não pode ser atualizado porque a fatura contém um artigo de envio direto. Desative 'Atualizar stock' ou remova o artigo de envio direto.
+"Stock goes down as the goods leave, and the invoice can be made from the delivery. See [Delivery Note](https://docs.frappe.io/erpnext/user/manual/en/delivery-note).","O stock diminui à medida que as mercadorias saem, e a fatura pode ser criada a partir da entrega. Consulte a [Guia de transporte](https://docs.frappe.io/erpnext/user/manual/en/delivery-note)."
+Stock not available for Item {0} in Warehouse {1}.,Stock não disponível para o Artigo {0} no Armazém {1}.
+Stock not available to reserve for the Item {0} in Warehouse {1}.,Stock não disponível para reservar o Artigo {0} no Armazém {1}.
+Sub Assembly Item Code,Código do artigo de subconjunto
+Sub Assembly Item Reference,Referência do artigo de subconjunto
+Sub Assembly Items,Artigos de subconjunto
+Sub assembly item references are missing. Please fetch the sub assemblies and raw materials again.,As referências dos artigos de subconjunto estão em falta. Obtenha novamente os subconjuntos e as matérias-primas.
+Subcontracted Item,Artigo subcontratado
+Subcontracted Item To Be Received,Artigos subcontratados a receber
+Subcontracted Items To Be Delivered,Artigos subcontratados a entregar
+Subcontracting Inward Order Item,Artigo de ordem de subcontratação de entrada
+Subcontracting Inward Order Received Item,Artigo recebido da ordem de subcontratação de entrada
+Subcontracting Inward Order Secondary Item,Artigo secundário da ordem de subcontratação de entrada
+Subcontracting Inward Order Service Item,Artigo de serviço Ordem de subcontratação de entrada
+Subcontracting Order Item,Artigo da ordem de subcontratação
+Subcontracting Order Service Item,Artigo de serviço da ordem de subcontratação
+Subcontracting Order Supplied Item,Artigo fornecido da ordem de subcontratação
+Subcontracting Receipt Item,Artigo de receção de subcontratação
+Subcontracting Receipt Supplied Item,Artigo fornecido de receção de subcontratação
+Subcontracting Service Item,Artigo de serviço de subcontratação
+Subscription Settings,Definições de Subscrição
+Supplied Item,Artigo fornecido
+Supplied Items,Artigos fornecidos
+Supplier Delivery Note,Guia de transporte do Fornecedor
+Supplier Group Item,Artigo de grupo de fornecedores
+Supplier Item,Artigo do Fornecedor
+Supplier Quotation Item,Artigo de Cotação de Fornecedor
+Supplier is required for all selected Items,O fornecedor é obrigatório para todos os artigos selecionados
+Support Settings,Definições de Suporte
+System will not check over billing since amount for Item {0} in {1} is zero,"O sistema não verificará o faturamento em excesso, uma vez que o montante do Artigo {0} em {1} é zero"
+Table for Item that will be shown in Web Site,Tabela para Artigos que serão apresentados no Site
+Target Item Code,Código do artigo de destino
+Target Item {0} must be a Fixed Asset item,O Artigo de destino {0} deve ser um Artigo de ativo fixo
+Target Warehouse is set for some items but the customer is not an internal customer.,"Armazém de destino está definido para alguns artigos, mas o cliente não é um cliente interno."
+Target Warehouse {0} must be same as Delivery Warehouse {1} in the Subcontracting Inward Order Item.,O Armazém de destino {0} deve ser igual ao Armazém de Entrega {1} no artigo da Ordem de subcontratação de entrada.
+Tax Amount will be rounded on a row(items) level,O valor do imposto será arredondado no nível da linha (artigos).
+"Tax Category has been changed to ""Total"" because all the Items are non-stock items","A Categoria de imposto foi alterada para ""Total"" porque todos os artigos são artigos não stockáveis"
+Tax detail table fetched from item master as a string and stored in this field.\nUsed for Taxes and Charges,Tabela de detalhes de impostos obtida da ficha do artigo como texto e armazenada neste campo.\nUsada para Impostos e encargos
+Territory Item,Artigo de território
+Territory Target Variance Based On Item Group,Variação do destino por território baseada no grupo de artigos
+"The Access to Request for Quotation From Portal is Disabled. To Allow Access, Enable it in Portal Settings.","O acesso à solicitação de cotação do portal está desabilitado. Para permitir o acesso, habilite-o nas definições do portal."
+"The Stock Entry of type 'Manufacture' is known as backflush. Raw materials being consumed to manufacture finished goods is known as backflushing. <br><br> When creating Manufacture Entry, raw-material items are backflushed based on BOM of production item. If you want raw-material items to be backflushed based on Material Transfer entry made against that Work Order instead, then you can set it under this field.","O Movimento de stock do tipo 'Fabrico' é conhecido como backflush. As matérias-primas consumidas para fabricar produtos acabados são conhecidas como backflushing. <br><br> Ao criar um Lançamento de fabrico, os artigos de matéria-prima são baixados retroativamente com base na lista de materiais do artigo de produção. Se pretender que os artigos de matéria-prima sejam baixados com base na Transferência de material efetuada para essa Ordem de trabalho, pode defini-lo neste campo."
+The cost of the secondary items cannot exceed the raw material cost of {0}.,O custo dos artigos secundários não pode exceder o custo de matéria-prima de {0}.
+The current POS opening entry is outdated. Please close it and create a new one.,A abertura de ponto de venda atual está desatualizada. Feche-a e crie uma nova.
+The default BOM for that item will be fetched by the system. You can also change the BOM.,A lista de materiais predefinida para esse artigo será obtida automaticamente pelo sistema. Também pode alterar a lista de materiais.
+The final item that will be produced using this BOM.,O artigo final que será produzido usando esta Lista de Materiais.
+The item {item} is not marked as {type_of} item. You can enable it as {type_of} item from its Item master.,O artigo {artigo} não está marcado como artigo {type_of}. Você pode ativá-lo como artigo {type_of} na sua ficha do artigo.
+The items {0} and {1} are present in the following {2} :,Os artigos {0} e {1} estão presentes nos seguintes {2} :
+The items {items} are not marked as {type_of} item. You can enable them as {type_of} item from their Item masters.,Os artigos {items} não estão marcados como artigo {type_of}. Você pode ativá-los como artigo {type_of} nas suas fichas do artigo.
+"The kind of thing you own, marked as a fixed asset. See [Item](https://docs.frappe.io/erpnext/user/manual/en/item).","O tipo de bem que possui, marcado como ativo fixo. Veja [Artigo](https://docs.frappe.io/erpnext/user/manual/en/artigo)."
+The last scanned warehouse has been cleared and won't be set in the subsequently scanned items,O último armazém lido foi limpo e não será definido nos artigos lidos posteriormente
+The net weight of this package. (calculated automatically as sum of net weight of items),O peso líquido deste pacote. (calculado automaticamente como a soma do peso líquido dos artigos)
+The percentage you are allowed to pick more items in the pick list than the ordered quantity.,A percentagem que lhe é permitido separar a mais de artigos na lista de separação em relação à quantidade encomendada.
+The rate at which this item was last purchased via a Purchase Invoice. Auto-updated by the system.,O preço pelo qual este artigo foi comprado pela última vez através de uma fatura de compra. Atualizado automaticamente pelo sistema.
+The reserved stock will be released when you update items. Are you certain you wish to proceed?,O stock reservado será libertado quando atualizar os artigos. Tem a certeza de que deseja prosseguir?
+The selected BOMs are not for the same item,As Listas de Materiais selecionadas não são do mesmo artigo
+The selected item cannot have Batch,O artigo selecionado não pode ter Lote
+The serial no {0} does not belong to item {1},O nº de série {0} não pertence ao artigo {1}
+"The stock has been reserved for the following Items and Warehouses, un-reserve the same to {0} the Stock Reconciliation: <br /><br /> {1}",O stock foi reservado para os seguintes Artigos e Armazéns; cancele a reserva para {0} a Reconciliação de stock: <br /><br /> {1}
+"The system will create a Sales Invoice or a POS Invoice from the POS interface based on this setting. For high-volume transactions, it is recommended to use POS Invoice.","O sistema criará uma Fatura de venda ou uma Fatura de ponto de venda a partir da interface de ponto de venda com base nesta configuração. Para transações de alto volume, recomenda-se o uso da Fatura de ponto de venda."
+The total Issue / Transfer quantity {0} in Material Request {1} cannot be greater than requested quantity {2} for Item {3},A quantidade total de Saída / Transferência {0} na Requisição de material {1} não pode ser maior que a quantidade solicitada {2} para o Artigo {3}.
+The value of {0} differs between Items {1} and {2},O valor de {0} difere entre os artigos {1} e {2}
+The value {0} is already assigned to an existing Item {1}.,O valor {0} já está atribuído a um Artigo existente {1}.
+"The warehouse where you store your raw materials. Each required item can have a separate source warehouse. Group warehouse also can be selected as source warehouse. On submission of the Work Order, the raw materials will be reserved in these warehouses for production usage.","O armazém onde armazena as suas matérias-primas. Cada artigo obrigatório pode ter um armazém de origem separado. Um armazém de grupo também pode ser selecionado como armazém de origem. Na submissão da Ordem de trabalho, as matérias-primas serão reservadas nestes armazéns para utilização na produção."
+The warehouse where your Items will be transferred when you begin production. Group Warehouse can also be selected as a Work in Progress warehouse.,O armazém para onde os Artigos serão transferidos no início da produção. O Armazém de grupo também pode ser selecionado como armazém de Trabalho em curso.
+The {0} contains Unit Price Items.,O {0} contém artigos com preço unitário.
+This Item is a Template and cannot be used in transactions.<br>All fields present in the 'Copy Fields to Variant' table in Item Variant Settings will be copied to its variant items.,Este Artigo é um Modelo e não pode ser usado em transações.<br>Todos os campos presentes na tabela 'Copy Fields to Variant' em Definições de Variante de Artigo serão copiados para os seus artigos variantes.
+This Item is a Variant of {0} (Template).,Este Artigo é uma Variante de {0} (Modelo).
+This can be enabled at specific Item level as well,Isto também pode ser ativado ao nível de um Artigo específico
+This document is over limit by {0} {1} for item {4}. Are you making another {3} against the same {2}?,Este documento está acima do limite por {0} {1} para o artigo {4}. Está a fazer outra {3} no/a mesmo/a {2}?
+This is a Template BOM and will be used to make the work order for {0} of the item {1},Esta é uma Lista de Materiais modelo e será usada para criar a ordem de trabalho para {0} do artigo {1}.
+This is a root item group and cannot be edited.,Este é um grupo de artigos raiz e não pode ser editado.
+"This is enabled by default. If you want to plan materials for sub-assemblies of the Item you're manufacturing leave this enabled. If you plan and manufacture the sub-assemblies separately, you can disable this checkbox.","Isto está ativado por predefinição. Se quiser planear os materiais para os subconjuntos do Artigo que está a fabricar, deixe esta opção ativada. Se planear e fabricar os subconjuntos separadamente, pode desativar esta caixa de seleção."
+"This is for raw material Items that'll be used to create finished goods. If the Item is an additional service like 'washing' that'll be used in the BOM, keep this unchecked.","Isto é para artigos de matéria-prima que serão usados para criar produtos acabados. Se o artigo for um serviço adicional, como 'lavagem', que será usado na Lista de Materiais, mantenha esta opção desmarcada."
+This item filter has already been applied for the {0},Este filtro de artigo já foi aplicado para {0}.
+This option is useful if you want to ensure a constant supply of raw materials/products and avoid shortage. A Material Request will be raised automatically when stock reached the re-order level defined in the Item form.,Esta opção é útil se pretender garantir um fornecimento constante de matérias-primas/produtos e evitar a escassez. Uma Requisição de material será criada automaticamente quando o stock atingir o nível de reaprovisionamento definido no formulário do Artigo.
+"This table is used to set details about the 'Item', 'Qty', 'Basic Rate', etc.","Esta tabela é utilizada para definir detalhes sobre 'Artigo', 'Qtd', 'Preço base', etc."
+"This will be appended to the Item Code of the variant. For example, if your abbreviation is ""SM"", and the item code is ""T-SHIRT"", the item code of the variant will be ""T-SHIRT-SM""","Isto será acrescentado ao Código do Artigo da variante. Por exemplo, se a sua abreviatura for ""SM"" e o código do artigo for ""T-SHIRT"", o código do artigo da variante será ""T-SHIRT-SM"""
+This will be applied if no naming series is configured in Item master,Isto será aplicado se nenhuma série de nomenclatura estiver configurada na Ficha do artigo.
+To add subcontracted Item's raw materials if include exploded items is disabled.,"Para adicionar as matérias-primas de um artigo subcontratado, caso a opção 'Incluir Artigos Expandidos' esteja desativada."
+"To allow over billing, update ""Over Billing Allowance"" in Accounts Settings or the Item.","Para permitir a faturação em excesso, atualize ""Tolerância de Faturação em Excesso"" nas Definições de contabilidade ou no Artigo."
+"To allow over receipt / delivery, update ""Over Receipt/Delivery Allowance"" in Stock Settings or the Item.","Para permitir receção / entrega acima do previsto, atualize ""Tolerância de Receção/Entrega Excedente"" nas Definições de stock ou no Artigo."
+To cancel a {} you need to cancel the POS Closing Entry {}.,"Para cancelar um(a) {}, tem de cancelar o Registo de Fecho do ponto de venda {}."
+To cancel this Sales Invoice you need to cancel the POS Closing Entry {}.,Para cancelar esta Fatura de Venda precisa de cancelar a Entrada de Fecho de ponto de venda {}.
+"To include sub-assembly costs and secondary items in Finished Goods on a work order without using a job card, when the 'Use Multi-Level BOM' option is enabled.","Para incluir os custos de subconjuntos e os artigos secundários nos produtos acabados numa ordem de trabalho, sem utilizar uma ficha de trabalho, quando a opção 'Use Multi-Level BOM' estiver ativada."
+"To include tax in row {0} in Item rate, taxes in rows {1} must also be included","Para incluir imposto na linha {0} no Preço do Artigo, os impostos nas linhas {1} também devem ser incluídos."
+"To merge, following properties must be same for both items","Para fundir, as seguintes propriedades devem ser iguais em ambos os artigos"
+"To still proceed with editing this Attribute Value, enable {0} in Item Variant Settings.","Para continuar a editar este Valor do atributo, ative {0} em Definições de Variante de Artigo."
+Total Active Items,Total de Artigos Ativos
+Total Applicable Charges in Purchase Receipt Items table must be same as Total Taxes and Charges,O total de encargos aplicáveis na tabela de artigos da Receção de compra deve ser igual ao Total de impostos e encargos
+Total Items,Total de artigos
+Total quantity in delivery schedule cannot be greater than the item quantity,A quantidade total no Cronograma de Entrega não pode ser maior que a Quantidade do Artigo
+"Total {0} for all items is zero, may be you should change 'Distribute Charges Based On'","Total de {0} para todos os artigos é zero, pode ser que você deve mudar &#39;Distribuir taxas sobre&#39;"
+"Total {0} of all items is zero, charges cannot be distributed on it.","O total de {0} de todos os artigos é zero, os encargos não podem ser distribuídos sobre ele."
+Total {0} of all items is zero. Set 'Distribute Charges Based On' to {1}.,O total de {0} de todos os artigos é zero. Defina 'Distribuir encargos com base em' como {1}.
+Track this item in batches. Cannot be changed after a stock transaction exists.,Rastrear este artigo em lotes. Não pode ser alterado depois que existir uma transação de stock.
+Transaction Deletion Record Item,Artigo do registo de eliminação de transações
+Transactions using Sales Invoice in POS are disabled.,Transações usando Fatura de venda no de ponto de venda estão desativadas.
+UOM conversion factor required for UOM: {0} in Item: {1},Fator de conversão de UdM necessário para a UdM: {0} no Artigo: {1}
+UOM {0} not found in Item {1},UdM {0} não encontrada no Artigo {1}
+Update Items,Atualizar Artigos
+Use Item based reposting,Usar relançamento baseado em artigo
+User {0} doesn't have any default POS Profile. Check Default at Row {1} for this User.,O utilizador {0} não tem nenhum Perfil de ponto de venda padrão. Verifique o Padrão na Linha {1} deste utilizador.
+Validate selling price for Item against purchase or valuation rate,Validar preço de venda do artigo em relação à taxa de compra ou de avaliação.
+Valuation Method for Item {0} must be Moving Average because Serial No Wise Valuation is disabled. Enable Serial No Wise Valuation to use FIFO or LIFO.,"O Método de avaliação do Artigo {0} deve ser Média móvel, pois a Avaliação por Nº de série está desativada. Ative a Avaliação por Nº de série para usar FIFO ou LIFO."
+"Valuation Rate and Manual value this item on its own and deduct that cost from the raw material cost, like the pre-v16 scrap items. % of Component Cost allocates a percentage of the remaining raw material cost.","Taxa de avaliação e Valor manual avaliam este artigo isoladamente e deduzem esse custo do custo de matéria-prima, como nos artigos de sucata anteriores à v16. % do Custo do Componente aloca uma percentagem do custo de matéria-prima restante."
+"Valuation Rate for the Item {0}, is required to do accounting entries for {1} {2}.",A Taxa de avaliação para o Artigo {0} é obrigatória para efetuar lançamentos contabilísticos para {1} {2}.
+Valuation Rate required for Item {0} at row {1},Taxa de avaliação necessária para o artigo {0} na linha {1}
+Valuation rate for customer provided items has been set to zero.,A taxa de avaliação para artigos fornecidos pelo cliente foi definida como zero.
+Valuation rate for the item as per Sales Invoice (Only for Internal Transfers),Taxa de avaliação do artigo conforme a Fatura de venda (apenas para Transferências Internas)
+"Value every outward movement at each Serial No's own incoming rate. If unchecked, the item is valued at Moving Average once stock transactions exist. Cannot be enabled once Serial Nos exist for this item.","Valorize cada movimento de saída pela taxa de entrada própria de cada Nº de série. Se desmarcado, o artigo é valorizado pela Média móvel assim que existirem transações de stock. Não pode ser ativado quando já existirem Nºs de série para este artigo."
+Value for Attribute {0} must be within the range of {1} to {2} in the increments of {3} for Item {4},"O valor do atributo {0} deve estar dentro do intervalo de {1} até {2}, com incrementos de {3}, para o artigo {4}."
+Variant Item,Variante de artigo
+Variant Items,Artigos de Variante
+Video Settings,Definições de vídeo
+Warn or stop if Item rate is changed in Delivery Notes and Sales Invoices generated from a Sales Order.,Avisar ou parar se o Preço do Artigo for alterado em Guias de transporte e Faturas de venda geradas a partir de uma Encomenda de venda.
+Warn or stop if Item rate is changed in Purchase Invoice or Purchase Receipt generated from a Purchase Order.,Avisar ou parar se o Preço do Artigo for alterado numa Fatura de compra ou Receção de compra gerada a partir de uma Encomenda de compra.
+Website Item Group,Grupo de artigos do website
+"What comes out at the end of production, kept in the Products group. See [Item](https://docs.frappe.io/erpnext/user/manual/en/item).","O que sai no fim da produção, mantido no grupo Produtos. Veja [Artigo](https://docs.frappe.io/erpnext/user/manual/en/artigo)."
+"When creating an Item, entering a value for this field will automatically create an Item Price at the backend.","Ao criar um Artigo, introduzir um valor neste campo criará automaticamente um Preço do artigo no backend."
+"When enabled, it adds a cutoff date filter to Delivery Notes created in bulk from Sales Orders. This allows you to process orders only with a transaction date up to the specified cutoff date, which is useful for period-end processing and batch fulfillment.","Quando ativado, adiciona um filtro de data de corte às Guias de transporte criadas em massa a partir de Encomendas de venda. Isto permite processar apenas as encomendas com data da transação até à data de corte especificada, o que é útil para o processamento de fim de período e para o cumprimento por lotes."
+Work Order Additional Item,Artigo adicional da ordem de trabalho
+Work Order Item,Artigo da ordem de trabalho
+Work Order cannot be raised against a Item Template,A ordem de serviço não pode ser levantada em relação a um modelo de artigo
+You are picking more than required quantity for the item {0}. Check if there is any other pick list created for the sales order {1}.,Está a selecionar mais do que a quantidade necessária para o artigo {0}. Verifique se existe alguma outra lista de separação criada para a encomenda de venda {1}.
+You cannot change the rate if BOM is mentioned against any Item.,Não pode alterar o preço se a Lista de Materiais estiver indicada contra algum Artigo.
+You do not have permissions to {} items in a {}.,Você não tem permissão para {} artigos em um {}.
+You don't have permission to update Received Qty DocField for item {0},Você não tem permissão para atualizar o DocField Qtd. recebida do artigo {0}
+You have already selected items from {0} {1},Já selecionou artigos de {0} {1}
+You have entered a duplicate Delivery Note on Row,Introduziu uma Guia de transporte duplicada na Linha
+You must select a customer before adding an item.,Você deve selecionar um cliente antes de adicionar um artigo.
+You need to cancel POS Closing Entry {} to be able to cancel this document.,Precisa de cancelar o Fecho de ponto de venda {} para poder cancelar este documento.
+Zero-Quantity Line Items,Artigos de linha com quantidade zero
+`Allow Negative rates for Items`,`Permitir preços negativos para Artigo`
+product bundle item row's name in sales order. Also indicates that picked item is to be used for a product bundle,Nome da linha do artigo do pacote de produtos na encomenda de venda. Também indica que o artigo separado deve ser usado para um pacote de produtos.
+updated delivered quantity for item {0} to {1},quantidade entregue do artigo {0} atualizada para {1}
+{0} <b>{1}</b> has submitted Assets. Remove Item <b>{2}</b> from table to continue.,{0} <b>{1}</b> tem Ativos submetidos. Remova o Artigo <b>{2}</b> da tabela para continuar.
+{0} entered twice in Item Tax,{0} introduzido duas vezes no Imposto do Artigo
+{0} entered twice {1} in Item Taxes,{0} introduzido duas vezes {1} nos Impostos do Artigo
+{0} is mandatory for Item {1},{0} é obrigatório para o Artigo {1}
+{0} is not a valid Value for Attribute {1} of Item {2}.,{0} não é um Valor válido para o Atributo {1} do Artigo {2}.
+{0} is not the default supplier for any items.,{0} não é o fornecedor predefinido de nenhum artigo.
+{0} is open. Close the POS or cancel the existing POS Opening Entry to create a new POS Opening Entry.,{0} está aberto. Feche o de ponto de venda ou cancele a Abertura de ponto de venda existente para criar uma nova Abertura de ponto de venda.
+{0} items disassembled,{0} artigos desmontados
+{0} items in progress,{0} artigos em curso
+{0} items lost during process.,{0} artigos perdidos durante o processo.
+{0} items produced,{0} artigos produzidos
+{0} items returned,{0} artigos devolvidos
+{0} items to return,{0} artigos a devolver
+{0} not found for item {1},{0} não encontrado para o artigo {1}
+{0} qty of Item {1} is being received into Warehouse {2} with capacity {3}.,{0} Qtd do Artigo {1} está a ser recebida no Armazém {2} com capacidade {3}.
+"{0} units are reserved for Item {1} in Warehouse {2}, please un-reserve the same to {3} the Stock Reconciliation.","{0} unidades estão reservadas para o Artigo {1} no Armazém {2}. Por favor, cancele a reserva para {3} a Reconciliação de stock."
+{0} units of Item {1} is not available in any of the warehouses.,{0} unidades do Artigo {1} não estão disponíveis em nenhum dos armazéns.
+{0} units of Item {1} is not available in any of the warehouses. Other Pick Lists exist for this item.,{0} unidades do Artigo {1} não estão disponíveis em nenhum dos armazéns. Existem outras Listas de Separação para este artigo.
+{0} valid serial nos for Item {1},{0} números de série válidos para o Artigo {1}
+{0} was set to today for items whose requested date has passed,{0} foi definido para hoje nos artigos cuja data solicitada já passou
+{0} will be set as the {1} in subsequently scanned items,{0} será definido como {1} nos artigos escaneados posteriormente
+{0} {1}: Cost Center is mandatory for Item {2},{0} {1}: O Centro de custo é obrigatório para o Artigo {2}
+Edit Expense Item,Editar artigo de despesa
+Encashment Days cannot exceed {0} {1} as per Leave Type settings,Os dias de conversão em dinheiro não podem exceder {0} {1} conforme as definições do Tipo de licença
+Expense Item,Artigo de despesa
+HR & Payroll Settings,Definições de RH e processamento salarial
+HR Settings,Definições de RH
+Late Entry & Early Exit Settings for Auto Attendance,Definições de entrada tardia e saída antecipada para assiduidade automática
+New Expense Item,Novo artigo de despesa
+No items selected,Nenhum artigo selecionado.
+Number of leaves eligible for encashment based on leave type settings,Número de licenças elegíveis para conversão em dinheiro com base nas definições do tipo de licença
+Payment Days calculations are based on these Payroll Settings,Os cálculos dos dias de pagamento baseiam-se nestas definições de processamento salarial.
+Please set Payroll based on in Payroll settings,Defina „Processamento salarial baseado em” nas definições de processamento salarial.
+Please setup Employee Naming System in Human Resource > HR Settings,Configure o sistema de nomenclatura de funcionários em Recursos Humanos > Definições de RH.
+Review various other settings related to Employee Leaves and Expense Claim,Revise outras definições relacionadas a licenças de funcionários e pedidos de reembolso de despesas
+Vehicle Service Item,Artigo de serviço de veículo
+Items,Artigos
+Get Items,Obter artigos
+{} Published,{} publicadas
+{} Under Review,{} em revisão
+Wiki Spaces,Espaços do Wiki
+Reports,Relatórios
+Add a new page,Acrescentar uma página
+Are you sure you want to <b>delete</b> the Wiki Page <b>${title}</b>?,Tem a certeza de que quer <b>eliminar</b> a página do Wiki <b>${title}</b>?
+Are you sure you want to <b>discard</b> the changes?,Tem a certeza de que quer <b>descartar</b> as alterações?
+Broken Link,Ligação partida
+Contributions ,Contribuições 
+Create New Assets ,Criar recursos novos 
+Create New Images if they exist on Disk,Criar imagens novas se existirem no disco
+Delete Wiki Page,Eliminar página do Wiki
+Discard edits,Descartar alterações
+Docs Base Utl,URL base da documentação
+Guest,Visitante
+Hide on sidebar,Esconder na barra lateral
+Hourly rate limit on submitting feedbacks,Limite de opiniões enviadas por hora
+Ideally should be 1200 x 630 pixels.,Idealmente 1200 × 630 píxeis.
+Include images?,Incluir imagens?
+Include internal links?,Incluir ligações internas?
+"It is recommended that you start your first heading with h2, as the title will be the h1.","Recomenda-se começar o primeiro título com h2, porque o título da página é o h1."
+"It will show a feedback widget on every Wiki Page when enabled. It will collect the rating, email and related info about the Wiki Page.","Quando ativo, mostra um pedido de opinião em cada página do Wiki e recolhe a classificação, o email e os dados da página."
+Last update on,Última atualização em
+My Contributions ,As minhas contribuições 
+My Drafts ,Os meus rascunhos 
+No Contributions Made,Sem contribuições
+No Drafts Made,Sem rascunhos
+Page settings updated successfully,Definições da página atualizadas
+Patch approved successfully,Alteração aprovada
+Patch rejected successfully,Alteração rejeitada
+Please approve/ reject the request before submitting,Aprove ou rejeite o pedido antes de submeter
+See on website,Ver no site
+Should be a comma separated list,Lista separada por vírgulas
+Space,Espaço
+Thank you for submitting your feedback!,Obrigado pela sua opinião!
+The Wiki Page you are trying to delete doesn't exist,A página do Wiki que quer eliminar não existe
+This will replace your current draft with the latest page content. Continue?,Isto substitui o seu rascunho pelo conteúdo mais recente da página. Continuar?
+Unsaved draft '{0}' restored,Rascunho por gravar «{0}» reposto
+Updated with latest changes,Atualizado com as alterações mais recentes
+"Use Redisearch instead of Frappe Web Search for faster, accurate results","Usar o Redisearch em vez da pesquisa web do Frappe, para resultados mais rápidos e exatos"
+Wiki App Switcher List Table,Tabela da lista de apps do Wiki
+Wiki Group Item,Elemento de grupo do Wiki
+Wiki Page Revision Item,Elemento de revisão de página do Wiki
+Wiki Sidebar,Barra lateral do Wiki
+You are not permitted to access this page,Não tem permissão para aceder a esta página
+"You are not permitted to approve, Please wait for a moderator to respond",Não tem permissão para aprovar. Aguarde a resposta de um moderador.
+You are not permitted to delete a Wiki Page,Não tem permissão para eliminar páginas do Wiki
+"You can only {0} images, videos and GIFs in Markdown fields. Invalid file(s): {1}","Só pode {0} imagens, vídeos e GIF nos campos Markdown. Ficheiro(s) inválido(s): {1}"
+You don't have permission to update patch status,Não tem permissão para alterar o estado da alteração
+You don't have permission to view this patch,Não tem permissão para ver esta alteração
+with docs base url,com o URL base da documentação
