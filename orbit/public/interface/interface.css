@@ -118,10 +118,12 @@ td a:hover{text-decoration:underline}
 .acoes-rap button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--ink-2)}
 .acoes-rap span{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;background:var(--surface-2)}
 .acoes-rap svg{width:16px;height:16px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.prop{padding:9px 0;border-bottom:1px solid var(--line-2)}
-.prop label{display:block;font-size:12px;color:var(--ink-3);margin-bottom:2px}
-.prop div{padding:3px 6px;margin:0 -6px;border-radius:5px}
-.prop div:hover{background:var(--surface-2);outline:1px solid var(--line)}
+/* 30-11-2026 (auditoria #16): estas regras são das linhas de propriedades da ficha; o editor de orçamentos também usa
+   a classe `prop` (com `pad`) e herdava-as — perdia a margem e cada caixa alargava 6 px para cada lado (encostava à barra) */
+.prop:not(.pad){padding:9px 0;border-bottom:1px solid var(--line-2)}
+.prop:not(.pad) label{display:block;font-size:12px;color:var(--ink-3);margin-bottom:2px}
+.prop:not(.pad) div{padding:3px 6px;margin:0 -6px;border-radius:5px}
+.prop:not(.pad) div:hover{background:var(--surface-2);outline:1px solid var(--line)}
 .bloco-tit{display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px;font-weight:600}
 .col-meio{padding:18px 22px}
 .separ{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px}
