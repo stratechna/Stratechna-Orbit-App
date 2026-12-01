@@ -4952,7 +4952,8 @@ const ErpProposta = {
         if (s.assunto) envio.value.assunto = s.assunto; if (s.mensagem) envio.value.mensagem = s.mensagem; }).catch(() => {}); };
     const enviar = async () => { a.value = true; try { const e = envio.value;
       await apiP("versoes.enviar", { name: doc.value.name, para: e.para, assunto: e.assunto, mensagem: e.mensagem,
-        em_resposta_a: e.responder && e.resposta ? e.resposta.name : "" }, true); toast("Orçamento enviado"); envio.value = null; } finally { a.value = false; } };
+        em_resposta_a: e.responder && e.resposta ? e.resposta.name : "", enviar_em: e.agendar && e.quando ? e.quando : "" }, true);
+      toast(e.agendar && e.quando ? "Envio agendado para " + e.quando.replace("T", " às ") : "Orçamento enviado"); envio.value = null; } finally { a.value = false; } };
     // 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do catálogo do portal aceitam-se pela proposta do portal
     const codServ = ref([]);
     watch(() => (doc.value?.items || []).map((l) => l.item_code).join("|"), async (k) => {
@@ -5108,7 +5109,9 @@ const ErpProposta = {
         <label>Assunto<input v-model="envio.assunto"></label>
         <label>Mensagem<textarea rows="7" v-model="envio.mensagem"></textarea></label>
         <div class="sub">Segue com o PDF do orçamento em anexo e fica registado na cronologia do cliente.</div>
-        <div style="text-align:right"><button class="btn prim" :disabled="a" @click="enviar">Enviar</button></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" v-model="envio.agendar" style="width:auto">Agendar o envio para</label>
+          <input v-if="envio.agendar" type="datetime-local" v-model="envio.quando" style="width:auto"></div>
+        <div style="text-align:right"><button class="btn prim" :disabled="a || (envio.agendar && !envio.quando)" @click="enviar">{{ envio.agendar ? 'Agendar' : 'Enviar' }}</button></div>
       </div>
     </div></div>
     <div style="padding:0 24px 24px"><RegistoArea v-if="name && name!=='novo'" doctype="Quotation" :name="name" :key="'ra'+name"/></div>

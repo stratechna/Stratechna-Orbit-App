@@ -207,7 +207,7 @@ def envio_sugerido(name: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a: str = None):
+def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a: str = None, enviar_em: str = None):
     """Envia a proposta em PDF (modelo «Proposta Orbit») pela caixa de saída do Orbit; fica na cronologia."""
     d = frappe.get_doc("Quotation", name)
     d.check_permission("read")
@@ -245,13 +245,20 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
         orig = _email_do_cliente(d)
         if orig and orig.name == em_resposta_a:
             resposta = em_resposta_a
+    # 01-12-2026: envio agendado — o email fica na fila do Orbit até à hora escolhida (hora do Orbit, send_after do Frappe)
+    quando = None
+    if enviar_em:
+        from frappe.utils import get_datetime, now_datetime
+        quando = get_datetime(str(enviar_em).replace("T", " "))
+        if quando <= now_datetime():
+            frappe.throw("A hora do envio agendado já passou.")
     make(doctype="Quotation", name=name, recipients=para, subject=(assunto or f"Proposta {name}")[:140], content=corpo,
          send_email=1, print_format="Proposta Orbit", attach_document_print=1, print_letterhead=0, sender=_remetente(d),
-         in_reply_to=resposta)
+         in_reply_to=resposta, send_after=quando)
     if carrinho:
         from orbit.propostas.loja import depois_de_enviar
         depois_de_enviar(d)
-    return {"ok": True}
+    return {"ok": True, "agendado": str(quando) if quando else None}
 
 
 def garantir_indices():
