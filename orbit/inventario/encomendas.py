@@ -114,10 +114,26 @@ def _artigo(linha: dict) -> str | None:
     return None
 
 
+def _armazem_omissao(empresa: str) -> str | None:
+    """Canal sem armazéns: o armazém por omissão da empresa. 02-12-2026: no ERPNext 16 o `default_warehouse` saiu das
+    Definições de Stock (ficou na Company) — pedi-lo lá rebentava o registo das vendas da .pt e da shopinox.eu desde a F4."""
+    a = frappe.db.get_value("Company", empresa, "default_warehouse") if frappe.get_meta("Company").has_field("default_warehouse") else None
+    if a:
+        return a
+    if frappe.get_meta("Stock Settings").has_field("default_warehouse"):
+        a = frappe.db.get_single_value("Stock Settings", "default_warehouse")
+        if a:
+            return a
+    # nunca um armazém de fornecedor nem de trânsito
+    for w in frappe.get_all("Warehouse", filters={"is_group": 0, "company": empresa, "disabled": 0}, pluck="name", order_by="creation asc"):
+        if "(fornecedor)" not in w and "Transit" not in w and "trânsito" not in w:
+            return w
+    return None
+
+
 def _linhas(p: dict, canal, entrega) -> list:
     armazens = [a.warehouse for a in canal.armazens]
-    armazem = armazens[0] if armazens else (frappe.db.get_single_value("Stock Settings", "default_warehouse") or
-                                            frappe.db.get_value("Warehouse", {"is_group": 0, "company": canal.company}, "name"))
+    armazem = armazens[0] if armazens else _armazem_omissao(canal.company)
     out = []
     for a in p.get("artigos") or []:
         qtd = flt(a.get("quantidade")) or 1
