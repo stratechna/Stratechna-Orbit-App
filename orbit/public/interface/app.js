@@ -5186,18 +5186,17 @@ const RegistoMenu = {
     </div>
     <div v-if="tk" class="modal-fundo" @click.self="tk=null"><div class="modal" style="max-width:460px">
       <header><b>Passar para ticket</b><button class="btn sm" @click="tk=null">Fechar</button></header>
-      <div v-if="!tk.pode" class="sub" style="margin:10px 0">Não tem permissão para criar tickets ou para alterar esta lead.</div>
-      <div v-else-if="!tk.tem_email" class="sub" style="margin:10px 0">Esta lead não tem nenhum email recebido para passar ao ticket.</div>
-      <template v-else>
-        <p class="sub" style="margin:8px 0 12px">Nasce um ticket no Desk com o email original («{{ tk.assunto || 'sem assunto' }}», de {{ tk.de }}){{ tk.equipa ? ', na equipa ' + tk.equipa : '' }}. A lead passa a «Não qualificado», com o motivo «Pós-venda».</p>
-        <div class="prop" style="display:grid;gap:10px">
-          <label>Prioridade<select v-model="tk.prioridade"><option value="">—</option><option v-for="p in tk.prioridades" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
-          <label>Tipo<select v-model="tk.tipo"><option value="">—</option><option v-for="p in tk.tipos" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
-          <label>Responsável<select v-model="tk.responsavel"><option value="">Ninguém por agora</option><option v-for="p in tk.agentes" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
-        </div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" @click="tk=null">Cancelar</button><button class="btn prim" :disabled="a" @click="passarTicket">{{ a ? 'A passar…' : 'Passar para ticket' }}</button></div>
-      </template>
-    </div></div>
+      <div class="reg-form">
+        <p v-if="!tk.pode" class="sub" style="margin:0">Não tem permissão para criar tickets ou para alterar esta lead.</p>
+        <p v-else-if="!tk.tem_email" class="sub" style="margin:0">Esta lead não tem nenhum email recebido para passar ao ticket.</p>
+        <template v-else>
+          <p class="sub" style="margin:0">Nasce um ticket no Desk com o email original («{{ tk.assunto || 'sem assunto' }}», de {{ tk.de }}){{ tk.equipa ? ', na equipa ' + tk.equipa : '' }}. A lead passa a «Não qualificado», com o motivo «Pós-venda».</p>
+          <label class="erp-campo"><span>Prioridade</span><select v-model="tk.prioridade"><option value="">—</option><option v-for="p in tk.prioridades" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+          <label class="erp-campo"><span>Tipo</span><select v-model="tk.tipo"><option value="">—</option><option v-for="p in tk.tipos" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+          <label class="erp-campo"><span>Responsável</span><select v-model="tk.responsavel"><option value="">Ninguém por agora</option><option v-for="p in tk.agentes" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+          <div class="reg-botoes"><button class="btn" @click="tk=null">Cancelar</button><button class="btn prim" :disabled="a" @click="passarTicket">{{ a ? 'A passar…' : 'Passar para ticket' }}</button></div>
+        </template>
+      </div></div></div>
     <div v-if="imp" class="modal-fundo" @click.self="imp=null"><div class="modal" style="max-width:460px">
       <header><b>Imprimir</b><button class="btn sm" @click="imp=null">Fechar</button></header>
       <div class="reg-form">

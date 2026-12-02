@@ -11,7 +11,7 @@ from frappe import _
 from frappe.utils import cint, cstr, strip_html
 
 from orbit.interface.api import _guarda
-from orbit.organizacao import _equipa_da_marca
+from orbit.organizacao import _equipa_da_marca, marca_pelo_assunto
 
 EDITAVEIS = {"subject", "customer", "status", "priority", "ticket_type", "agent_group", "orbit_marca", "contact", "raised_by"}
 ORDENS = {"atividade": "modified desc", "abertura": "opening_date desc", "abertura_asc": "opening_date asc",
@@ -262,7 +262,7 @@ def passar_lead_dados(lead: str):
     c = _email_original(lead)
     pode = frappe.has_permission("HD Ticket", "create") and l.has_permission("write")
     return {"pode": bool(pode), "tem_email": bool(c), "assunto": c.subject if c else "",
-            "de": (c.sender if c else "") or l.email or "", "equipa": _equipa(l.get("marca"))}
+            "de": (c.sender if c else "") or l.email or "", "equipa": _equipa(l.get("marca") or marca_pelo_assunto(c.subject if c else ""))}
 
 
 def _equipa(marca):
