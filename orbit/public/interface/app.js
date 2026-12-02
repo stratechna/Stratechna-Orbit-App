@@ -4234,6 +4234,7 @@ const ErpMulti = {
 // ter escrito mais algarismos e repunha o valor que tinha sido enviado. Agora junta-se a resposta sem tocar em nada que
 // tenha mudado desde o envio (cabeçalho e linhas, emparelhadas pelo nome); e só a resposta ao último envio conta.
 const _igualR = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const fotoDoc = (d) => { try { return JSON.stringify(d); } catch (e) { return String(Math.random()); } };
 const juntarRecalculo = (alvo, resposta, enviado) => {
   for (const [k, v] of Object.entries(resposta || {})) {
     const atual = alvo[k], antes = enviado[k];
@@ -4460,10 +4461,12 @@ const ErpEmitir = {
       if (r.novo) { let p = null; try { p = JSON.parse(sessionStorage.getItem("orbit.erp.novo") || "null"); sessionStorage.removeItem("orbit.erp.novo"); } catch (e) {}
         if (p && p.doctype === props.dt) { doc.value = p; (doc.value.items || []).forEach((l, i) => { if (!l.name) l.name = "novo-" + i; }); } }
       assoc.value = r.novo ? [] : (await apiE("associados", { doctype: props.dt, name: props.name }).catch(() => [])) || [];
-      await nextTick(); sujo.value = false; ultima = assin();
+      await nextTick(); limpo(); ultima = assin();
     };
     onMounted(carregar);
-    watch(doc, (n, o) => { if (o) sujo.value = true; }, { deep: true });
+    // #10 (02-12-2026): «Por gravar» só quando o documento difere do que se abriu/gravou — não por o reescrever igual
+    let base = ""; const limpo = () => { sujo.value = false; base = fotoDoc(doc.value); };
+    watch(doc, (n, o) => { if (n && n === o) sujo.value = fotoDoc(n) !== base; }, { deep: true });
     const ro = computed(() => !podeGravar.value || (doc.value?.docstatus || 0) !== 0);
     const docstatus = computed(() => doc.value?.docstatus || 0);
     let ultima = "", tr0;
@@ -4486,13 +4489,13 @@ const ErpEmitir = {
       a.value = true;
       try { const r = await api("erp.gravar", { doctype: props.dt, dados: JSON.stringify(doc.value) }, true); toast("Gravado");
         if (novo.value || r.doc.name !== props.name) { location.hash = irErp(props.dt, r.doc.name); return r.doc; }
-        doc.value = r.doc; await nextTick(); sujo.value = false; ultima = assin(); return r.doc; } finally { a.value = false; }
+        doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); return r.doc; } finally { a.value = false; }
     };
     const emitir = async () => {
       const txt = fatura ? "Emitir esta fatura? Depois de emitida já não se altera (corrige-se com nota de crédito)." : "Emitir esta guia? O stock sai do armazém e a guia segue para comunicação à AT.";
       if (!confirm(txt)) return;
       if (sujo.value || novo.value) { const g = await gravar(); if (!g || novo.value) return; }
-      a.value = true; try { const r = await api("erp.submeter", { doctype: props.dt, name: doc.value.name }, true); doc.value = r.doc; await nextTick(); sujo.value = false; toast(fatura ? "Fatura emitida" : "Guia emitida"); await carregar(); } finally { a.value = false; }
+      a.value = true; try { const r = await api("erp.submeter", { doctype: props.dt, name: doc.value.name }, true); doc.value = r.doc; await nextTick(); limpo(); toast(fatura ? "Fatura emitida" : "Guia emitida"); await carregar(); } finally { a.value = false; }
     };
     const proforma = async () => {
       if (sujo.value || novo.value) { toast("Grave a fatura primeiro"); return; }
@@ -4863,10 +4866,12 @@ const ErpProposta = {
         if (ng) { const d = await apiP("negocio.dados_para_orcamento", { negocio: ng }).catch(() => null);
           if (d) Object.keys(d).forEach((k) => { if (d[k]) doc.value[k] = d[k]; }); } }
       versoes.value = r.novo ? [] : (await apiP("versoes.versoes", { name: props.name }) || []);
-      await nextTick(); sujo.value = false; ultima = assin();
+      await nextTick(); limpo(); ultima = assin();
     };
     onMounted(carregar);
-    watch(doc, (n, o) => { if (o) sujo.value = true; }, { deep: true });
+    // #10 (02-12-2026): «Por gravar» só quando o documento difere do que se abriu/gravou — não por o reescrever igual
+    let base = ""; const limpo = () => { sujo.value = false; base = fotoDoc(doc.value); };
+    watch(doc, (n, o) => { if (n && n === o) sujo.value = fotoDoc(n) !== base; }, { deep: true });
     const linhas = computed(() => (doc.value?.items || []).filter((l) => !l.orbit_de));
     const docstatus = computed(() => doc.value?.docstatus || 0);
     const ro = computed(() => !podeGravar.value || docstatus.value !== 0);
@@ -4930,7 +4935,7 @@ const ErpProposta = {
       a.value = true;
       try { const r = await api("erp.gravar", { doctype: "Quotation", dados: JSON.stringify(doc.value) }, true); toast("Gravado");
         if (novo.value || r.doc.name !== props.name) { location.hash = irErp("Quotation", r.doc.name); return; }
-        doc.value = r.doc; await nextTick(); sujo.value = false; ultima = assin(); } finally { a.value = false; }
+        doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); } finally { a.value = false; }
     };
     const alternativa = async () => {
       if (sujo.value || novo.value) { toast("Grave o orçamento primeiro"); return; }
@@ -4938,7 +4943,7 @@ const ErpProposta = {
       toast("Versão nova criada — troque o produto"); location.hash = irErp("Quotation", r.name);
     };
     const submeter = async () => { if (!confirm("Fechar esta versão do orçamento? Depois de fechada já não se altera (pode criar outra versão).")) return;
-      a.value = true; try { const r = await api("erp.submeter", { doctype: "Quotation", name: doc.value.name }, true); doc.value = r.doc; await nextTick(); sujo.value = false; toast("Orçamento fechado"); } finally { a.value = false; } };
+      a.value = true; try { const r = await api("erp.submeter", { doctype: "Quotation", name: doc.value.name }, true); doc.value = r.doc; await nextTick(); limpo(); toast("Orçamento fechado"); } finally { a.value = false; } };
     const encomenda = async () => { const r = await api("erp.criar_de", { doctype: "Quotation", name: doc.value.name, destino: "Sales Order" }, true);
       try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {} location.hash = irErp("Sales Order", "novo"); };
     const pdf = computed(() => doc.value && !novo.value ? `/api/method/frappe.utils.print_format.download_pdf?doctype=Quotation&name=${encodeURIComponent(doc.value.name)}&format=${encodeURIComponent("Proposta Orbit")}&no_letterhead=1` : "");
@@ -5470,13 +5475,15 @@ const ErpFicha = {
       // U3: «Criar →» deixa o documento seguinte preparado (ex.: encomenda → fatura)
       let preparado = null; try { preparado = JSON.parse(sessionStorage.getItem("orbit.erp.novo") || "null"); } catch (e) {}
       if (props.name === "novo" && preparado && preparado.doctype === props.doctype) { r.doc = Object.assign(r.doc || {}, preparado); sessionStorage.removeItem("orbit.erp.novo"); }
-      doc.value = r.doc; novo.value = r.novo; podeGravar.value = r.novo ? meta.value.pode.create : r.pode_gravar; sujo.value = !!(preparado && r.novo);
+      doc.value = r.doc; novo.value = r.novo; podeGravar.value = r.novo ? meta.value.pode.create : r.pode_gravar; sujo.value = !!(preparado && r.novo); base = sujo.value ? "" : fotoDoc(r.doc);
       memoItens = Object.fromEntries((doc.value.items || []).map((l) => [l.name, l.item_code]));
       ultimaAss = assinatura();
       if (!r.novo && meta.value.submetivel && doc.value.docstatus === 1) criarOps.value = await api("erp.criar_opcoes", { doctype: props.doctype, name: props.name });
     };
     onMounted(carregar);
-    watch(doc, (n, o) => { if (o) sujo.value = true; }, { deep: true });
+    // #10 (02-12-2026): «Por gravar» só quando o documento difere do que se abriu/gravou — não por o reescrever igual
+    let base = ""; const limpo = () => { sujo.value = false; base = fotoDoc(doc.value); };
+    watch(doc, (n, o) => { if (n && n === o) sujo.value = fotoDoc(n) !== base; }, { deep: true });
     // U3: recálculo pelo ERPNext (preço da lista, nome, unidade, impostos, totais) — nada é gravado
     let memoItens = {}; let ultimaAss = ""; let tRec; let nRec = 0;
     const DERIVADOS = ["item_name", "description", "uom", "stock_uom", "conversion_factor", "rate", "price_list_rate", "base_rate", "amount", "base_amount", "image", "item_group", "brand"];
@@ -5588,7 +5595,7 @@ const ErpFicha = {
         const r = await api("erp.gravar", { doctype: props.doctype, dados: JSON.stringify(dados) }, true);
         toast("Gravado");
         if (novo.value || r.doc.name !== props.name) { location.hash = irErp(props.doctype, r.doc.name); return; }
-        doc.value = r.doc; await nextTick(); sujo.value = false;
+        doc.value = r.doc; await nextTick(); limpo();
       } finally { a.value = false; }
     };
     const accao = async (m, pergunta) => {
@@ -5596,7 +5603,7 @@ const ErpFicha = {
       a.value = true;
       try { const r = await api("erp." + m, { doctype: props.doctype, name: doc.value.name }, true);
         if (m === "apagar") { toast("Apagado"); location.hash = irErp(props.doctype); return; }
-        carregarBt(); carregarExt(); doc.value = r.doc; await nextTick(); sujo.value = false; toast(m === "submeter" ? "Submetido" : "Cancelado");
+        carregarBt(); carregarExt(); doc.value = r.doc; await nextTick(); limpo(); toast(m === "submeter" ? "Submetido" : "Cancelado");
       } finally { a.value = false; }
     };
     const aberta = (s, i) => !(s.collapsible && !fechadas.value[i + ":" + s.label]);
