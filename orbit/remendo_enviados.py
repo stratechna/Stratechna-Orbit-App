@@ -61,7 +61,13 @@ def aplicar():
 
     def process(self):
         if not _proprio(self):
-            return original_process(self)
+            # #1 (02-12-2026): os cabeçalhos (List-Unsubscribe, Precedence, spam) só existem aqui — ficam para o filtrar()
+            from orbit.emails_crm import cabecalhos_massa
+            frappe.flags.orbit_email_massa = cabecalhos_massa(self.mail)
+            try:
+                return original_process(self)
+            finally:
+                frappe.flags.orbit_email_massa = False
         existente = self.is_exist_in_system()
         if existente:
             existente.update_db(uid=self.uid)

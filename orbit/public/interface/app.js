@@ -2790,7 +2790,7 @@ const Definicoes = {
       const g = {};
       const junta = (grupo, item) => { (g[grupo] = g[grupo] || []).push(item); };
       nat.value.filter((x) => daApp(x.grupo)).forEach((x) => junta(x.grupo, { href: "#/definicoes/" + x.chave, rotulo: x.titulo, n: x.n }));
-      if (daApp("CRM")) { junta("CRM", { href: "#/definicoes/funis", rotulo: "Funis e fases dos negócios" }); junta("CRM", { href: "#/definicoes/fluxos", rotulo: "Fluxos (automatismos)" }); junta("CRM", { href: "#/definicoes/formularios", rotulo: "Formulários (disposição das fichas)" }); junta("CRM", { href: "#/definicoes/campos", rotulo: "Campos personalizados" }); }
+      if (daApp("CRM")) { junta("CRM", { href: "#/definicoes/funis", rotulo: "Funis e fases dos negócios" }); junta("CRM", { href: "#/definicoes/fluxos", rotulo: "Fluxos (automatismos)" }); junta("CRM", { href: "#/definicoes/formularios", rotulo: "Formulários (disposição das fichas)" }); junta("CRM", { href: "#/definicoes/campos", rotulo: "Campos personalizados" }); junta("CRM", { href: "#/definicoes/emails-leads", rotulo: "Emails e leads (domínios da casa e fornecedores)" }); }
       if (daApp("Correio")) junta("Correio", { href: "#/definicoes/caixas", rotulo: "Caixas ligadas ao Orbit" });
       if (!props.gruposApp) junta("Conta e utilizadores", { href: "#/definicoes/utilizadores", rotulo: "Utilizadores do Orbit" });
       if (!props.gruposApp) junta("Conta e utilizadores", { href: "#/definicoes/empresas", rotulo: "Empresas e marcas" });
@@ -3142,6 +3142,40 @@ const DefConsulta = {
 const PERFIS_ORBIT = { gestao: "Gestão", comercial: "Comercial", apoio: "Apoio ao cliente", rh: "Recursos humanos", contabilidade: "Contabilidade", producao: "Produção", operacoes: "Operações" };
 // ── Definições › Empresas (25-11-2026, docs/PLANO-ORBIT-VARIAS-EMPRESAS.md): várias empresas no mesmo Orbit; cada marca
 // pertence a uma empresa, que é quem fatura. Só o administrador do Orbit.
+// #1 (02-12-2026): as duas listas do filtro dos emails das caixas ligadas ao CRM (orbit/emails_crm.py)
+const DefEmailsLeads = {
+  setup() {
+    const d = ref(null), aGravar = ref(false), erro = ref("");
+    const carregar = async () => { try { d.value = await api("orbit.emails_crm.filtro_definicoes"); } catch (x) { erro.value = (x && x.message) || "Sem acesso."; } };
+    onMounted(carregar);
+    const gravar = async () => { aGravar.value = true;
+      try { d.value = await api("orbit.emails_crm.gravar_filtro_definicoes", { casa: d.value.casa, fornecedores: d.value.fornecedores }, true); toast("Listas gravadas"); }
+      finally { aGravar.value = false; } };
+    return { d, aGravar, erro, gravar };
+  },
+  template: `
+  <div class="pad" style="max-width:980px">
+    <div style="margin-bottom:12px"><h1>Emails e leads</h1>
+      <div class="sub">O que acontece aos emails que chegam às caixas ligadas ao CRM. Quem já está no CRM recebe o email na ficha; os formulários do site entram sempre como lead; quem é desconhecido entra como lead para rever; envios em massa, respostas automáticas e spam ficam só na caixa.</div></div>
+    <div v-if="erro" class="cartao" style="padding:14px">{{ erro }}</div>
+    <template v-else-if="d">
+      <div class="cartao reg-form" style="margin-bottom:12px">
+        <b>Domínios da casa</b>
+        <div class="sub">Emails destes domínios nunca criam leads nem contactos. Um domínio por linha.</div>
+        <textarea v-model="d.casa" rows="5" :disabled="!d.pode" placeholder="jfusados.com"></textarea>
+        <div v-if="d.automaticos.length" class="sub">Já contam sem estar na lista (caixas e utilizadores deste Orbit): {{ d.automaticos.join(', ') }}</div>
+      </div>
+      <div class="cartao reg-form" style="margin-bottom:12px">
+        <b>Fornecedores</b>
+        <div class="sub">Quem escreve destes domínios fica um contacto com o marcador «Fornecedor» (ligado ao fornecedor do ERP, se o indicar) e o email vai para a ficha dele — nunca uma lead. Um domínio por linha; para ligar ao ERP: <code>jimo.pt = Nome do fornecedor</code>.</div>
+        <textarea v-model="d.fornecedores" rows="10" :disabled="!d.pode" placeholder="jimo.pt"></textarea>
+        <div v-if="d.do_erp.length" class="sub">Já contam sem estar na lista (email ou site dos fornecedores do ERP): {{ d.do_erp.join(', ') }}</div>
+      </div>
+      <div v-if="d.pode" class="reg-botoes"><button class="btn prim" :disabled="aGravar" @click="gravar">{{ aGravar ? 'A gravar…' : 'Gravar' }}</button></div>
+      <div v-else class="sub">Só um administrador pode mudar estas listas.</div>
+    </template>
+  </div>`
+};
 const DefEmpresas = {
   setup() {
     const d = ref(null), form = ref(null), aGravar = ref(false), erro = ref("");
@@ -6170,7 +6204,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -6317,6 +6351,7 @@ const App = {
         <DefFormularios v-else-if="ecra==='definicoes' && partes[1]==='formularios'" key="formularios"/>
         <DefUtilizadores v-else-if="ecra==='definicoes' && partes[1]==='utilizadores'" key="utilizadores"/>
         <DefEmpresas v-else-if="ecra==='definicoes' && partes[1]==='empresas'" key="empresas"/>
+        <DefEmailsLeads v-else-if="ecra==='definicoes' && partes[1]==='emails-leads'" key="emails-leads"/>
         <DefConsulta v-else-if="ecra==='definicoes' && partes[1]==='caixas'" :chave="partes[1]" :key="partes[1]"/>
         <DefLista v-else-if="ecra==='definicoes'" :chave="partes[1]" :key="partes[1]"/>
         <Tarefas v-else-if="ecra==='tarefas'"/>

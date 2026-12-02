@@ -41,6 +41,14 @@ _CAMPOS = {
         {"fieldname": "orbit_privado_de", "label": "Privado de (Orbit)", "fieldtype": "Link", "options": "User",
          "insert_after": "reference_docname", "read_only": 1},
     ],
+    # #1 (02-12-2026): listas editáveis do filtro dos emails (Definições › CRM › Emails e leads no /orbit)
+    "FCRM Settings": [
+        {"fieldname": "orbit_dominios_casa", "label": "Domínios da casa (Orbit)", "fieldtype": "Small Text",
+         "description": "Um domínio por linha. Emails destes domínios nunca criam leads nem contactos."},
+        {"fieldname": "orbit_fornecedores", "label": "Domínios de fornecedores (Orbit)", "fieldtype": "Small Text",
+         "insert_after": "orbit_dominios_casa",
+         "description": "Um domínio por linha; opcional «= Fornecedor do ERP». Quem escreve destes domínios fica contacto marcado como fornecedor, nunca lead."},
+    ],
 }
 
 
@@ -285,6 +293,14 @@ def filtrar(doc, method=None):
     for e in _outros(doc, propria):
         if _excluido(e, lista, propria):
             continue
+        # #1 (02-12-2026): fornecedor antes de tudo — fica no contacto dele (marcado «Fornecedor»), nunca numa lead
+        if not principal and doc.sent_or_received != "Sent":
+            forn = _fornecedor(e)
+            if forn is not None:
+                ct = _contacto_fornecedor(e, doc, forn)
+                if ct:
+                    principal = ("Contact", ct)
+                    continue
         p, l = _alvos(e)
         if p and not principal:
             principal = p
@@ -293,8 +309,24 @@ def filtrar(doc, method=None):
         # 20-11-2026 (Vítor: «devem ser registados todos os emails e criados os respetivos leads; por defeito entram
         # todos»): quem ainda não está no CRM ganha uma lead — salvo robôs e newsletters (ver _robo).
         # 23-11-2026: só pelos recebidos — um email enviado a quem não está no CRM não cria lead.
-        for e in _outros(doc, propria):
-            if _excluido(e, lista, propria) or _robo(e, doc):
+        # #1 (02-12-2026): formulários do site entram sempre (com o nome, email e telemóvel do formulário);
+        # fornecedores ficam contacto marcado como fornecedor; envios em massa e spam (cabeçalhos) ficam de fora.
+        form = _formulario(doc)
+        if form:
+            lead = _criar_lead_formulario(form, doc, dono if nivel == "so_eu" else None)
+            if lead:
+                principal = ("CRM Lead", lead)
+        for e in ([] if principal else _outros(doc, propria)):
+            if _excluido(e, lista, propria):
+                continue
+            forn = _fornecedor(e)
+            if forn is not None:
+                ct = _contacto_fornecedor(e, doc, forn)
+                if ct:
+                    principal = ("Contact", ct)
+                    break
+                continue
+            if _robo(e, doc) or _massa():
                 continue
             lead = _criar_lead(e, doc, dono if nivel == "so_eu" else None)
             if lead:
@@ -345,6 +377,7 @@ def _dominios_casa() -> set:
         d = {x.lower() for x in frappe.get_all("Email Domain", pluck="domain_name") if x}
         d |= {u.split("@")[-1].lower() for u in frappe.get_all("User", filters={"user_type": "System User", "enabled": 1}, pluck="name")
               if "@" in u}
+        d |= set(_lista_definicao("orbit_dominios_casa"))   # #1 (02-12): domínios da casa escritos à mão (ex.: jfusados.com)
         d -= _PUBLICOS
         frappe.cache.set_value(chave, list(d), expires_in_sec=3600)
     return set(d)
@@ -366,12 +399,13 @@ def _endereco_da_casa(e: str) -> bool:
 
 
 _NOREPLY = re.compile(r"(^|[-_.+])(no[-_.]?reply|do[-_.]?not[-_.]?reply|donotreply|mailer[-_.]?daemon|bounces?)([-_.+]|@)", re.I)
+_REPLY_X = re.compile(r"^reply[-+.]", re.I)   # #1: remetentes de envio em massa (reply-zemq…@e.repagroup.com)
 
 
 def _robo(endereco: str, doc) -> bool:
     """Remetentes automáticos e newsletters não criam leads (o email também não fica: não há a quem o ligar)."""
     e = (endereco or "").lower()
-    if not e or _ROBOS.match(e) or _NOREPLY.search(e.split("@")[0] + "@"):
+    if not e or _ROBOS.match(e) or _NOREPLY.search(e.split("@")[0] + "@") or _REPLY_X.match(e):
         return True
     dom = e.rsplit("@", 1)[-1]
     if any(dom == d or dom.endswith("." + d) for d in _ROBOS_DOM):
@@ -384,6 +418,154 @@ def _robo(endereco: str, doc) -> bool:
     if doc.sent_or_received == "Received" and _ANULAR.search(doc.content or ""):
         return True
     return False
+
+
+# ── #1 (02-12-2026): filtro dos emails que chegam às caixas ligadas (auditoria do Orbit, 2.ª ronda) ─────────────
+def _lista_definicao(campo: str) -> list:
+    if not frappe.db.exists("DocType", "FCRM Settings") or not frappe.get_meta("FCRM Settings").has_field(campo):
+        return []
+    texto = frappe.db.get_single_value("FCRM Settings", campo) or ""
+    return [x.strip() for x in texto.splitlines() if x.strip() and not x.strip().startswith("#")]
+
+
+def _massa() -> bool:
+    """Cabeçalhos do email que está a ser recebido (guardados pelo remendo_enviados): lista de distribuição,
+    envio em massa, resposta automática ou marcado como spam pelo servidor."""
+    return bool(frappe.flags.get("orbit_email_massa"))
+
+
+def cabecalhos_massa(mail) -> bool:
+    try:
+        g = lambda k: str(mail.get(k) or "").strip().lower()
+        return bool(mail.get("List-Unsubscribe") or g("Precedence") in ("bulk", "list", "junk")
+                    or (g("Auto-Submitted") not in ("", "no")) or g("X-Spam-Flag") == "yes"
+                    or g("X-Spam").startswith("yes") or g("X-Spam-Status").startswith("yes"))
+    except Exception:
+        return False
+
+
+def _fornecedores_mapa() -> dict:
+    """domínio → nome do fornecedor no ERP ("" se não houver): os da lista e os dos fornecedores do ERP (email e site)."""
+    chave = "orbit:emails_crm:fornecedores"
+    d = frappe.cache.get_value(chave)
+    if d is None:
+        d = _fornecedores_erp()
+        for linha in _lista_definicao("orbit_fornecedores"):
+            dom, _, forn = linha.partition("=")
+            dom = dom.strip().lower().lstrip("@")
+            forn = forn.strip()
+            if forn and not frappe.db.exists("Supplier", forn):
+                forn = frappe.db.get_value("Supplier", {"supplier_name": forn}) or ""
+            if dom:
+                d[dom] = forn or d.get(dom, "")
+        frappe.cache.set_value(chave, d, expires_in_sec=600)
+    return d
+
+
+def _fornecedor(endereco: str):
+    """None = não é fornecedor; "" = fornecedor sem ficha no ERP; nome = fornecedor do ERP."""
+    e = (endereco or "").strip().lower()
+    dom = e.rsplit("@", 1)[-1]
+    if frappe.db.exists("DocType", "Supplier"):
+        ct = frappe.db.get_value("Contact Email", {"email_id": e, "parenttype": "Contact"}, "parent")
+        if ct:
+            f = frappe.db.get_value("Dynamic Link", {"parenttype": "Contact", "parent": ct, "link_doctype": "Supplier"}, "link_name")
+            if f:
+                return f
+    if dom in _PUBLICOS:
+        return None
+    mapa = _fornecedores_mapa()
+    for d, f in mapa.items():
+        if dom == d or dom.endswith("." + d):
+            return f
+    return None
+
+
+def _contacto_fornecedor(endereco: str, doc, fornecedor: str):
+    """Contacto do fornecedor (o que já existe, ou novo), ligado ao fornecedor do ERP e com o marcador «Fornecedor».
+    Sem ir buscar emails antigos (não se importa histórico)."""
+    e = endereco.strip().lower()
+    ct = frappe.db.get_value("Contact Email", {"email_id": e, "parenttype": "Contact"}, "parent")
+    try:
+        if not ct:
+            nome = (doc.sender_full_name or "").strip() if doc.sender_full_name and "@" not in doc.sender_full_name else ""
+            if not nome:
+                local = e.split("@")[0]
+                nome = " ".join(p.capitalize() for p in re.split(r"[._\-]+", local) if p and not p.isdigit()) or local
+            partes = nome.split()
+            c = frappe.get_doc({"doctype": "Contact", "first_name": partes[0][:140], "last_name": " ".join(partes[1:])[:140] or None,
+                                "email_ids": [{"email_id": e, "is_primary": 1}],
+                                "company_name": frappe.db.get_value("Supplier", fornecedor, "supplier_name") if fornecedor else None})
+            if fornecedor:
+                c.append("links", {"link_doctype": "Supplier", "link_name": fornecedor})
+            frappe.flags.orbit_sem_recuperar = True
+            try:
+                c.insert(ignore_permissions=True)
+            finally:
+                frappe.flags.orbit_sem_recuperar = False
+            ct = c.name
+        elif fornecedor and not frappe.db.exists("Dynamic Link", {"parenttype": "Contact", "parent": ct, "link_doctype": "Supplier",
+                                                                 "link_name": fornecedor}):
+            c = frappe.get_doc("Contact", ct)
+            c.append("links", {"link_doctype": "Supplier", "link_name": fornecedor})
+            c.save(ignore_permissions=True)
+        from frappe.desk.doctype.tag.tag import add_tag
+        if "Fornecedor" not in (frappe.db.get_value("Contact", ct, "_user_tags") or ""):
+            add_tag("Fornecedor", "Contact", ct)
+        return ct
+    except Exception:  # noqa: BLE001 — sem contacto, o email segue o caminho de antes
+        frappe.log_error(title=f"Orbit CRM: contacto de fornecedor {e}")
+        return None
+
+
+_FORM_ASSUNTO = re.compile(r'^\s*(?:re:\s*|fw:\s*|enc:\s*)?([\w&.\- ]+?)\s+"[^"]*"\s*$', re.I)
+
+
+def _formulario(doc):
+    """Email do formulário do site: assunto «<Marca> "…"» (uma marca deste Orbit). Devolve os dados do formulário."""
+    if doc.sent_or_received != "Received":
+        return None
+    m = _FORM_ASSUNTO.match(doc.subject or "")
+    if not m:
+        return None
+    marcas = {b.lower(): b for b in frappe.get_all("Brand", pluck="name")} if frappe.db.exists("DocType", "Brand") else {}
+    marca = marcas.get(m.group(1).strip().lower())
+    if not marca:
+        return None
+    from frappe.utils import strip_html
+    import html as _html
+    corpo = re.sub(r"<\s*([^<>\s]+@[^<>\s]+)\s*>", r"&lt;\1&gt;", doc.content or "")  # «<email>» em texto simples
+    texto = _html.unescape(strip_html(re.sub(r"(?i)</p>|<br\s*/?>", "\n", corpo)))
+    de = re.search(r"^\s*De:\s*(.*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>", texto, re.M | re.I)
+    tel = re.search(r"^\s*N[ºo°.]*\s*(?:de\s*)?(?:Telem[óo]vel|Telefone|Tel)\.?:\s*([+\d][\d\s().-]{6,})", texto, re.M | re.I)
+    email = (de.group(2) if de else (_enderecos(doc.sender) or [""])[0]).strip().lower()
+    nome = (de.group(1).strip() if de and de.group(1).strip() else "")
+    telefone = re.sub(r"[^\d+]", "", tel.group(1)) if tel else ""
+    return {"marca": marca, "email": email, "nome": nome, "telefone": telefone}
+
+
+def _criar_lead_formulario(form: dict, doc, dono: str = None):
+    e = form["email"]
+    if not e or "@" not in e:
+        return None
+    ja = frappe.db.get_value("CRM Lead", {"email": e})
+    if ja:
+        return ja
+    fonte = "Formulário do site"
+    if not frappe.db.exists("CRM Lead Source", fonte):
+        frappe.get_doc({"doctype": "CRM Lead Source", "source_name": fonte}).insert(ignore_permissions=True)
+    partes = (form["nome"] or e.split("@")[0]).split()
+    dados = {"doctype": "CRM Lead", "first_name": partes[0][:140], "last_name": " ".join(partes[1:])[:140] or None,
+             "email": e, "source": fonte, "lead_owner": dono, "mobile_no": form["telefone"] or None}
+    if frappe.get_meta("CRM Lead").has_field("marca"):
+        dados["marca"] = form["marca"]
+    try:
+        return frappe.get_doc(dados).insert(ignore_permissions=True).name
+    except frappe.DuplicateEntryError:
+        return frappe.db.get_value("CRM Lead", {"email": e})
+    except Exception:  # noqa: BLE001
+        frappe.log_error(title=f"Orbit CRM: lead do formulário {e}")
+        return None
 
 
 def _criar_lead(endereco: str, doc, dono: str = None):
@@ -694,3 +876,46 @@ def pode_responder(nome_conta: str, user: str = None) -> bool:
     if nivel not in NIVEIS:
         return False
     return nivel != "so_eu" or dono == user
+
+
+# ── #1 (02-12-2026): Definições › CRM › Emails e leads (/orbit) ─────────────────────────────────────────────────
+def _pode_definir() -> bool:
+    return "System Manager" in frappe.get_roles() or frappe.has_permission("FCRM Settings", "write")
+
+
+@frappe.whitelist()
+def filtro_definicoes():
+    from orbit.interface.api import _guarda
+    _guarda()
+    return {"casa": frappe.db.get_single_value("FCRM Settings", "orbit_dominios_casa") or "",
+            "fornecedores": frappe.db.get_single_value("FCRM Settings", "orbit_fornecedores") or "",
+            "automaticos": sorted(_dominios_casa() - set(_lista_definicao("orbit_dominios_casa"))),
+            "do_erp": sorted(d for d, f in _fornecedores_erp().items()), "pode": _pode_definir()}
+
+
+def _fornecedores_erp() -> dict:
+    d = {}
+    if frappe.db.exists("DocType", "Supplier"):
+        for f in frappe.get_all("Supplier", fields=["name", "email_id", "website"], filters={"disabled": 0}):
+            for v in (f.email_id, f.website):
+                dom = re.sub(r"^(https?://)?(www\.)?", "", (v or "").strip().lower()).split("/")[0].split("@")[-1]
+                if dom and "." in dom and dom not in _PUBLICOS:
+                    d.setdefault(dom, f.name)
+    return d
+
+
+@frappe.whitelist(methods=["POST"])
+def gravar_filtro_definicoes(casa: str = "", fornecedores: str = ""):
+    from orbit.interface.api import _guarda
+    _guarda()
+    if not _pode_definir():
+        frappe.throw("Só um administrador pode mudar estas listas.", frappe.PermissionError)
+    limpa = lambda t: "\n".join(x.strip() for x in (t or "").splitlines() if x.strip())
+    s = frappe.get_single("FCRM Settings")
+    s.orbit_dominios_casa = limpa(casa).lower()
+    s.orbit_fornecedores = limpa(fornecedores)
+    s.flags.ignore_permissions = True
+    s.save()
+    for k in ("orbit:emails_crm:dominios_casa", "orbit:emails_crm:fornecedores"):
+        frappe.cache.delete_value(k)
+    return filtro_definicoes()
