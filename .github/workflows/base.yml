@@ -1,0 +1,126 @@
+name: Base do Orbit
+
+# A BASE são as apps de fora (Frappe, ERPNext, HRMS, CRM, Helpdesk, Wiki, Telephony, WhatsApp, WooCommerce) nos
+# ramos do apps.json. Até 02-12-2026 eram refeitas em CADA imagem, e uma correcção nossa trouxe o Frappe 16.62,
+# que partiu o Início em todos os tenants. Agora só mudam por aqui:
+#
+#   1. constrói-se uma base candidata com o que os ramos têm hoje (e regista-se o commit de cada app);
+#   2. põe-se a nossa camada e a marca por cima, correm as verificações e o ensaio no navegador;
+#   3. só se tudo passar, publica-se a base candidata e abre-se um pull request que muda o `base.txt`, com a
+#      tabela do que muda. Aceitar o pull request = aprovar a actualização (a imagem seguinte usa-a);
+#      implantar continua a ser à parte e à mão.
+#
+# Se o ensaio falhar, nada se publica e a produção continua na base aprovada — corrige-se a nossa app primeiro.
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"   # segundas, 05:00 UTC
+  workflow_dispatch:
+
+env:
+  BASE_REPO: ghcr.io/stratechna/stratechna-orbit-base
+  FRAPPE_BRANCH: version-16
+
+concurrency:
+  group: base-orbit
+  cancel-in-progress: false
+
+jobs:
+  candidata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      packages: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Libertar espaço no disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          df -h / | tail -1
+
+      - name: Trazer o frappe_docker e fixar as versões de hoje
+        id: v
+        run: |
+          git clone --depth 1 https://github.com/frappe/frappe_docker.git
+          python3 ferramentas/versoes-base.py remotas "$(git -C frappe_docker rev-parse HEAD)" > versoes-base.json
+          echo "tag=$(date +%Y%m%d)-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Construir a base candidata
+        working-directory: frappe_docker
+        run: |
+          docker build \
+            --secret id=apps_json,src=../apps.json \
+            --build-arg=FRAPPE_PATH=https://github.com/frappe/frappe \
+            --build-arg=FRAPPE_BRANCH=${{ env.FRAPPE_BRANCH }} \
+            --build-arg=CACHE_BUST=${{ github.run_id }} \
+            --load --tag=orbit-base:candidata \
+            --file=images/custom/Containerfile .
+
+      - name: Versões que ficaram na base
+        run: python3 ferramentas/versoes-base.py imagem orbit-base:candidata versoes-base.json
+
+      - name: Camada nossa e marca por cima da candidata
+        run: ferramentas/construir-camada.sh orbit-base:candidata orbit-frappe:teste
+
+      - name: Verificações da imagem
+        run: ferramentas/verificar-imagem.sh orbit-frappe:teste
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Ensaio num site vazio, no navegador
+        run: |
+          npm i --no-save --silent playwright@1.49.1
+          npx playwright install --with-deps chromium >/dev/null
+          ferramentas/ensaio-imagem.sh orbit-frappe:teste
+
+      - name: Guardar o ensaio
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ensaio-base-${{ steps.v.outputs.tag }}
+          path: ensaio/
+          if-no-files-found: ignore
+
+      - name: Publicar a base candidata e propor a troca
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          T="${BASE_REPO}:${{ steps.v.outputs.tag }}"
+          docker tag orbit-base:candidata "$T"
+          docker push -q "$T"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$T")
+          git show origin/main:versoes-base.json > versoes-antes.json 2>/dev/null || echo '{}' > versoes-antes.json
+          python3 ferramentas/versoes-base.py diferencas versoes-antes.json versoes-base.json > tabela.md
+          if cmp -s <(python3 -c "import json;print({k:v['commit'] for k,v in json.load(open('versoes-antes.json')).get('apps',{}).items()})" 2>/dev/null) \
+                    <(python3 -c "import json;print({k:v['commit'] for k,v in json.load(open('versoes-base.json'))['apps'].items()})"); then
+            echo "nenhuma app de fora mudou desde a base aprovada — nada a propor"; exit 0
+          fi
+          RAMO="base/${{ steps.v.outputs.tag }}"
+          git config user.name "Orbit (base)"; git config user.email "it@stratechna.pt"
+          git checkout -b "$RAMO"
+          echo "$DIGEST" > base.txt
+          git add base.txt versoes-base.json
+          git commit -q -m "Base do Orbit ${{ steps.v.outputs.tag }}: apps de fora actualizadas (ensaio passou)"
+          git push -q origin "$RAMO"
+          {
+            echo "Base candidata **${{ steps.v.outputs.tag }}** — construída, verificada e ensaiada no navegador (Início, /orbit, orçamento, CRM, Desk)."
+            echo
+            echo "Aceitar este pull request aprova a actualização: a imagem seguinte do Orbit passa a usar esta base. Implantar continua a ser à parte."
+            echo
+            echo "Imagem: \`$DIGEST\`"
+            echo
+            cat tabela.md
+            echo
+            echo "Capturas do ensaio: artefacto \`ensaio-base-${{ steps.v.outputs.tag }}\` desta execução."
+          } > corpo.md
+          gh pr create --base main --head "$RAMO" --title "Base do Orbit ${{ steps.v.outputs.tag }} (apps de fora)" --body-file corpo.md \
+            || echo "::warning::não consegui abrir o pull request (permissão das Actions?) — o ramo $RAMO está publicado"
