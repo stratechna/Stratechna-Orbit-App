@@ -1,0 +1,38 @@
+name: Ensaio de uma imagem
+
+# Corre só o ensaio (site vazio + Chromium) sobre uma imagem já publicada — para afinar o ensaio ou confirmar uma
+# imagem antes de a implantar, sem reconstruir nada (02-12-2026).
+
+on:
+  workflow_dispatch:
+    inputs:
+      imagem:
+        description: "Imagem (ex.: ghcr.io/stratechna/stratechna-orbit-frappe:latest)"
+        required: true
+        default: ghcr.io/stratechna/stratechna-orbit-frappe:latest
+
+jobs:
+  ensaio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Ensaio
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull -q "${{ inputs.imagem }}"
+          npm i --no-save --silent playwright@1.49.1
+          npx playwright install --with-deps chromium >/dev/null
+          ferramentas/ensaio-imagem.sh "${{ inputs.imagem }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ensaio-${{ github.run_id }}
+          path: ensaio/
+          if-no-files-found: ignore

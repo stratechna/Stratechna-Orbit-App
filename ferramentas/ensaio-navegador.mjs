@@ -29,7 +29,10 @@ let falhas = 0;
 for (const p of PAGINAS) {
   const pagina = await contexto.newPage();
   const erros = [];
+  const notas = [];   // só para o diagnóstico: consola e respostas do servidor com erro
   pagina.on("pageerror", (e) => erros.push(String(e && e.stack || e).split("\n").slice(0, 3).join(" | ")));
+  pagina.on("console", (m) => { if (m.type() === "error") notas.push("consola: " + m.text().slice(0, 300)); });
+  pagina.on("response", (r) => { if (r.status() >= 400) notas.push(`HTTP ${r.status()} ${r.url().replace(BASE, "")}`); });
   let aviso = "";
   try {
     await pagina.goto(BASE + p.url, { waitUntil: "domcontentloaded", timeout: p.tempo });
@@ -44,6 +47,8 @@ for (const p of PAGINAS) {
     falhas++;
     console.log(`✗ ${p.nome} (${p.url})${aviso ? " — " + aviso : ""}`);
     unicos.slice(0, 5).forEach((x) => console.log("    excepção: " + x));
+    console.log("    endereço final: " + pagina.url().replace(BASE, ""));
+    [...new Set(notas)].slice(0, 12).forEach((x) => console.log("    " + x));
   } else {
     console.log(`✓ ${p.nome} (${p.url})`);
   }

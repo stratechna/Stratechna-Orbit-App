@@ -21,7 +21,8 @@ export ORBIT_ENSAIO_ADMIN="$ADMPW"
 
 limpar() { docker rm -f orbit-ensaio orbit-ensaio-db orbit-ensaio-redis >/dev/null 2>&1 || true
            docker network rm "$REDE" >/dev/null 2>&1 || true; }
-trap 'docker logs orbit-ensaio > ensaio/servidor.log 2>&1 || true; limpar' EXIT
+guardar() { docker exec orbit-ensaio bash -c 'cd /home/frappe/frappe-bench/logs && tail -n 400 ensaio-serve.log frappe.log web.error.log 2>/dev/null' > ensaio/servidor.log 2>&1 || true; }
+trap 'guardar; limpar' EXIT
 limpar
 docker network create "$REDE" >/dev/null
 
