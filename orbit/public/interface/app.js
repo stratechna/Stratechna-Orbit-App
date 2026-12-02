@@ -1218,7 +1218,9 @@ const Inicio = {
     const hora = (x) => new Date(String(x).replace(" ", "T")).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
     const hoje = new Date().toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" });
     const saud = new Date().getHours() < 13 ? "Bom dia" : new Date().getHours() < 20 ? "Boa tarde" : "Boa noite";
-    return { d, feita, hora, hoje, saud, eur, data, link };
+    // #17: o número leva à vista «Abertos» do Desk (o Desk lembra a última vista; aqui força-se esta)
+    const abrirAbertos = () => { try { localStorage.setItem("orbit.desk.vista", "abertos"); } catch (e) {} };
+    return { d, feita, hora, hoje, saud, eur, data, link, abrirAbertos };
   },
   template: `
   <div class="pad" v-if="d">
@@ -1227,7 +1229,7 @@ const Inicio = {
     <div class="kpis">
       <div class="cartao kpi"><span class="sub">Negócios abertos</span><b>{{ d.kpis.abertos }} · {{ eur(d.kpis.abertos_valor) }}</b></div>
       <div class="cartao kpi"><span class="sub">Ganhos este mês</span><b>{{ eur(d.kpis.ganhos_valor) }}</b><span class="var">{{ d.kpis.ganhos }} negócios</span></div>
-      <div class="cartao kpi"><span class="sub">Tickets em aberto</span><b>{{ ctx.contadores.tickets }}</b></div>
+      <a class="cartao kpi" href="/orbit?app=desk#/tickets" title="Ver os tickets abertos no Desk" style="text-decoration:none;color:inherit" @click="abrirAbertos"><span class="sub">Tickets em aberto</span><b>{{ ctx.contadores.tickets }}</b></a>
       <div class="cartao kpi"><span class="sub">Tarefas atrasadas</span><b>{{ d.kpis.tarefas_atrasadas }}</b></div>
     </div>
     <div class="grelha2">

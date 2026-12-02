@@ -116,12 +116,23 @@ def _compras_por_rever():
 
 
 # ── Contexto e pesquisa ─────────────────────────────────────────────────────────────────────────────────
+
+# #17 (02-12-2026): «em aberto» = o mesmo critério da vista «Abertos» do Desk (o estado, não o status_category, que
+# fica «Open» em tickets fechados por fora do Helpdesk)
+def _resolvidos_desk():
+    from orbit.interface.desk import _resolvidos
+    return _resolvidos()
+
+
+def _tickets_abertos():
+    return [["status", "not in", _resolvidos_desk()]]
+
 @frappe.whitelist()
 def contexto():
     _guarda()
     u = frappe.session.user
     nome = _nome_user(u)
-    abertos = frappe.get_list("HD Ticket", filters={"status_category": ["!=", "Resolved"]}, pluck="name", limit=500) \
+    abertos = frappe.get_list("HD Ticket", filters=_tickets_abertos(), pluck="name", limit=500) \
         if frappe.db.exists("DocType", "HD Ticket") else []
     return {
         "utilizador": u, "nome": nome, "iniciais": _iniciais(nome),
@@ -277,7 +288,7 @@ def inicio():
                              fields=["deal_value"], limit=1000)
     limite = add_days(now_datetime(), -14)
     parados = sorted([d for d in abertos if d.modified < limite], key=lambda d: d.modified)[:6]
-    tickets = frappe.get_list("HD Ticket", filters={"status_category": ["!=", "Resolved"]}, fields=["name", "subject", "raised_by",
+    tickets = frappe.get_list("HD Ticket", filters=_tickets_abertos(), fields=["name", "subject", "raised_by",
                               "modified", "status"], order_by="modified desc", limit=6) if frappe.db.exists("DocType", "HD Ticket") else []
     return {
         "tarefas": tarefas, "eventos": eventos, "tickets": tickets,
@@ -785,7 +796,7 @@ def cronologia(doctype: str, name: str, tipo: str = ""):
         for tk in frappe.get_list("HD Ticket", filters={"raised_by": ["in", list(emails)]},
                                   fields=["name", "subject", "status", "creation", "description", "status_category"], limit=50):
             itens.append({"tipo": "ticket", "id": tk.name, "data": tk.creation, "titulo": f"Ticket #{tk.name} · {tk.subject}",
-                          "estado": _rotulo_estado(tk.status), "resolvido": tk.status_category == "Resolved", "texto": _texto(tk.description, 300)})
+                          "estado": _rotulo_estado(tk.status), "resolvido": tk.status in _resolvidos_desk(), "texto": _texto(tk.description, 300)})
     itens.sort(key=lambda i: str(i.get("data") or ""), reverse=True)
     proximos = sorted([i for i in itens if i.get("proximo")], key=lambda i: str(i.get("data") or ""))
     passado = [i for i in itens if not i.get("proximo")]
@@ -1014,7 +1025,7 @@ def caixa(grupo: str = "todos", conta: str = "", minhas: int = 0):
     if conta == "tickets":
         grupo = "tickets"
     if grupo in ("todos", "equipa", "tickets") and not (conta and conta != "tickets") and frappe.db.exists("DocType", "HD Ticket"):
-        for t in frappe.get_list("HD Ticket", filters={"status_category": ["!=", "Resolved"]},
+        for t in frappe.get_list("HD Ticket", filters=_tickets_abertos(),
                                  fields=["name", "subject", "raised_by", "status", "modified", "_assign"],
                                  order_by="modified desc", limit=50):
             out.append({"tipo": "ticket", "grupo": "equipa", "id": t.name, "titulo": t.subject, "quem": t.raised_by, "email": t.raised_by,
@@ -1199,7 +1210,7 @@ def canais():
     equipa = [{"conta": c.name, "email": c.email_id, "n": por_responder(c.name, False)} for c in contas if c.orbit_registo_crm == "equipa"]
     minhas = [{"conta": c.name, "email": c.email_id, "n": por_responder(c.name, True)} for c in contas
               if c.orbit_registo_crm == "so_eu" and c.orbit_dono == u]
-    tickets = len(frappe.get_list("HD Ticket", filters={"status_category": ["!=", "Resolved"]}, pluck="name", limit=1000)) \
+    tickets = len(frappe.get_list("HD Ticket", filters=_tickets_abertos(), pluck="name", limit=1000)) \
         if frappe.db.exists("DocType", "HD Ticket") else 0
     return {"equipa": equipa, "privado": minhas, "tickets": tickets}
 
