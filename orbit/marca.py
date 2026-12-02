@@ -32,6 +32,22 @@ import os
 import frappe
 
 
+def garantir_grelha():
+    """A secretária do Frappe tem de ser a grelha de ícones — é sobre ela que o orbit.js monta o Início.
+
+    Desde o Frappe 16.62 (02-12-2026) há «Desktop Settings › desktop_page» com «Apps» por omissão num site novo:
+    um tenant criado assim abria sem o Início do Orbit (visto no ensaio da imagem). Os tenants antigos já estavam
+    em «Desktop Icons». O Frappe anuncia em frappe/desk/RETIRING.md que a grelha vai ser retirada — quando isso
+    chegar a uma base, o Início tem de passar para o ecrã «Apps» antes de se aprovar essa base.
+    """
+    if not frappe.db.exists("DocType", "Desktop Settings"):
+        return
+    if frappe.db.get_single_value("Desktop Settings", "desktop_page") != "Desktop Icons":
+        frappe.db.set_single_value("Desktop Settings", "desktop_page", "Desktop Icons")
+        frappe.clear_cache()
+        print("Orbit: secretária passada à grelha de ícones (Desktop Settings)")
+
+
 def sincronizar():
     """Reimporta as fichas de Desktop Icon que cada app traz em ficheiro.
 

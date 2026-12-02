@@ -49,7 +49,7 @@ extend_bootinfo = ["orbit.apps.acrescentar_ao_boot", "orbit.entrada_unica.boot"]
 # atalhos que não reconhece — foi o que apagou o Mail, o Docs, o Sign, o Events e
 # o Social quando esta app foi instalada. Correr isto no fim de cada migração e
 # de cada instalação fecha esse buraco.
-_POR_DE_PE = ["orbit.marca.sincronizar", "orbit.marca.achatar",
+_POR_DE_PE = ["orbit.marca.garantir_grelha", "orbit.marca.sincronizar", "orbit.marca.achatar",
               "orbit.marca.calar_convites",
               "orbit.marca.repor_atalhos", "orbit.marca.repor_nomes"]
 # O consentimento de marketing no CRM (campos, painel e histórico) entra em todos
