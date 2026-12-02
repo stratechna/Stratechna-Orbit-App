@@ -22,7 +22,7 @@ from frappe import _
 from orbit.interface.api import _guarda
 
 # Títulos de secção que o ERPNext não traduz para pt.
-_SECOES = {"Tools": "Ferramentas", "Setup": "Configuração", "Reports": "Relatórios", "Settings": "Definições",
+_SECOES = {"Tools": "Ferramentas", "Setup": "Definições", "Reports": "Relatórios", "Settings": "Definições",
            "Masters": "Dados mestre", "Transactions": "Transações", "Other Reports": "Outros relatórios",
            "Key Reports": "Relatórios principais", "Payments": "Pagamentos", "Taxes": "Impostos"}
 

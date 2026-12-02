@@ -7140,7 +7140,7 @@ Parent Item {0} must not be a Stock Item,O artigo pai {0} não deve ser um artig
 Partial Payment in POS Transactions are not allowed.,Pagamentos parciais em Transações de ponto de venda não são permitidos.
 Party Item Code,Código do artigo da entidade
 Party Specific Item,Artigo Específico da Parte
-Pending SO Items For Purchase Request,Artigos de SO Pendentes para Pedido de Compra
+Pending SO Items For Purchase Request,Artigos de encomendas de venda por encomendar ao fornecedor
 "Percentage by which over-billing is allowed against a Sales/Purchase Order for this item. If not set, value from Accounts Settings will be used.","Percentagem em que é permitida a sobrefaturação em relação a uma Encomenda de venda ou Encomenda de compra para este artigo. Se não definido, será utilizado o valor das Definições de contabilidade."
 "Percentage by which over-delivery or over-receipt is allowed against a Sales/Purchase Order for this item. If not set, value from Stock Settings will be used.","Percentagem em que é permitida a sobre-entrega ou sobre-receção face a uma Encomenda de Venda/Compra para este artigo. Se não definida, será utilizado o valor das Definições de stock."
 Phantom Item,Artigo Fantasma
@@ -7684,3 +7684,4 @@ You are not permitted to delete a Wiki Page,Não tem permissão para eliminar p�
 You don't have permission to update patch status,Não tem permissão para alterar o estado da alteração
 You don't have permission to view this patch,Não tem permissão para ver esta alteração
 with docs base url,com o URL base da documentação
+Sales orders still waiting to be delivered or billed.,Encomendas de venda por entregar ou por faturar.
