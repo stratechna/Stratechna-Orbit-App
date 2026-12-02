@@ -164,8 +164,9 @@ def ao_submeter(doc, method=None):
 
 
 def ao_mudar(doc, method=None):
-    """Perdido, cancelado, valor — o negócio volta a fazer as contas (on_change e on_cancel)."""
-    if doc.get("orbit_negocio") and doc.docstatus >= 1:
+    """Perdido, cancelado, valor — o negócio volta a fazer as contas (on_change e on_cancel).
+    #9 (02-12-2026): também ao gravar em rascunho — antes só depois de fechado, e o negócio ficava com o valor antigo."""
+    if doc.get("orbit_negocio"):
         actualizar(doc.orbit_negocio)
 
 
