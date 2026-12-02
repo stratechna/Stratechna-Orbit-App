@@ -4461,10 +4461,11 @@ const ErpEmitir = {
       if (r.novo) { let p = null; try { p = JSON.parse(sessionStorage.getItem("orbit.erp.novo") || "null"); sessionStorage.removeItem("orbit.erp.novo"); } catch (e) {}
         if (p && p.doctype === props.dt) { doc.value = p; (doc.value.items || []).forEach((l, i) => { if (!l.name) l.name = "novo-" + i; }); } }
       assoc.value = r.novo ? [] : (await apiE("associados", { doctype: props.dt, name: props.name }).catch(() => [])) || [];
-      await nextTick(); limpo(); ultima = assin();
+      await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0);
     };
     onMounted(carregar);
     // #10 (02-12-2026): «Por gravar» só quando o documento difere do que se abriu/gravou — não por o reescrever igual
+    // o recálculo que o próprio carregar agenda (o vigia vê «vazio → carregado» antes de ultima=assin()) é cancelado: só a mudança do utilizador recalcula
     let base = ""; const limpo = () => { sujo.value = false; base = fotoDoc(doc.value); };
     watch(doc, (n, o) => { if (n && n === o) sujo.value = fotoDoc(n) !== base; }, { deep: true });
     const ro = computed(() => !podeGravar.value || (doc.value?.docstatus || 0) !== 0);
@@ -4489,7 +4490,7 @@ const ErpEmitir = {
       a.value = true;
       try { const r = await api("erp.gravar", { doctype: props.dt, dados: JSON.stringify(doc.value) }, true); toast("Gravado");
         if (novo.value || r.doc.name !== props.name) { location.hash = irErp(props.dt, r.doc.name); return r.doc; }
-        doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); return r.doc; } finally { a.value = false; }
+        doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0); return r.doc; } finally { a.value = false; }
     };
     const emitir = async () => {
       const txt = fatura ? "Emitir esta fatura? Depois de emitida já não se altera (corrige-se com nota de crédito)." : "Emitir esta guia? O stock sai do armazém e a guia segue para comunicação à AT.";
@@ -4866,10 +4867,11 @@ const ErpProposta = {
         if (ng) { const d = await apiP("negocio.dados_para_orcamento", { negocio: ng }).catch(() => null);
           if (d) Object.keys(d).forEach((k) => { if (d[k]) doc.value[k] = d[k]; }); } }
       versoes.value = r.novo ? [] : (await apiP("versoes.versoes", { name: props.name }) || []);
-      await nextTick(); limpo(); ultima = assin();
+      await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0);
     };
     onMounted(carregar);
     // #10 (02-12-2026): «Por gravar» só quando o documento difere do que se abriu/gravou — não por o reescrever igual
+    // o recálculo que o próprio carregar agenda (o vigia vê «vazio → carregado» antes de ultima=assin()) é cancelado: só a mudança do utilizador recalcula
     let base = ""; const limpo = () => { sujo.value = false; base = fotoDoc(doc.value); };
     watch(doc, (n, o) => { if (n && n === o) sujo.value = fotoDoc(n) !== base; }, { deep: true });
     const linhas = computed(() => (doc.value?.items || []).filter((l) => !l.orbit_de));
@@ -4935,7 +4937,7 @@ const ErpProposta = {
       a.value = true;
       try { const r = await api("erp.gravar", { doctype: "Quotation", dados: JSON.stringify(doc.value) }, true); toast("Gravado");
         if (novo.value || r.doc.name !== props.name) { location.hash = irErp("Quotation", r.doc.name); return; }
-        doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); } finally { a.value = false; }
+        doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0); } finally { a.value = false; }
     };
     const alternativa = async () => {
       if (sujo.value || novo.value) { toast("Grave o orçamento primeiro"); return; }
@@ -5506,6 +5508,7 @@ const ErpFicha = {
     };
     onMounted(carregar);
     // #10 (02-12-2026): «Por gravar» só quando o documento difere do que se abriu/gravou — não por o reescrever igual
+    // o recálculo que o próprio carregar agenda (o vigia vê «vazio → carregado» antes de ultima=assin()) é cancelado: só a mudança do utilizador recalcula
     let base = ""; const limpo = () => { sujo.value = false; base = fotoDoc(doc.value); };
     watch(doc, (n, o) => { if (n && n === o) sujo.value = fotoDoc(n) !== base; }, { deep: true });
     // U3: recálculo pelo ERPNext (preço da lista, nome, unidade, impostos, totais) — nada é gravado
