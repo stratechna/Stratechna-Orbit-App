@@ -55,6 +55,9 @@ docker exec orbit-ensaio bash -lc '
     "frappe.db.sql(\"update \`tabInstalled Application\` set is_setup_complete=1\")" \
     "frappe.db.set_single_value(\"System Settings\", \"setup_complete\", 1)" \
     "frappe.db.commit()" | bench --site '"$SITE"' console >/dev/null
+  # Como na implantação (orbit-implantar.sh): o migrate corre os after_migrate da app orbit, que põem de pé a grelha
+  # de módulos (orbit.marca.sincronizar/achatar/repor_atalhos). Sem ele o site novo tem 0 ícones e o desk fica vazio.
+  bench --site '"$SITE"' migrate
   bench use '"$SITE"'
 ' > ensaio/instalacao.log 2>&1 || { tail -60 ensaio/instalacao.log; echo "ERRO: o site de ensaio não se instalou"; exit 1; }
 tail -5 ensaio/instalacao.log
