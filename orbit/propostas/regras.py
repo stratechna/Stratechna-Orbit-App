@@ -92,6 +92,11 @@ def _iva_por_omissao(doc):
         return
     filtros = {"company": doc.company, "disabled": 0}
     modelos = frappe.get_all("Sales Taxes and Charges Template", filters=filtros, fields=["name", "is_default"])
+    # 02-12-2026 (#3/#4): os modelos isentos (com motivo de isenção) só se escolhem à mão
+    if frappe.get_meta("Sales Taxes and Charges Template").has_field("orbit_motivo_isencao"):
+        isentos = set(frappe.get_all("Sales Taxes and Charges Template",
+                                     filters={**filtros, "orbit_motivo_isencao": ["is", "set"]}, pluck="name"))
+        modelos = [m for m in modelos if m.name not in isentos]
     escolhido = next((m.name for m in modelos if m.is_default), None) or (modelos[0].name if len(modelos) == 1 else None)
     if not escolhido:
         return

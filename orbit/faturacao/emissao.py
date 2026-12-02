@@ -17,7 +17,7 @@ import json
 import frappe
 from frappe.utils import add_to_date, flt, now_datetime
 
-from orbit.faturacao.base import Cliente, ErroFaturacao, Linha, Pedido
+from orbit.faturacao.base import Cliente, ErroFaturacao, Linha, Pedido, codigo_motivo, opcao_motivo
 from orbit.faturacao.ligacao import adaptador_de, da_empresa
 
 DC = "Documento Certificado"
@@ -27,11 +27,58 @@ FEITOS = ("Emitido", "Ensaio concluído", "Anulado")
 
 # ── ganchos (hooks.py › doc_events) ─────────────────────────────────────────
 
+def motivo_do_modelo(doc, method=None):
+    """Orçamento, encomenda, fatura e guia (before_validate e recálculo do /orbit; 02-12-2026, auditoria #3/#4).
+
+    - As linhas de imposto seguem o modelo escolhido: o ERPNext só as copia do modelo no ecrã antigo (no servidor
+      «add_taxes_from_taxes_and_charges_template» está desligado), por isso trocar «Portugal Tax» por «Exportação
+      fora da UE — M05» no /orbit deixava os 23 %. Saem as linhas das contas dos OUTROS modelos de venda da empresa
+      e entram as do modelo que faltem; linhas manuais de outras contas ficam.
+    - O motivo segue o modelo: modelo com motivo → esse motivo (se o documento não tiver nenhum ou tiver o de outro
+      modelo); modelo sem motivo → tira o que veio de um modelo isento; um motivo escolhido à mão fica.
+    - Um valor antigo só com o código passa a «M05 — Isento artigo 14.º do CIVA»."""
+    if not doc.meta.has_field("orbit_motivo_isencao"):
+        return
+    TPL = "Sales Taxes and Charges Template"
+    modelo = doc.get("taxes_and_charges")
+    tem_motivo = frappe.get_meta(TPL).has_field("orbit_motivo_isencao")
+    if modelo and doc.meta.get_field("taxes_and_charges").options == TPL and frappe.db.exists(TPL, modelo):
+        empresa = doc.get("company") or frappe.db.get_value(TPL, modelo, "company")
+        outros = frappe.get_all(TPL, filters={"company": empresa, "name": ["!=", modelo]}, pluck="name")
+        contas_outros = set(frappe.get_all("Sales Taxes and Charges", filters={"parenttype": TPL, "parent": ["in", outros or [""]]},
+                                           pluck="account_head"))
+        do_modelo = frappe.get_all("Sales Taxes and Charges", filters={"parenttype": TPL, "parent": modelo},
+                                   fields=["charge_type", "account_head", "rate", "description", "included_in_print_rate",
+                                           "cost_center", "row_id"], order_by="idx")
+        contas_modelo = {r.account_head for r in do_modelo}
+        ficam = [t for t in doc.get("taxes") or [] if t.account_head in contas_modelo or t.account_head not in contas_outros]
+        ja = {t.account_head for t in ficam}
+        if len(ficam) != len(doc.get("taxes") or []) or any(r.account_head not in ja for r in do_modelo):
+            doc.set("taxes", [])
+            for t in ficam:
+                doc.append("taxes", t.as_dict() if hasattr(t, "as_dict") else t)
+            for r in do_modelo:
+                if r.account_head not in ja:
+                    doc.append("taxes", {k: v for k, v in r.items() if v is not None})
+        if tem_motivo:
+            motivos = set(frappe.get_all(TPL, filters={"company": empresa, "orbit_motivo_isencao": ["is", "set"]},
+                                         pluck="orbit_motivo_isencao"))
+            dos_modelos = {codigo_motivo(m) for m in motivos}
+            deste = frappe.db.get_value(TPL, modelo, "orbit_motivo_isencao")
+            actual = codigo_motivo(doc.get("orbit_motivo_isencao"))
+            if deste and (not actual or actual in dos_modelos):
+                doc.orbit_motivo_isencao = opcao_motivo(deste)
+            elif not deste and actual and actual in dos_modelos:
+                doc.orbit_motivo_isencao = ""
+    if doc.get("orbit_motivo_isencao"):
+        doc.orbit_motivo_isencao = opcao_motivo(doc.orbit_motivo_isencao) or doc.orbit_motivo_isencao
+
+
 def validar_fatura(doc, method=None):
     lig = da_empresa(doc.company)
     if not lig:
         return
-    motivo = doc.get("orbit_motivo_isencao") or lig.motivo_isencao
+    motivo = codigo_motivo(doc.get("orbit_motivo_isencao") or lig.motivo_isencao)
     if not motivo:
         for it in doc.items:
             if _taxa(doc, it) == 0:
@@ -271,7 +318,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
                       if morada else "", cidade=morada.city if morada else "",
                       codigo_postal=morada.pincode if morada else "",
                       id_externo=_id_de("Customer", si.customer, lig.programa))
-    motivo = si.get("orbit_motivo_isencao") or lig.motivo_isencao or ""
+    motivo = codigo_motivo(si.get("orbit_motivo_isencao") or lig.motivo_isencao)
     linhas = []
     for it in si.items:
         taxa = _taxa(si, it)
@@ -338,7 +385,7 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
                       id_externo=_id_de("Customer", dn.customer, lig.programa))
     linhas = [Linha(codigo=it.item_code, nome=it.item_name, quantidade=abs(flt(it.qty)),
                     preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=_taxa(dn, it),
-                    motivo_isencao=dn.get("orbit_motivo_isencao") or lig.motivo_isencao or "",
+                    motivo_isencao=codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
                     servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                     id_externo=_id_de("Item", it.item_code, lig.programa)) for it in dn.items]
     return Pedido(tipo="guia", referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),

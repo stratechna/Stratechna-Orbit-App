@@ -16,38 +16,60 @@ from typing import Callable, Optional
 
 TIPOS = ("fatura", "fatura_recibo", "nota_credito", "proforma", "guia")
 
-# Motivos de isenção da AT (tabela do SAF-T PT, campo TaxExemptionCode). Uma linha a 0 % sem motivo é recusada.
+# Motivos de isenção da AT (campo TaxExemptionCode do SAF-T PT), pela tabela oficial «Códigos de motivo de isenção»
+# v4.0 de 18-06-2026 (M35; a v3.0 de 14-08-2025 trouxe M44, M45 e M46). O texto é a menção que consta da fatura;
+# nas autoliquidações a menção é igual em todas («IVA - autoliquidação») e vai a norma entre parênteses para as
+# distinguir. Uma linha a 0 % sem motivo é recusada. Ao programa certificado vai sempre só o código.
 MOTIVOS_ISENCAO = {
-    "M01": "Artigo 16.º, n.º 6 do CIVA",
+    "M01": "Artigo 16.º n.º 6 do CIVA",
     "M02": "Artigo 6.º do Decreto-Lei n.º 198/90, de 19 de junho",
     "M04": "Isento artigo 13.º do CIVA",
     "M05": "Isento artigo 14.º do CIVA",
     "M06": "Isento artigo 15.º do CIVA",
     "M07": "Isento artigo 9.º do CIVA",
-    "M09": "IVA - não confere direito a dedução",
-    "M10": "IVA - regime de isenção (artigo 53.º do CIVA)",
+    "M09": "IVA – não confere direito a dedução",
+    "M10": "IVA – regime de isenção",
     "M11": "Regime particular do tabaco",
-    "M12": "Regime da margem de lucro - Agências de viagens",
-    "M13": "Regime da margem de lucro - Bens em segunda mão",
-    "M14": "Regime da margem de lucro - Objetos de arte",
-    "M15": "Regime da margem de lucro - Objetos de coleção e antiguidades",
+    "M12": "Regime da margem de lucro – Agências de viagens",
+    "M13": "Regime da margem de lucro – Bens em segunda mão",
+    "M14": "Regime da margem de lucro – Objetos de arte",
+    "M15": "Regime da margem de lucro – Objetos de coleção e antiguidades",
     "M16": "Isento artigo 14.º do RITI",
     "M19": "Outras isenções",
-    "M20": "IVA - regime forfetário",
-    "M21": "IVA - não confere direito à dedução (ou expressão similar)",
+    "M20": "IVA – regime forfetário",
+    "M21": "IVA – não confere direito à dedução (ou expressão similar)",
     "M25": "Mercadorias à consignação",
     "M26": "Isenção de IVA com direito à dedução no cabaz alimentar",
-    "M30": "IVA - autoliquidação (alínea i) do n.º 1 do artigo 2.º do CIVA)",
-    "M31": "IVA - autoliquidação (alínea j) do n.º 1 do artigo 2.º do CIVA)",
-    "M32": "IVA - autoliquidação (alínea l) do n.º 1 do artigo 2.º do CIVA)",
-    "M33": "IVA - autoliquidação (alínea m) do n.º 1 do artigo 2.º do CIVA)",
-    "M34": "IVA - autoliquidação (alínea n) do n.º 1 do artigo 2.º do CIVA)",
+    "M30": "IVA - autoliquidação (artigo 2.º n.º 1 alínea i) do CIVA)",
+    "M31": "IVA - autoliquidação (artigo 2.º n.º 1 alínea j) do CIVA)",
+    "M32": "IVA - autoliquidação (artigo 2.º n.º 1 alínea l) do CIVA)",
+    "M33": "IVA - autoliquidação (artigo 2.º n.º 1 alínea m) do CIVA)",
+    "M34": "IVA - autoliquidação (artigo 2.º n.º 1 alínea n) do CIVA)",
+    "M35": "IVA - autoliquidação (artigo 2.º n.º 1 alínea j) do CIVA – Verba 2.42 da Lista I)",
     "M40": "IVA - autoliquidação (artigo 6.º n.º 6 alínea a) do CIVA, a contrário)",
     "M41": "IVA - autoliquidação (artigo 8.º n.º 3 do RITI)",
     "M42": "IVA - autoliquidação (Decreto-Lei n.º 21/2007, de 29 de janeiro)",
     "M43": "IVA - autoliquidação (Decreto-Lei n.º 362/99, de 16 de setembro)",
+    "M44": "IVA – Regras específicas - artigo 6.º",
+    "M45": "IVA – regime transfronteiriço de isenção",
+    "M46": "IVA – e-TaxFree",
     "M99": "Não sujeito ou não tributado",
 }
+# O que se vê no campo: «M05 — Isento artigo 14.º do CIVA» (02-12-2026, auditoria #3/#4).
+OPCOES_MOTIVO = [f"{c} — {t}" for c, t in MOTIVOS_ISENCAO.items()]
+
+
+def codigo_motivo(valor) -> str:
+    """«M05 — Isento…» ou «M05» → «M05»; vazio ou desconhecido → «»."""
+    m = re.match(r"\s*(M\d\d)\b", str(valor or ""), re.I)
+    c = m.group(1).upper() if m else ""
+    return c if c in MOTIVOS_ISENCAO else ""
+
+
+def opcao_motivo(valor) -> str:
+    """O valor do campo para um código (ou para um valor antigo só com o código)."""
+    c = codigo_motivo(valor)
+    return f"{c} — {MOTIVOS_ISENCAO[c]}" if c else ""
 
 CONSUMIDOR_FINAL = "999999990"
 
@@ -148,7 +170,7 @@ def validar_pedido(p: Pedido) -> None:
     for l in p.linhas:
         if l.quantidade <= 0:
             raise ErroFaturacao(f"«{l.nome}»: quantidade tem de ser positiva (as devoluções são notas de crédito)")
-        if l.taxa_iva == 0 and p.tipo != "guia" and l.motivo_isencao not in MOTIVOS_ISENCAO:
+        if l.taxa_iva == 0 and p.tipo != "guia" and not codigo_motivo(l.motivo_isencao):
             raise ErroFaturacao(f"«{l.nome}» está a 0 % de IVA sem motivo de isenção válido (M01…M99)")
     if p.tipo == "nota_credito" and not p.origem_id_externo:
         raise ErroFaturacao("a nota de crédito tem de indicar o documento certificado que corrige")

@@ -161,7 +161,7 @@ doc_events = {
     "Email Account": {"validate": "orbit.correio_servicos.validar", "on_update": "orbit.remetentes.conta_gravada"},
     # 05-11-2026 (DP8): o documento fiscal só nasce no programa certificado (Moloni, …) — inerte sem Ligacao activa
     # 25-11-2026: várias empresas — a marca fica escrita na venda e escolhe a série do programa certificado
-    "Sales Invoice": {"before_validate": "orbit.empresas.antes_de_validar_venda",
+    "Sales Invoice": {"before_validate": ["orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
                       "validate": "orbit.faturacao.emissao.validar_fatura",
                       "on_submit": ["orbit.faturacao.emissao.ao_submeter_fatura", "orbit.marketing.base_legal.fatura_submetida"],
                       "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_fatura"},
@@ -186,17 +186,17 @@ doc_events = {
     # 28-11-2026: a lista «Stratechna — serviços» é o espelho dos preços do portal (orbit/propostas/servicos.py)
     "Item Price": {"before_validate": "orbit.propostas.servicos.antes_de_validar_preco"},
     "Quotation": {"before_insert": ["orbit.propostas.regras.antes_de_inserir", "orbit.propostas.negocio.antes_de_inserir"],
-                  "before_validate": "orbit.propostas.regras.antes_de_validar",
+                  "before_validate": ["orbit.propostas.regras.antes_de_validar", "orbit.faturacao.emissao.motivo_do_modelo"],
                   # 25-11-2026: o orçamento abre ou liga a um negócio do CRM e o negócio segue-o
                   "after_insert": "orbit.propostas.negocio.depois_de_inserir",
                   "on_submit": "orbit.propostas.negocio.ao_submeter",
                   "on_change": "orbit.propostas.negocio.ao_mudar",
                   "on_cancel": "orbit.propostas.negocio.ao_mudar"},
     # 25-11-2026: a guia de transporte segue para o programa certificado (código AT)
-    "Delivery Note": {"before_validate": "orbit.empresas.antes_de_validar_venda",
+    "Delivery Note": {"before_validate": ["orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
                       "on_submit": "orbit.faturacao.emissao.ao_submeter_guia",
                       "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_guia"},
-    "Sales Order": {"before_validate": "orbit.empresas.antes_de_validar_venda",
+    "Sales Order": {"before_validate": ["orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
                     "on_submit": "orbit.propostas.negocio.encomenda_submetida"},
 }
 

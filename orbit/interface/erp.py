@@ -487,6 +487,9 @@ def recalcular(doctype: str, dados: str):
                 from orbit.propostas.regras import antes_de_validar
                 antes_de_validar(d)
                 d.set_missing_values(for_validate=True)
+            if d.meta.has_field("orbit_motivo_isencao"):   # #3/#4: impostos e motivo seguem o modelo, como ao gravar
+                from orbit.faturacao.emissao import motivo_do_modelo
+                motivo_do_modelo(d)
             if hasattr(d, "calculate_taxes_and_totals"):
                 d.calculate_taxes_and_totals()
     except frappe.ValidationError as e:
