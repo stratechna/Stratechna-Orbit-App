@@ -48,6 +48,12 @@ docker exec orbit-ensaio bash -lc '
   bench new-site '"$SITE"' --mariadb-user-host-login-scope=% --db-root-password "$DBPW" \
       --admin-password "$ADMPW" $APPS
   bench --site '"$SITE"' set-config orbit_interface_nova 1
+  # Um site acabado de criar abre no assistente de configuração do Frappe, não no Início. Os tenants reais já o
+  # passaram: dá-se aqui por concluído (tal como o assistente o marca no fim).
+  printf "%s\n" "import frappe" \
+    "frappe.db.sql(\"update \`tabInstalled Application\` set is_setup_complete=1\")" \
+    "frappe.db.set_single_value(\"System Settings\", \"setup_complete\", 1)" \
+    "frappe.db.commit()" | bench --site '"$SITE"' console >/dev/null
   bench use '"$SITE"'
 ' > ensaio/instalacao.log 2>&1 || { tail -60 ensaio/instalacao.log; echo "ERRO: o site de ensaio não se instalou"; exit 1; }
 tail -5 ensaio/instalacao.log
