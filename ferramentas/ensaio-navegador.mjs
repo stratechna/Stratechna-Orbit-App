@@ -1,6 +1,6 @@
 // Abre as páginas principais do Orbit num Chromium sem ecrã e falha se alguma rebentar (02-12-2026).
 // Chamado por ferramentas/ensaio-imagem.sh. Uso: node ferramentas/ensaio-navegador.mjs <endereço>
-// Precisa de `playwright` (o fluxo instala-o). A palavra-passe do Administrator do ensaio vem em ORBIT_ENSAIO_ADMIN.
+// Precisa de `playwright` (o fluxo instala-o). A palavra-passe do utilizador de ensaio vem em ORBIT_ENSAIO_ADMIN.
 import { chromium } from "playwright";
 import fs from "node:fs";
 
@@ -22,7 +22,7 @@ const PAGINAS = [
 
 const navegador = await chromium.launch();
 const contexto = await navegador.newContext({ viewport: { width: 1400, height: 900 }, locale: "pt-PT" });
-const r = await contexto.request.post(`${BASE}/api/method/login`, { form: { usr: "Administrator", pwd: PW } });
+const r = await contexto.request.post(`${BASE}/api/method/login`, { form: { usr: "ensaio@exemplo.pt", pwd: PW } });
 if (!r.ok()) { console.error("ERRO: não consegui entrar no site de ensaio:", r.status()); process.exit(1); }
 
 let falhas = 0;

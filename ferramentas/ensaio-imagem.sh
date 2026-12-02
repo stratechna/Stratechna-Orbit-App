@@ -55,6 +55,13 @@ docker exec orbit-ensaio bash -lc '
     "frappe.db.sql(\"update \`tabInstalled Application\` set is_setup_complete=1\")" \
     "frappe.db.set_single_value(\"System Settings\", \"setup_complete\", 1)" \
     "frappe.db.commit()" | bench --site '"$SITE"' console >/dev/null
+  # Entra-se como nos tenants: uma pessoa com os perfis todos, não o Administrator (que no desk do Frappe 16.62 fica
+  # num ciclo /desk ↔ /apps num site novo).
+  printf "%s\n" "import frappe" \
+    "u = frappe.get_doc(dict(doctype=\"User\", email=\"ensaio@exemplo.pt\", first_name=\"Ensaio\", send_welcome_email=0, user_type=\"System User\")).insert(ignore_permissions=True)" \
+    "u.add_roles(*[r for r in frappe.get_all(\"Role\", pluck=\"name\") if r not in (\"Guest\", \"All\", \"Administrator\", \"Desk User\")])" \
+    "from frappe.utils.password import update_password; update_password(\"ensaio@exemplo.pt\", \"$ADMPW\")" \
+    "frappe.db.commit()" | bench --site '"$SITE"' console >/dev/null
   # Como na implantação (orbit-implantar.sh): o migrate corre os after_migrate da app orbit, que põem de pé a grelha
   # de módulos (orbit.marca.sincronizar/achatar/repor_atalhos). Sem ele o site novo tem 0 ícones e o desk fica vazio.
   bench --site '"$SITE"' migrate
