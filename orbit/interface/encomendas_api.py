@@ -274,11 +274,11 @@ def _periodo(de, ate):
 def _resumo(regs):
     pagas = [r for r in regs if r.estado in PAGAS or (r.estado == "refunded")]
     vendas = [r for r in regs if r.estado in PAGAS]
-    bruto = sum(flt(r.total) for r in vendas)
+    liquido = sum(flt(r.total) - flt(r.reembolsado) for r in vendas)
     reemb = sum(flt(r.reembolsado) for r in pagas)
     sem_iva = sum(flt(r.total_sem_iva) * (1 - (flt(r.reembolsado) / flt(r.total) if flt(r.total) else 0)) for r in vendas)
     anul = [r for r in regs if r.estado in ("cancelled", "refunded", "failed")]
-    return {"encomendas": len(vendas), "vendas_sem_iva": round(sem_iva, 2), "vendas_com_iva": round(bruto - reemb, 2),
+    return {"encomendas": len(vendas), "vendas_sem_iva": round(sem_iva, 2), "vendas_com_iva": round(liquido, 2),
             "valor_medio": round(sem_iva / len(vendas), 2) if vendas else 0, "reembolsado": round(reemb, 2),
             "anuladas": len(anul), "taxa_anulacao": round(100 * len(anul) / len(regs), 1) if regs else 0,
             "por_pagar": len([r for r in regs if r.estado in ("pending", "on-hold")]), "todas": len(regs)}
@@ -338,7 +338,7 @@ def estatisticas(canal=None, de=None, ate=None):
     novos = sum(1 for e in emails if primeira.get(e) and primeira[e] >= de)
 
     por_loja = []
-    if not canal:
+    if not canal and len(cs) > 1:
         nomes = {c.name: c.nome for c in permitidos}
         for c in cs:
             por_loja.append({"canal": c, "nome": nomes.get(c, c), **_resumo([r for r in regs if r.canal == c]),

@@ -6289,7 +6289,7 @@ const Encomendas = {
       </template>
       <template v-else-if="painel.tipo==='reembolso'">
         <b>Reembolsar</b>
-        <div class="sub">Pago com: {{ MEIO_ENC[L.pagamento.meio] || L.pagamento.titulo }}. {{ L.pagamento.reembolso_automatico ? 'Pode voltar ao cartão pela Reduniq.' : 'Este pagamento não volta pela Reduniq: a devolução faz-se por transferência bancária e só depois se regista.' }}</div>
+        <div class="sub">{{ L.pagamento.meio==='nenhum' ? 'Sem pagamento registado na loja.' : 'Pago com: ' + (L.pagamento.meio!=='outro' && MEIO_ENC[L.pagamento.meio] || L.pagamento.titulo || '—') + '.' }} {{ L.pagamento.reembolso_automatico ? 'Pode voltar ao cartão pela Reduniq.' : 'Este pagamento não volta pela Reduniq: a devolução faz-se por transferência bancária e só depois se regista.' }}</div>
         <label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" v-model="painel.total"> Tudo o que falta reembolsar ({{ eur(L.por_reembolsar) }}, com os portes)</label>
         <div v-if="!painel.total" class="tabela-wrap" style="margin:6px 0"><table><thead><tr><th>Artigo</th><th>Qtd. a devolver</th></tr></thead><tbody>
           <tr v-for="x in L.linhas" :key="x.item_id" style="cursor:default"><td>{{ x.nome }}<small class="sub" style="display:block">{{ x.qtd - x.qtd_reembolsada }} por devolver</small></td>
