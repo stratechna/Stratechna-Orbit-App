@@ -26,6 +26,31 @@ try { if (window.self !== window.top && window.top.location.pathname.indexOf("/o
 (function () {
 	const MARCA = "Stratechna Orbit";
 
+	// O caminho de cada cartão da grelha. Até ao Frappe 16.61 era `frappe.utils.get_route_for_icon`; no 16.62
+	// (imagem de 02-12-2026) passou a função interna do desktop_icons.bundle.js e deixou de existir — o Início
+	// do Orbit rebentava no 1.º cartão e ficava a grelha crua do Frappe. Usa-se a do Frappe se voltar a existir;
+	// senão, a mesma lógica copiada daquela função interna.
+	function rotaDoIcone(icone) {
+		if (!icone) return;
+		if (frappe.utils.get_route_for_icon) return frappe.utils.get_route_for_icon(icone);
+		try {
+			if (icone.link_type == "External" && icone.link) {
+				return /^https?:/.test(icone.link) ? icone.link : window.location.origin + icone.link;
+			}
+			if (icone.link_type == "Workspace Sidebar") {
+				const barra = frappe.utils.sidebar_for_module && frappe.utils.sidebar_for_module(icone.module || icone.label);
+				if (!barra) return;
+				let rota;
+				if (icone.link_to && frappe.workspaces && frappe.workspaces[frappe.router.slug(icone.link_to)] && frappe.ui.sidebar_item) {
+					rota = frappe.ui.sidebar_item.get_route({ type: "Link", link_type: "Workspace", link_to: icone.link_to }, false, barra.name);
+				}
+				return rota || (frappe.app.sidebar && frappe.app.sidebar.module_landing_route && frappe.app.sidebar.module_landing_route(barra.name));
+			}
+		} catch (e) {
+			return;
+		}
+	}
+
 	// Os grupos, empilhados a toda a largura pela ordem em que estão aqui.
 	// (O campo `linha` é o que restou da disposição em duas colunas e já não é
 	// lido; fica porque é o que diz a ordem de leitura pretendida.)
@@ -210,7 +235,7 @@ try { if (window.self !== window.top && window.top.location.pathname.indexOf("/o
 		const apps = (frappe.boot && frappe.boot.orbit_apps) || {};
 		const icones = (frappe.boot && frappe.boot.desktop_icons) || [];
 		const booking = icones.find((i) => i.label === "Booking");
-		const destino = booking && ((frappe.utils.get_route_for_icon && frappe.utils.get_route_for_icon(booking)) || booking.link);
+		const destino = booking && (rotaDoIcone(booking) || booking.link);
 		if (destino && /^https:\/\//.test(destino) && (apps.activas || []).includes("booking")) {
 			return { href: destino.replace(/\/+$/, "") + "/?nova=1", fora: true };
 		}
@@ -528,7 +553,7 @@ try { if (window.self !== window.top && window.top.location.pathname.indexOf("/o
 			a.querySelector(".orbit-cartao-nome").textContent = nomeVisivel(icone.label);
 			return a;
 		}
-		a.href = frappe.utils.get_route_for_icon(icone) || "#";
+		a.href = rotaDoIcone(icone) || "#";
 		const destino = destinoNovo(icone);
 		if (destino) {
 			a.href = destino.url;
