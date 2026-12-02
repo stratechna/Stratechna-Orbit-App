@@ -6347,6 +6347,10 @@ const Encomendas = {
   <div v-else class="vazio">A carregar…</div>`,
 };
 
+const CANAL_GA4 = { "Organic Search": "Pesquisa orgânica", "Paid Search": "Pesquisa paga", "Direct": "Directo", "Referral": "Referências",
+  "Organic Social": "Redes sociais", "Paid Social": "Redes sociais pagas", "Email": "Email", "AI Assistant": "Assistentes de IA",
+  "Unassigned": "Sem origem", "Cross-network": "Várias redes", "Display": "Display", "Organic Shopping": "Shopping orgânico",
+  "Paid Shopping": "Shopping pago", "Organic Video": "Vídeo orgânico", "Paid Video": "Vídeo pago" };
 // Estatísticas por loja (F4): do espelho das encomendas, por loja e no total, com o período anterior ao lado.
 const LojasEstatisticas = {
   components: { GraficoBarras, BarrasH },
@@ -6359,7 +6363,7 @@ const LojasEstatisticas = {
     const vari = (a, b) => { if (!b) return a ? "novo" : ""; const v = Math.round((a - b) / Math.abs(b) * 100); return (v > 0 ? "+" : "") + v + " %"; };
     const serie = computed(() => d.value ? { labels: d.value.serie.map((p) => p.data.slice(5).split("-").reverse().join("/")), series: [{ name: "Vendas sem IVA", values: d.value.serie.map((p) => p.valor) }] } : null);
     const itens = (o) => Object.entries(o || {}).map(([r, n]) => ({ r: (ESTADO_ENC[r] || [MEIO_ENC[r] || r])[0], n })).sort((x, y) => y.n - x.n);
-    return { canal, per, d, vari, serie, itens, moedaEUR, MEIO_ENC };
+    return { canal, per, d, vari, serie, itens, moedaEUR, MEIO_ENC, CANAL_GA4 };
   },
   template: `<div class="pad"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px">
       <div><h1>Estatísticas das lojas</h1><div class="sub">Encomendas lidas de cada loja (desde 01-09-2026). Vendas = encomendas pagas, menos o reembolsado.</div></div>
@@ -6381,12 +6385,26 @@ const LojasEstatisticas = {
       <div class="painel-graficos">
         <section class="cartao erp-grafico largo"><header><b>Vendas sem IVA por {{ d.serie_passo }}</b></header><GraficoBarras :labels="serie.labels" :series="serie.series" :moeda="true"/></section>
         <section class="cartao erp-grafico" v-if="d.por_loja.length"><header><b>Por loja</b></header>
-          <div class="tabela-wrap" style="margin:0"><table><thead><tr><th>Loja</th><th style="text-align:right">Vendas s/ IVA</th><th style="text-align:right">Enc.</th><th style="text-align:right">Médio</th></tr></thead>
-            <tbody><tr v-for="l in d.por_loja" :key="l.canal" @click="canal=l.canal"><td>{{ l.nome }}</td><td style="text-align:right">{{ moedaEUR(l.vendas_sem_iva) }}<small class="sub" style="display:block">{{ vari(l.vendas_sem_iva, l.anterior.vendas_sem_iva) }}</small></td><td style="text-align:right">{{ l.encomendas }}</td><td style="text-align:right">{{ moedaEUR(l.valor_medio) }}</td></tr></tbody></table></div></section>
+          <div class="tabela-wrap" style="margin:0"><table><thead><tr><th>Loja</th><th style="text-align:right">Vendas s/ IVA</th><th style="text-align:right">Enc.</th><th style="text-align:right">Médio</th><th style="text-align:right">Sessões</th></tr></thead>
+            <tbody><tr v-for="l in d.por_loja" :key="l.canal" @click="canal=l.canal"><td>{{ l.nome }}</td><td style="text-align:right">{{ moedaEUR(l.vendas_sem_iva) }}<small class="sub" style="display:block">{{ vari(l.vendas_sem_iva, l.anterior.vendas_sem_iva) }}</small></td><td style="text-align:right">{{ l.encomendas }}</td><td style="text-align:right">{{ moedaEUR(l.valor_medio) }}</td><td style="text-align:right">{{ l.ga4 ? l.ga4.sessoes : '—' }}</td></tr></tbody></table></div></section>
         <section class="cartao erp-grafico"><header><b>Artigos mais vendidos</b></header><BarrasH :itens="d.artigos.map(a=>({r: a.nome || a.sku, valor: a.valor}))" :moeda="true"/></section>
         <section class="cartao erp-grafico"><header><b>Encomendas por estado</b></header><BarrasH :itens="itens(d.por_estado)"/></section>
         <section class="cartao erp-grafico"><header><b>Meio de pagamento (pagas)</b></header><BarrasH :itens="itens(d.por_meio)"/></section>
         <section class="cartao erp-grafico"><header><b>Localidades (pagas)</b></header><BarrasH :itens="d.por_localidade.map(x=>({r:x[0], n:x[1]}))"/></section>
+        <section class="cartao erp-grafico largo" v-if="d.ga4 !== undefined"><header><b>Tráfego e conversão (Google Analytics 4)</b></header>
+          <div v-if="!d.ga4" class="sub">O Google Analytics não está disponível agora.</div>
+          <div v-else-if="!d.ga4.ligado || d.ga4.erro" class="sub">{{ d.ga4.erro || d.ga4.motivo }}</div>
+          <template v-else>
+            <div class="erp-numeros" style="margin:0 0 10px">
+              <div class="cartao"><small>Sessões</small><b>{{ d.ga4.atual.sessoes }}</b><span class="sub">{{ vari(d.ga4.atual.sessoes, d.ga4.anterior.sessoes) }}</span></div>
+              <div class="cartao"><small>Utilizadores</small><b>{{ d.ga4.atual.utilizadores }}</b><span class="sub">{{ d.ga4.atual.novos }} novos</span></div>
+              <div class="cartao"><small>Adições ao carrinho</small><b>{{ d.ga4.atual.carrinhos }}</b></div>
+              <div class="cartao"><small>Conversão real</small><b>{{ d.ga4.atual.sessoes ? (100*d.ga4.encomendas_loja/d.ga4.atual.sessoes).toFixed(2) : '0' }} %</b><span class="sub">encomendas pagas ÷ sessões</span></div>
+              <div class="cartao"><small>Compras medidas no GA4</small><b :style="{color: d.ga4.atual.compras !== d.ga4.encomendas_loja ? 'var(--acao)' : ''}">{{ d.ga4.atual.compras }}</b><span class="sub">a loja teve {{ d.ga4.encomendas_loja }}</span></div></div>
+            <div v-if="d.ga4.atual.compras !== d.ga4.encomendas_loja" class="sub" style="color:var(--acao);margin-bottom:8px">A medição das compras não bate com a loja: o GA4 registou {{ d.ga4.atual.compras }} e a loja teve {{ d.ga4.encomendas_loja }} encomendas pagas. As campanhas e os relatórios que dependem do GA4 estão a ver menos do que acontece.</div>
+            <div class="tabela-wrap" style="margin:0"><table><thead><tr><th>Origem do tráfego</th><th style="text-align:right">Sessões</th><th style="text-align:right">Carrinhos</th><th style="text-align:right">Compras (GA4)</th></tr></thead>
+              <tbody><tr v-for="c in d.ga4.canais" :key="c.canal" style="cursor:default"><td>{{ CANAL_GA4[c.canal] || c.canal }}</td><td style="text-align:right">{{ c.sessoes }}</td><td style="text-align:right">{{ c.carrinhos }}</td><td style="text-align:right">{{ c.compras }}</td></tr></tbody></table></div>
+          </template></section>
         <section class="cartao erp-grafico"><header><b>No ERP</b></header><div class="sub" style="padding:4px 0">{{ d.erp.com_venda }} encomendas pagas com Sales Order; {{ d.erp.sem_venda }} só no espelho (anteriores a 21-11 ou lojas sem ERP).</div></section>
       </div>
     </template></div>`,

@@ -263,6 +263,38 @@ def ler_agora(canal, historico=0):
     return EL.ler_canal(frappe.get_doc("Canal de Venda", canal))
 
 
+# ── GA4 de cada loja (pelo portal, que tem a propriedade ligada ao site) ──────────────────────────────────
+
+def _ga4(canal_url: str, de, ate):
+    """Tráfego e conversão do GA4 do site da loja (portal /api/v1/orbit/loja-ga4). None se o portal não responder."""
+    import hashlib
+    import hmac
+    import re
+    import requests
+    base = (frappe.conf.get("orbit_portal_url") or (frappe.conf.get("orbit_portal_tempo_url") or "").split("/api/")[0]).rstrip("/")
+    seg = frappe.conf.get("orbit_portal_segredo")
+    dominio = re.sub(r"^https?://(www\.)?", "", (canal_url or "").lower()).split("/")[0]
+    if not base or not seg or not dominio:
+        return None
+    chave = f"orbit:lojas:ga4:{frappe.local.site}:{dominio}:{de}:{ate}"
+    guardado = frappe.cache().get_value(chave)
+    if guardado:
+        return guardado
+    corpo = json.dumps({"site": frappe.local.site, "dominio": dominio, "de": str(de), "ate": str(ate)}).encode()
+    try:
+        r = requests.post(f"{base}/api/v1/orbit/loja-ga4", data=corpo, timeout=25,
+                          headers={"Content-Type": "application/json",
+                                   "X-Orbit-Assinatura": hmac.new(seg.encode(), corpo, hashlib.sha256).hexdigest()})
+    except Exception:  # noqa: BLE001
+        return None
+    if r.status_code != 200:
+        return None
+    j = r.json() or {}
+    if j.get("ligado") and not j.get("erro"):
+        frappe.cache().set_value(chave, j, expires_in_sec=900)
+    return j
+
+
 # ── Estatísticas por loja ──────────────────────────────────────────────────────────────────────────────────
 
 def _periodo(de, ate):
@@ -344,7 +376,19 @@ def estatisticas(canal=None, de=None, ate=None):
             por_loja.append({"canal": c, "nome": nomes.get(c, c), **_resumo([r for r in regs if r.canal == c]),
                              "anterior": _resumo([r for r in ant if r.canal == c])})
 
+    # GA4: o da loja escolhida (ou da única), e as sessões de cada loja no quadro «Por loja»
+    urls = {c.name: c.url for c in permitidos}
+    ga4 = None
+    if len(cs) == 1:
+        ga4 = _ga4(urls.get(cs[0]), de, ate)
+        if ga4 and ga4.get("ligado") and not ga4.get("erro"):
+            ga4["encomendas_loja"] = len(vendas)
+    for l in por_loja:
+        g = _ga4(urls.get(l["canal"]), de, ate)
+        l["ga4"] = (g or {}).get("atual") if g and g.get("ligado") and not g.get("erro") else None
+    extra = {"ga4": ga4} if len(cs) == 1 else {}   # o quadro do GA4 só aparece com uma loja à vista
     return {
+        **extra,
         "de": str(de), "ate": str(ate), "canal": canal, "canais": canais(),
         "resumo": _resumo(regs), "anterior": _resumo(ant),
         "serie": pontos, "serie_passo": "dia" if dias <= 62 else "semana",
