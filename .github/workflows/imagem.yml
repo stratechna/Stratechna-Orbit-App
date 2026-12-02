@@ -15,6 +15,8 @@ on:
       - "simbolos/**"
       - "marca/**"
       - "apps.json"
+      - "base.txt"
+      - "Containerfile.app"
       - "Containerfile.marca"
       - ".github/workflows/imagem.yml"
       - "ferramentas/**"
@@ -22,7 +24,11 @@ on:
 
 env:
   IMAGEM: ghcr.io/stratechna/stratechna-orbit-frappe
-  FRAPPE_BRANCH: version-16
+
+# Dois envios seguidos ao main (o Vítor, a Inês, outra sessão) não publicam fora de ordem: o segundo espera.
+concurrency:
+  group: imagem-orbit
+  cancel-in-progress: false
 
 jobs:
   construir:
@@ -44,140 +50,45 @@ jobs:
                       /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
           df -h / | tail -1
 
-      - name: Trazer o frappe_docker
-        run: git clone --depth 1 https://github.com/frappe/frappe_docker.git
-
       - name: Etiqueta pela data e pelo commit
         id: v
         run: |
           echo "tag=$(date +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Construir
-        working-directory: frappe_docker
+      - name: Base aprovada (base.txt)
+        # Desde 02-12-2026 as apps de fora NÃO se refazem aqui: vêm da base aprovada, que só muda pelo fluxo
+        # «Base do Orbit» (base.yml) depois de ensaiada. Ver Containerfile.app.
+        id: base
         run: |
-          docker build \
-            --secret id=apps_json,src=../apps.json \
-            --build-arg=FRAPPE_PATH=https://github.com/frappe/frappe \
-            --build-arg=FRAPPE_BRANCH=${{ env.FRAPPE_BRANCH }} \
-            --build-arg=CACHE_BUST=${{ github.sha }} \
-            --tag=orbit-frappe:base \
-            --file=images/custom/Containerfile .
+          B=$(grep -v '^#' base.txt | grep -m1 . || true)
+          [ -n "$B" ] || { echo "ERRO: base.txt vazio — correr primeiro o fluxo «Base do Orbit»"; exit 1; }
+          echo "imagem=$B" >> "$GITHUB_OUTPUT"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull -q "$B"
 
-      - name: Aplicar a marca aos símbolos dos módulos
-        run: |
-          docker build --build-arg=BASE=orbit-frappe:base \
-            --tag=orbit-frappe:teste --file=Containerfile.marca .
+      - name: Camada nossa e marca por cima da base
+        run: ferramentas/construir-camada.sh "${{ steps.base.outputs.imagem }}" orbit-frappe:teste
 
-      - name: Verificar que a imagem tem o que o apps.json pede
-        # O nome da app Frappe nem sempre é o último segmento do URL: o nosso
-        # repositório chama-se Stratechna-Orbit-App e a app chama-se orbit. Por
-        # isso a entrada aceita um campo "app" com o nome real.
-        run: |
-          ESPERADAS=$(python3 -c "
-          import json
-          print(' '.join(['frappe'] + [a.get('app') or a['url'].rstrip('/').split('/')[-1]
-                                       for a in json.load(open('apps.json'))]))")
-          PRESENTES=" $(docker run --rm --entrypoint ls orbit-frappe:teste \
-                        /home/frappe/frappe-bench/apps | tr '\n' ' ') "
-          FALTAM=""
-          for a in $ESPERADAS; do
-            case "$PRESENTES" in *" $a "*) ;; *) FALTAM="$FALTAM $a" ;; esac
-          done
-          if [ -n "$FALTAM" ]; then echo "ERRO: a imagem não tem:$FALTAM"; exit 1; fi
-          echo "imagem verificada: $ESPERADAS"
+      - name: Verificações da imagem
+        run: ferramentas/verificar-imagem.sh orbit-frappe:teste
 
-      - name: Verificar que a nossa app vai na versão deste commit
-        # Já se publicou uma imagem com a app na versão anterior porque a camada
-        # do clone veio da cache. Aqui confirma-se contra um ficheiro que só
-        # existe na versão nova.
-        run: |
-          docker run --rm --entrypoint ls orbit-frappe:teste \
-            /home/frappe/frappe-bench/apps/orbit/orbit/public/js
-          docker run --rm --entrypoint grep orbit-frappe:teste -q repor_nomes \
-            /home/frappe/frappe-bench/apps/orbit/orbit/marca.py \
-            || { echo "ERRO: a app na imagem não é a deste commit"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
-      - name: Verificar que os símbolos dos módulos são os nossos
-        # A marca destes entra por ficheiro, dentro do código de outras apps —
-        # o sítio onde é mais fácil desaparecer sem ninguém dar por isso. A
-        # prova é o fundo da nossa caixa (#22303d), que o upstream não usa.
+      - name: Ensaio num site vazio, no navegador
         run: |
-          for a in erpnext:projects frappe:users hrms:payroll; do
-            app=${a%%:*}; mod=${a##*:}
-            docker run --rm --entrypoint grep orbit-frappe:teste -q '#22303d' \
-              "/home/frappe/frappe-bench/apps/$app/$app/public/icons/desktop_icons/solid/$mod.svg" \
-              || { echo "ERRO: $app/$mod ainda é o símbolo de origem"; exit 1; }
-          done
-          echo "símbolos dos módulos verificados nas três apps"
+          npm i --no-save --silent playwright@1.49.1
+          npx playwright install --with-deps chromium >/dev/null
+          ferramentas/ensaio-imagem.sh orbit-frappe:teste
 
-      - name: Verificar a marca das apps de frontend próprio
-        # O nome do fabricante nestas três apps não vive nas definições: vive no
-        # título da página, no manifesto PWA e dentro dos pacotes compilados. É
-        # onde uma actualização do upstream o repõe sem ninguém dar por isso.
-        run: |
-          falhou=0
-          v() { # ficheiro, texto que NÃO pode lá estar
-            if docker run --rm --entrypoint grep orbit-frappe:teste -q "$2" \
-                 "/home/frappe/frappe-bench/apps/$1"; then
-              echo "ERRO: '$2' ainda aparece em $1"; falhou=1
-            else echo "ok: $1"; fi
-          }
-          v crm/crm/www/crm.html "Frappe CRM"
-          v crm/crm/public/frontend/manifest.webmanifest "Frappe CRM"
-          v helpdesk/helpdesk/www/helpdesk/index.html "<title>Helpdesk<"
-          v helpdesk/helpdesk/public/desk/manifest.webmanifest "Frappe Helpdesk"
-          v hrms/hrms/public/frontend/manifest.webmanifest "Frappe HR"
-          # os pacotes compilados: nenhum pode trazer o nome de duas palavras
-          for d in crm/crm/public/frontend/assets helpdesk/helpdesk/public/desk/assets \
-                   hrms/hrms/public/frontend/assets; do
-            n=$(docker run --rm --entrypoint sh orbit-frappe:teste -c \
-                "grep -rl 'Frappe CRM\|Frappe Helpdesk\|Frappe HR' /home/frappe/frappe-bench/apps/$d 2>/dev/null | wc -l")
-            [ "$n" = "0" ] || { echo "ERRO: $n pacotes em $d ainda trazem o nome do fabricante"; falhou=1; }
-          done
-          # a segunda cópia dos símbolos, a que o campo icon_image usa
-          for f in erpnext/erpnext/public/desktop_icons/support.svg \
-                   hrms/hrms/public/icons/desktop_icons/leaves.svg; do
-            docker run --rm --entrypoint grep orbit-frappe:teste -q '#22303d' \
-              "/home/frappe/frappe-bench/apps/$f" \
-              || { echo "ERRO: $f ainda é o símbolo de origem"; falhou=1; }
-          done
-          # Os logótipos do fabricante estão desenhados DENTRO dos pacotes, como
-          # chamadas de render; trocá-los é escrever JavaScript à mão no meio de
-          # código minificado. Uma versão deste passo produziu `stroke-width`
-          # com crases — chave inválida — e o pacote deixava de carregar sem que
-          # nada aqui se queixasse. Daí a verificação de sintaxe.
-          for f in crm/crm/public/frontend/assets helpdesk/helpdesk/public/desk/assets; do
-            docker run --rm --entrypoint sh orbit-frappe:teste -c \
-              "cd /home/frappe/frappe-bench/apps/$f && for j in *.js; do node --check \"\$j\" || exit 1; done" \
-              || { echo "ERRO: JavaScript inválido em $f depois da marca"; falhou=1; }
-          done
-          # e o logótipo do fabricante não pode sobrar em pacote nenhum
-          for a in "helpdesk:M93.9278 0H23.1013" "crm:M214.286 0H85.7143"; do
-            app=${a%%:*}; d=${a#*:}
-            n=$(docker run --rm --entrypoint sh orbit-frappe:teste -c \
-                "grep -rl '$d' /home/frappe/frappe-bench/apps/$app --include='*.js' 2>/dev/null | wc -l")
-            [ "$n" = "0" ] || { echo "ERRO: o logótipo do $app ainda aparece em $n pacotes"; falhou=1; }
-          done
-          # O comutador de apps lê o gancho add_to_apps_screen de cada hooks.py,
-          # e não a tabela dos ícones: era por aí que o ERP aparecia com o «E»
-          # verde do ERPNext depois de todo o resto já estar marcado.
-          for h in frappe/frappe erpnext/erpnext hrms/hrms crm/crm helpdesk/helpdesk wiki/wiki; do
-            n=$(docker run --rm --entrypoint sh orbit-frappe:teste -c \
-                "grep -c 'assets/orbit/icons/apps/' /home/frappe/frappe-bench/apps/$h/hooks.py")
-            [ "$n" -ge 1 ] || { echo "ERRO: $h ainda aponta o comutador de apps para o logótipo de origem"; falhou=1; }
-          done
-          docker run --rm --entrypoint grep orbit-frappe:teste -rq 'images/framework.png' \
-            /home/frappe/frappe-bench/apps/crm/crm/public/frontend/assets \
-            && { echo "ERRO: a entrada «Desk» do CRM ainda tem o logótipo do Frappe"; falhou=1; } || true
-          # O rodape de TODOS os emails: o ERPNext punha la uma ligacao de
-          # marketing para frappe.io, dentro do correio dos nossos clientes.
-          docker run --rm --entrypoint grep orbit-frappe:teste -q 'source=via_email_footer' \
-            /home/frappe/frappe-bench/apps/erpnext/erpnext/hooks.py \
-            && { echo "ERRO: o rodape dos emails ainda aponta para o frappe.io"; falhou=1; } || true
-          [ $falhou -eq 0 ] || exit 1
-          echo "marca das apps de frontend próprio verificada"
+      - name: Guardar o ensaio
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ensaio-${{ steps.v.outputs.tag }}
+          path: ensaio/
+          if-no-files-found: ignore
 
       - name: Publicar (só chega aqui se as verificações passaram)
         run: |

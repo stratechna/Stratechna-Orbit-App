@@ -97,7 +97,9 @@ jobs:
           T="${BASE_REPO}:${{ steps.v.outputs.tag }}"
           docker tag orbit-base:candidata "$T"
           docker push -q "$T"
-          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$T")
+          # o resumo do que foi publicado no GHCR (o RepoDigests também traz o nome local da imagem)
+          DIGEST=$(docker inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' "$T" | grep -m1 "^${BASE_REPO}@")
+          [ -n "$DIGEST" ] || { echo "ERRO: sem resumo do GHCR para $T"; exit 1; }
           git show origin/main:versoes-base.json > versoes-antes.json 2>/dev/null || echo '{}' > versoes-antes.json
           python3 ferramentas/versoes-base.py diferencas versoes-antes.json versoes-base.json > tabela.md
           if cmp -s <(python3 -c "import json;print({k:v['commit'] for k,v in json.load(open('versoes-antes.json')).get('apps',{}).items()})" 2>/dev/null) \

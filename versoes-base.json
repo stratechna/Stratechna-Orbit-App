@@ -1,0 +1,59 @@
+{
+  "frappe_docker": "27a8dcc3b8452721b131c3404be7a3558ad0a3da",
+  "apps": {
+    "frappe": {
+      "url": "https://github.com/frappe/frappe",
+      "ramo": "version-16",
+      "commit": "59e3fe4c221afe216193aadf8346789840a08e9f",
+      "versao": "16.62.1"
+    },
+    "erpnext": {
+      "url": "https://github.com/frappe/erpnext",
+      "ramo": "version-16",
+      "commit": "76df2a3f07707d8741862b28f2dfa18078763580",
+      "versao": "16.62.0"
+    },
+    "hrms": {
+      "url": "https://github.com/frappe/hrms",
+      "ramo": "version-16",
+      "commit": "c1a2f8a0b0ef946ff11fd5c4c33bb81129574999",
+      "versao": "16.60.1"
+    },
+    "telephony": {
+      "url": "https://github.com/frappe/telephony",
+      "ramo": "develop",
+      "commit": "99c0c3b2cbd70246ed33295ebe8548e2ddded17d",
+      "versao": "0.0.1"
+    },
+    "crm": {
+      "url": "https://github.com/frappe/crm",
+      "ramo": "main",
+      "commit": "638bf3db23e7142870819a213368e028866b79b1",
+      "versao": "1.92.0"
+    },
+    "frappe_whatsapp": {
+      "url": "https://github.com/shridarpatil/frappe_whatsapp",
+      "ramo": "master",
+      "commit": "08bc1f6af2e36022d7a5f77641c8ba2ef8c16aaa",
+      "versao": "1.0.12"
+    },
+    "helpdesk": {
+      "url": "https://github.com/frappe/helpdesk",
+      "ramo": "main",
+      "commit": "0503116a499ed38fcf290c3f270753f1fdd0c6ad",
+      "versao": "1.32.0"
+    },
+    "wiki": {
+      "url": "https://github.com/frappe/wiki",
+      "ramo": "master",
+      "commit": "2372f859f6b7ee3b0cc7b1515a92cbd6a654e87e",
+      "versao": "2.0.0"
+    },
+    "woocommerce_fusion": {
+      "url": "https://github.com/dvdl16/woocommerce_fusion",
+      "ramo": "version-16",
+      "commit": "ab71a15d322232fff58d93fa0aa469812bfa9a30",
+      "versao": "2.3.0"
+    }
+  }
+}
