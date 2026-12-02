@@ -5158,7 +5158,16 @@ const RegistoMenu = {
     const renomear = async () => { a.value = true;
       try { const r = await apiR("renomear", { doctype: props.doctype, name: props.name, novo: ren.value.novo, juntar: ren.value.juntar ? 1 : 0 }, true);
         ren.value = null; toast("Nome mudado"); location.hash = irErp(props.doctype, r.name); } finally { a.value = false; } };
-    return { aberto, imp, mail, ren, a, duplicar, corrigir, copiar, seguir, abrirImp, urlImp, abrirMail, enviar, renomear, emit };
+    // #7 (02-12-2026): lead que afinal é pós-venda → ticket no Desk (orbit/interface/desk_mais.py passar_lead)
+    const tk = ref(null);
+    const abrirTicket = async () => {
+      const [dd, m] = await Promise.all([api("desk_mais.passar_lead_dados", { lead: props.name }), api("desk.metadados").catch(() => ({}))]);
+      tk.value = { ...dd, prioridades: m.prioridades || [], tipos: m.tipos || [], agentes: m.agentes || [], prioridade: "", tipo: "", responsavel: "" }; };
+    const passarTicket = async () => { const t = tk.value; a.value = true;
+      try { const r = await api("desk_mais.passar_lead", { lead: props.name, prioridade: t.prioridade, tipo: t.tipo, responsavel: t.responsavel }, true);
+        tk.value = null; toast("Passou para o ticket #" + r.ticket); emit("recarregar"); location.href = "/orbit?app=desk#/ticket/" + encodeURIComponent(r.ticket); }
+      finally { a.value = false; } };
+    return { aberto, imp, mail, ren, a, duplicar, corrigir, copiar, seguir, abrirImp, urlImp, abrirMail, enviar, renomear, emit, tk, abrirTicket, passarTicket };
   },
   template: `<span class="reg-menu" @click.stop>
     <button class="btn" @click="aberto=!aberto" title="Mais ações" aria-label="Mais ações">⋯</button>
@@ -5168,10 +5177,25 @@ const RegistoMenu = {
       <button v-if="ext.pode.criar && rotaNovo !== false" @click="duplicar">Duplicar</button>
       <button v-if="ext.pode.corrigir" @click="corrigir">Corrigir (nova versão)</button>
       <button v-if="ext.pode.renomear" @click="ren={novo:name, juntar:false}">Mudar o nome…</button>
+      <button v-if="doctype==='CRM Lead'" @click="abrirTicket">Passar para ticket…</button>
       <button @click="copiar">Copiar a ligação</button>
       <button @click="seguir">{{ ext.seguir ? 'Deixar de seguir' : 'Seguir (alterações por email)' }}</button>
       <button v-if="apagar && ext.pode.apagar" class="perigo" @click="emit('apagado')">Apagar…</button>
     </div>
+    <div v-if="tk" class="modal-fundo" @click.self="tk=null"><div class="modal" style="max-width:460px">
+      <header><b>Passar para ticket</b><button class="btn sm" @click="tk=null">Fechar</button></header>
+      <div v-if="!tk.pode" class="sub" style="margin:10px 0">Não tem permissão para criar tickets ou para alterar esta lead.</div>
+      <div v-else-if="!tk.tem_email" class="sub" style="margin:10px 0">Esta lead não tem nenhum email recebido para passar ao ticket.</div>
+      <template v-else>
+        <p class="sub" style="margin:8px 0 12px">Nasce um ticket no Desk com o email original («{{ tk.assunto || 'sem assunto' }}», de {{ tk.de }}){{ tk.equipa ? ', na equipa ' + tk.equipa : '' }}. A lead passa a «Não qualificado», com o motivo «Pós-venda».</p>
+        <div class="prop" style="display:grid;gap:10px">
+          <label>Prioridade<select v-model="tk.prioridade"><option value="">—</option><option v-for="p in tk.prioridades" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+          <label>Tipo<select v-model="tk.tipo"><option value="">—</option><option v-for="p in tk.tipos" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+          <label>Responsável<select v-model="tk.responsavel"><option value="">Ninguém por agora</option><option v-for="p in tk.agentes" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" @click="tk=null">Cancelar</button><button class="btn prim" :disabled="a" @click="passarTicket">{{ a ? 'A passar…' : 'Passar para ticket' }}</button></div>
+      </template>
+    </div></div>
     <div v-if="imp" class="modal-fundo" @click.self="imp=null"><div class="modal" style="max-width:460px">
       <header><b>Imprimir</b><button class="btn sm" @click="imp=null">Fechar</button></header>
       <div class="reg-form">
