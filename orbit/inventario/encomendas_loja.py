@@ -148,6 +148,17 @@ def _iso(d) -> str:
     return get_datetime(d).replace(tzinfo=ZoneInfo(get_system_timezone())).isoformat(timespec="seconds")
 
 
+def ligar_vendas(canal_nome: str) -> int:
+    """Liga ao espelho os Sales Orders criados depois de a encomenda ter sido lida (a venda nasce pela ponte, à parte)."""
+    if not frappe.db.has_column("Sales Order", "orbit_referencia_loja"):
+        return 0
+    pares = frappe.db.sql(f"""select e.name, s.name from `tab{DT}` e join `tabSales Order` s on s.orbit_referencia_loja = e.name
+        where e.canal = %s and ifnull(e.venda, '') = '' and s.docstatus < 2""", canal_nome)
+    for ref, so in pares:
+        frappe.db.set_value(DT, ref, "venda", so, update_modified=False)
+    return len(pares)
+
+
 def ler_canal(canal, desde=None, origem: str = "Espelho") -> dict:
     """Lê da loja tudo o que mudou desde `desde` (ou desde a última leitura) e guarda no espelho."""
     if desde is None:
@@ -171,6 +182,7 @@ def ler_canal(canal, desde=None, origem: str = "Espelho") -> dict:
         frappe.db.commit()
         paginas = int(j.get("paginas") or 1)
         pagina += 1
+    ligar_vendas(canal.name)
     estado = erro or f"{gravadas} encomenda(s) lida(s)"
     vals = {"encomendas_estado_leitura": f"{now_datetime():%d-%m %H:%M} — {estado}"}
     if not erro:
