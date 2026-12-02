@@ -115,6 +115,14 @@ def _compras_por_rever():
         return 0
 
 
+def _encomendas_por_tratar():
+    try:
+        from orbit.interface.encomendas_api import contar
+        return contar()
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 # ── Contexto e pesquisa ─────────────────────────────────────────────────────────────────────────────────
 
 # #17 (02-12-2026): «em aberto» = o mesmo critério da vista «Abertos» do Desk (o estado, não o status_category, que
@@ -137,7 +145,7 @@ def contexto():
     return {
         "utilizador": u, "nome": nome, "iniciais": _iniciais(nome),
         "tenant": frappe.db.get_single_value("Website Settings", "app_name") or frappe.local.site,
-        "contadores": {"tickets": len(abertos), "compras": _compras_por_rever()},
+        "contadores": {"tickets": len(abertos), "compras": _compras_por_rever(), "encomendas": _encomendas_por_tratar()},
         "apps": _apps(),
         "classico": {"crm": "/crm", "desk": "/helpdesk"},
         "modulos": _modulos(),

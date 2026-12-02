@@ -6129,6 +6129,269 @@ const Compras = {
   <div v-else class="vazio">A carregar…</div>`,
 };
 
+// ── Encomendas das lojas (02-12-2026; docs/PLANO-ENCOMENDAS-LOJAS-ORBIT.md) ────────────────────────────────────
+// O WooCommerce manda no estado; o Orbit é o comando. A lista sai do espelho; a ficha lê a loja ao vivo e cada acção
+// corre na loja pela Suite (emails do WooCommerce, fatura do Moloni, stock). Fala com orbit.interface.encomendas_api.
+const apiEn = (m, a = {}, post = false) => api("orbit.interface.encomendas_api." + m, a, post);
+const ESTADO_ENC = { pending: ["Pagamento pendente", "ambar"], processing: ["Em processamento", "azul"], "on-hold": ["Em espera", "ambar"],
+  completed: ["Concluída", "verde"], cancelled: ["Cancelada", "roxo"], refunded: ["Reembolsada", "roxo"], failed: ["Falhada", "roxo"] };
+const MEIO_ENC = { cartao: "Cartão", mbway: "MB WAY", multibanco: "Multibanco", transferencia: "Transferência bancária", nenhum: "—", outro: "Outro" };
+const VISTAS_ENC = [["tratar", "Por tratar"], ["pagamento", "À espera de pagamento"], ["espera", "Em espera"], ["concluidas", "Concluídas"], ["anuladas", "Anuladas e reembolsadas"], ["todas", "Todas"]];
+const Encomendas = {
+  props: ["nome"],
+  setup(props) {
+    const canal = ref(""), vista = ref("tratar"), pesquisa = ref(""), pagina = ref(1);
+    const lista = ref(null), d = ref(null), a = ref(false), painel = ref(null), recusado = ref(false);
+    const eur = (v) => moedaEUR(v);
+    const est = (e) => ESTADO_ENC[e] || [e, ""];
+    let tq;
+    const carregarLista = async () => { lista.value = await apiEn("lista", { canal: canal.value, vista: vista.value, pesquisa: pesquisa.value, pagina: pagina.value }); };
+    const carregar = async () => { d.value = await apiEn("detalhe", { nome: props.nome }); };
+    onMounted(() => { if (props.nome) carregar(); else carregarLista(); });
+    watch([canal, vista], () => { pagina.value = 1; carregarLista(); });
+    watch(pesquisa, () => { clearTimeout(tq); tq = setTimeout(() => { pagina.value = 1; carregarLista(); }, 350); });
+    watch(pagina, carregarLista);
+    const abrir = (e) => { location.hash = "#/encomendas/" + encodeURIComponent(e.name); };
+    const L = computed(() => d.value?.loja || null);
+    const fazer = async (fn) => {
+      a.value = true;
+      try { const r = await fn(); if (r && r.registo) d.value = r; if (r && r.mensagem) toast(r.mensagem); painel.value = null; return r; } finally { a.value = false; }
+    };
+    const accao = (tipo, dados) => fazer(() => apiEn("accao", { nome: props.nome, accao: tipo, dados: JSON.stringify(dados) }, true));
+    // painéis
+    const abrirPainel = (tipo) => {
+      recusado.value = false;
+      const l = L.value;
+      if (tipo === "estado") painel.value = { tipo, para: "", nota: "" };
+      else if (tipo === "nota") painel.value = { tipo, texto: "", cliente: false };
+      else if (tipo === "seguimento") painel.value = { tipo, transportadora: "", numero: "", ligacao: "", avisar: true };
+      else if (tipo === "reenviar") painel.value = { tipo, email: Object.keys(l.emails || {})[0] || "" };
+      else if (tipo === "morada") painel.value = { tipo, qual: "shipping", campos: { ...(l.envio || {}) } };
+      else if (tipo === "reembolso") painel.value = { tipo, total: true, quantidades: Object.fromEntries((l.linhas || []).map((x) => [x.item_id, 0])),
+        motivo: "", nota_cliente: "", repor_stock: true, iban: "", pedir_iban: false };
+    };
+    watch(() => painel.value && painel.value.qual, (q) => { if (painel.value && painel.value.tipo === "morada" && L.value) painel.value.campos = { ...(q === "billing" ? L.value.faturacao : L.value.envio) }; });
+    const valorReembolso = computed(() => {
+      const p = painel.value, l = L.value; if (!p || p.tipo !== "reembolso" || !l) return 0;
+      if (p.total) return l.por_reembolsar;
+      return Math.round((l.linhas || []).reduce((s, x) => s + (Number(p.quantidades[x.item_id]) || 0) / (x.qtd || 1) * ((x.total_sem_iva || 0) + (x.iva || 0)), 0) * 100) / 100;
+    });
+    const dadosReembolso = () => { const p = painel.value; const q = {}; Object.entries(p.quantidades).forEach(([k, v]) => { if (Number(v) > 0) q[k] = Number(v); });
+      return { total: p.total, quantidades: q, motivo: p.motivo, nota_cliente: p.nota_cliente, repor_stock: p.repor_stock }; };
+    const reembolsarGateway = async () => {
+      if (!painel.value.motivo.trim()) { toast("Indique o motivo."); return; }
+      if (!window.confirm(`Devolver ${eur(valorReembolso.value)} ao cartão do cliente pela Reduniq?\n\nSó se a Reduniq aceitar é que o cliente recebe o email do reembolso e sai a nota de crédito.`)) return;
+      try { await accao("reembolso", dadosReembolso()); } catch (e) { recusado.value = true; }
+    };
+    const prepararTransferencia = async () => {
+      const p = painel.value; if (!p.motivo.trim()) { toast("Indique o motivo."); return; }
+      await fazer(() => apiEn("devolucao_preparar", { nome: props.nome, dados: JSON.stringify({ ...dadosReembolso(), valor: valorReembolso.value, iban: p.iban, pedir_iban: p.pedir_iban }) }, true));
+      toast("Tarefa da transferência criada. O reembolso só fica registado quando marcar «Transferência feita».");
+    };
+    const transferenciaFeita = async () => {
+      const p = d.value.devolucao_pendente;
+      if (!window.confirm(`Confirma que a transferência de ${eur(p.valor)} já saiu da conta?\n\nO reembolso fica registado na loja, o cliente recebe o email e sai a nota de crédito.`)) return;
+      await fazer(() => apiEn("devolucao_feita", { nome: props.nome }, true));
+    };
+    const anularDevolucao = () => fazer(() => apiEn("devolucao_anular", { nome: props.nome }, true));
+    const morada = (m) => m ? [[m.first_name, m.last_name].filter(Boolean).join(" "), m.company, m.address_1, m.address_2, [m.postcode, m.city].filter(Boolean).join(" "), m.country].filter(Boolean) : [];
+    const cronologia = computed(() => {
+      const l = L.value; if (!l) return [];
+      return [...(l.notas || []).map((n) => ({ data: n.data, texto: n.texto, tipo: n.cliente ? "Enviada ao cliente" : "Nota interna", autor: n.autor })),
+        ...(l.reembolsos || []).map((r) => ({ data: r.data, texto: `Reembolso de ${eur(r.valor)}${r.motivo ? " — " + r.motivo : ""}`, tipo: r.pelo_gateway ? "Reembolso pela Reduniq" : "Reembolso registado", autor: "" }))]
+        .sort((x, y) => String(y.data).localeCompare(String(x.data)));
+    });
+    return { canal, vista, pesquisa, pagina, lista, d, a, painel, recusado, eur, est, abrir, L, accao, abrirPainel, valorReembolso, reembolsarGateway,
+      prepararTransferencia, transferenciaFeita, anularDevolucao, morada, cronologia, data, irErp, MEIO_ENC, VISTAS_ENC };
+  },
+  template: `<div class="pad" v-if="!nome">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">
+      <div><h1>Encomendas das lojas</h1><div class="sub">Geridas aqui, executadas na loja: os emails, a fatura e o stock seguem o WooCommerce.</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="btn" style="min-width:220px" v-model="pesquisa" placeholder="N.º, cliente, email, NIF, artigo…"><a class="btn" href="#/lojas-estatisticas">Estatísticas</a></div></div>
+    <template v-if="lista">
+      <div v-if="!lista.canais.length" class="vazio">Nenhuma loja ligada que possa gerir. Um administrador liga a loja em Definições (Canal de Venda › «Gerir as encomendas no Orbit»).</div>
+      <template v-else>
+        <div class="vistas" style="padding:0;margin-bottom:8px" v-if="lista.canais.length > 1">
+          <button :class="{ativo: !canal}" @click="canal=''">Todas as lojas</button>
+          <button v-for="c in lista.canais" :key="c.name" :class="{ativo: canal===c.name}" @click="canal=c.name">{{ c.nome }}</button></div>
+        <div class="vistas" style="padding:0;margin-bottom:12px">
+          <button v-for="v in VISTAS_ENC" :key="v[0]" :class="{ativo: vista===v[0]}" @click="vista=v[0]">{{ v[1] }} <span class="sub">{{ lista.contagens[v[0]] }}</span></button></div>
+        <div class="tabela-wrap" style="margin:0"><table>
+          <thead><tr><th>N.º</th><th>Data</th><th>Cliente</th><th v-if="!canal && lista.canais.length>1">Loja</th><th>Pagamento</th><th style="text-align:right">Total</th><th>Estado</th></tr></thead>
+          <tbody><tr v-for="e in lista.linhas" :key="e.name" @click="abrir(e)">
+            <td><b>#{{ e.numero }}</b><small class="sub" style="display:block">{{ e.n_artigos }} artigo(s)</small></td>
+            <td>{{ data(e.criada) }}</td>
+            <td><b>{{ e.cliente_empresa || e.cliente_nome || '—' }}</b><small class="sub" style="display:block">{{ e.cliente_empresa ? e.cliente_nome : e.cliente_email }}</small></td>
+            <td v-if="!canal && lista.canais.length>1">{{ (lista.canais.find(c=>c.name===e.canal)||{}).nome || e.canal }}</td>
+            <td>{{ MEIO_ENC[e.meio_pagamento] || e.pagamento_titulo || '—' }}</td>
+            <td style="text-align:right">{{ eur(e.total) }}<small v-if="e.reembolsado" class="sub" style="display:block">−{{ eur(e.reembolsado) }}</small></td>
+            <td><span class="etq" :class="est(e.estado)[1]">{{ est(e.estado)[0] }}</span><span v-if="e.devolucao_pendente" class="etq ambar" style="margin-left:4px">Devolução por transferir</span></td></tr></tbody></table>
+          <div v-if="!lista.linhas.length" class="vazio">{{ pesquisa ? 'Nada encontrado.' : 'Nenhuma encomenda aqui.' }}</div></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px" v-if="pagina>1 || lista.mais">
+          <button class="btn" :disabled="pagina<=1" @click="pagina--">← Anteriores</button><button class="btn" :disabled="!lista.mais" @click="pagina++">Seguintes →</button></div>
+        <div class="sub" style="margin-top:10px;font-size:12px"><span v-for="c in lista.canais" :key="c.name" style="margin-right:14px">{{ c.nome }}: {{ c.estado_leitura || 'ainda não lida' }}</span></div>
+      </template>
+    </template>
+    <div v-else class="vazio">A carregar…</div>
+  </div>
+  <div class="pad enc-ficha" v-else-if="d">
+    <a href="#/encomendas" class="sub" style="text-decoration:none">← Encomendas das lojas</a>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin:6px 0 12px;flex-wrap:wrap">
+      <div><h1 style="margin:0">Encomenda #{{ d.registo.numero }}</h1>
+        <div class="sub">{{ d.canal_nome }} · {{ data((L||d.registo).criada) }}<template v-if="d.registo.venda"> · no ERP: <a :href="irErp('Sales Order', d.registo.venda)">{{ d.registo.venda }}</a></template></div></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="etq" :class="est((L||d.registo).estado)[1]">{{ est((L||d.registo).estado)[0] }}</span><b style="font-size:20px">{{ eur((L||d.registo).total) }}</b></div></div>
+    <div v-if="!d.ao_vivo" class="cartao compras-notas" style="margin-bottom:12px">{{ d.aviso }}</div>
+
+    <div v-if="d.devolucao_pendente" class="cartao enc-pendente">
+      <b>Devolução por transferência à espera: {{ eur(d.devolucao_pendente.valor) }}</b>
+      <div class="sub">IBAN: {{ d.devolucao_pendente.iban || 'por receber do cliente' }} · motivo: {{ d.devolucao_pendente.motivo }} · preparada por {{ d.devolucao_pendente.por }}<template v-if="d.registo.tarefa_reembolso"> · tarefa {{ d.registo.tarefa_reembolso }}</template></div>
+      <div class="sub">O cliente ainda não foi avisado de nenhuma devolução. Faça a transferência no banco e só depois marque aqui.</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap" v-if="d.pode_reembolsar"><button class="btn prim" :disabled="a || !d.ao_vivo" @click="transferenciaFeita">Transferência feita</button><button class="btn" :disabled="a" @click="anularDevolucao">Anular a devolução</button></div>
+    </div>
+
+    <div class="enc-botoes" v-if="L">
+      <button class="btn" :disabled="a" @click="abrirPainel('estado')">Mudar estado</button>
+      <button class="btn" :disabled="a" @click="abrirPainel('nota')">Nota</button>
+      <button class="btn" :disabled="a" @click="abrirPainel('seguimento')">Seguimento do envio</button>
+      <button class="btn" :disabled="a || !L.pode_editar_morada" @click="abrirPainel('morada')">Editar morada</button>
+      <button class="btn" :disabled="a || !Object.keys(L.emails||{}).length" @click="abrirPainel('reenviar')">Reenviar email</button>
+      <button class="btn" v-if="d.pode_reembolsar" :disabled="a || L.por_reembolsar<=0 || !!d.devolucao_pendente" @click="abrirPainel('reembolso')">Reembolsar</button>
+      <a class="btn" :href="L.url_admin" target="_blank" rel="noopener">Abrir no WordPress ↗</a></div>
+
+    <div v-if="painel" class="cartao enc-painel">
+      <template v-if="painel.tipo==='estado'">
+        <div class="erp-campo"><label>Novo estado</label><select class="btn" v-model="painel.para"><option value="">Escolher…</option><option v-for="(n,k) in L.estados_possiveis" :key="k" :value="k">{{ n }}</option></select></div>
+        <div class="erp-campo"><label>Nota interna (opcional)</label><input v-model="painel.nota"></div>
+        <div class="sub">O WooCommerce envia ao cliente o email deste estado (se estiver ligado) e, ao concluir, sai a fatura. «Reembolsada» não está aqui: usa-se o botão Reembolsar.</div>
+        <div class="enc-acoes"><button class="btn prim" :disabled="a || !painel.para" @click="accao('estado', {para: painel.para, nota: painel.nota})">Mudar</button><button class="btn" @click="painel=null">Cancelar</button></div>
+      </template>
+      <template v-else-if="painel.tipo==='nota'">
+        <div class="erp-campo"><label>Nota</label><textarea rows="4" v-model="painel.texto"></textarea></div>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" v-model="painel.cliente"> Enviar ao cliente (sai o email «Nota na encomenda»)</label>
+        <div class="enc-acoes"><button class="btn prim" :disabled="a || !painel.texto.trim()" @click="accao('nota', {texto: painel.texto, cliente: painel.cliente})">{{ painel.cliente ? 'Enviar ao cliente' : 'Gravar nota interna' }}</button><button class="btn" @click="painel=null">Cancelar</button></div>
+      </template>
+      <template v-else-if="painel.tipo==='seguimento'">
+        <div class="enc-grelha"><div class="erp-campo"><label>Transportadora</label><input v-model="painel.transportadora" placeholder="Ex.: CTT Expresso"></div>
+          <div class="erp-campo"><label>N.º de seguimento</label><input v-model="painel.numero"></div>
+          <div class="erp-campo"><label>Ligação para acompanhar (opcional)</label><input v-model="painel.ligacao" placeholder="https://…"></div></div>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" v-model="painel.avisar"> Enviar ao cliente</label>
+        <div class="enc-acoes"><button class="btn prim" :disabled="a || !painel.numero.trim()" @click="accao('seguimento', painel)">Gravar</button><button class="btn" @click="painel=null">Cancelar</button></div>
+      </template>
+      <template v-else-if="painel.tipo==='reenviar'">
+        <div class="erp-campo"><label>Email a reenviar ao cliente</label><select class="btn" v-model="painel.email"><option v-for="(n,k) in L.emails" :key="k" :value="k">{{ n }}</option></select></div>
+        <div class="enc-acoes"><button class="btn prim" :disabled="a || !painel.email" @click="accao('reenviar', {email: painel.email})">Reenviar</button><button class="btn" @click="painel=null">Cancelar</button></div>
+      </template>
+      <template v-else-if="painel.tipo==='morada'">
+        <div class="vistas" style="padding:0;margin-bottom:8px"><button :class="{ativo: painel.qual==='shipping'}" @click="painel.qual='shipping'">Envio</button><button :class="{ativo: painel.qual==='billing'}" @click="painel.qual='billing'">Faturação</button></div>
+        <div class="enc-grelha">
+          <div class="erp-campo" v-for="c in [['first_name','Nome'],['last_name','Apelido'],['company','Empresa'],['address_1','Morada'],['address_2','Morada (cont.)'],['postcode','Código postal'],['city','Localidade'],['country','País (código)'],['phone','Telefone']].concat(painel.qual==='billing' ? [['email','Email']] : [])" :key="c[0]"><label>{{ c[1] }}</label><input v-model="painel.campos[c[0]]"></div></div>
+        <div class="enc-acoes"><button class="btn prim" :disabled="a" @click="accao('morada', {tipo: painel.qual, campos: painel.campos})">Gravar morada</button><button class="btn" @click="painel=null">Cancelar</button></div>
+      </template>
+      <template v-else-if="painel.tipo==='reembolso'">
+        <b>Reembolsar</b>
+        <div class="sub">Pago com: {{ MEIO_ENC[L.pagamento.meio] || L.pagamento.titulo }}. {{ L.pagamento.reembolso_automatico ? 'Pode voltar ao cartão pela Reduniq.' : 'Este pagamento não volta pela Reduniq: a devolução faz-se por transferência bancária e só depois se regista.' }}</div>
+        <label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" v-model="painel.total"> Tudo o que falta reembolsar ({{ eur(L.por_reembolsar) }}, com os portes)</label>
+        <div v-if="!painel.total" class="tabela-wrap" style="margin:6px 0"><table><thead><tr><th>Artigo</th><th>Qtd. a devolver</th></tr></thead><tbody>
+          <tr v-for="x in L.linhas" :key="x.item_id" style="cursor:default"><td>{{ x.nome }}<small class="sub" style="display:block">{{ x.qtd - x.qtd_reembolsada }} por devolver</small></td>
+            <td><input type="number" min="0" :max="x.qtd - x.qtd_reembolsada" v-model.number="painel.quantidades[x.item_id]" style="width:80px"></td></tr></tbody></table>
+          <div class="sub">Num reembolso parcial os portes não entram. Alguns meios só aceitam a devolução do valor total.</div></div>
+        <div class="enc-grelha">
+          <div class="erp-campo"><label>Motivo (fica na encomenda e na nota de crédito)</label><input v-model="painel.motivo"></div>
+          <div class="erp-campo"><label>Mensagem ao cliente (opcional — só sai depois de o dinheiro sair)</label><textarea rows="2" v-model="painel.nota_cliente"></textarea></div></div>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" v-model="painel.repor_stock"> Repor o stock na loja</label>
+        <template v-if="!L.pagamento.reembolso_automatico || recusado">
+          <div class="enc-grelha" style="margin-top:8px"><div class="erp-campo"><label>IBAN do cliente (se já o tiver)</label><input v-model="painel.iban" placeholder="PT50…"></div></div>
+          <label style="display:flex;gap:6px;align-items:center" v-if="!painel.iban"><input type="checkbox" v-model="painel.pedir_iban"> Pedir o IBAN ao cliente por email (não fala em valores devolvidos)</label>
+        </template>
+        <div v-if="recusado" class="sub" style="color:var(--acao);margin-top:6px">A Reduniq não fez a devolução e nada foi enviado ao cliente. Pode devolver por transferência.</div>
+        <div class="enc-acoes"><b style="margin-right:auto">A devolver: {{ eur(valorReembolso) }}</b>
+          <button v-if="L.pagamento.reembolso_automatico && !recusado" class="btn prim" :disabled="a || valorReembolso<=0" @click="reembolsarGateway">Reembolsar pela Reduniq</button>
+          <button class="btn" :class="{prim: !L.pagamento.reembolso_automatico || recusado}" :disabled="a || valorReembolso<=0" @click="prepararTransferencia">Devolver por transferência</button>
+          <button class="btn" @click="painel=null">Cancelar</button></div>
+      </template>
+    </div>
+
+    <div class="enc-colunas" v-if="L">
+      <div>
+        <div class="tabela-wrap" style="margin:0 0 12px"><table>
+          <thead><tr><th></th><th>Artigo</th><th>Qtd.</th><th style="text-align:right">Sem IVA</th><th style="text-align:right">IVA</th></tr></thead>
+          <tbody><tr v-for="x in L.linhas" :key="x.item_id" style="cursor:default">
+            <td style="width:44px"><img v-if="x.imagem" :src="x.imagem" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:6px;background:#fff"></td>
+            <td><a v-if="x.ligacao" :href="x.ligacao" target="_blank" rel="noopener">{{ x.nome }}</a><span v-else>{{ x.nome }}</span><small class="sub" style="display:block">{{ x.sku ? 'Ref. ' + x.sku : '' }}<template v-if="x.qtd_reembolsada"> · {{ x.qtd_reembolsada }} reembolsado(s)</template></small></td>
+            <td>{{ x.qtd }}</td><td style="text-align:right">{{ eur(x.total_sem_iva) }}</td><td style="text-align:right">{{ eur(x.iva) }}</td></tr>
+            <tr v-for="p in L.portes" :key="'p'+p.item_id" style="cursor:default"><td></td><td>Portes — {{ p.nome }}</td><td></td><td style="text-align:right">{{ eur(p.total_sem_iva) }}</td><td style="text-align:right">{{ eur(p.iva) }}</td></tr></tbody></table></div>
+        <div class="erp-totais cartao" style="margin:0 0 12px">
+          <div><small>Sem IVA</small><b>{{ eur(L.total_sem_iva) }}</b></div><div v-if="L.desconto"><small>Desconto</small><b>−{{ eur(L.desconto) }}</b></div>
+          <div><small>IVA</small><b>{{ eur(L.iva) }}</b></div><div class="total"><small>Total</small><b>{{ eur(L.total) }}</b></div>
+          <div v-if="L.reembolsado"><small>Reembolsado</small><b>−{{ eur(L.reembolsado) }}</b></div></div>
+        <div class="cartao enc-bloco"><b>Cronologia</b>
+          <div v-for="(c,i) in cronologia" :key="i" class="enc-nota"><small class="sub">{{ data(c.data) }} · {{ c.tipo }}<template v-if="c.autor && c.autor!=='system'"> · {{ c.autor }}</template></small><div>{{ c.texto }}</div></div>
+          <div v-if="!cronologia.length" class="sub">Sem notas.</div></div>
+      </div>
+      <div>
+        <div class="cartao enc-bloco"><b>Cliente</b>
+          <div>{{ L.cliente.nome }}<template v-if="L.cliente.empresa"> — {{ L.cliente.empresa }}</template></div>
+          <div v-if="L.cliente.email"><a :href="'mailto:'+L.cliente.email">{{ L.cliente.email }}</a></div>
+          <div v-if="L.cliente.telefone"><a :href="'tel:'+L.cliente.telefone">{{ L.cliente.telefone }}</a></div>
+          <div v-if="L.cliente.nif" class="sub">NIF {{ L.cliente.nif }}</div>
+          <div v-if="L.nota_cliente_checkout" class="sub" style="margin-top:6px">Nota do cliente: {{ L.nota_cliente_checkout }}</div></div>
+        <div class="cartao enc-bloco"><b>Envio</b><div v-for="(x,i) in morada(L.envio)" :key="i">{{ x }}</div><div class="sub" v-if="L.envio_metodo">{{ L.envio_metodo }}</div>
+          <div v-for="(s,i) in L.seguimento" :key="'s'+i" class="sub" style="margin-top:4px">Seguimento: {{ s.transportadora }} {{ s.numero }} <a v-if="s.ligacao" :href="s.ligacao" target="_blank" rel="noopener">↗</a></div></div>
+        <div class="cartao enc-bloco"><b>Faturação</b><div v-for="(x,i) in morada(L.faturacao)" :key="i">{{ x }}</div></div>
+        <div class="cartao enc-bloco"><b>Pagamento</b><div>{{ L.pagamento.titulo || '—' }}<template v-if="MEIO_ENC[L.pagamento.meio] && L.pagamento.meio!=='outro'"> · {{ MEIO_ENC[L.pagamento.meio] }}</template></div>
+          <div class="sub" v-if="L.pagamento.pago_em">Paga em {{ data(L.pagamento.pago_em) }}</div><div class="sub" v-if="L.pagamento.transacao">Transação {{ L.pagamento.transacao }}</div>
+          <div class="sub">Reembolso: {{ L.pagamento.reembolso_automatico ? 'pela Reduniq (cartão)' : 'por transferência bancária' }}</div></div>
+      </div>
+    </div>
+  </div>
+  <div v-else class="vazio">A carregar…</div>`,
+};
+
+// Estatísticas por loja (F4): do espelho das encomendas, por loja e no total, com o período anterior ao lado.
+const LojasEstatisticas = {
+  components: { GraficoBarras, BarrasH },
+  setup() {
+    const canal = ref(""), per = ref("30"), d = ref(null);
+    const carregar = async () => { d.value = null;
+      const ate = new Date(), de = new Date(); de.setDate(ate.getDate() - Number(per.value) + 1);
+      d.value = await apiEn("estatisticas", { canal: canal.value, de: isoDia(de), ate: isoDia(ate) }); };
+    onMounted(carregar); watch([canal, per], carregar);
+    const vari = (a, b) => { if (!b) return a ? "novo" : ""; const v = Math.round((a - b) / Math.abs(b) * 100); return (v > 0 ? "+" : "") + v + " %"; };
+    const serie = computed(() => d.value ? { labels: d.value.serie.map((p) => p.data.slice(5).split("-").reverse().join("/")), series: [{ name: "Vendas sem IVA", values: d.value.serie.map((p) => p.valor) }] } : null);
+    const itens = (o) => Object.entries(o || {}).map(([r, n]) => ({ r: (ESTADO_ENC[r] || [MEIO_ENC[r] || r])[0], n })).sort((x, y) => y.n - x.n);
+    return { canal, per, d, vari, serie, itens, moedaEUR, MEIO_ENC };
+  },
+  template: `<div class="pad"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+      <div><h1>Estatísticas das lojas</h1><div class="sub">Encomendas lidas de cada loja (desde 01-09-2026). Vendas = encomendas pagas, menos o reembolsado.</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select class="btn" v-model="per"><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option><option value="365">12 meses</option></select>
+        <a class="btn" href="#/encomendas">Encomendas</a></div></div>
+    <div class="vistas" style="padding:0;margin-bottom:12px" v-if="d && d.canais && d.canais.length > 1"><button :class="{ativo: !canal}" @click="canal=''">Todas as lojas</button>
+      <button v-for="c in d.canais" :key="c.name" :class="{ativo: canal===c.name}" @click="canal=c.name">{{ c.nome }}</button></div>
+    <div v-if="!d" class="carregar">A carregar…</div>
+    <div v-else-if="d.vazio" class="vazio">Nenhuma loja ligada que possa ver.</div>
+    <template v-else>
+      <div class="erp-numeros">
+        <div class="cartao"><small>Vendas sem IVA</small><b>{{ moedaEUR(d.resumo.vendas_sem_iva) }}</b><span class="sub">{{ vari(d.resumo.vendas_sem_iva, d.anterior.vendas_sem_iva) }} face ao período anterior</span></div>
+        <div class="cartao"><small>Encomendas pagas</small><b>{{ d.resumo.encomendas }}</b><span class="sub">{{ vari(d.resumo.encomendas, d.anterior.encomendas) }}</span></div>
+        <div class="cartao"><small>Valor médio</small><b>{{ moedaEUR(d.resumo.valor_medio) }}</b></div>
+        <div class="cartao"><small>Por pagar / em espera</small><b>{{ d.resumo.por_pagar }}</b></div>
+        <div class="cartao"><small>Anuladas</small><b>{{ d.resumo.anuladas }}</b><span class="sub">{{ d.resumo.taxa_anulacao }} % das encomendas</span></div>
+        <div class="cartao"><small>Reembolsado</small><b>{{ moedaEUR(d.resumo.reembolsado) }}</b></div>
+        <div class="cartao"><small>Clientes</small><b>{{ d.clientes.total }}</b><span class="sub">{{ d.clientes.novos }} novos · {{ d.clientes.recorrentes }} a voltar</span></div></div>
+      <div class="painel-graficos">
+        <section class="cartao erp-grafico largo"><header><b>Vendas sem IVA por {{ d.serie_passo }}</b></header><GraficoBarras :labels="serie.labels" :series="serie.series" :moeda="true"/></section>
+        <section class="cartao erp-grafico" v-if="d.por_loja.length"><header><b>Por loja</b></header>
+          <div class="tabela-wrap" style="margin:0"><table><thead><tr><th>Loja</th><th style="text-align:right">Vendas s/ IVA</th><th style="text-align:right">Enc.</th><th style="text-align:right">Médio</th></tr></thead>
+            <tbody><tr v-for="l in d.por_loja" :key="l.canal" @click="canal=l.canal"><td>{{ l.nome }}</td><td style="text-align:right">{{ moedaEUR(l.vendas_sem_iva) }}<small class="sub" style="display:block">{{ vari(l.vendas_sem_iva, l.anterior.vendas_sem_iva) }}</small></td><td style="text-align:right">{{ l.encomendas }}</td><td style="text-align:right">{{ moedaEUR(l.valor_medio) }}</td></tr></tbody></table></div></section>
+        <section class="cartao erp-grafico"><header><b>Artigos mais vendidos</b></header><BarrasH :itens="d.artigos.map(a=>({r: a.nome || a.sku, valor: a.valor}))" :moeda="true"/></section>
+        <section class="cartao erp-grafico"><header><b>Encomendas por estado</b></header><BarrasH :itens="itens(d.por_estado)"/></section>
+        <section class="cartao erp-grafico"><header><b>Meio de pagamento (pagas)</b></header><BarrasH :itens="itens(d.por_meio)"/></section>
+        <section class="cartao erp-grafico"><header><b>Localidades (pagas)</b></header><BarrasH :itens="d.por_localidade.map(x=>({r:x[0], n:x[1]}))"/></section>
+        <section class="cartao erp-grafico"><header><b>No ERP</b></header><div class="sub" style="padding:4px 0">{{ d.erp.com_venda }} encomendas pagas com Sales Order; {{ d.erp.sem_venda }} só no espelho (anteriores a 21-11 ou lojas sem ERP).</div></section>
+      </div>
+    </template></div>`,
+};
+
 // ── As apps do Orbit (22-11-2026, maqueta docs/orbit-interface/apps/) ────────────────────────────────────────
 // Uma app por área, cada uma no seu separador (/orbit?app=<chave>), com a mesma barra de cima: seletor de apps, nome da
 // app, pesquisa, sino, claro/escuro e a roda dentada só com as definições dessa app. Os ecrãs são os mesmos de sempre.
@@ -6166,6 +6429,8 @@ const APPS = {
     nav: [["sec", "Vendas"], ["erp/Quotation", "nota", "Orçamentos"], ["erp/Sales Order", "nota", "Encomendas"], ["erp/Sales Invoice", "euro", "Faturas", [["is_return", "=", 0]]],
       ["erp/Sales Invoice", "euro", "Notas de crédito", [["is_return", "=", 1]]], ["erp/Delivery Note", "cubo", "Guias de transporte", [["is_return", "=", 0]]],
       ["erp/Delivery Note", "cubo", "Guias de devolução", [["is_return", "=", 1]]], ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Receive"]]], ["erp/Customer", "pessoas", "Clientes"],
+      // 02-12-2026: as encomendas das lojas WooCommerce geridas aqui (docs/PLANO-ENCOMENDAS-LOJAS-ORBIT.md)
+      ["sec", "Lojas online"], ["encomendas", "caixa", "Encomendas das lojas"], ["lojas-estatisticas", "grelha", "Estatísticas das lojas"],
       ["sec", "Compras"], ["compras", "euro", "Faturas de compra"], ["erp/Purchase Invoice", "euro", "Faturas de fornecedor", [["is_return", "=", 0]]],
       ["erp/Purchase Invoice", "euro", "Notas de débito", [["is_return", "=", 1]]], ["erp/Material Request", "nota", "Pedidos de material"], ["erp/Supplier Quotation", "nota", "Cotações de fornecedor"],
       ["erp/Purchase Order", "nota", "Encomendas a fornecedor"], ["erp/Purchase Receipt", "cubo", "Receções", [["is_return", "=", 0]]],
@@ -6204,7 +6469,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -6275,7 +6540,7 @@ const App = {
     const rotaCal = computed(() => partes.value.join("/"));
     // 25-11-2026: a barra de baixo do telemóvel é a de cada app (era a do CRM em todas): 4 destinos + «Menu»
     const MOVEL = computed(() => {
-      const curto = { "Caixa de entrada": "Caixa", "Calendário": "Agenda", "Base de conhecimento": "Artigos", "Faturas de compra": "A rever", "Definições do Orbit": "Definições", "Registo de horas": "Horas" };
+      const curto = { "Caixa de entrada": "Caixa", "Calendário": "Agenda", "Base de conhecimento": "Artigos", "Faturas de compra": "A rever", "Encomendas das lojas": "Lojas", "Estatísticas das lojas": "Números", "Definições do Orbit": "Definições", "Registo de horas": "Horas" };
       let l = NAV.filter((n) => n[0] !== "sec").map((n) => ({ n, rota: n[0], ic: n[1], r: curto[n[2]] || n[2] }));
       if (l.length < 4) l = l.concat(modulosApp.value.filter((m) => m.barra).map((m) => ({ n: ["erp-m/" + encodeURIComponent(m.barra)], rota: "erp-m/" + encodeURIComponent(m.barra), ic: "grelha", r: m.nome })));
       return l.slice(0, 4);
@@ -6289,7 +6554,7 @@ const App = {
       <div class="marca"><div class="logo logo-app"><img :src="srcApp(APP_ATUAL)" alt=""></div><div>{{ APP.nome }}<small>{{ APP.sub }}</small></div></div>
       <template v-for="(n,i) in NAV" :key="i">
         <h6 v-if="n[0]==='sec'">{{ n[1] }}</h6>
-        <a v-else :href="'#/'+n[0]" style="text-decoration:none" @click="irNav(n)"><button :class="{ativo: ativoNav(n)}" tabindex="-1"><Icone :n="n[1]"/>{{ n[2] }}<span class="conta" v-if="n[0]==='caixa' && ctx.contadores.tickets">{{ ctx.contadores.tickets }}</span><span class="conta" v-if="n[0]==='compras' && ctx.contadores.compras" title="Faturas de compra por rever">{{ ctx.contadores.compras }}</span><span class="conta" v-if="n[0]==='chat' && estado.chat" title="Mensagens por ler no Chat">{{ estado.chat }}</span></button></a>
+        <a v-else :href="'#/'+n[0]" style="text-decoration:none" @click="irNav(n)"><button :class="{ativo: ativoNav(n)}" tabindex="-1"><Icone :n="n[1]"/>{{ n[2] }}<span class="conta" v-if="n[0]==='caixa' && ctx.contadores.tickets">{{ ctx.contadores.tickets }}</span><span class="conta" v-if="n[0]==='compras' && ctx.contadores.compras" title="Faturas de compra por rever">{{ ctx.contadores.compras }}</span><span class="conta" v-if="n[0]==='encomendas' && ctx.contadores.encomendas" title="Encomendas por tratar">{{ ctx.contadores.encomendas }}</span><span class="conta" v-if="n[0]==='chat' && estado.chat" title="Mensagens por ler no Chat">{{ estado.chat }}</span></button></a>
       </template>
       <template v-if="modulosApp.length"><h6>{{ APP_ATUAL==='admin' ? 'Sistema' : 'Módulos' }}</h6>
       <a v-for="m in modulosApp" :key="m.url" :href="m.barra ? '#/erp-m/'+encodeURIComponent(m.barra) : m.url" :target="m.barra ? null : '_blank'" style="text-decoration:none"><button tabindex="-1" :class="{ativo: ecra==='erp-m' && partes[1]===m.barra}"><Icone n="grelha"/>{{ m.nome }}<span class="fora" v-if="!m.barra">↗</span></button></a></template>
@@ -6384,6 +6649,8 @@ const App = {
         <MktModelos v-else-if="ecra==='mkt-modelos'"/>
         <RhAusencias v-else-if="ecra==='rh-ausencias'"/>
         <Compras v-else-if="ecra==='compras'" :nome="partes[1]" :key="'c'+(partes[1]||'')"/>
+        <Encomendas v-else-if="ecra==='encomendas'" :nome="partes[1]" :key="'en'+(partes[1]||'')"/>
+        <LojasEstatisticas v-else-if="ecra==='lojas-estatisticas'"/>
         <ErpRelatorio v-else-if="ecra==='erp-rel'" :nome="partes[1]" :key="'r'+partes[1]"/>
         <ErpDesk v-else-if="ecra==='erp-desk'" :url="partes.slice(1).join('/')" :key="'d'+partes.slice(1).join('/')"/>
         <div v-else class="vazio">Página desconhecida. <a href="#/inicio">Início</a></div>

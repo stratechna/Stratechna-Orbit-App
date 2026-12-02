@@ -8,7 +8,7 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "creation": "2026-11-21 10:00:00.000000",
- "modified": "2026-11-21 10:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "fields": [
@@ -102,7 +102,8 @@
    "label": "A loja recebe do",
    "options": "Portal\nOrbit",
    "default": "Portal",
-   "description": "Portal: como hoje. Orbit: a Sync3 lê os produtos do inventário (F3). O interruptor está no portal (inventario_espelho.ligar_sync3); aqui mostra-se o estado.", "read_only": 1
+   "description": "Portal: como hoje. Orbit: a Sync3 lê os produtos do inventário (F3). O interruptor está no portal (inventario_espelho.ligar_sync3); aqui mostra-se o estado.",
+   "read_only": 1
   },
   {
    "fieldname": "conta_importador",
@@ -125,6 +126,52 @@
    "fieldname": "resumo_espelho",
    "fieldtype": "Small Text",
    "label": "Resumo do espelho",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_encomendas",
+   "fieldtype": "Section Break",
+   "label": "Encomendas no Orbit"
+  },
+  {
+   "fieldname": "encomendas_ligadas",
+   "fieldtype": "Check",
+   "label": "Gerir as encomendas no Orbit",
+   "description": "Lê as encomendas da loja de 5 em 5 minutos e deixa geri-las no ecrã Encomendas (Suite 1.0.183 ou mais recente)."
+  },
+  {
+   "fieldname": "encomendas_segredo",
+   "fieldtype": "Password",
+   "label": "Segredo partilhado com a Suite",
+   "description": "Gerado pelo Orbit; o mesmo valor vai para a opção ss_orbit_enc_segredo da Suite da loja."
+  },
+  {
+   "fieldname": "encomendas_desde",
+   "fieldtype": "Date",
+   "label": "Ler encomendas desde",
+   "default": "2026-09-01"
+  },
+  {
+   "fieldname": "col_enc",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "encomendas_gestores",
+   "fieldtype": "Small Text",
+   "label": "Quem gere as encomendas desta loja",
+   "description": "Um email por linha. Vazio = todos com o papel «Gestor de encomendas»."
+  },
+  {
+   "fieldname": "encomendas_ultima_leitura",
+   "fieldtype": "Datetime",
+   "label": "Última leitura",
+   "read_only": 1
+  },
+  {
+   "fieldname": "encomendas_estado_leitura",
+   "fieldtype": "Small Text",
+   "label": "Resultado da última leitura",
    "read_only": 1
   }
  ],

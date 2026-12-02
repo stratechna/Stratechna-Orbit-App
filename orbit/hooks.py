@@ -87,7 +87,7 @@ _INTERFACE = ["orbit.funis.instalar", "orbit.interface.desk.instalar", "orbit.in
 _FATURACAO = ["orbit.faturacao.instalar.garantir"]   # DP8, 05-11-2026
 _BOOKING = ["orbit.booking.garantir"]   # O1/I1, 06-11-2026: negócio do CRM ligado à marcação do Booking
 # 10-11-2026: propostas comerciais por cima do Orçamento (orbit/propostas; docs/PLANO-PROPOSTAS-ORBIT.md)
-_PROPOSTAS = ["orbit.propostas.instalar.garantir", "orbit.propostas.versoes.garantir_indices", "orbit.marcas_artigos.garantir", "orbit.inventario.campos.garantir", "orbit.propostas.servicos.garantir", "orbit.inventario.encomendas.garantir", "orbit.inventario.armazens.instalar"]
+_PROPOSTAS = ["orbit.propostas.instalar.garantir", "orbit.propostas.versoes.garantir_indices", "orbit.marcas_artigos.garantir", "orbit.inventario.campos.garantir", "orbit.propostas.servicos.garantir", "orbit.inventario.encomendas.garantir", "orbit.inventario.encomendas_loja.garantir", "orbit.inventario.armazens.instalar"]
 after_migrate = _FATURACAO + _BOOKING + _PROPOSTAS + _POR_DE_PE + _MARKETING + _MARCACAO + _CAIXAS + _ORGANIZACAO + _MIGRACAO + _ENTRADA + _LINGUA + _EMAILS_CRM + _INTERFACE + _NOTAS + ["orbit.generos.acertar", "orbit.notificacoes_pt.acertar", "orbit.territorios.acertar", "orbit.listas_pt.acertar", "orbit.configuracao_pt.acertar", "orbit.compras.preparar.tudo", "orbit.compras.rascunho.garantir_campos", "orbit.snc.arrumar_novas", "orbit.empresas.garantir", "orbit.empresas.contabilidade_inicial", "orbit.interface.emitir.garantir", "orbit.interface.emitir.garantir_proforma", "orbit.faturacao.sincronizacao.garantir"]
 after_install = _POR_DE_PE + _MARKETING + _MARCACAO + _ORGANIZACAO + ["orbit.remetentes.garantir"] + _LINGUA + _NOTAS + ["orbit.generos.acertar", "orbit.notificacoes_pt.acertar", "orbit.territorios.acertar", "orbit.listas_pt.acertar", "orbit.configuracao_pt.acertar"]
 
@@ -99,6 +99,8 @@ scheduler_events = {
         "* * * * *": ["orbit.marketing.envio.processar"],
         # 27-11-2026: o Stratechna Chat no CRM — tópicos ligados e reacções :crm: (orbit/chat_crm.py)
         "*/2 * * * *": ["orbit.chat_crm.periodico"],
+        # 02-12-2026: encomendas das lojas lidas da Suite para o ecrã Encomendas (docs/PLANO-ENCOMENDAS-LOJAS-ORBIT.md)
+        "*/5 * * * *": ["orbit.inventario.encomendas_loja.periodico"],
         # 29-11-2026: marca por omissão a quem entrou há 1–8 dias sem sinal de marca (listas separadas, L7)
         "20 5 * * *": ["orbit.interface.marcas.por_omissao_diaria"],
         # 05-11-2026 (DP8): faturação certificada — repetir o que ficou por emitir e ler anulações do programa
