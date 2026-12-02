@@ -32,7 +32,7 @@ for (const p of PAGINAS) {
   const notas = [];   // só para o diagnóstico: consola e respostas do servidor com erro
   pagina.on("pageerror", (e) => erros.push(String(e && e.stack || e).split("\n").slice(0, 3).join(" | ")));
   pagina.on("console", (m) => { if (m.type() === "error") notas.push("consola: " + m.text().slice(0, 300)); });
-  pagina.on("response", (r) => { if (r.status() >= 400) notas.push(`HTTP ${r.status()} ${r.url().replace(BASE, "")}`); });
+  pagina.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/socket.io/")) notas.push(`HTTP ${r.status()} ${r.url().replace(BASE, "")}`); });
   let aviso = "";
   try {
     await pagina.goto(BASE + p.url, { waitUntil: "domcontentloaded", timeout: p.tempo });
@@ -42,6 +42,18 @@ for (const p of PAGINAS) {
     aviso = `não apareceu «${p.espera}»`;
   }
   await pagina.screenshot({ path: `ensaio/${p.nome}.png`, fullPage: false }).catch(() => {});
+  if (aviso) {
+    fs.writeFileSync(`ensaio/${p.nome}.html`, await pagina.content().catch(() => ""));
+    const estado = await pagina.evaluate(() => ({
+      rota: window.frappe && frappe.get_route && frappe.get_route(),
+      icones: (window.frappe && frappe.boot && (frappe.boot.desktop_icons || []).length),
+      setup: window.frappe && frappe.boot && frappe.boot.setup_complete,
+      contentor: document.querySelectorAll(".desktop-container").length,
+      paginas: [...document.querySelectorAll(".page-container")].map((x) => x.id + (x.offsetParent ? "*" : "")).join(","),
+      orbit: !!(window.frappe && frappe.boot && frappe.boot.orbit_apps),
+    })).catch((e) => ({ erro: String(e) }));
+    notas.unshift("estado: " + JSON.stringify(estado));
+  }
   const unicos = [...new Set(erros)];
   if (aviso || unicos.length) {
     falhas++;
