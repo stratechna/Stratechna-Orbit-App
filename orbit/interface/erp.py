@@ -28,8 +28,10 @@ _SECOES = {"Tools": "Ferramentas", "Setup": "Definições", "Reports": "Relatór
 
 
 def _tr(t: str) -> str:
+    if t in _SECOES:            # #18 (02-12-2026): as nossas secções ganham à tradução do Frappe («Setup» → «Definições»)
+        return _marca(_SECOES[t])
     x = _(t or "")
-    return _marca(_SECOES.get(x, _SECOES.get(t, x)) if x == t else x)
+    return _marca(_SECOES.get(x, x) if x == t else x)
 
 
 # O cliente vê «Orbit», nunca os nomes dos programas por baixo (24-11-2026, pedido do Vítor)
