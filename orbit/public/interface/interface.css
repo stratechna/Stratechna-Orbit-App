@@ -963,6 +963,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media (max-width:1050px){.enc-colunas{grid-template-columns:1fr}}
 /* Editor de newsletters de arrastar e largar (F1, 03-12-2026) */
 .ed{display:grid;grid-template-columns:210px minmax(0,1fr) 300px;gap:14px;align-items:start;margin-top:4px}
+/* sem paleta (só leitura ou catálogo a carregar) e sem painel (só leitura): o email fica com a largura toda */
+.ed.sem-paleta{grid-template-columns:minmax(0,1fr) 300px}
+.ed.sem-paleta.sem-painel{grid-template-columns:minmax(0,1fr)}
 .ed-paleta,.ed-painel{position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px}
 .ed-paleta h6{margin:6px 4px 8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600}
 .ed-peca{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 9px;margin-bottom:6px;cursor:grab;font-size:13px;user-select:none}
@@ -1001,6 +1004,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   .ed-paleta{grid-column:1/-1;position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
   .ed-paleta h6{width:100%;margin:4px 2px 0}.ed-paleta .ed-peca{margin:0}.ed-seccao small{display:none}
   .ed-grupo{display:contents}.ed-grupo-t{display:none}.ed-grupo-l{display:contents!important}}
-@media (max-width:760px){.ed{grid-template-columns:minmax(0,1fr)}.ed-paleta{position:static;max-height:260px}.ed-tela{padding:6px 0}}
+@media (max-width:760px){.ed,.ed.sem-paleta{grid-template-columns:minmax(0,1fr)}.ed-paleta{position:static;max-height:260px}.ed-tela{padding:6px 0}}
 .ed-escondidos{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;font-size:13px}
 .ed-escondidos .reg-chip.ativo{border-color:var(--azul);color:var(--azul)}

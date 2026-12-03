@@ -250,7 +250,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       return { cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
-    template: `<div class="ed">
+    template: `<div class="ed" :class="{'sem-paleta': ro || !cat, 'sem-painel': ro}">
       <aside class="ed-paleta" v-if="!ro && cat">
         <h6>Secções prontas</h6>
         <template v-for="(s,i) in cat.seccoes" :key="s.nome">
