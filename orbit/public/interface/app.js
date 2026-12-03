@@ -1,7 +1,7 @@
 // Stratechna Orbit — interface única (20-11-2026). Vue 3 sem compilação (vendor/vue.esm-browser.prod.js, MIT):
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
-import { criarMktEditor } from "./editor-email.js?v=131";
+import { criarMktEditor } from "./editor-email.js?v=132";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────
 async function api(metodo, args = {}, post = false) {
@@ -5721,7 +5721,7 @@ const ErpFicha = {
               <template v-for="c in col" :key="c.fieldname">
                 <div v-if="visivel(c)" class="erp-campo" :class="{largo: c.fieldtype==='Table'}">
                   <label v-if="!['Check','Button','Heading','HTML'].includes(c.fieldtype)">{{ c.label }}<span v-if="obrig(c)" class="obrig">*</span></label>
-                  <MktEditor v-if="c.fieldtype==='Table' && doctype==='Campanha de Marketing' && c.fieldname==='blocos' && editorEmail()" :doc="doc" :ro="roCampo(c)"/>
+                  <small v-if="c.fieldtype==='Table' && doctype==='Campanha de Marketing' && c.fieldname==='blocos' && editorEmail()" class="sub">{{ (doc.blocos || []).length }} bloco(s) — monta-se no editor, mais abaixo.</small>
                   <ErpTabela v-else-if="c.fieldtype==='Table'" :c="c" :doc="doc" :filha="meta.filhas[c.options]" :ro="roCampo(c)"/>
                   <ErpMulti v-else-if="c.fieldtype==='Table MultiSelect'" :c="c" :doc="doc" :filha="meta.filhas[c.options]" :ro="roCampo(c)"/>
                   <ErpCampo v-else :c="c" :doc="doc" :ro="roCampo(c)" :botao="botao" :doctype="doctype"/>
@@ -5733,7 +5733,9 @@ const ErpFicha = {
         </section>
       </template>
     </div>
-    <div class="erp-corpo" v-if="doctype==='Campanha de Marketing' && !editorEmail()"><MktComoFica :doc="doc"/></div>
+    <div class="erp-corpo" v-if="doctype==='Campanha de Marketing'">
+      <section v-if="editorEmail()" class="cartao erp-sec ed-sec"><header><b>A mensagem, bloco a bloco</b><span class="sub">Arraste, escolha e edite; grave a campanha no fim.</span></header><MktEditor :doc="doc" :ro="soLeitura"/></section>
+      <MktComoFica v-else :doc="doc"/></div>
     <div class="erp-corpo" v-if="doctype==='Definicoes de Marketing'"><MktBaseLegal/></div>
     <div v-if="ext && !novo && !meta.single" class="erp-registo">
       <div class="cartao erp-registo-principal">

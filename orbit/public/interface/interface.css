@@ -996,5 +996,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ed-prod span{flex:1;min-width:0}
 .ed-prod small{display:block;color:var(--ink-3)}
 .ed-achados{max-height:280px;overflow:auto;margin-top:6px}
-@media (max-width:1200px){.ed{grid-template-columns:190px minmax(0,1fr)}.ed-painel{grid-column:1/-1;position:static;max-height:none}}
+.ed-sec>.ed{padding:0 14px 14px}
+@media (max-width:1200px){.ed{grid-template-columns:minmax(0,1fr) 280px}
+  .ed-paleta{grid-column:1/-1;position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+  .ed-paleta h6{width:100%;margin:4px 2px 0}.ed-paleta .ed-peca{margin:0}.ed-seccao small{display:none}
+  .ed-grupo{display:contents}.ed-grupo-t{display:none}.ed-grupo-l{display:contents!important}}
 @media (max-width:760px){.ed{grid-template-columns:minmax(0,1fr)}.ed-paleta{position:static;max-height:260px}.ed-tela{padding:6px 0}}
+.ed-escondidos{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;font-size:13px}
+.ed-escondidos .reg-chip.ativo{border-color:var(--azul);color:var(--azul)}

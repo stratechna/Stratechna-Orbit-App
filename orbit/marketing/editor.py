@@ -114,4 +114,6 @@ def desenhar(doc) -> dict:
                 avisos.append(f"O bloco {i + 1} («{b['tipo']}») não encontrou produtos na loja com essa regra — não aparece no email.")
         elif b.get("tipo") in ("Produtos", "Produto em destaque") and not (dados.get("produtos") or []):
             avisos.append(f"O bloco {i + 1} («{b['tipo']}») segue a montra da campanha, que está vazia — escolha «Que produtos».")
-    return {"assunto": r["assunto"], "html": html, "kb": kb, "avisos": avisos}
+    # blocos que o desenhador deixou de fora (ex.: botão sem endereço): o editor lista-os para se poderem escolher
+    escondidos = [i for i in range(len(dados.get("blocos") or [])) if f'ob-{i}"' not in html and f"ob-{i} " not in html]
+    return {"assunto": r["assunto"], "html": html, "kb": kb, "avisos": avisos, "escondidos": escondidos}

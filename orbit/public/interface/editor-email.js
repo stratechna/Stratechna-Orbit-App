@@ -273,6 +273,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <span class="sub" v-if="aDesenhar">A desenhar…</span>
           <span class="sub ed-ro" v-if="ro">Só leitura — a campanha já não está em rascunho.</span>
         </div>
+        <div v-if="!ro && r && r.escondidos && r.escondidos.length" class="ed-escondidos"><span class="sub">Não aparecem no email (falta preencher):</span>
+          <button v-for="i in r.escondidos.filter(i => blocos()[i])" :key="i" class="reg-chip" :class="{ativo: sel===i}" @click="sel = i">{{ blocos()[i].tipo }} · bloco {{ i + 1 }}</button></div>
         <div v-if="r && r.avisos && r.avisos.length" class="ed-avisos"><div v-for="a in r.avisos" :key="a" class="aviso">{{ a }}</div></div>
         <div class="ed-tela" :class="vista">
           <iframe ref="ifr" class="ed-ifr" @load="preparar" title="O email"></iframe>
