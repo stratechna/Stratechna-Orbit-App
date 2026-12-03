@@ -165,9 +165,25 @@ _TEXTO_DO_BLOCO = {
 }
 
 
+def _endereco() -> str:
+    """O endereço por onde a equipa entra neste Orbit: o `host_name` do site, senão o nome-atalho que aponta para
+    ele (orbit.stratechna.com → stratechna.orbit.stratechna.com), senão o próprio site. Sempre https: pela ponte
+    não há pedido, e o get_url dava http e o nome interno (outra sessão, outra entrada)."""
+    import os
+    if frappe.conf.get("host_name"):
+        return frappe.conf.host_name.rstrip("/")
+    pasta = frappe.local.sites_path
+    real = os.path.realpath(os.path.join(pasta, frappe.local.site))
+    for nome in sorted(os.listdir(pasta)):
+        caminho = os.path.join(pasta, nome)
+        if nome != frappe.local.site and os.path.islink(caminho) and os.path.realpath(caminho) == real:
+            return f"https://{nome}"
+    return f"https://{frappe.local.site}"
+
+
 def _url_do_editor(nome: str) -> str:
     from urllib.parse import quote
-    return frappe.utils.get_url(f"/orbit?app=marketing#/erp/{quote('Campanha de Marketing')}/{quote(nome)}")
+    return f"{_endereco()}/orbit?app=marketing#/erp/{quote('Campanha de Marketing')}/{quote(nome)}"
 
 
 def _conteudo_do_pedido(pedido: dict) -> dict:
