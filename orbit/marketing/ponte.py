@@ -12,6 +12,9 @@ com o tipo esperado. Uma chave desconhecida é ignorada, não gravada.
   campanha    uma campanha proposta pela IA e já aprovada pela Stratechna;
               entra em «Para aprovação», à espera do cliente
   resultados  o estado e os números das campanhas, para os relatórios
+  preparar    F1c (03-12-2026): uma proposta da IA nasce aqui «Em preparação», para a Stratechna a paginar no
+              editor; previsualizar / cancelar_preparacao seguem-na pela referência do portal, e `campanha`
+              promove-a quando o cliente aprova no portal (docs/PLANO-EDITOR-NEWSLETTERS-ARRASTAR.md §12)
 """
 
 import json
@@ -19,7 +22,7 @@ import json
 import frappe
 from frappe.utils import cint, get_datetime
 
-from orbit.marketing import destinatarios, listas, modelos
+from orbit.marketing import destinatarios, listas, modelos, preparacao
 
 _DEFINICOES = {
     "marca_nome": str, "logo_url": str, "cor_primaria": str, "cor_acento": str,
@@ -102,6 +105,8 @@ def campanha(pedido: dict) -> dict:
     if not ref:
         return {"ok": False, "erro": "falta a referência do portal"}
     existente = frappe.db.get_value("Campanha de Marketing", {"portal_ref": ref}, ["name", "estado"], as_dict=True)
+    if existente and existente.estado == preparacao.ESTADO:
+        return _promover(existente.name, pedido)
     if existente:
         # Repetir o pedido (um corte de rede a meio) não cria outra campanha.
         return {"ok": True, "nome": existente.name, "estado": existente.estado, "repetido": True}
@@ -145,6 +150,192 @@ def campanha(pedido: dict) -> dict:
     return {"ok": True, "nome": doc.name, "estado": doc.estado}
 
 
+# ── F1c: propostas em preparação no editor ───────────────────────────────────────────────────────
+
+# Os blocos que levam texto que a IA escreve; numa reescrita é só isto que muda (a paginação e os blocos de
+# produtos, imagens e arrumação ficam como a Stratechna os deixou).
+_TEXTO_DO_BLOCO = {
+    "Título": ("rotulo", "titulo", "subtitulo"),
+    "Texto": ("texto",),
+    "Botão": ("botao_texto", "url"),
+    "Imagem com título": ("rotulo", "titulo", "subtitulo", "botao_texto", "url"),
+    "Faixa de destaque": ("titulo", "subtitulo"),
+    "Faixa de chamada": ("titulo", "texto", "botao_texto", "url"),
+    "Assinatura": ("texto",),
+}
+
+
+def _url_do_editor(nome: str) -> str:
+    from urllib.parse import quote
+    return frappe.utils.get_url(f"/orbit?app=marketing#/erp/{quote('Campanha de Marketing')}/{quote(nome)}")
+
+
+def _conteudo_do_pedido(pedido: dict) -> dict:
+    """O pedido do portal na forma que os modelos usam (para montar os blocos)."""
+    return {"rotulo": pedido.get("rotulo"), "titulo": pedido.get("titulo_email"), "subtitulo": pedido.get("subtitulo"),
+            "paragrafos": [p.strip() for p in str(pedido.get("texto") or "").split("\n\n") if p.strip()],
+            "cta_texto": pedido.get("cta_texto"), "cta_url": pedido.get("cta_url"),
+            "imagem_topo": pedido.get("imagem_topo"),
+            "destaque": {"texto": pedido.get("destaque_texto"), "subtexto": pedido.get("destaque_subtexto")}
+            if pedido.get("destaque_texto") else {},
+            "assinatura": pedido.get("assinatura"), "produtos": pedido.get("produtos") or []}
+
+
+def _blocos_novos(pedido: dict) -> list:
+    """Os blocos do pedido, ou — sem blocos — a sequência do modelo cheia com o texto (o ponto de partida do editor)."""
+    blocos = [{k: b.get(k) for k in _BLOCO if b.get(k) not in (None, "")}
+              for b in (pedido.get("blocos") or [])[:30] if isinstance(b, dict) and b.get("tipo") in _TIPOS_DE_BLOCO]
+    if blocos:
+        return blocos
+    chave = modelos.POR_NOME.get(pedido.get("modelo"), "relacao")
+    return modelos.blocos_do_modelo(chave, _conteudo_do_pedido(pedido))
+
+
+def encher(existentes: list, novos: list) -> list:
+    """O texto dos blocos novos por cima dos que existem, pela ordem dentro de cada tipo: o 1.º «Título» novo vai
+    para o 1.º «Título» que existe, e assim por diante. O que não tem par fica como estava."""
+    por_tipo = {}
+    for b in novos:
+        por_tipo.setdefault(b.get("tipo"), []).append(b)
+    usados = {}
+    saida = []
+    for b in existentes:
+        b = dict(b)
+        campos = _TEXTO_DO_BLOCO.get(b.get("tipo"))
+        if campos:
+            i = usados.get(b["tipo"], 0)
+            par = (por_tipo.get(b["tipo"]) or [])[i:i + 1]
+            if par:
+                usados[b["tipo"]] = i + 1
+                for k in campos:
+                    if par[0].get(k) not in (None, ""):
+                        b[k] = par[0][k]
+        saida.append(b)
+    return saida
+
+
+def _segmentos(pedido: dict) -> list:
+    return [s for s in pedido.get("segmentos") or [] if frappe.db.exists("Segmento de Marketing", s)]
+
+
+def preparar(pedido: dict) -> dict:
+    """Cria (ou, com `substituir`, reescreve) a proposta «Em preparação». Num tenant sem o editor ligado não faz
+    nada e diz `sem_editor` — o portal segue então o caminho de sempre."""
+    from orbit.marketing import editor
+    if not editor.ligado():
+        return {"ok": False, "sem_editor": True, "erro": "o editor de newsletters não está ligado neste Orbit"}
+    ref = str(pedido.get("portal_ref") or "").strip()
+    if not ref:
+        return {"ok": False, "erro": "falta a referência do portal"}
+    if pedido.get("modelo") not in modelos.POR_NOME:
+        return {"ok": False, "erro": "modelo desconhecido"}
+    assunto = pedido.get("assunto")
+    if assunto and not frappe.db.exists("Assunto de Marketing", assunto):
+        assunto = None
+    valores = {k: pedido.get(k) for k in _CAMPANHA if pedido.get(k) not in (None, "")}
+    if valores.get("agendar_para"):
+        valores["agendar_para"] = get_datetime(valores["agendar_para"])
+    itens = [{k: i.get(k) for k in ("titulo", "texto", "url", "imagem")}
+             for i in (pedido.get("itens") or [])[:6] if isinstance(i, dict) and i.get("titulo")]
+    produtos = [{k: p.get(k) for k in ("nome", "preco", "preco_antigo", "etiqueta", "url", "imagem", "descricao")}
+                for p in (pedido.get("produtos") or [])[:6] if isinstance(p, dict) and p.get("nome")]
+
+    nome = frappe.db.get_value("Campanha de Marketing", {"portal_ref": ref})
+    if nome:
+        doc = frappe.get_doc("Campanha de Marketing", nome)
+        if doc.estado != preparacao.ESTADO or not pedido.get("substituir"):
+            return {"ok": True, "nome": doc.name, "estado": doc.estado, "url": _url_do_editor(doc.name), "repetido": True}
+        # «Pedir alterações» no portal: o texto novo entra nos blocos que já existem.
+        doc.update({k: v for k, v in valores.items() if k not in ("marca", "agendar_para", "remetente")})
+        doc.set("itens", itens)
+        if produtos:
+            doc.set("produtos", produtos)
+        novos = _blocos_novos(pedido)
+        fora = {"name", "creation", "modified", "modified_by", "owner", "parent", "parenttype", "parentfield",
+                "docstatus", "doctype", "idx"}
+        antes = [{k: v for k, v in b.as_dict().items() if k not in fora and not k.startswith("_") and v not in (None, "")}
+                 for b in doc.blocos]
+        doc.set("blocos", encher(antes, novos) if antes else novos)
+        doc.flags.ignore_permissions = True
+        doc.save()
+        doc.add_comment("Comment", "Texto reescrito pela IA no portal, a pedido: entrou nos blocos que já existiam.")
+        return {"ok": True, "nome": doc.name, "estado": doc.estado, "url": _url_do_editor(doc.name)}
+
+    doc = frappe.get_doc({
+        "doctype": "Campanha de Marketing", **valores, "portal_ref": ref, "assunto_marketing": assunto,
+        "segmentos": [{"segmento": s} for s in _segmentos(pedido)], "itens": itens, "produtos": produtos,
+        "blocos": _blocos_novos(pedido),
+    })
+    doc.flags.em_preparacao = True
+    doc.insert(ignore_permissions=True)
+    doc.add_comment("Comment", "Proposta escrita pela IA no portal. Em preparação pela Stratechna: o cliente ainda "
+                               "não a vê. A aprovação (nossa e do cliente) faz-se no portal.")
+    return {"ok": True, "nome": doc.name, "estado": doc.estado, "url": _url_do_editor(doc.name)}
+
+
+def _promover(nome: str, pedido: dict) -> dict:
+    """A entrega de uma proposta que já estava cá «Em preparação»: o conteúdo fica o que a Stratechna paginou; do
+    portal chegam os segmentos, a data, o remetente e a aprovação."""
+    doc = frappe.get_doc("Campanha de Marketing", nome)
+    segmentos = _segmentos(pedido)
+    if not segmentos:
+        return {"ok": False, "erro": "nenhum dos segmentos indicados existe neste tenant"}
+    doc.set("segmentos", [{"segmento": s} for s in segmentos])
+    assunto = pedido.get("assunto")
+    if assunto and frappe.db.exists("Assunto de Marketing", assunto):
+        doc.assunto_marketing = assunto
+    for k in ("agendar_para", "remetente", "marca", "titulo"):
+        if pedido.get(k) not in (None, ""):
+            doc.set(k, get_datetime(pedido[k]) if k == "agendar_para" else pedido[k])
+    cliente = str(pedido.get("aprovada_pelo_cliente") or "").strip()[:140]
+    quem = str(pedido.get("aprovada_por") or "a Stratechna")[:140]
+    avisos = []
+    if cliente:
+        from orbit.marketing import loja_produtos
+        avisos = loja_produtos.fixar(doc)
+    doc.flags.ignore_permissions = True
+    doc._mudar((preparacao.ESTADO,), "Aprovada" if cliente else "Para aprovação")
+    if cliente:
+        doc.add_comment("Comment", f"Preparada pela Stratechna, revista por {quem} e aprovada no portal por "
+                                   f"{cliente} em {pedido.get('aprovada_pelo_cliente_em') or '—'}.")
+    else:
+        doc.add_comment("Comment", f"Preparada pela Stratechna e revista por {quem}. Falta a sua aprovação para sair.")
+    for a in avisos:
+        doc.add_comment("Comment", a)
+    return {"ok": True, "nome": doc.name, "estado": doc.estado}
+
+
+def _da_referencia(pedido: dict):
+    ref = str(pedido.get("portal_ref") or "").strip()
+    nome = frappe.db.get_value("Campanha de Marketing", {"portal_ref": ref}) if ref else None
+    return frappe.get_doc("Campanha de Marketing", nome) if nome else None
+
+
+def previsualizar(pedido: dict) -> dict:
+    """O email como sai (com um destinatário de exemplo), para o portal o mostrar ao admin e ao cliente."""
+    doc = _da_referencia(pedido)
+    if not doc:
+        return {"ok": False, "erro": "essa proposta não está neste Orbit"}
+    from orbit.marketing import mensagem
+    m = mensagem.compor(doc, {"nome": str(pedido.get("nome") or "Maria"), "mkt_base_legal": "consentimento"})
+    return {"ok": True, "nome": doc.name, "estado": doc.estado, "url": _url_do_editor(doc.name),
+            "assunto": m["assunto"], "linha_assunto": doc.linha_assunto, "pre_cabecalho": doc.pre_cabecalho,
+            "html": m["html"], "blocos": len(doc.blocos or []), "modificada": str(doc.modified)}
+
+
+def cancelar_preparacao(pedido: dict) -> dict:
+    """A proposta cancelada no portal: cancela-se cá também (só enquanto ainda não saiu)."""
+    doc = _da_referencia(pedido)
+    if not doc:
+        return {"ok": True, "nada": True}
+    if doc.estado in ("Enviada", "Cancelada", "A enviar"):
+        return {"ok": True, "nome": doc.name, "estado": doc.estado}
+    doc.flags.ignore_permissions = True
+    doc.cancelar()
+    doc.add_comment("Comment", "Cancelada no portal pela Stratechna.")
+    return {"ok": True, "nome": doc.name, "estado": "Cancelada"}
+
+
 def resultados(pedido: dict) -> dict:
     filtros = {}
     if pedido.get("desde"):
@@ -153,6 +344,8 @@ def resultados(pedido: dict) -> dict:
               "destinatarios", "enviados", "aberturas", "cliques", "saidas", "falhas", "simulada",
               "aprovada_por", "aprovada_em", "modified"]
     from orbit.marketing import volume
+    # As que estão em preparação ainda são trabalho da Stratechna: o portal segue-as pela própria proposta.
+    filtros["estado"] = ("!=", preparacao.ESTADO)
     return {"ok": True, "volume": volume.estado(),
             "campanhas": frappe.get_all("Campanha de Marketing", filters=filtros, fields=campos,
                                         order_by="modified desc", limit=500)}
@@ -272,4 +465,5 @@ def resumo_mes(pedido: dict) -> dict:
 
 
 ACCOES = {"resumo_mes": resumo_mes, "definicoes": definicoes, "opcoes": opcoes, "campanha": campanha, "resultados": resultados,
-          "relay": relay, "evento": evento}
+          "relay": relay, "evento": evento,
+          "preparar": preparar, "previsualizar": previsualizar, "cancelar": cancelar_preparacao}

@@ -595,3 +595,96 @@ class TestEditorNewsletters(IntegrationTestCase):
         for s in cat["seccoes"]:
             for t in s["blocos"]:
                 self.assertIn(t, cat["tipos"], s["nome"])
+
+
+class TestPropostasEmPreparacao(IntegrationTestCase):
+    """F1c (03-12-2026): a proposta da IA nasce no Orbit «Em preparação», invisível ao cliente, e é promovida pela
+    entrega do portal sem perder o que a Stratechna paginou."""
+
+    PEDIDO = {"portal_ref": "portal-prep-1", "titulo": "Dezembro 1/2", "modelo": "Novidades",
+              "linha_assunto": "Novidades de Dezembro", "titulo_email": "O que chegou", "texto": "Primeiro.\n\nSegundo.",
+              "cta_texto": "Ver a loja", "cta_url": "https://loja.invalid", "segmentos": ["Todos"],
+              "produtos": [{"nome": "P1", "preco": "10 €", "url": "https://loja.invalid/p1", "imagem": "https://loja.invalid/1.jpg"}]}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if not frappe.db.exists("Segmento de Marketing", "Todos"):
+            frappe.get_doc({"doctype": "Segmento de Marketing", "nome": "Todos"}).insert()
+        frappe.db.commit()
+
+    def setUp(self):
+        frappe.set_user("Administrator")
+        self._antes = frappe.conf.get("orbit_editor_email")
+        frappe.conf.orbit_editor_email = 1
+
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.conf.orbit_editor_email = self._antes
+
+    def test_sem_editor_segue_o_caminho_antigo(self):
+        from orbit.marketing import ponte
+        frappe.conf.orbit_editor_email = 0
+        r = ponte.preparar({**self.PEDIDO, "portal_ref": "portal-prep-sem"})
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["sem_editor"])
+        self.assertFalse(frappe.db.exists("Campanha de Marketing", {"portal_ref": "portal-prep-sem"}))
+
+    def test_nasce_em_preparacao_com_blocos_e_e_promovida(self):
+        from orbit.marketing import ponte
+        r = ponte.preparar(self.PEDIDO)
+        self.assertTrue(r["ok"], r)
+        self.assertIn("/orbit?app=marketing#/erp/", r["url"])
+        c = frappe.get_doc("Campanha de Marketing", r["nome"])
+        self.assertEqual((c.estado, c.origem), ("Em preparação", "Portal"))
+        self.assertIn("Produtos", [b.tipo for b in c.blocos])   # montada a partir do modelo
+        # repetir não cria outra; a Stratechna edita (em preparação grava-se como num rascunho)
+        self.assertTrue(ponte.preparar(self.PEDIDO)["repetido"])
+        c.append("blocos", {"tipo": "Separador"})
+        c.blocos[0].titulo = "Título paginado à mão"
+        c.save()
+        # a IA reescreve: o texto entra nos blocos que existem, o separador acrescentado fica
+        r2 = ponte.preparar({**self.PEDIDO, "substituir": 1, "titulo_email": "Título novo da IA",
+                             "texto": "Texto novo."})
+        c.reload()
+        self.assertEqual(r2["nome"], c.name)
+        self.assertEqual(c.blocos[0].titulo, "Título novo da IA")
+        self.assertEqual(c.blocos[-1].tipo, "Separador")
+        p = ponte.previsualizar({"portal_ref": "portal-prep-1"})
+        self.assertIn("Título novo da IA", p["html"])
+        # fora dos resultados (o portal mostra-os ao cliente)
+        self.assertNotIn("portal-prep-1", [x.portal_ref for x in ponte.resultados({})["campanhas"]])
+        # a entrega do portal promove a mesma campanha, sem tocar no conteúdo
+        e = ponte.campanha({**self.PEDIDO, "titulo_email": "IGNORADO", "aprovada_pelo_cliente": "cliente@exemplo.invalid",
+                            "agendar_para": str(add_to_date(now_datetime(), days=3))})
+        self.assertTrue(e["ok"], e)
+        self.assertEqual(e["nome"], c.name)
+        c.reload()
+        self.assertEqual(c.estado, "Aprovada")
+        self.assertEqual(c.blocos[0].titulo, "Título novo da IA")
+        self.assertEqual([s.segmento for s in c.segmentos], ["Todos"])
+        self.assertEqual(frappe.db.count("Campanha de Marketing", {"portal_ref": "portal-prep-1"}), 1)
+
+    def test_invisivel_ao_cliente(self):
+        from orbit.marketing import ponte, preparacao
+        r = ponte.preparar({**self.PEDIDO, "portal_ref": "portal-prep-2"})
+        c = frappe.get_doc("Campanha de Marketing", r["nome"])
+        self.assertTrue(preparacao.pode(c, "read", "Administrator"))
+        self.assertTrue(preparacao.pode(c, "read", "suporte@stratechna.pt"))
+        self.assertFalse(preparacao.pode(c, "read", "gestora@cliente.invalid"))
+        self.assertEqual(preparacao.condicao("suporte@stratechna.pt"), "")
+        self.assertIn("Em preparação", preparacao.condicao("gestora@cliente.invalid"))
+        outra = frappe._dict(estado="Para aprovação")
+        self.assertTrue(preparacao.pode(outra, "read", "gestora@cliente.invalid"))
+        # cancelar no portal cancela cá
+        self.assertEqual(ponte.cancelar_preparacao({"portal_ref": "portal-prep-2"})["estado"], "Cancelada")
+
+    def test_encher_por_tipo(self):
+        from orbit.marketing import ponte
+        antes = [{"tipo": "Título", "titulo": "A"}, {"tipo": "Produtos", "produtos_fonte": "Novidades"},
+                 {"tipo": "Título", "titulo": "B"}, {"tipo": "Botão", "botao_texto": "x", "url": "u"}]
+        novos = [{"tipo": "Título", "titulo": "A2"}, {"tipo": "Texto", "texto": "t"}, {"tipo": "Botão", "botao_texto": "y"}]
+        saida = ponte.encher(antes, novos)
+        self.assertEqual([b.get("titulo") for b in saida], ["A2", None, "B", None])
+        self.assertEqual(saida[1], antes[1])
+        self.assertEqual((saida[3]["botao_texto"], saida[3]["url"]), ("y", "u"))

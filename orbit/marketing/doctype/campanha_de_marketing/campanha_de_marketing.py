@@ -3,6 +3,8 @@
     Rascunho → Para aprovação → Aprovada → (hora) → A enviar → Enviada
          ↑______________|  rejeitar, com motivo
 
+    Em preparação → Aprovada / Para aprovação   (propostas da IA do portal, F1c 03-12-2026)
+
 Quem aprova é quem tem «Sales Manager» (ou é System Manager) no tenant — o
 cliente. Uma campanha que vem do portal (proposta pela IA, já revista pela
 Stratechna) nasce em «Para aprovação».
@@ -19,6 +21,7 @@ from frappe.utils import cint, get_datetime, now_datetime
 from orbit.marketing import destinatarios, envio, mensagem, modelos
 
 ABERTOS = ("titulo", "agendar_para")
+EDITAVEIS = ("Rascunho", "Em preparação")
 
 
 def _pode_aprovar() -> bool:
@@ -38,6 +41,11 @@ class CampanhadeMarketing(Document):
             # Uma campanha do portal já foi escrita pela IA e revista pela
             # Stratechna: chega à espera do cliente. Tudo o resto nasce em
             # rascunho, seja qual for o estado que venha no pedido.
+            if self.flags.em_preparacao:
+                # F1c (03-12-2026): proposta da IA do portal a preparar pela Stratechna no editor. Invisível ao
+                # cliente (orbit/marketing/preparacao.py) até o portal a entregar aprovada.
+                self.estado, self.origem = "Em preparação", "Portal"
+                return
             if self.flags.do_portal:
                 # Aprovada pelo cliente no portal: chega pronta a sair à hora
                 # marcada. Sem essa aprovação, espera pela dele aqui.
@@ -46,7 +54,7 @@ class CampanhadeMarketing(Document):
             else:
                 self.estado, self.origem = "Rascunho", "Orbit"
             return
-        if self.estado != "Rascunho" and not self.flags.ciclo:
+        if self.estado not in EDITAVEIS and not self.flags.ciclo:
             antes = self.get_doc_before_save()
             if antes:
                 for f in self.meta.fields:
@@ -127,7 +135,7 @@ class CampanhadeMarketing(Document):
 
     @frappe.whitelist()
     def agendar(self, quando: str):
-        if self.estado not in ("Rascunho", "Para aprovação", "Aprovada"):
+        if self.estado not in ("Rascunho", "Em preparação", "Para aprovação", "Aprovada"):
             frappe.throw(_("Esta campanha já não se agenda."))
         self.db_set("agendar_para", get_datetime(quando))
 
@@ -141,7 +149,7 @@ class CampanhadeMarketing(Document):
 
     @frappe.whitelist()
     def cancelar(self):
-        self._mudar(("Rascunho", "Para aprovação", "Aprovada", "A enviar", "Pausada"), "Cancelada")
+        self._mudar(("Rascunho", "Em preparação", "Para aprovação", "Aprovada", "A enviar", "Pausada"), "Cancelada")
         for e in frappe.get_all("Envio de Marketing", filters={"campanha": self.name, "estado": "Na fila"}, pluck="name"):
             frappe.db.set_value("Envio de Marketing", e, "estado", "Cancelado")
         # O que já estava na fila do Frappe e ainda não saiu, não sai.
@@ -164,7 +172,7 @@ class CampanhadeMarketing(Document):
     def montar_blocos(self):
         """Enche o editor com a sequência do modelo e o texto que a campanha
         já tem. Substitui os blocos que houver — o formulário pede confirmação."""
-        if self.estado != "Rascunho":
+        if self.estado not in EDITAVEIS:
             frappe.throw(_("Só se altera uma campanha em rascunho."))
         k = mensagem.conteudo(self)
         self.set("blocos", [])

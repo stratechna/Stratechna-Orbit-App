@@ -222,10 +222,13 @@ override_whitelisted_methods = {
 permission_query_conditions = {
     "Communication": "orbit.emails_crm.condicao",
     "FCRM Note": "orbit.emails_crm.condicao_nota",
+    # 03-12-2026 (F1c do editor de newsletters): as propostas «Em preparação» só a Stratechna as vê
+    "Campanha de Marketing": "orbit.marketing.preparacao.condicao",
 }
 has_permission = {
     "Communication": "orbit.emails_crm.pode",
     "FCRM Note": "orbit.emails_crm.pode",
+    "Campanha de Marketing": "orbit.marketing.preparacao.pode",
 }
 
 # 23-11-2026: os emails enviados pelas caixas ligadas ao CRM entram como «Enviado» (o Frappe deitava-os fora) —

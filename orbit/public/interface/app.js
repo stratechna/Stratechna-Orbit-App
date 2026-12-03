@@ -1,7 +1,7 @@
 // Stratechna Orbit — interface única (20-11-2026). Vue 3 sem compilação (vendor/vue.esm-browser.prod.js, MIT):
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
-import { criarMktEditor } from "./editor-email.js?v=133";
+import { criarMktEditor } from "./editor-email.js?v=134";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────
 async function api(metodo, args = {}, post = false) {
@@ -3726,7 +3726,7 @@ const MktCiclo = {
     const agendar = () => { const q = prompt("Sair em (AAAA-MM-DD HH:MM)", (props.doc.agendar_para || "").slice(0, 16)); if (q) passo("agendar", { quando: q.length === 16 ? q + ":00" : q }, "Saída marcada"); };
     const teste = () => { const p = prompt("Enviar o teste para (email)", window.__ctx?.utilizador || ""); if (p) passo("enviar_teste", { para: p }, "Teste enviado"); };
     const montar = () => { if ((props.doc.blocos || []).length && !confirm("Os blocos atuais são substituídos pelos do modelo. Continuar?")) return; passo("montar_blocos", {}, "Blocos montados a partir do modelo"); };
-    const COR = { Rascunho: "", "Para aprovação": "ambar", Aprovada: "azul", "A enviar": "ambar", Pausada: "ambar", Enviada: "verde", Cancelada: "", Activa: "verde" };
+    const COR = { Rascunho: "", "Em preparação": "ambar", "Para aprovação": "ambar", Aprovada: "azul", "A enviar": "ambar", Pausada: "ambar", Enviada: "verde", Cancelada: "", Activa: "verde" };
     return { campanha, vol, prev, a, passo, previsualizar, quantos, rejeitar, agendar, teste, montar, COR };
   },
   template: `<div class="mkt-ciclo"><span class="etq" :class="COR[doc.estado]">{{ doc.estado }}</span>
@@ -3734,7 +3734,8 @@ const MktCiclo = {
     <span class="mkt-botoes">
       <button class="btn sm" @click="previsualizar">Pré-visualizar</button>
       <template v-if="campanha"><button class="btn sm" @click="quantos">Quantos recebem</button>
-        <button v-if="doc.estado==='Rascunho'" class="btn sm" @click="montar">Montar a partir do modelo</button>
+        <button v-if="['Rascunho','Em preparação'].includes(doc.estado)" class="btn sm" @click="montar">Montar a partir do modelo</button>
+        <button v-if="doc.estado==='Em preparação'" class="btn sm" @click="teste">Enviar teste</button>
         <template v-if="['Rascunho','Para aprovação','Aprovada'].includes(doc.estado)"><button class="btn sm" @click="teste">Enviar teste</button><button class="btn sm" @click="agendar">Marcar a saída</button></template></template>
       <button v-if="doc.estado==='Rascunho'" class="btn sm prim" :disabled="a" @click="passo('submeter',null,'Enviada para aprovação')">Enviar para aprovação</button>
       <button v-if="doc.estado==='Para aprovação'" class="btn sm prim" :disabled="a" @click="passo('aprovar',null, campanha ? 'Aprovada' : 'Activa')">{{ campanha ? 'Aprovar' : 'Aprovar e ativar' }}</button>
@@ -3742,7 +3743,8 @@ const MktCiclo = {
       <button v-if="!campanha && doc.estado==='Activa'" class="btn sm" @click="passo('pausar',null,'Pausada')">Pausar</button>
       <button v-if="doc.estado==='Pausada'" class="btn sm" @click="passo('retomar',null,'Retomada')">Retomar</button>
       <button v-if="!campanha && doc.estado==='Pausada'" class="btn sm" @click="passo('editar')">Devolver a rascunho</button>
-      <button v-if="campanha && !['Enviada','Cancelada'].includes(doc.estado)" class="btn sm" @click="confirm('Cancelar a campanha?') && passo('cancelar',null,'Cancelada')">Cancelar</button></span>
+      <button v-if="campanha && !['Enviada','Cancelada','Em preparação'].includes(doc.estado)" class="btn sm" @click="confirm('Cancelar a campanha?') && passo('cancelar',null,'Cancelada')">Cancelar</button></span>
+    <div v-if="doc.estado==='Em preparação'" class="aviso" style="flex-basis:100%;margin-top:8px">Proposta da Stratechna em preparação: o cliente ainda não a vê. Monte-a aqui e grave; a aprovação (a nossa e a do cliente), a data e as listas tratam-se no portal.</div>
     <div v-if="prev" class="modal-fundo" @click.self="prev=null"><div class="modal" style="max-width:760px"><header><b>{{ prev.assunto || 'Sem linha de assunto' }}</b><button class="btn sm" @click="prev=null">Fechar</button></header>
       <div v-if="prev.simula" class="aviso" style="margin:10px 16px">Em simulação: nada sai.<template v-if="prev.falta && prev.falta.length"> Falta: {{ prev.falta.join('; ') }}.</template></div>
       <iframe sandbox="" :srcdoc="prev.html" style="width:100%;height:72vh;border:0;background:#f2f2f0"></iframe></div></div></div>`,
@@ -5609,7 +5611,7 @@ const ErpFicha = {
     const docstatus = computed(() => doc.value?.docstatus || 0);
     // Marketing: campanha/automação só se editam em rascunho (como o script do ecrã antigo)
     const MKT = ["Campanha de Marketing", "Automacao de Marketing"];
-    const soLeitura = computed(() => !podeGravar.value || docstatus.value === 2 || (MKT.includes(props.doctype) && !novo.value && doc.value && doc.value.estado && doc.value.estado !== "Rascunho"));
+    const soLeitura = computed(() => !podeGravar.value || docstatus.value === 2 || (MKT.includes(props.doctype) && !novo.value && doc.value && doc.value.estado && !["Rascunho", "Em preparação"].includes(doc.value.estado)));
     const roCampo = (c) => soLeitura.value || c.read_only || (docstatus.value === 1 && !c.allow_on_submit) || (c.read_only_depends_on && avaliar(c.read_only_depends_on, doc.value));
     const obrig = (c) => c.reqd || (c.mandatory_depends_on && avaliar(c.mandatory_depends_on, doc.value));
     const visivel = (c) => {
