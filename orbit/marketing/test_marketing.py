@@ -527,6 +527,12 @@ class TestResultados(IntegrationTestCase):
         self.assertTrue(pn["meses"])
         self.assertEqual(estatisticas.painel(30, marca="Marca que não existe")["actual"]["enviados"], 0)
         c.db_set("estado", "Enviada")
+        from orbit.marketing import ponte                                   # E7: o que o portal lê
+        lida = {x["name"]: x for x in ponte.resultados({})["campanhas"]}[c.name]
+        self.assertEqual(lida["estatisticas"]["taxas"]["abertura"], 33.3)
+        self.assertEqual(lida["estatisticas"]["ligacoes"][0]["pessoas"], 1)
+        mes = {x["name"]: x for x in ponte.resumo_mes({})["campanhas"]}[c.name]
+        self.assertEqual((mes["entregues"], mes["aberturas"], mes["devolvidos"]), (3, 1, 0))
         x = estatisticas.reenviar_a_quem_nao_abriu(c.name)
         nova = frappe.get_doc("Campanha de Marketing", x["name"])
         self.assertEqual((nova.estado, x["destinatarios"]), ("Rascunho", 2))

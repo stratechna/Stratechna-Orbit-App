@@ -364,9 +364,19 @@ def resultados(pedido: dict) -> dict:
     from orbit.marketing import volume
     # As que estão em preparação ainda são trabalho da Stratechna: o portal segue-as pela própria proposta.
     filtros["estado"] = ("!=", preparacao.ESTADO)
-    return {"ok": True, "volume": volume.estado(),
-            "campanhas": frappe.get_all("Campanha de Marketing", filters=filtros, fields=campos,
-                                        order_by="modified desc", limit=500)}
+    campanhas = frappe.get_all("Campanha de Marketing", filters=filtros, fields=campos,
+                               order_by="modified desc", limit=500)
+    # E7 das estatísticas (03-12-2026): as taxas novas — sobre os entregues, sem as aberturas automáticas — e as
+    # ligações mais clicadas, para o ecrã do portal e para o RT-EMAIL. Os contadores antigos ficam como estavam.
+    from orbit.marketing import estatisticas
+    for c in campanhas:
+        if c.estado in ("A enviar", "Enviada", "Pausada"):
+            try:
+                c["estatisticas"] = {**estatisticas.resumo(c.name),
+                                     "ligacoes": estatisticas.ligacoes(c.name)[:5]}
+            except Exception:
+                frappe.log_error(title=f"Marketing: estatísticas de {c.name} para o portal")
+    return {"ok": True, "volume": volume.estado(), "campanhas": campanhas}
 
 
 def relay(pedido: dict) -> dict:
@@ -506,7 +516,9 @@ def resumo_mes(pedido: dict) -> dict:
         r = frappe.db.sql(f"""SELECT COUNT(*) AS destinatarios,
                 SUM(estado = 'Enviado') AS enviados, SUM(estado = 'Simulado') AS simulados,
                 SUM(aberto_em IS NOT NULL) AS aberturas, SUM(clicado_em IS NOT NULL) AS cliques,
-                SUM(saiu_em IS NOT NULL) AS saidas, SUM(estado IN ('Devolvido', 'Queixa', 'Falhou')) AS falhas
+                SUM(saiu_em IS NOT NULL) AS saidas, SUM(estado IN ('Devolvido', 'Queixa', 'Falhou')) AS falhas,
+                SUM(entregue_em IS NOT NULL) AS entregues, SUM(estado = 'Devolvido') AS devolvidos,
+                SUM(estado = 'Queixa') AS queixas
             FROM `tabEnvio de Marketing` WHERE {chave} = %s AND creation BETWEEN %s AND %s""",
             (nome, ini, f"{fim} 23:59:59"), as_dict=True)[0]
         return {k: cint(v) for k, v in r.items()}
