@@ -142,6 +142,27 @@ def _preco(lista: str, item_code: str, valor) -> None:
                         "price_list_rate": valor}).insert(ignore_permissions=True)
 
 
+# 03-12-2026 (pedido do Vítor): as descrições da Arnox começam pelo código antigo do catálogo
+# («<p><strong>26.000160</strong></p>», «37.000346<br>…», «17.2088.745A»), que aparecia nos orçamentos.
+# O artigo já tem o código próprio (N000160); a referência sai do início da descrição.
+_REF_INICIAL = re.compile(
+    r"^(\s*)(<p>\s*)?(<strong>\s*)?\d{2}\.[0-9A-Z]{3,}(?:\s*[-/.]\s*[0-9A-Z]+)*\s*(</strong>\s*)?"
+    r"(</p>\s*|<br\s*/?>\s*|\n\s*|$)", re.I)
+
+
+def sem_ref_inicial(html):
+    """A descrição sem o código de catálogo no início (vazia se só tinha o código)."""
+    if not html:
+        return html
+    m = _REF_INICIAL.match(html)
+    if not m:
+        return html
+    resto = html[m.end():]
+    if m.group(2) and not m.group(5).lower().startswith("</p>"):
+        resto = "<p>" + resto   # «<p>27.000346<br>texto…</p>»: o parágrafo continua
+    return resto.lstrip()
+
+
 def _artigo(p: dict, canal, caches: dict) -> str:
     chave = _l(p.get("chave"), 200)
     nome = frappe.db.get_value("Item", {"orbit_chave_importador": chave}, "name")
@@ -159,7 +180,7 @@ def _artigo(p: dict, canal, caches: dict) -> str:
     if "item_name" not in manuais:
         doc.item_name = _l(p.get("titulo"), 140) or doc.item_code
     if "description" not in manuais:
-        doc.description = (p.get("descricao") or p.get("titulo") or "")[:60000]
+        doc.description = (sem_ref_inicial(p.get("descricao")) or p.get("titulo") or "")[:60000]
     doc.item_group = _grupo((p.get("categorias") or [""])[0], caches["grupos"])
     if canal.marca:
         doc.brand = canal.marca
