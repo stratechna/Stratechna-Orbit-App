@@ -447,10 +447,9 @@ class TestEventos(IntegrationTestCase):
             self.assertEqual(eventos.com_utm("mailto:a@exemplo.pt", "MKT-1", 0), "mailto:a@exemplo.pt")
 
     def _envio(self):
-        c = frappe.get_doc({"doctype": "Campanha de Marketing", "linha_assunto": "Eventos",
-                            "texto": "Olá", "botao_texto": "Ver", "botao_url": "https://exemplo.invalid/a"})
-        c.flags.ignore_mandatory = True
-        c.insert(ignore_permissions=True)
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "Eventos", "modelo": "Novidades",
+                            "linha_assunto": "Eventos", "texto": "Olá", "cta_texto": "Ver",
+                            "cta_url": "https://exemplo.invalid/a"}).insert(ignore_permissions=True)
         t = frappe.generate_hash(length=32)
         e = frappe.get_doc({"doctype": "Envio de Marketing", "campanha": c.name, "email": "ev@exemplo.invalid",
                             "estado": "Enviado", "token": t})
