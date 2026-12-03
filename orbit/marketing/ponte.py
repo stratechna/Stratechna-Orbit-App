@@ -57,11 +57,27 @@ def definicoes(pedido: dict) -> dict:
     if mudou:
         d.flags.ignore_permissions = True
         d.save()
-    return {"ok": True, "mudou": mudou}
+    # 03-12-2026: o portal deixa de adivinhar a simulação pela configuração
+    # dele — quem envia é o Orbit, por isso é o Orbit que diz se sai de facto.
+    from orbit.marketing import envio
+    falta = envio.falta_para_enviar(d)
+    return {"ok": True, "mudou": mudou,
+            "envio": {"modo": d.modo or "Simular", "simula": envio.simula(d), "falta": falta}}
 
 
 def opcoes(pedido: dict) -> dict:
     base = destinatarios.contactaveis()
+    if pedido.get("segmentos"):
+        # 03-12-2026: «Destinatários agora» de uma campanha do portal — a mesma
+        # conta que o envio faz (assunto, marca, união dos segmentos, sem repetidos).
+        segs = [str(s) for s in pedido["segmentos"] if frappe.db.exists("Segmento de Marketing", str(s))]
+        b = destinatarios.contactaveis(str(pedido.get("assunto") or "") or None,
+                                       str(pedido.get("marca") or "") or None)
+        quem = {r["email"] for s in segs for r in destinatarios.do_segmento(s, b)}
+        if not pedido.get("marca") and len(destinatarios.marcas_da_conta()) > 1:
+            quem = set()
+        return {"ok": True, "destinatarios": len(quem),
+                "por_segmento": {s: len(destinatarios.do_segmento(s, b)) for s in segs}}
     return {
         "ok": True,
         "contactaveis": len(base),
