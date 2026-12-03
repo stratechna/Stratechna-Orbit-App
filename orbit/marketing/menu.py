@@ -34,9 +34,16 @@ def garantir() -> None:
     doc.set("items", [{"label": r, "link_type": t, "link_to": alvo, "icon": i, "type": "Link",
                        "collapsible": 1, "child": 0, "indent": 0, "keep_closed": 0, "show_arrow": 0}
                       for r, t, alvo, i in ITENS])
-    if doc.is_new():
-        doc.name = NOME
-        doc.insert(ignore_permissions=True, set_name=NOME)
-    else:
-        doc.save(ignore_permissions=True)
+    try:
+        if doc.is_new():
+            doc.name = NOME
+            doc.insert(ignore_permissions=True, set_name=NOME)
+        else:
+            doc.save(ignore_permissions=True)
+    except frappe.ValidationError:
+        # Desde o Frappe 16.62 (02-12-2026) as barras antigas ficam como «cópia de segurança da navegação
+        # anterior» e não se editam. O /orbit tem o seu próprio menu (app.js); aqui só não se pode parar a
+        # migração, senão os garantir() seguintes deixam de correr.
+        frappe.clear_messages()
+        return
     frappe.db.commit()
