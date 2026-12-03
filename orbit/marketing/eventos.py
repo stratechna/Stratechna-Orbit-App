@@ -100,13 +100,13 @@ def rajada(envio: str, agora=None) -> bool:
 
 
 def registar(envio, tipo: str, *, ligacao_indice: int | None = None, ligacao: str | None = None,
-             automatico_: bool | None = None, detalhe_ua: bool = True) -> dict:
+             automatico_: bool | None = None, detalhe_ua: bool = True, quando=None) -> dict:
     """Grava o acontecimento e devolve-o. `envio` é o documento «Envio de Marketing»."""
     ua = _agente() if detalhe_ua else ""
     auto = automatico(ua, _ip()) if automatico_ is None else bool(automatico_)
     doc = frappe.get_doc({
         "doctype": "Evento de Marketing", "envio": envio.name, "campanha": envio.get("campanha"),
-        "automacao": envio.get("automacao"), "email": envio.email, "tipo": tipo, "quando": now_datetime(),
+        "automacao": envio.get("automacao"), "email": envio.email, "tipo": tipo, "quando": quando or now_datetime(),
         "automatico": int(auto), "ligacao_indice": ligacao_indice, "ligacao": (ligacao or "")[:1000] or None,
         "dispositivo": dispositivo(ua) if ua else None, "programa": programa(ua) or None,
         "agente": ua or None,

@@ -410,10 +410,55 @@ def relay(pedido: dict) -> dict:
     return {"ok": True, "conta": doc.name}
 
 
+def _quando(v):
+    """A hora do SES (ISO 8601 em UTC) na hora local do site, sem fuso, como o Frappe guarda."""
+    if not v:
+        return None
+    try:
+        from datetime import datetime
+        from frappe.utils import convert_utc_to_system_timezone
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        return convert_utc_to_system_timezone(d.replace(tzinfo=None)).replace(tzinfo=None)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _entrega(e: dict) -> str:
+    """Entrega ou atraso de UMA mensagem (E2): fica um «Evento de Marketing»; a entrega marca o envio."""
+    from orbit.marketing import eventos
+    t = str(e.get("token") or "")
+    nome = frappe.db.get_value("Envio de Marketing", {"token": t}, "name") if t and len(t) == 32 else None
+    if not nome:
+        return "sem envio"
+    tipo = "Entrega" if e.get("tipo") == "entrega" else "Atraso"
+    quando = _quando(e.get("quando"))
+    if frappe.db.exists("Evento de Marketing", {"envio": nome, "tipo": tipo}):
+        return "repetido"          # o SNS entrega «pelo menos uma vez»
+    envio = frappe.get_doc("Envio de Marketing", nome)
+    eventos.registar(envio, tipo, automatico_=False, detalhe_ua=False, quando=quando)
+    if tipo == "Entrega" and not envio.get("entregue_em"):
+        frappe.db.set_value("Envio de Marketing", nome, "entregue_em", quando or frappe.utils.now_datetime(),
+                            update_modified=False)
+    return "ok"
+
+
 def evento(pedido: dict) -> dict:
-    """Uma devolução definitiva ou uma queixa, vinda do relay pelo portal."""
+    """Uma devolução definitiva ou uma queixa, vinda do relay pelo portal. Desde a E2 também entregas e atrasos,
+    um a um («entrega»/«atraso») ou em lote («lote», com `eventos`: [{tipo, token, quando}])."""
     from frappe.utils import now_datetime
     tipo = pedido.get("tipo")
+    if tipo == "lote":
+        r = {}
+        for e in (pedido.get("eventos") or [])[:2000]:
+            if e.get("tipo") in ("entrega", "atraso"):
+                k = _entrega(e)
+                r[k] = r.get(k, 0) + 1
+        frappe.db.commit()
+        return {"ok": True, "resultado": r}
+    if tipo in ("entrega", "atraso"):
+        k = _entrega(pedido)
+        frappe.db.commit()
+        return {"ok": True, "resultado": {k: 1}}
     if tipo not in ("devolvido", "queixa"):
         return {"ok": False, "erro": "tipo de evento desconhecido"}
     t = str(pedido.get("token") or "")
@@ -426,7 +471,8 @@ def evento(pedido: dict) -> dict:
             "erro": str(pedido.get("detalhe") or "")[:300]}, update_modified=False)
         from orbit.marketing import eventos
         eventos.registar(frappe.get_doc("Envio de Marketing", envio.name),
-                         "Devolução" if tipo == "devolvido" else "Queixa", automatico_=False, detalhe_ua=False)
+                         "Devolução" if tipo == "devolvido" else "Queixa", automatico_=False, detalhe_ua=False,
+                         quando=_quando(pedido.get("quando")))
     for email in emails:
         if not frappe.db.exists("Supressao de Marketing", email):
             frappe.get_doc({"doctype": "Supressao de Marketing", "email": email,

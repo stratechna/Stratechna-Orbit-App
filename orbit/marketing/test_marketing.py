@@ -477,6 +477,19 @@ class TestEventos(IntegrationTestCase):
         self.assertEqual(ev[1].dispositivo, "Computador")
         self.assertIn("Saída", [x.tipo for x in ev])
 
+    def test_entregas_do_ses_em_lote(self):
+        from orbit.marketing import ponte
+        e = self._envio()
+        r = ponte.evento({"tipo": "lote", "eventos": [
+            {"tipo": "atraso", "token": e.token, "quando": "2026-12-03T10:00:00.000Z"},
+            {"tipo": "entrega", "token": e.token, "quando": "2026-12-03T10:05:00.000Z"},
+            {"tipo": "entrega", "token": e.token, "quando": "2026-12-03T10:05:00.000Z"},   # o SNS repete
+            {"tipo": "entrega", "token": "x" * 32}]})
+        self.assertEqual(r["resultado"], {"ok": 2, "repetido": 1, "sem envio": 1})
+        self.assertTrue(frappe.db.get_value("Envio de Marketing", e.name, "entregue_em"))
+        tipos = frappe.get_all("Evento de Marketing", filters={"envio": e.name}, pluck="tipo")
+        self.assertEqual(sorted(tipos), ["Atraso", "Entrega"])
+
 
 class TestListasSeparadas(IntegrationTestCase):
     """29-11-2026: listas por marca e público; serviços e loja da mesma marca em listas diferentes."""
