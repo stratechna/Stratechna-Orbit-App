@@ -36,6 +36,44 @@ def falta_para_enviar(d=None) -> list[str]:
     return falta
 
 
+def _conta_de_envio(email: str | None) -> str | None:
+    """O endereço, se for de uma conta do Orbit com envio ligado (senão o Frappe mandava pela conta por omissão)."""
+    email = (email or "").strip().lower()
+    if email and frappe.db.exists("Email Account", {"email_id": email, "enable_outgoing": 1}):
+        return email
+    return None
+
+
+def remetente(campanha, d=None) -> str | None:
+    """De onde sai a campanha (03-12-2026, regra do Vítor):
+      1. o remetente da própria campanha — nas propostas do portal é o portal que o escolhe;
+      2. o da marca da campanha — «Enviar o email marketing a partir de» na Marca ou, vazio, a conta de envio
+         do domínio do site da marca (marketing@arnox.pt para a Arnox);
+      3. a conta das Definições de Marketing."""
+    d = d or mensagem.definicoes()
+    escolhido = _conta_de_envio(campanha.get("remetente"))
+    if escolhido:
+        return escolhido
+    marca = campanha.get("marca")
+    if marca and frappe.db.exists("Brand", marca):
+        b = frappe.db.get_value("Brand", marca, ["orbit_email_marketing", "orbit_site"], as_dict=True) or {}
+        escolhido = _conta_de_envio(b.get("orbit_email_marketing"))
+        if escolhido:
+            return escolhido
+        dominio = (b.get("orbit_site") or "").lower().strip().removeprefix("https://").removeprefix("http://")
+        dominio = dominio.split("/")[0].removeprefix("www.")
+        if dominio:
+            # Só as contas do relay: as caixas do CRM do mesmo domínio (info@…) também enviam, mas pelo
+            # servidor de correio e sem as devoluções do relay — nunca servem para campanhas.
+            contas = frappe.get_all("Email Account", filters={"enable_outgoing": 1,
+                                                              "email_id": ("like", f"%@{dominio}"),
+                                                              "email_account_name": ("like", "Marketing (relay)%")},
+                                    pluck="email_id", order_by="email_account_name")
+            if contas:
+                return contas[0]
+    return frappe.db.get_value("Email Account", d.email_account, "email_id") if d.email_account else None
+
+
 def simula(d=None) -> bool:
     d = d or mensagem.definicoes()
     return d.modo != "Real" or bool(falta_para_enviar(d))
@@ -134,7 +172,7 @@ def despachar(campanha, lote: int | None = None) -> None:
         actualizar_contagens(campanha.name, chave)
         return
     simulada = cint(campanha.simulada) if chave == "campanha" else int(simula(d))
-    remetente = frappe.db.get_value("Email Account", d.email_account, "email_id") if d.email_account else None
+    de = remetente(campanha, d)
     for linha in fila:
         e = frappe.get_doc("Envio de Marketing", linha.name)
         r = _registo(e)
@@ -155,7 +193,7 @@ def despachar(campanha, lote: int | None = None) -> None:
             if d.conjunto_configuracao:
                 cabecalhos["X-SES-CONFIGURATION-SET"] = d.conjunto_configuracao
             q = frappe.sendmail(
-                recipients=[e.email], sender=remetente, subject=m["assunto"], message=m["html"],
+                recipients=[e.email], sender=de, subject=m["assunto"], message=m["html"],
                 email_headers=cabecalhos, reply_to=d.get("responder_para") or None,
                 reference_doctype="Envio de Marketing", reference_name=e.name,
                 add_unsubscribe_link=0, with_container=False, delayed=True, raw_html=True,

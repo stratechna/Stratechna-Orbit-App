@@ -85,6 +85,13 @@
    "description": "Numa conta com várias marcas só recebe quem é desta marca"
   },
   {
+   "fieldname": "remetente",
+   "fieldtype": "Data",
+   "options": "Email",
+   "label": "Enviar a partir de",
+   "description": "Vazio = o endereço de envio da marca da campanha (ou o das Definições). Tem de ser uma conta de envio do Orbit."
+  },
+  {
    "fieldname": "agendar_para",
    "fieldtype": "Datetime",
    "label": "Sair em",
@@ -387,7 +394,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-11-25 20:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,
@@ -404,6 +411,7 @@
   "modelo",
   "assunto_marketing",
   "marca",
+  "remetente",
   "agendar_para",
   "sec_quem",
   "segmentos",

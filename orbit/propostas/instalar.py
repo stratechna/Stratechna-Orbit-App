@@ -38,6 +38,11 @@ CAMPOS = {
         {"fieldname": "orbit_email_envio", "fieldtype": "Data", "label": "Enviar as propostas a partir de", "options": "Email",
          "insert_after": "orbit_iban",
          "description": "Tem de ser uma conta de email do Orbit com envio ligado. Vazio = a conta de envio por omissão do Orbit."},
+        # 03-12-2026 (Vítor: «nas newsletters construídas no Orbit, o Orbit determina a caixa em função da marca»)
+        {"fieldname": "orbit_email_marketing", "fieldtype": "Data", "label": "Enviar o email marketing a partir de",
+         "options": "Email", "insert_after": "orbit_email_envio",
+         "description": "Vazio = a conta de envio do domínio do site da marca (ex.: marketing@arnox.pt) ou, sem ela, "
+                        "a das Definições de Marketing."},
         # 28-11-2026 (docs/PLANO-FUNIL-UNICO-ORCAMENTOS.md, U3): o mesmo modelo para todos, com dois aspectos à escolha
         {"fieldname": "orbit_aspecto_sec", "fieldtype": "Section Break", "label": "Aspecto do documento",
          "insert_after": "orbit_iban", "collapsible": 1},

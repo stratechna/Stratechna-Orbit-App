@@ -35,7 +35,9 @@ _BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_texto", "url"
 _TIPOS_DE_BLOCO = ('Título', 'Texto', 'Botão', 'Imagem', 'Imagem com título', 'Imagem e texto', 'Faixa de destaque', 'Faixa de chamada', 'Produtos', 'Produto em destaque', 'Vantagens em colunas', 'Números', 'Lista de artigos', 'Evento', 'Testemunho', 'Galeria', 'Cupão', 'Assinatura', 'Separador', 'Espaço')
 _CAMPANHA = ("rotulo", "titulo", "modelo", "linha_assunto", "pre_cabecalho", "titulo_email", "subtitulo",
              "texto", "cta_texto", "cta_url", "imagem_topo", "destaque_texto", "destaque_subtexto",
-             "evento_data", "evento_hora", "evento_local", "assinatura", "agendar_para", "marca")
+             "evento_data", "evento_hora", "evento_local", "assinatura", "agendar_para", "marca",
+             # 03-12-2026: nas propostas do portal é o portal que escolhe a caixa de envio
+             "remetente")
 
 
 def definicoes(pedido: dict) -> dict:
@@ -159,7 +161,13 @@ def relay(pedido: dict) -> dict:
     email = str(pedido.get("email_id") or "").strip().lower()
     if "@" not in email or not pedido.get("smtp_server") or not pedido.get("login"):
         return {"ok": False, "erro": "faltam o remetente, o servidor ou o utilizador do relay"}
-    nome = "Marketing (relay)"
+    # 03-12-2026: uma conta por remetente (marketing@arnox.pt, marketing@shopinox.eu…). O Frappe escolhe a
+    # conta de saída pelo endereço do remetente, por isso cada marca precisa da sua. A primeira é a
+    # «Marketing (relay)» das Definições; as outras levam o endereço no nome.
+    nome = frappe.db.get_value("Email Account", {"email_id": email, "email_account_name": ("like", "Marketing (relay)%")})
+    if not nome:
+        nome = ("Marketing (relay)" if not frappe.db.exists("Email Account", "Marketing (relay)")
+                else f"Marketing (relay) · {email}")
     doc = frappe.get_doc("Email Account", nome) if frappe.db.exists("Email Account", nome) else \
         frappe.new_doc("Email Account")
     doc.update({"email_account_name": nome, "email_id": email, "enable_outgoing": 1, "enable_incoming": 0,
@@ -177,7 +185,9 @@ def relay(pedido: dict) -> dict:
     doc.flags.ignore_validate = bool(pedido.get("sem_validar"))
     doc.save() if not doc.is_new() else doc.insert()
     d = frappe.get_single("Definicoes de Marketing")
-    d.email_account = doc.name
+    # A das Definições (a de recurso) só se troca se ainda não houver nenhuma ou se o portal o pedir.
+    if not d.email_account or pedido.get("principal"):
+        d.email_account = doc.name
     if pedido.get("conjunto_configuracao"):
         d.conjunto_configuracao = str(pedido["conjunto_configuracao"])[:140]
     d.flags.ignore_permissions = True
