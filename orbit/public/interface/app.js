@@ -2,6 +2,7 @@
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
 import { criarMktEditor } from "./editor-email.js?v=134";
+import { criarMktResultados } from "./resultados.js?v=1";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────
 async function api(metodo, args = {}, post = false) {
@@ -3760,6 +3761,8 @@ const MktComoFica = {
 // Editor de arrastar e largar (F1, 03-12-2026): substitui a tabela de blocos e o «Como fica» onde está ligado
 const MktEditor = criarMktEditor({ api, toast, carregarFicheiro });
 const editorEmail = () => !!(window.__ctx && window.__ctx.editor_email);
+// Resultados da campanha (E3 das estatísticas, 03-12-2026): resultados.js
+const MktResultados = criarMktResultados({ api, toast, link });
 // Base legal automática (Definições do Marketing): ver quem passaria a poder receber, e só depois aplicar
 const MktBaseLegal = {
   setup() { const p = ref(null), a = ref(false);
@@ -5742,6 +5745,7 @@ const ErpFicha = {
       </template>
     </div>
     <div class="erp-corpo" v-if="doctype==='Campanha de Marketing'">
+      <MktResultados v-if="!novo && ['Enviada','A enviar','Pausada'].includes(doc.estado)" :doc="doc" :key="'mr'+doc.name"/>
       <section v-if="editorEmail()" class="cartao erp-sec ed-sec"><header><b>A mensagem, bloco a bloco</b><span class="sub">Arraste, escolha e edite; grave a campanha no fim.</span></header><MktEditor :doc="doc" :ro="soLeitura"/></section>
       <MktComoFica v-else :doc="doc"/></div>
     <div class="erp-corpo" v-if="doctype==='Definicoes de Marketing'"><MktBaseLegal/></div>
@@ -6706,7 +6710,7 @@ const App = {
 };
 
 const _app = createApp(App).component("AvFoto", AvFoto).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
-  .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
+  .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
 // 25-11-2026: um ecrã que falha a carregar (ex.: sem permissão) deixava «A carregar…» para sempre — passa a dizer porquê.
 // Só falhas ao ABRIR (setup/mounted): uma falha ao gravar já mostra o aviso e não pode tirar o formulário do ecrã.

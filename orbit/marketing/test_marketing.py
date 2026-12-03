@@ -491,6 +491,47 @@ class TestEventos(IntegrationTestCase):
         self.assertEqual(sorted(tipos), ["Atraso", "Entrega"])
 
 
+class TestResultados(IntegrationTestCase):
+    """E3: resultados da campanha, mapa de cliques e reenvio a quem não abriu."""
+
+    def test_resultados_e_reenvio(self):
+        from orbit.marketing import estatisticas, eventos
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "Resultados", "modelo": "Novidades",
+                            "linha_assunto": "Novidades de dezembro", "texto": "Olá", "cta_texto": "Ver",
+                            "cta_url": "https://exemplo.invalid/a"}).insert(ignore_permissions=True)
+        envios = []
+        for i, email in enumerate(("r1@exemplo.invalid", "r2@exemplo.invalid", "r3@exemplo.invalid")):
+            e = frappe.get_doc({"doctype": "Envio de Marketing", "campanha": c.name, "email": email, "estado": "Enviado",
+                                "token": frappe.generate_hash(length=32), "enviado_em": now_datetime(),
+                                "entregue_em": now_datetime()})
+            e.insert(ignore_permissions=True)
+            envios.append(e)
+        frappe.db.set_value("Envio de Marketing", envios[0].name, {"aberto_em": now_datetime(), "aberturas": 1,
+                                                                   "clicado_em": now_datetime(), "cliques": 1})
+        eventos.registar(envios[0], "Abertura", automatico_=False, detalhe_ua=False)
+        eventos.registar(envios[0], "Clique", ligacao_indice=0, ligacao="https://exemplo.invalid/a",
+                         automatico_=False, detalhe_ua=False)
+        eventos.registar(envios[1], "Abertura", automatico_=True, detalhe_ua=False)     # Apple MPP
+        r = estatisticas.resultados(c.name)
+        s = r["resumo"]
+        self.assertEqual((s["entregues"], s["abriram"], s["clicaram"], s["automaticas"]), (3, 1, 1, 1))
+        self.assertEqual(s["taxas"]["abertura"], 33.3)
+        self.assertFalse(s["base_estimada"])
+        self.assertEqual(r["ligacoes"][0]["pessoas"], 1)
+        self.assertEqual(sum(h["cliques"] for h in r["horas"]), 1)
+        self.assertIn("100 % · 1", r["mapa"] or "")
+        self.assertEqual(estatisticas.pessoas(c.name, "nao_abriu")["total"], 2)
+        c.db_set("estado", "Enviada")
+        x = estatisticas.reenviar_a_quem_nao_abriu(c.name)
+        nova = frappe.get_doc("Campanha de Marketing", x["name"])
+        self.assertEqual((nova.estado, x["destinatarios"]), ("Rascunho", 2))
+        self.assertTrue(nova.linha_assunto.startswith("Ainda vai a tempo"))
+        from orbit.marketing import destinatarios
+        base = [{"email": "r1@exemplo.invalid"}, {"email": "r2@exemplo.invalid"}, {"email": "r3@exemplo.invalid"}]
+        self.assertEqual({b["email"] for b in destinatarios.do_segmento(x["segmento"], base)},
+                         {"r2@exemplo.invalid", "r3@exemplo.invalid"})
+
+
 class TestListasSeparadas(IntegrationTestCase):
     """29-11-2026: listas por marca e público; serviços e loja da mesma marca em listas diferentes."""
 

@@ -320,6 +320,16 @@ def _cumpre(r: dict, regra: str, valor: str, cache: dict) -> bool:
         if regra == "Comprou no grupo de artigos":
             return baixo in {g.lower() for g in x["grupos"]}
         return x["n"] >= cint(v)
+    if regra in ("Recebeu e não abriu a campanha", "Abriu a campanha", "Clicou na campanha"):
+        # E3 (03-12-2026): o comportamento numa campanha — a base do «Reenviar a quem não abriu».
+        chave = ("campanha", regra, v)
+        if chave not in cache:
+            onde = {"Recebeu e não abriu a campanha": "estado = 'Enviado' AND aberto_em IS NULL",
+                    "Abriu a campanha": "aberto_em IS NOT NULL",
+                    "Clicou na campanha": "clicado_em IS NOT NULL"}[regra]
+            cache[chave] = {(e or "").lower() for (e,) in frappe.db.sql(
+                f"SELECT email FROM `tabEnvio de Marketing` WHERE campanha = %s AND {onde}", v)}
+        return r["email"] in cache[chave]
     if regra in ("Abriu nos últimos N dias", "Clicou nos últimos N dias"):
         coluna = "aberto_em" if regra.startswith("Abriu") else "clicado_em"
         chave = (coluna, cint(v))
