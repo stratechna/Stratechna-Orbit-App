@@ -187,3 +187,105 @@ def reenviar_a_quem_nao_abriu(campanha: str) -> dict:
     return {"name": nova.name, "segmento": nome_seg, "assunto": nova.linha_assunto,
             "destinatarios": cint(frappe.db.sql("""SELECT COUNT(*) FROM `tabEnvio de Marketing`
                 WHERE campanha = %s AND estado = 'Enviado' AND aberto_em IS NULL""", c.name)[0][0])}
+
+
+# ── E4: painel do Marketing ──────────────────────────────────────────────────
+
+_SOMAS = """COUNT(*) AS destinatarios,
+            SUM(e.estado IN ('Enviado', 'Devolvido', 'Queixa')) AS enviados,
+            SUM(e.entregue_em IS NOT NULL) AS entregues,
+            SUM(e.estado = 'Devolvido') AS devolvidos, SUM(e.estado = 'Queixa') AS queixas,
+            SUM(e.aberto_em IS NOT NULL) AS abriram, SUM(e.clicado_em IS NOT NULL) AS clicaram,
+            SUM(e.saiu_em IS NOT NULL) AS sairam"""
+
+
+def _de_marca(marca: str | None) -> tuple[str, tuple]:
+    """Filtro dos envios pela marca da campanha ou da automação de onde saíram."""
+    if not marca:
+        return "", ()
+    return """ AND (c.marca = %s OR a.marca = %s)""", (marca, marca)
+
+
+def _com_taxas(n: dict) -> dict:
+    n = {k: (cint(v) if k not in ("mes", "name", "titulo", "marca", "tipo", "enviada_em", "estado") else v)
+         for k, v in n.items()}
+    base = n["entregues"] if n.get("entregues") else max(n.get("enviados", 0) - n.get("devolvidos", 0), 0)
+    n["taxas"] = {"abertura": _taxa(n.get("abriram"), base), "clique": _taxa(n.get("clicaram"), base),
+                  "ctor": _taxa(n.get("clicaram"), n.get("abriram")), "saida": _taxa(n.get("sairam"), base),
+                  "devolucao": _taxa(n.get("devolvidos"), n.get("enviados"))}
+    n["base_estimada"] = not n.get("entregues")
+    return n
+
+
+@frappe.whitelist()
+def painel(dias: int = 30, marca: str | None = None) -> dict:
+    if not frappe.has_permission("Campanha de Marketing", "read"):
+        frappe.throw(_("Sem acesso ao Marketing."), frappe.PermissionError)
+    dias = cint(dias) if cint(dias) in (7, 30, 90, 365) else 30
+    marca = marca or None
+    filtro, args = _de_marca(marca)
+    junta = """FROM `tabEnvio de Marketing` e
+        LEFT JOIN `tabCampanha de Marketing` c ON c.name = e.campanha
+        LEFT JOIN `tabAutomacao de Marketing` a ON a.name = e.automacao"""
+
+    def periodo(desde, ate=None):
+        onde = "e.enviado_em >= %s" + (" AND e.enviado_em < %s" if ate else "")
+        r = frappe.db.sql(f"SELECT {_SOMAS} {junta} WHERE {onde}{filtro}",
+                          ((desde, ate) if ate else (desde,)) + args, as_dict=True)[0]
+        return _com_taxas(r)
+    from frappe.utils import add_days, add_months, get_first_day, now_datetime
+    agora = now_datetime()
+    actual = periodo(add_days(agora, -dias))
+    anterior = periodo(add_days(agora, -2 * dias), add_days(agora, -dias))
+    actual["automaticas"] = cint(frappe.db.sql(f"""SELECT COUNT(DISTINCT ev.envio) FROM `tabEvento de Marketing` ev
+        JOIN `tabEnvio de Marketing` e ON e.name = ev.envio
+        LEFT JOIN `tabCampanha de Marketing` c ON c.name = e.campanha
+        LEFT JOIN `tabAutomacao de Marketing` a ON a.name = e.automacao
+        WHERE ev.tipo = 'Abertura' AND ev.automatico = 1 AND e.aberto_em IS NULL AND e.enviado_em >= %s{filtro}""",
+                                                (add_days(agora, -dias),) + args)[0][0])
+    actual["campanhas"] = cint(frappe.db.sql(f"""SELECT COUNT(DISTINCT e.campanha) {junta}
+        WHERE e.campanha IS NOT NULL AND e.enviado_em >= %s{filtro}""", (add_days(agora, -dias),) + args)[0][0])
+
+    desde12 = get_first_day(add_months(agora, -11))
+    meses = [_com_taxas(m) for m in frappe.db.sql(f"""SELECT DATE_FORMAT(e.enviado_em, '%%Y-%%m') AS mes, {_SOMAS}
+        {junta} WHERE e.enviado_em >= %s{filtro} GROUP BY mes ORDER BY mes""", (desde12,) + args, as_dict=True)]
+
+    campanhas = [_com_taxas(x) for x in frappe.db.sql(f"""SELECT c.name, c.titulo, c.marca, c.estado,
+            MIN(e.enviado_em) AS enviada_em, {_SOMAS}
+        FROM `tabEnvio de Marketing` e JOIN `tabCampanha de Marketing` c ON c.name = e.campanha
+        LEFT JOIN `tabAutomacao de Marketing` a ON a.name = e.automacao
+        WHERE e.enviado_em IS NOT NULL{filtro} GROUP BY c.name ORDER BY enviada_em DESC LIMIT 200""",
+                                                  args, as_dict=True)]
+    automacoes = [_com_taxas(x) for x in frappe.db.sql(f"""SELECT a.name, a.tipo AS titulo, a.marca, a.estado,
+            MAX(e.enviado_em) AS enviada_em, {_SOMAS}
+        FROM `tabEnvio de Marketing` e JOIN `tabAutomacao de Marketing` a ON a.name = e.automacao
+        LEFT JOIN `tabCampanha de Marketing` c ON c.name = e.campanha
+        WHERE e.enviado_em >= %s{filtro} GROUP BY a.name ORDER BY enviada_em DESC LIMIT 100""",
+                                                   (add_days(agora, -dias),) + args, as_dict=True)]
+    return {"dias": dias, "marca": marca, "actual": actual, "anterior": anterior, "meses": meses,
+            "campanhas": campanhas, "automacoes": automacoes, "listas": _listas(marca, add_days(agora, -90)),
+            "saidas": _saidas_por_mes(desde12), "marcas": frappe.get_all("Brand", pluck="name", order_by="name")
+            if frappe.db.exists("DocType", "Brand") else []}
+
+
+def _listas(marca: str | None, desde) -> list:
+    """Cada lista (segmento): tamanho e, nas campanhas dos últimos 90 dias que a usaram, o envolvimento médio."""
+    segs = frappe.get_all("Segmento de Marketing", fields=["name", "lista_modelo", "contactaveis"], order_by="name")
+    if marca:
+        segs = [s for s in segs if (s.lista_modelo or "").startswith(marca + "|") or s.name.startswith(marca + " · ")]
+    saida = []
+    for s in segs:
+        r = frappe.db.sql(f"""SELECT COUNT(DISTINCT e.campanha) AS campanhas, {_SOMAS}
+            FROM `tabEnvio de Marketing` e JOIN `tabSegmento da Campanha` sc ON sc.parent = e.campanha
+            LEFT JOIN `tabCampanha de Marketing` c ON c.name = e.campanha
+            WHERE sc.segmento = %s AND e.enviado_em >= %s""", (s.name, desde), as_dict=True)[0] \
+            if frappe.db.exists("DocType", "Segmento da Campanha") else {}
+        x = _com_taxas({k: v for k, v in (r or {}).items()}) if r and r.get("destinatarios") else {"taxas": {}}
+        saida.append({"name": s.name, "lista": bool(s.lista_modelo), "contactaveis": cint(s.contactaveis),
+                      "campanhas": cint(x.get("campanhas")), "enviados": cint(x.get("enviados")), "taxas": x["taxas"]})
+    return saida
+
+
+def _saidas_por_mes(desde) -> list:
+    return [{"mes": x.mes, "saidas": cint(x.n)} for x in frappe.db.sql("""SELECT DATE_FORMAT(saiu_em, '%%Y-%%m') AS mes,
+        COUNT(*) AS n FROM `tabEnvio de Marketing` WHERE saiu_em >= %s GROUP BY mes ORDER BY mes""", desde, as_dict=True)]

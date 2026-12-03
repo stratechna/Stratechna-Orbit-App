@@ -2,7 +2,7 @@
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
 import { criarMktEditor } from "./editor-email.js?v=134";
-import { criarMktResultados } from "./resultados.js?v=1";
+import { criarMktResultados, criarMktPainel } from "./resultados.js?v=2";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────
 async function api(metodo, args = {}, post = false) {
@@ -3763,6 +3763,7 @@ const MktEditor = criarMktEditor({ api, toast, carregarFicheiro });
 const editorEmail = () => !!(window.__ctx && window.__ctx.editor_email);
 // Resultados da campanha (E3 das estatísticas, 03-12-2026): resultados.js
 const MktResultados = criarMktResultados({ api, toast, link });
+const MktPainel = criarMktPainel({ api, link });
 // Base legal automática (Definições do Marketing): ver quem passaria a poder receber, e só depois aplicar
 const MktBaseLegal = {
   setup() { const p = ref(null), a = ref(false);
@@ -6475,9 +6476,9 @@ const APPS = {
       ["sec", "Stock"], ["erp-stock", "cubo", "Inventário"], ["erp/Stock Entry", "cubo", "Movimentos de stock"], ["erp/Stock Reconciliation", "cubo", "Acertos de inventário"], ["erp/Item", "cubo", "Artigos"]],
     modulos: ["Selling", "Buying", "Stock", "Assets", "Manufacturing", "Subcontracting", "Quality"], defs: ["Vendas e faturação"] },
   // 22-11-2026: o Marketing com o mesmo aspecto das outras apps (os ecrãs dele são da secretária, mostrados cá dentro).
-  marketing: { nome: "Marketing", sub: "Campanhas e envios", ic: "megafone", inicio: "erp/Campanha de Marketing",
+  marketing: { nome: "Marketing", sub: "Campanhas e envios", ic: "megafone", inicio: "mkt-painel",
     // 25-11-2026: tudo no ecrã novo (antes era a secretária antiga dentro do Orbit)
-    nav: [["sec", "Campanhas"], ["erp/Campanha de Marketing", "megafone", "Campanhas"], ["erp/Automacao de Marketing", "relogio", "Automações"], ["mkt-modelos", "mail", "Modelos de email"],
+    nav: [["mkt-painel", "grelha", "Painel"], ["sec", "Campanhas"], ["erp/Campanha de Marketing", "megafone", "Campanhas"], ["erp/Automacao de Marketing", "relogio", "Automações"], ["mkt-modelos", "mail", "Modelos de email"],
       ["sec", "Público"], ["mkt-segmentos", "pessoas", "Segmentos"], ["mkt-marcadores", "nota", "Marcadores"], ["erp/Assunto de Marketing", "livro", "Assuntos de interesse"],
       ["sec", "Envios"], ["erp/Envio de Marketing", "caixa", "Envios"], ["erp/Evento de Marketing", "megafone", "Acontecimentos"], ["erp/Supressao de Marketing", "nota", "Supressões"], ["erp/Definicoes de Marketing", "roda", "Definições"]],
     modulos: [], defs: null },
@@ -6506,7 +6507,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -6681,6 +6682,7 @@ const App = {
         <CrmPainel v-else-if="ecra==='crm-painel'"/>
         <DeskPainel v-else-if="ecra==='desk-painel'"/>
         <DeskKb v-else-if="ecra==='desk-kb'"/>
+        <MktPainel v-else-if="ecra==='mkt-painel'"/>
         <MktSegmentos v-else-if="ecra==='mkt-segmentos'"/>
         <MktMarcadores v-else-if="ecra==='mkt-marcadores'"/>
         <MktModelos v-else-if="ecra==='mkt-modelos'"/>

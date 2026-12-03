@@ -1,7 +1,7 @@
 // Resultados de uma campanha (E3, 03-12-2026; docs/PLANO-ESTATISTICAS-EMAIL-MARKETING.md): resumo com as taxas
 // sobre os entregues (D1), automáticas à parte (D2), primeiras 48 h, mapa de cliques sobre a mensagem, dispositivos
 // e programas, quem fez o quê (com exportação) e «Reenviar a quem não abriu» (D9). Fala com orbit.marketing.estatisticas.
-import { ref, computed, onMounted } from "./vendor/vue.esm-browser.prod.js";
+import { ref, computed, onMounted, watch } from "./vendor/vue.esm-browser.prod.js";
 
 const M = "orbit.marketing.estatisticas.";
 const FILTROS = [["todos", "Todos"], ["abriu", "Abriram"], ["clicou", "Clicaram"], ["nao_abriu", "Não abriram"],
@@ -110,5 +110,85 @@ export function criarMktResultados({ api, toast, link }) {
                 <td>{{ data(l.clicado_em) }}<span v-if="l.cliques > 1" class="sub"> ×{{ l.cliques }}</span></td><td class="sub">{{ data(l.saiu_em) }}</td></tr></tbody></table></div></template>
         </div>
       </div></section>`,
+  };
+}
+
+// Painel do Marketing (E4, 03-12-2026): os últimos 7/30/90/365 dias contra o período anterior, a tendência dos
+// últimos 12 meses, as campanhas e as automações (ordenáveis) e as listas, com separadores por marca.
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export function criarMktPainel({ api, link }) {
+  return {
+    setup() {
+      const p = ref(null), dias = ref(30), marca = ref(""), ordem = ref(["enviada_em", -1]), erro = ref("");
+      const carregar = async () => {
+        p.value = null; erro.value = "";
+        try { p.value = await api(M + "painel", { dias: dias.value, marca: marca.value || undefined }); }
+        catch (e) { erro.value = "Não foi possível ler o painel."; }
+      };
+      const dif = (k) => {
+        if (!p.value) return null;
+        const a = p.value.actual.taxas[k], b = p.value.anterior.taxas[k];
+        if (a === null || a === undefined || b === null || b === undefined) return null;
+        return Math.round((a - b) * 10) / 10;
+      };
+      const cartoes = computed(() => {
+        if (!p.value) return [];
+        const s = p.value.actual, t = s.taxas;
+        return [["Campanhas enviadas", s.campanhas, null, ""], ["Emails enviados", s.enviados, null, s.entregues ? s.entregues + " entregues" : ""],
+          ["Abertura", pct(t.abertura), dif("abertura"), s.abriram + " pessoas"], ["Clique", pct(t.clique), dif("clique"), s.clicaram + " pessoas"],
+          ["Cliques / aberturas", pct(t.ctor), dif("ctor"), "CTOR"], ["Saídas", pct(t.saida), dif("saida"), s.sairam + " pessoas"],
+          ["Devolvidos", pct(t.devolucao), dif("devolucao"), s.devolvidos + " · queixas " + s.queixas], ["Abertas por programas", s.automaticas, null, "fora das taxas"]];
+      });
+      const valor = (x, k) => (k.startsWith("t:") ? (x.taxas[k.slice(2)] ?? -1) : x[k] ?? "");
+      const campanhas = computed(() => {
+        if (!p.value) return [];
+        const [k, s] = ordem.value;
+        return [...p.value.campanhas].sort((a, b) => (valor(a, k) > valor(b, k) ? s : valor(a, k) < valor(b, k) ? -s : 0));
+      });
+      const ordenar = (k) => { ordem.value = [k, ordem.value[0] === k ? -ordem.value[1] : -1]; };
+      const seta = (k) => (ordem.value[0] === k ? (ordem.value[1] < 0 ? " ▾" : " ▴") : "");
+      const maxMes = computed(() => Math.max(1, ...((p.value && p.value.meses) || []).map((m) => m.enviados)));
+      const nomeMes = (m) => { const [a, n] = m.split("-"); return MESES[+n - 1] + " " + a.slice(2); };
+      watch([dias, marca], carregar);
+      onMounted(carregar);
+      const abrir = (dt, n) => { location.hash = link(dt, n); };
+      return { p, dias, marca, erro, cartoes, campanhas, ordenar, seta, maxMes, nomeMes, pct, data, abrir, carregar };
+    },
+    template: `<div><div class="pad" style="padding-bottom:12px"><h1>Painel do Marketing</h1><div class="sub">Taxas sobre os emails entregues, sem as aberturas feitas por programas. A seta compara com o período anterior.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+        <div class="vistas" style="padding:0"><button v-for="d in [7,30,90,365]" :key="d" :class="{ativo: dias===d}" @click="dias=d">{{ d===365 ? '12 meses' : d + ' dias' }}</button></div>
+        <div v-if="p && p.marcas.length > 1" class="vistas" style="padding:0"><button :class="{ativo: !marca}" @click="marca=''">Todas as marcas</button><button v-for="m in p.marcas" :key="m" :class="{ativo: marca===m}" @click="marca=m">{{ m }}</button></div></div></div>
+      <div v-if="erro" class="aviso" style="margin:0 16px">{{ erro }}</div>
+      <div v-else-if="!p" class="carregar">A contar…</div>
+      <div v-else class="pad" style="padding-top:0;display:flex;flex-direction:column;gap:14px">
+        <div class="mkt-res-cartoes"><div v-for="c in cartoes" :key="c[0]" class="mkt-res-cartao"><small>{{ c[0] }}</small>
+          <b>{{ c[1] }}<span v-if="c[2] !== null" class="mkt-res-dif" :class="{sobe: (c[0]==='Saídas'||c[0]==='Devolvidos') ? c[2] < 0 : c[2] > 0, desce: (c[0]==='Saídas'||c[0]==='Devolvidos') ? c[2] > 0 : c[2] < 0}">{{ c[2] > 0 ? '▲' : c[2] < 0 ? '▼' : '=' }} {{ Math.abs(c[2]).toString().replace('.', ',') }}</span></b><span class="sub">{{ c[3] }}</span></div></div>
+
+        <section class="cartao erp-sec"><header><b>Últimos 12 meses</b><span class="sub">barras: emails enviados · linhas: abertura e clique</span></header>
+          <div v-if="!p.meses.length" class="sub" style="padding:0 16px 14px">Ainda não saiu nenhum email.</div>
+          <div v-else style="padding:0 16px 14px"><div class="mkt-pn-meses">
+            <div v-for="m in p.meses" :key="m.mes" class="mkt-pn-mes" :title="m.enviados + ' enviados · abertura ' + pct(m.taxas.abertura) + ' · clique ' + pct(m.taxas.clique)">
+              <span class="sub" style="font-size:11px">{{ pct(m.taxas.abertura) }}</span><i :style="{height: (4 + 96*m.enviados/maxMes) + 'px'}"></i><small>{{ nomeMes(m.mes) }}</small></div></div></div></section>
+
+        <section class="cartao erp-sec"><header><b>Campanhas</b><span class="sub">{{ p.campanhas.length }} com envios{{ marca ? ' da marca ' + marca : '' }}</span></header>
+          <div v-if="!p.campanhas.length" class="sub" style="padding:0 16px 14px">Nenhuma campanha enviada.</div>
+          <div v-else class="tabela-wrap" style="margin:0 16px 14px"><table><thead><tr>
+            <th @click="ordenar('titulo')" style="cursor:pointer">Campanha{{ seta('titulo') }}</th><th @click="ordenar('enviada_em')" style="cursor:pointer">Saiu{{ seta('enviada_em') }}</th>
+            <th @click="ordenar('enviados')" style="cursor:pointer">Enviados{{ seta('enviados') }}</th><th @click="ordenar('t:abertura')" style="cursor:pointer">Abertura{{ seta('t:abertura') }}</th>
+            <th @click="ordenar('t:clique')" style="cursor:pointer">Clique{{ seta('t:clique') }}</th><th @click="ordenar('t:ctor')" style="cursor:pointer">CTOR{{ seta('t:ctor') }}</th>
+            <th @click="ordenar('t:saida')" style="cursor:pointer">Saídas{{ seta('t:saida') }}</th><th @click="ordenar('t:devolucao')" style="cursor:pointer">Devolvidos{{ seta('t:devolucao') }}</th></tr></thead><tbody>
+            <tr v-for="c in campanhas" :key="c.name" @click="abrir('Campanha de Marketing', c.name)"><td><b>{{ c.titulo || c.name }}</b><div class="sub">{{ c.name }}<template v-if="c.marca"> · {{ c.marca }}</template></div></td>
+              <td class="sub">{{ data(c.enviada_em) }}</td><td>{{ c.enviados }}</td><td>{{ pct(c.taxas.abertura) }}</td><td>{{ pct(c.taxas.clique) }}</td><td>{{ pct(c.taxas.ctor) }}</td><td>{{ pct(c.taxas.saida) }}</td><td>{{ pct(c.taxas.devolucao) }}</td></tr></tbody></table></div></section>
+
+        <section v-if="p.automacoes.length" class="cartao erp-sec"><header><b>Automações</b><span class="sub">envios no período</span></header>
+          <div class="tabela-wrap" style="margin:0 16px 14px"><table><thead><tr><th>Automação</th><th>Enviados</th><th>Abertura</th><th>Clique</th><th>Saídas</th></tr></thead><tbody>
+            <tr v-for="a in p.automacoes" :key="a.name" @click="abrir('Automacao de Marketing', a.name)"><td><b>{{ a.titulo }}</b><div class="sub">{{ a.name }}<template v-if="a.marca"> · {{ a.marca }}</template></div></td><td>{{ a.enviados }}</td><td>{{ pct(a.taxas.abertura) }}</td><td>{{ pct(a.taxas.clique) }}</td><td>{{ pct(a.taxas.saida) }}</td></tr></tbody></table></div></section>
+
+        <section class="cartao erp-sec"><header><b>Listas</b><span class="sub">tamanho hoje e envolvimento nas campanhas dos últimos 90 dias que as usaram</span></header>
+          <div class="tabela-wrap" style="margin:0 16px 14px"><table><thead><tr><th>Lista</th><th>Podem receber</th><th>Campanhas</th><th>Enviados</th><th>Abertura</th><th>Clique</th><th>Saídas</th></tr></thead><tbody>
+            <tr v-for="l in p.listas" :key="l.name" style="cursor:default"><td>{{ l.name }}<span v-if="!l.lista" class="sub"> · segmento</span></td><td>{{ l.contactaveis }}</td><td>{{ l.campanhas || '—' }}</td><td>{{ l.enviados || '—' }}</td>
+              <td>{{ pct(l.taxas.abertura) }}</td><td>{{ pct(l.taxas.clique) }}</td><td>{{ pct(l.taxas.saida) }}</td></tr></tbody></table></div>
+          <div v-if="p.saidas.length" class="sub" style="padding:0 16px 14px;font-size:12px">Saídas por mês: <span v-for="s in p.saidas" :key="s.mes" style="margin-right:10px">{{ nomeMes(s.mes) }} {{ s.saidas }}</span></div></section>
+      </div></div>`,
   };
 }

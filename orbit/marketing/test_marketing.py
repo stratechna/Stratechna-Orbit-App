@@ -521,6 +521,11 @@ class TestResultados(IntegrationTestCase):
         self.assertEqual(sum(h["cliques"] for h in r["horas"]), 1)
         self.assertIn("100 % · 1", r["mapa"] or "")
         self.assertEqual(estatisticas.pessoas(c.name, "nao_abriu")["total"], 2)
+        pn = estatisticas.painel(30)                                        # E4
+        self.assertGreaterEqual(pn["actual"]["enviados"], 3)
+        self.assertIn(c.name, [x["name"] for x in pn["campanhas"]])
+        self.assertTrue(pn["meses"])
+        self.assertEqual(estatisticas.painel(30, marca="Marca que não existe")["actual"]["enviados"], 0)
         c.db_set("estado", "Enviada")
         x = estatisticas.reenviar_a_quem_nao_abriu(c.name)
         nova = frappe.get_doc("Campanha de Marketing", x["name"])

@@ -877,6 +877,10 @@ tr.por-ler td b,tr.por-ler td{font-weight:600}
 .mkt-res-barra{display:inline-block;width:90px;height:7px;border-radius:4px;background:var(--cinza-bg);vertical-align:middle;overflow:hidden}.mkt-res-barra i{display:block;height:100%;background:var(--acao)}
 .mkt-res-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
 .mkt-res-linha{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:8px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
+.mkt-res-dif{font-size:12px;font-weight:600;margin-left:6px;color:var(--ink-3)}.mkt-res-dif.sobe{color:var(--verde)}.mkt-res-dif.desce{color:var(--acao)}
+.mkt-pn-meses{display:flex;align-items:flex-end;gap:6px;height:150px;overflow-x:auto}
+.mkt-pn-mes{flex:1 0 38px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%}
+.mkt-pn-mes i{display:block;width:70%;max-width:34px;background:var(--acao);border-radius:4px 4px 0 0;opacity:.85}.mkt-pn-mes small{font-size:11px;color:var(--ink-3)}
 .mkt-res .reg-chip{cursor:pointer;font:inherit;font-size:12.5px}.mkt-res .reg-chip.ativo{border-color:var(--acao);color:var(--acao);font-weight:600}
 .assinatura canvas,canvas[ref=quadro]{max-width:100%;touch-action:none}
 @media (max-width:760px){.seg-regra{grid-template-columns:minmax(0,1fr) 80px 28px}.seg-regra>*:nth-child(3){grid-column:1/3}.mkt-botoes{margin-left:0}.mkt-como{margin:0;height:640px}.mkt-galeria{padding:0 16px 16px}}
