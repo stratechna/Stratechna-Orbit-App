@@ -16,7 +16,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, today
 
-from orbit.marketing import mensagem, modelos
+from orbit.marketing import eventos, mensagem, modelos
 
 _GIF = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 
@@ -33,9 +33,12 @@ def aberto(t: str = ""):
     try:
         e = _envio(t)
         if e:
-            frappe.db.set_value("Envio de Marketing", e.name,
-                                {"aberturas": (e.aberturas or 0) + 1, "aberto_em": e.aberto_em or now_datetime()},
-                                update_modified=False)
+            # D2: as aberturas automáticas (Apple MPP, filtros) ficam só no evento, fora dos contadores.
+            ev = eventos.registar(e, "Abertura")
+            if not ev["automatico"]:
+                frappe.db.set_value("Envio de Marketing", e.name,
+                                    {"aberturas": (e.aberturas or 0) + 1, "aberto_em": e.aberto_em or now_datetime()},
+                                    update_modified=False)
             frappe.db.commit()
     except Exception:  # noqa: BLE001
         # A imagem responde sempre: um píxel partido num email já entregue
@@ -58,12 +61,25 @@ def ir(t: str = "", i: int = 0):
     if not 0 <= i < len(ligacoes):
         frappe.throw(_("Ligação desconhecida"), frappe.DoesNotExistError)
     agora = now_datetime()
-    frappe.db.set_value("Envio de Marketing", e.name,
-                        {"cliques": (e.cliques or 0) + 1, "clicado_em": e.clicado_em or agora,
-                         "aberto_em": e.aberto_em or agora}, update_modified=False)
-    frappe.db.commit()
+    destino = ligacoes[i]
+    try:
+        auto = True if eventos.rajada(e.name, agora) else None
+        ev = eventos.registar(e, "Clique", ligacao_indice=i, ligacao=destino, automatico_=auto)
+        if not ev["automatico"]:
+            frappe.db.set_value("Envio de Marketing", e.name,
+                                {"cliques": (e.cliques or 0) + 1, "clicado_em": e.clicado_em or agora,
+                                 "aberto_em": e.aberto_em or agora}, update_modified=False)
+        frappe.db.commit()
+    except Exception:  # noqa: BLE001
+        # A medição nunca impede a pessoa de chegar ao destino.
+        frappe.db.rollback()
+        frappe.log_error(title="Marketing: clique por registar")
+    try:
+        destino = eventos.com_utm(destino, e.get("campanha") or e.get("automacao") or "", i)
+    except Exception:  # noqa: BLE001
+        pass
     frappe.local.response["type"] = "redirect"
-    frappe.local.response["location"] = ligacoes[i]
+    frappe.local.response["location"] = destino
 
 
 def remover(t: str, tudo: bool) -> dict | None:
@@ -94,6 +110,8 @@ def remover(t: str, tudo: bool) -> dict | None:
                             "reference_name": assunto}).insert(ignore_permissions=True)
         saiu_de = assunto
     frappe.db.set_value("Envio de Marketing", e.name, "saiu_em", e.saiu_em or now_datetime(), update_modified=False)
+    if not e.saiu_em:
+        eventos.registar(e, "Saída", automatico_=False)
     frappe.db.commit()
     return {"email": e.email, "saiu_de": saiu_de}
 

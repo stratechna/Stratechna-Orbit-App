@@ -19,6 +19,7 @@ ITENS = [
     ("Segmentos", "DocType", "Segmento de Marketing", "users"),
     ("Assuntos", "DocType", "Assunto de Marketing", "tag"),
     ("Envios", "DocType", "Envio de Marketing", "send"),
+    ("Acontecimentos", "DocType", "Evento de Marketing", "activity"),
     ("Supressão", "DocType", "Supressao de Marketing", "ban"),
     ("Definições", "DocType", "Definicoes de Marketing", "settings"),
 ]

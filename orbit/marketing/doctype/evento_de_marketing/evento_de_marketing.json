@@ -1,0 +1,160 @@
+{
+ "doctype": "DocType",
+ "name": "Evento de Marketing",
+ "module": "Marketing",
+ "custom": 0,
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "title_field": "email",
+ "in_create": 1,
+ "read_only": 0,
+ "description": "Cada abertura, clique, saída, entrega, devolução e queixa de um envio de marketing (03-12-2026, plano das estatísticas, E1).",
+ "fields": [
+  {
+   "fieldname": "envio",
+   "fieldtype": "Link",
+   "label": "Envio",
+   "options": "Envio de Marketing",
+   "read_only": 1,
+   "in_list_view": 0,
+   "idx": 1
+  },
+  {
+   "fieldname": "campanha",
+   "fieldtype": "Link",
+   "label": "Campanha",
+   "options": "Campanha de Marketing",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "idx": 2
+  },
+  {
+   "fieldname": "automacao",
+   "fieldtype": "Link",
+   "label": "Automação",
+   "options": "Automacao de Marketing",
+   "read_only": 1,
+   "search_index": 1,
+   "idx": 3
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email",
+   "read_only": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "idx": 4
+  },
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Select",
+   "label": "Tipo",
+   "options": "Entrega\nAtraso\nAbertura\nClique\nSaída\nDevolução\nQueixa",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1,
+   "idx": 5
+  },
+  {
+   "fieldname": "quando",
+   "fieldtype": "Datetime",
+   "label": "Quando",
+   "read_only": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "reqd": 1,
+   "idx": 6
+  },
+  {
+   "fieldname": "automatico",
+   "fieldtype": "Check",
+   "label": "Automático (não conta nas taxas)",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Abertura ou clique feito por um programa (protecção de privacidade do Apple Mail, filtro de segurança), não pela pessoa.",
+   "idx": 7
+  },
+  {
+   "fieldname": "cb",
+   "fieldtype": "Column Break",
+   "idx": 8
+  },
+  {
+   "fieldname": "ligacao_indice",
+   "fieldtype": "Int",
+   "label": "Ligação (n.º)",
+   "read_only": 1,
+   "idx": 9
+  },
+  {
+   "fieldname": "ligacao",
+   "fieldtype": "Small Text",
+   "label": "Ligação",
+   "read_only": 1,
+   "idx": 10
+  },
+  {
+   "fieldname": "dispositivo",
+   "fieldtype": "Select",
+   "label": "Dispositivo",
+   "options": "\nTelemóvel\nComputador\nTablet\nDesconhecido",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "idx": 11
+  },
+  {
+   "fieldname": "programa",
+   "fieldtype": "Data",
+   "label": "Programa de correio",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "idx": 12
+  },
+  {
+   "fieldname": "pais",
+   "fieldtype": "Data",
+   "label": "País",
+   "read_only": 1,
+   "length": 2,
+   "idx": 13
+  },
+  {
+   "fieldname": "agente",
+   "fieldtype": "Small Text",
+   "label": "User-Agent",
+   "read_only": 1,
+   "description": "O que o programa disse de si. Nunca se guarda o IP.",
+   "idx": 14
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "quando",
+ "sort_order": "DESC",
+ "track_changes": 0,
+ "states": [],
+ "links": [],
+ "creation": "2026-12-03 19:00:00.000000",
+ "modified": "2026-12-03 19:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0
+}

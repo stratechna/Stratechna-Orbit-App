@@ -6473,7 +6473,7 @@ const APPS = {
     // 25-11-2026: tudo no ecrã novo (antes era a secretária antiga dentro do Orbit)
     nav: [["sec", "Campanhas"], ["erp/Campanha de Marketing", "megafone", "Campanhas"], ["erp/Automacao de Marketing", "relogio", "Automações"], ["mkt-modelos", "mail", "Modelos de email"],
       ["sec", "Público"], ["mkt-segmentos", "pessoas", "Segmentos"], ["mkt-marcadores", "nota", "Marcadores"], ["erp/Assunto de Marketing", "livro", "Assuntos de interesse"],
-      ["sec", "Envios"], ["erp/Envio de Marketing", "caixa", "Envios"], ["erp/Supressao de Marketing", "nota", "Supressões"], ["erp/Definicoes de Marketing", "roda", "Definições"]],
+      ["sec", "Envios"], ["erp/Envio de Marketing", "caixa", "Envios"], ["erp/Evento de Marketing", "megafone", "Acontecimentos"], ["erp/Supressao de Marketing", "nota", "Supressões"], ["erp/Definicoes de Marketing", "roda", "Definições"]],
     modulos: [], defs: null },
   admin: { nome: "Administração", sub: "Só administradores", ic: "roda", inicio: "definicoes",
     nav: [["sec", "Plataforma"], ["definicoes", "roda", "Definições do Orbit"], ["definicoes/utilizadores", "pessoas", "Utilizadores"], ["definicoes/empresas", "grelha", "Empresas"]],

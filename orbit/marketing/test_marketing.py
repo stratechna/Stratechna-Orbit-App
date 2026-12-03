@@ -413,6 +413,70 @@ class TestMarketing(IntegrationTestCase):
             publico.ir(t, 7)
 
 
+class TestEventos(IntegrationTestCase):
+    """E1 das estatísticas: cada acontecimento num «Evento de Marketing»; os automáticos fora dos contadores."""
+
+    def test_classificacao_pelo_agente(self):
+        from orbit.marketing import eventos
+        iphone = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 "
+                  "(KHTML, like Gecko) Mobile/15E148")
+        gmail = "Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)"
+        self.assertEqual(eventos.dispositivo(iphone), "Telemóvel")
+        self.assertEqual(eventos.programa(iphone), "Apple Mail")
+        self.assertEqual(eventos.programa(gmail), "Gmail")
+        self.assertEqual(eventos.dispositivo("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)"), "Tablet")
+        self.assertFalse(eventos.automatico(iphone, "85.1.2.3"))
+        self.assertFalse(eventos.automatico(gmail))
+        self.assertTrue(eventos.automatico("Mozilla/5.0"))                  # Apple MPP
+        self.assertTrue(eventos.automatico(iphone, "17.58.1.2"))            # rede da Apple
+        self.assertTrue(eventos.automatico("Mozilla/5.0 (compatible; Barracuda Sentinel)"))
+        self.assertTrue(eventos.automatico(""))
+
+    def test_utm_so_nos_dominios_do_cliente(self):
+        from unittest.mock import patch
+        from orbit.marketing import eventos
+        with patch.object(eventos, "_dominios_do_cliente", return_value={"exemplo.pt"}):
+            u = eventos.com_utm("https://www.exemplo.pt/loja?x=1", "MKT-1", 0)
+            self.assertIn("utm_source=orbit", u)
+            self.assertIn("utm_campaign=MKT-1", u)
+            self.assertIn("utm_content=ligacao-1", u)
+            self.assertIn("x=1", u)
+            self.assertIn("utm_source=outro", eventos.com_utm("https://exemplo.pt/?utm_source=outro", "MKT-1", 0))
+            self.assertNotIn("utm_source=orbit", eventos.com_utm("https://exemplo.pt/?utm_source=outro", "MKT-1", 0))
+            self.assertEqual(eventos.com_utm("https://terceiro.com/a", "MKT-1", 0), "https://terceiro.com/a")
+            self.assertEqual(eventos.com_utm("mailto:a@exemplo.pt", "MKT-1", 0), "mailto:a@exemplo.pt")
+
+    def _envio(self):
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "linha_assunto": "Eventos",
+                            "texto": "Olá", "botao_texto": "Ver", "botao_url": "https://exemplo.invalid/a"})
+        c.flags.ignore_mandatory = True
+        c.insert(ignore_permissions=True)
+        t = frappe.generate_hash(length=32)
+        e = frappe.get_doc({"doctype": "Envio de Marketing", "campanha": c.name, "email": "ev@exemplo.invalid",
+                            "estado": "Enviado", "token": t})
+        e.flags.ignore_mandatory = True
+        e.insert(ignore_permissions=True)
+        return e
+
+    def test_abertura_e_clique(self):
+        from unittest.mock import patch
+        from orbit.marketing import eventos
+        e = self._envio()
+        pessoa = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+        with patch.object(eventos, "_agente", return_value="Mozilla/5.0"), patch.object(eventos, "_ip", return_value=""):
+            publico.aberto(e.token)                                         # Apple MPP
+        self.assertEqual(frappe.db.get_value("Envio de Marketing", e.name, "aberturas") or 0, 0)
+        with patch.object(eventos, "_agente", return_value=pessoa), patch.object(eventos, "_ip", return_value="85.1.2.3"):
+            publico.aberto(e.token)
+            publico.remover(e.token, tudo=False)
+        self.assertEqual(frappe.db.get_value("Envio de Marketing", e.name, "aberturas"), 1)
+        ev = frappe.get_all("Evento de Marketing", filters={"envio": e.name}, fields=["tipo", "automatico", "dispositivo"],
+                            order_by="creation")
+        self.assertEqual([(x.tipo, x.automatico) for x in ev][:2], [("Abertura", 1), ("Abertura", 0)])
+        self.assertEqual(ev[1].dispositivo, "Computador")
+        self.assertIn("Saída", [x.tipo for x in ev])
+
+
 class TestListasSeparadas(IntegrationTestCase):
     """29-11-2026: listas por marca e público; serviços e loja da mesma marca em listas diferentes."""
 

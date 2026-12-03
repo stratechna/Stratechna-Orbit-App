@@ -213,6 +213,9 @@ def evento(pedido: dict) -> dict:
         frappe.db.set_value("Envio de Marketing", envio.name, {
             "estado": "Devolvido" if tipo == "devolvido" else "Queixa",
             "erro": str(pedido.get("detalhe") or "")[:300]}, update_modified=False)
+        from orbit.marketing import eventos
+        eventos.registar(frappe.get_doc("Envio de Marketing", envio.name),
+                         "Devolução" if tipo == "devolvido" else "Queixa", automatico_=False, detalhe_ua=False)
     for email in emails:
         if not frappe.db.exists("Supressao de Marketing", email):
             frappe.get_doc({"doctype": "Supressao de Marketing", "email": email,
