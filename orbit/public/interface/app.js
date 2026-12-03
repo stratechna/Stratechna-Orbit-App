@@ -3696,10 +3696,16 @@ const MktMarcadores = {
         <td style="text-align:right"><a href="javascript:void 0" @click="ver(x.marcador,'Contact')">{{ x.contactos }}</a></td><td style="text-align:right"><a href="javascript:void 0" @click="ver(x.marcador,'CRM Lead')">{{ x.leads }}</a></td><td style="text-align:right"><a href="javascript:void 0" @click="ver(x.marcador,'CRM Organization')">{{ x.organizacoes }}</a></td></tr></tbody></table></div></div>`,
 };
 const MktModelos = {
-  setup() { const l = ref(null), ver = ref(null); onMounted(async () => { l.value = await api("orbit.marketing.page.modelos_de_email.modelos_de_email.galeria"); });
-    const usar = (m) => { try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify({ doctype: "Campanha de Marketing", modelo: m.chave })); } catch (e) {} location.hash = irErp("Campanha de Marketing", "novo"); };
-    return { l, ver, usar }; },
-  template: `<div><div class="pad" style="padding-bottom:12px"><h1>Modelos de email</h1><div class="sub">Os modelos, já com a sua marca. Escolha a ver.</div></div>
+  setup() { const l = ref(null), ver = ref(null), vs = ref([]), sel = ref(null);
+    const G = "orbit.marketing.page.modelos_de_email.modelos_de_email.";
+    const carregar = async () => { l.value = null; l.value = await api(G + "galeria", sel.value ? { dominio: sel.value.dominio } : {}); };
+    onMounted(async () => { vs.value = await api(G + "variantes").catch(() => []); sel.value = vs.value[0] || null; carregar(); });
+    const escolher = (v) => { sel.value = v; carregar(); };
+    const usar = (m) => { const p = { doctype: "Campanha de Marketing", modelo: m.chave }; if (sel.value && sel.value.marca) p.marca = sel.value.marca;
+      try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(p)); } catch (e) {} location.hash = irErp("Campanha de Marketing", "novo"); };
+    return { l, ver, usar, vs, sel, escolher }; },
+  template: `<div><div class="pad" style="padding-bottom:12px"><h1>Modelos de email</h1><div class="sub">Os modelos, já com a marca escolhida. Escolha a ver.</div>
+      <div v-if="vs.length > 1" class="vistas" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button v-for="v in vs" :key="v.dominio" class="btn sm" :class="{prim: sel && sel.dominio===v.dominio}" @click="escolher(v)">{{ v.rotulo }}</button></div></div>
     <div v-if="!l" class="carregar">A carregar…</div>
     <div v-else class="mkt-galeria"><div v-for="m in l" :key="m.chave" class="cartao mkt-modelo"><div class="mkt-mini" @click="ver=m"><iframe sandbox="" :srcdoc="m.html" tabindex="-1"></iframe></div>
       <div style="padding:10px 12px"><b>{{ m.nome }}</b><div class="sub" style="font-size:12px">{{ m.para }}</div>

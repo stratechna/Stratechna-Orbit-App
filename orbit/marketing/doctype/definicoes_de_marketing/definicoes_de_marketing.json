@@ -107,31 +107,39 @@
    "idx": 15
   },
   {
+   "fieldname": "marcas",
+   "fieldtype": "Code",
+   "label": "Identidade de cada marca (JSON, do portal)",
+   "options": "JSON",
+   "read_only": 1,
+   "description": "Logótipo, cores e contactos de cada site, enviados pelo portal. A campanha de uma marca usa os desse site."
+  },
+  {
    "fieldname": "sec_plano",
    "fieldtype": "Section Break",
    "label": "O plano (vem do portal)",
-   "idx": 16
+   "idx": 17
   },
   {
    "fieldname": "plano_nome",
    "fieldtype": "Data",
    "label": "Plano",
    "read_only": 1,
-   "idx": 17
+   "idx": 18
   },
   {
    "fieldname": "plano_contactos",
    "fieldtype": "Int",
    "label": "Contactos contactáveis, no máximo",
    "description": "0 = sem tecto",
-   "idx": 18
+   "idx": 19
   },
   {
    "fieldname": "plano_campanhas_mes",
    "fieldtype": "Int",
    "label": "Campanhas por mês",
    "description": "0 = sem tecto",
-   "idx": 19
+   "idx": 20
   },
   {
    "fieldname": "plano_envios_mes",
@@ -139,7 +147,7 @@
    "label": "Envios por mês (plano + suplementos)",
    "read_only": 1,
    "description": "0 = sem tecto. Vem do portal.",
-   "idx": 20
+   "idx": 21
   },
   {
    "fieldname": "responder_para",
@@ -147,21 +155,21 @@
    "label": "Responder para",
    "options": "Email",
    "description": "A caixa real do cliente. As respostas às campanhas vão para aqui, não para o remetente.",
-   "idx": 21
+   "idx": 22
   },
   {
    "fieldname": "plano_automacoes",
    "fieldtype": "Small Text",
    "label": "Automações incluídas no plano",
    "description": "Vazio = todas. Vem do portal.",
-   "idx": 22
+   "idx": 23
   },
   {
    "fieldname": "intervalo_minimo_dias",
    "fieldtype": "Int",
    "label": "Dias mínimos entre dois emails automáticos à mesma pessoa",
    "default": "3",
-   "idx": 23
+   "idx": 24
   },
   {
    "fieldname": "sec_base_legal",
@@ -209,7 +217,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-11-25 20:00:00.000000",
+ "modified": "2026-12-03 17:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,
@@ -230,6 +238,7 @@
   "legal_texto",
   "redes",
   "contactos",
+  "marcas",
   "sec_plano",
   "plano_nome",
   "plano_contactos",

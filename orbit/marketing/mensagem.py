@@ -10,6 +10,7 @@ cabeçalhos antes da primeira linha em branco.
 """
 
 import json
+import re
 
 import frappe
 from frappe.utils import cint, get_url
@@ -40,20 +41,89 @@ def identidade(d=None, marca: str | None = None) -> dict:
              "cores": {k: v for k, v in (("primaria", d.cor_primaria), ("acento", d.cor_acento)) if v},
              "fontes": {k: v for k, v in (("titulos", d.fonte_titulos), ("texto", d.fonte_texto)) if v},
              "redes": _json(d.redes), "contactos": _json(d.contactos)}
-    return _da_marca(ident, marca)
+    return _da_marca(ident, marca, d)
 
 
-def _da_marca(ident: dict, marca: str | None) -> dict:
+def _norm(t: str | None) -> str:
+    return re.sub(r"[\s\-_.]", "", (t or "").lower())
+
+
+def marcas_portal(d=None) -> list[dict]:
+    """03-12-2026: a identidade de cada site da conta (e, nas contas da casa, dos sites das outras contas da casa),
+    enviada pelo portal nas definições — logótipos, cores, tipos de letra, redes e contactos. Uma entrada por site."""
+    d = d or definicoes()
+    try:
+        v = json.loads(d.get("marcas") or "[]")
+    except ValueError:
+        return []
+    return [m for m in v if isinstance(m, dict) and m.get("dominio")] if isinstance(v, list) else []
+
+
+def marca_do_dominio(dominio: str) -> str | None:
+    """A Marca (Brand) deste tenant a que um site pertence: a que aparece no domínio (stratechna.com → Stratechna)."""
+    dn = _norm(dominio)
+    for b in sorted(frappe.get_all("Brand", pluck="name"), key=len, reverse=True):
+        if _norm(b) and _norm(b) in dn:
+            return b
+    return None
+
+
+def entrada_da_marca(marca: str | None, d=None, dominio: str | None = None) -> dict | None:
+    """A identidade do portal para uma marca: a do site pedido, senão o primeiro site cujo domínio tem o nome da marca,
+    senão o site cuja identidade tem esse nome."""
+    lista = marcas_portal(d)
+    if dominio:
+        e = next((m for m in lista if m["dominio"] == dominio), None)
+        if e:
+            return e
+    n = _norm(marca)
+    if not n:
+        return None
+    return (next((m for m in lista if n in _norm(m["dominio"])), None)
+            or next((m for m in lista if _norm(m.get("nome")) == n), None))
+
+
+def identidade_do_site(dominio: str, d=None) -> dict:
+    """A identidade com que se desenha um email de um site (galeria de modelos por marca)."""
+    d = d or definicoes()
+    marca = marca_do_dominio(dominio)
+    ident = identidade(d)
+    if marca and frappe.db.exists("Brand", marca):
+        return _da_marca(ident, marca, d, dominio, forcar=True)
+    e = entrada_da_marca(None, d, dominio)
+    return _com_entrada(ident, e, e.get("nome") or ident.get("nome")) if e else ident
+
+
+def _com_entrada(ident: dict, e: dict, nome: str) -> dict:
+    return {**ident, "nome": nome, "logotipos": dict(e.get("logotipos") or {}),
+            "cores": dict(e.get("cores") or ident.get("cores") or {}),
+            "fontes": dict(e.get("fontes") or ident.get("fontes") or {}),
+            "redes": dict(e.get("redes") or ident.get("redes") or {}),
+            "contactos": {**(ident.get("contactos") or {}), **(e.get("contactos") or {})}}
+
+
+def _da_marca(ident: dict, marca: str | None, d=None, dominio: str | None = None, forcar: bool = False) -> dict:
     """29-11-2026 (listas separadas): numa conta com várias marcas, a campanha de uma marca desenha-se com a cara
     DESSA marca — nome, logótipo e cor da ficha da Marca (os mesmos das propostas) e os contactos dela. O que a
     marca não tiver preenchido fica o das Definições; a identificação legal do remetente é sempre a das Definições."""
     if not marca or not frappe.db.exists("Brand", marca):
         return ident
-    if len(frappe.get_all("Brand", pluck="name", limit=2)) < 2:
+    if not forcar and len(frappe.get_all("Brand", pluck="name", limit=2)) < 2:
         return ident   # uma só marca: as Definições já são dela
-    if (ident.get("nome") or "").strip().lower() == marca.strip().lower():
+    if not forcar and (ident.get("nome") or "").strip().lower() == marca.strip().lower():
         return ident   # a marca das Definições (a identidade do portal) fica como está
     b = frappe.get_cached_doc("Brand", marca)
+    # 03-12-2026: com a identidade do site no portal (logótipo, cor principal e de destaque), é essa que vale — a
+    # cor da ficha da Marca é a das propostas e não chega para um email (faltava o destaque e o logótipo).
+    e = entrada_da_marca(marca, d, dominio)
+    if e:
+        out = _com_entrada(ident, e, marca)
+        if not (e.get("contactos") or {}).get("site") and e.get("dominio"):
+            out["contactos"].setdefault("site", "https://" + e["dominio"])
+        for chave, campo in (("site", "orbit_site"), ("email", "orbit_email"), ("telefone", "orbit_telefones")):
+            if b.get(campo):
+                out["contactos"][chave] = b.get(campo)
+        return out
     # Outra marca: nunca com o logótipo das Definições (era o da marca principal). Sem logótipo na ficha, o modelo
     # escreve o nome; a cor só muda se a marca tiver uma.
     out = {**ident, "nome": marca, "logotipos": {"claro": _absoluto(b.image)} if b.get("image") else {},

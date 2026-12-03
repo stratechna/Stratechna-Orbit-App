@@ -24,7 +24,7 @@ from orbit.marketing import destinatarios, listas, modelos
 _DEFINICOES = {
     "marca_nome": str, "logo_url": str, "cor_primaria": str, "cor_acento": str,
     "fonte_titulos": str, "fonte_texto": str, "legal_texto": str,
-    "redes": dict, "contactos": dict,
+    "redes": dict, "contactos": dict, "marcas": list,
     "plano_nome": str, "plano_contactos": int, "plano_campanhas_mes": int,
     "plano_automacoes": str, "intervalo_minimo_dias": int,
     "plano_envios_mes": int, "responder_para": str,
@@ -51,6 +51,8 @@ def definicoes(pedido: dict) -> dict:
         v = pedido[chave]
         if tipo is dict:
             v = json.dumps(v if isinstance(v, dict) else {}, ensure_ascii=False)
+        elif tipo is list:
+            v = json.dumps(v if isinstance(v, list) else [], ensure_ascii=False)
         elif tipo is int:
             v = max(0, cint(v))
         else:
