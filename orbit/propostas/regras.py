@@ -100,10 +100,24 @@ def _iva_por_omissao(doc):
     escolhido = next((m.name for m in modelos if m.is_default), None) or (modelos[0].name if len(modelos) == 1 else None)
     if not escolhido:
         return
-    from erpnext.controllers.accounts_controller import get_taxes_and_charges
+    # 03-12-2026: o modelo é escolhido pelo sistema, por isso lê-se sem a verificação de permissões
+    # (o get_taxes_and_charges recusava a quem tem as marcas isoladas por centro de custo, p. ex.
+    # comercial@arnox.pt só com «Arnox - JFLDA», porque a linha do modelo tem «Main - JFLDA»).
+    from erpnext.controllers.accounts_controller import _get_taxes_and_charges
     doc.taxes_and_charges = escolhido
-    for t in get_taxes_and_charges("Sales Taxes and Charges Template", escolhido) or []:
+    cc_pessoa = _centro_custo_da_pessoa()
+    for t in _get_taxes_and_charges("Sales Taxes and Charges Template", escolhido) or []:
+        if cc_pessoa and t.get("cost_center") and not frappe.has_permission("Cost Center", "read", t.get("cost_center")):
+            t["cost_center"] = cc_pessoa
         doc.append("taxes", t)
+
+
+def _centro_custo_da_pessoa():
+    """O centro de custo por omissão da pessoa (restrição de utilizador), se o tiver."""
+    if frappe.session.user in ("Administrator", "Guest"):
+        return None
+    return frappe.db.get_value("User Permission", {"user": frappe.session.user, "allow": "Cost Center"},
+                               "for_value", order_by="is_default desc")
 
 
 def _linhas_automaticas(doc):
