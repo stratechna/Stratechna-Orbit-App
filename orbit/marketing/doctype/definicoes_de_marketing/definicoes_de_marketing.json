@@ -181,6 +181,14 @@
    "label": "Contactos profissionais de empresas recebem (B2B)",
    "default": "1",
    "description": "Contacto de uma empresa (NIPC de pessoa colectiva) com email do domínio da empresa passa a «Pode receber» com base «b2b». Nunca mexe em quem recusou ou retirou."
+  },
+  {
+   "fieldname": "b2b_email_pessoal",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Também empresas com email pessoal (gmail, hotmail…)",
+   "depends_on": "b2b_automatico",
+   "description": "Uma pessoa colectiva (NIPC começado por 5, 6 ou 9, ou IVA da UE) recebe mesmo que o email não seja do domínio da empresa — o regime de oposição vale pela pessoa colectiva, não pelo domínio. Risco: o endereço pode ser de um funcionário. Cada email traz a saída num clique."
   }
  ],
  "permissions": [
@@ -232,6 +240,7 @@
   "intervalo_minimo_dias",
   "sec_base_legal",
   "aviso_na_venda",
-  "b2b_automatico"
+  "b2b_automatico",
+  "b2b_email_pessoal"
  ]
 }

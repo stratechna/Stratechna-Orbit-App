@@ -5,7 +5,8 @@ receber (2 pessoas na Stratechna, 0 na JF). As regras:
 
 * **B2B** — contacto de uma empresa (pessoa colectiva: NIPC português começado por 5, 6 ou 9, ou número de IVA de
   outro país da UE) cujo email é do domínio da empresa (nunca gmail, hotmail, sapo…): «Pode receber», base «b2b».
-  Para pessoas colectivas vale o regime de oposição; o primeiro email traz sempre a saída num clique.
+  Para pessoas colectivas vale o regime de oposição; o primeiro email traz sempre a saída num clique. Com a opção
+  «Também empresas com email pessoal» (desligada por omissão; ligada na JF a 03-12-2026) basta a pessoa colectiva.
 * **Cliente faturado** — com a opção «As vendas fora da loja dão a hipótese de recusar» ligada nas Definições de
   Marketing: na 1.ª fatura emitida, «Pode receber», base «cliente». Sem a opção fica «Sem registo» com a base
   «cliente» anotada — o soft opt-in só vale se a pessoa teve a hipótese de recusar quando deu o contacto.
@@ -74,11 +75,18 @@ def proposta(r: dict, faturados: set) -> dict | None:
         return {"mkt_estado": "Pode receber", "mkt_base_legal": "cliente", "mkt_data": today(),
                 "mkt_origem": "Contrato ou proposta",
                 "mkt_texto": "Cliente com fatura emitida; as vendas informam que pode recusar comunicações de marketing."}
-    if _definicao("b2b_automatico", 1) and colectiva(r.get("nif")) and dominio_profissional(r["email"]):
+    if _definicao("b2b_automatico", 1) and colectiva(r.get("nif")):
+        if dominio_profissional(r["email"]):
+            texto = "email do domínio da empresa"
+        elif _definicao("b2b_email_pessoal", 0):
+            # 03-12-2026 (Vítor, JF): o regime de oposição vale pela pessoa colectiva, não pelo domínio do email.
+            texto = "email pessoal da empresa (opção «Também empresas com email pessoal»)"
+        else:
+            return None
         return {"mkt_estado": "Pode receber", "mkt_base_legal": "b2b", "mkt_data": today(),
                 "mkt_origem": r.get("mkt_origem") or "Outra",
-                "mkt_texto": f"Contacto profissional de pessoa colectiva (NIPC {r.get('nif')}), email do domínio da "
-                             "empresa — regime de oposição; cada email traz a saída num clique."}
+                "mkt_texto": f"Contacto profissional de pessoa colectiva (NIPC {r.get('nif')}), {texto} — regime de "
+                             "oposição; cada email traz a saída num clique."}
     return None
 
 
