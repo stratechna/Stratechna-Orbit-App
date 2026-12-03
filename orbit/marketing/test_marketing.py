@@ -440,3 +440,95 @@ class TestListasSeparadas(IntegrationTestCase):
         ds = listas.definicoes(None, [])
         self.assertEqual([d["nome"] for d in ds], ["Clientes", "Contactos profissionais", "Newsletter"])
         self.assertFalse(any(r["regra"] == "É da marca" for d in ds for r in d["regras"]))
+
+
+def _produto_loja(i, promo=False, imagem=True):
+    """Um produto como a API Store do WooCommerce o devolve."""
+    return {"id": i, "name": f"Produto {i}", "permalink": f"https://loja.invalid/p/{i}",
+            "images": [{"src": f"https://loja.invalid/i/{i}.jpg"}] if imagem else [],
+            "on_sale": promo, "short_description": "<p>Uma frase.</p>",
+            "prices": {"currency_minor_unit": 2, "regular_price": "10000", "price": "8000" if promo else "10000"}}
+
+
+class TestEditorNewsletters(IntegrationTestCase):
+    """F1/F1b do editor de arrastar (03-12-2026): modo de edição e blocos com produtos da loja."""
+
+    def setUp(self):
+        frappe.set_user("Administrator")
+
+    def test_modo_de_edicao_so_na_tela(self):
+        k = {"modelo": "relacao", "blocos": [{"tipo": "Título", "titulo": "Olá"}, {"tipo": "Texto", "texto": "Corpo"}]}
+        args = dict(ir=lambda u: u or "#", remover="#", motivo="m", legal_texto="L")
+        edicao = modelos.gerar(k, {}, edicao=True, **args)
+        normal = modelos.gerar(k, {}, **args)
+        for marca in ("ob ob-0", "ob ob-1", "ob-cab", "ob-rod"):
+            self.assertIn(marca, edicao)
+        self.assertNotIn("ob-0", normal)
+        self.assertNotIn("ob-rod", normal)
+
+    def test_normalizar_produto_da_loja(self):
+        from orbit.marketing import loja_produtos
+        p = loja_produtos.normalizar(_produto_loja(7, promo=True))
+        self.assertEqual(p["preco"], "80,00 €")
+        self.assertEqual(p["preco_antigo"], "100,00 €")
+        self.assertEqual(p["etiqueta"], "−20%")
+        self.assertEqual(p["descricao"], "Uma frase.")
+        self.assertIsNone(loja_produtos.normalizar(_produto_loja(8, imagem=False)))
+
+    def test_blocos_da_loja_sem_repetir_e_fixados(self):
+        from unittest.mock import patch
+
+        from orbit.marketing import loja_produtos
+        loja = [_produto_loja(i) for i in range(1, 9)] + [_produto_loja(99, imagem=False)]
+        canal = frappe._dict(name="Loja", url="https://loja.invalid", marca=None)
+        blocos = [{"tipo": "Produto em destaque", "produtos_fonte": "Novidades"},
+                  {"tipo": "Produtos", "produtos_fonte": "Novidades", "maximo": 3}]
+        with patch.object(loja_produtos, "_ler", return_value=loja), patch.object(loja_produtos, "canal", return_value=canal):
+            c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "Loja", "modelo": "Novidades",
+                                "linha_assunto": "Novidades", "texto": "t", "blocos": blocos})
+            html = mensagem.compor(c, {"nome": "Ana", "mkt_base_legal": "consentimento"})["html"]
+            # o destaque leva o 1.º; a grelha começa no 2.º e não o repete
+            for n in (2, 3, 4):
+                self.assertIn(f"Produto {n}", html)
+            self.assertNotIn("Produto 5", html)
+            self.assertNotIn("Produto 99", html)
+            c.insert()
+            avisos = loja_produtos.fixar(c)
+        self.assertEqual(avisos, [])
+        c.reload()
+        fixados = frappe.parse_json(c.blocos[1].produtos_fixados)
+        self.assertEqual(fixados[0]["url"], "https://loja.invalid/p/1")
+        # depois de aprovada, a lista fixada manda (a loja já não é lida)
+        with patch.object(loja_produtos, "_ler", side_effect=AssertionError("não devia ler a loja")):
+            self.assertEqual(loja_produtos.do_bloco(c.blocos[1].as_dict(), None, "Aprovada")[0]["id"], 1)
+        # e o que não é da loja segue a montra, como sempre
+        self.assertIsNone(loja_produtos.do_bloco({"tipo": "Produtos", "produtos_fonte": "Montra da campanha"}, None, None))
+
+    def test_bloco_sem_produtos_avisa_no_editor(self):
+        from unittest.mock import patch
+
+        from orbit.marketing import editor, loja_produtos
+        with patch.object(loja_produtos, "_ler", return_value=[]), \
+                patch.object(loja_produtos, "canal", return_value=frappe._dict(name="L", url="https://loja.invalid", marca=None)):
+            r = editor.desenhar({"modelo": "Novidades", "linha_assunto": "A", "texto": "t",
+                                 "blocos": [{"tipo": "Texto", "texto": "Olá"},
+                                            {"tipo": "Produtos", "produtos_fonte": "Em promoção"}]})
+        self.assertIn('ob-0', r["html"])
+        self.assertTrue(any("bloco 2" in a for a in r["avisos"]))
+        self.assertLess(r["kb"], 80)
+
+    def test_catalogo_do_editor(self):
+        from orbit.marketing import editor
+        cat = editor.catalogo()
+        self.assertIn("Produtos", cat["tipos"])
+        campos = {c["campo"]: c for c in cat["campos"]}
+        self.assertIn("Título", campos["titulo"]["tipos"])
+        # a loja só aparece com uma origem da loja: a condição completa vai para o editor
+        self.assertIsNone(campos["loja"]["tipos"])
+        self.assertIn("produtos_fonte", campos["loja"]["condicao"])
+        self.assertNotIn("produtos_fixados", campos)
+        for tipo in cat["por_omissao"]:
+            self.assertIn(tipo, cat["tipos"])
+        for s in cat["seccoes"]:
+            for t in s["blocos"]:
+                self.assertIn(t, cat["tipos"], s["nome"])

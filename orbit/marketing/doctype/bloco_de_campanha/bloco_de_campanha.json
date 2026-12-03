@@ -158,6 +158,45 @@
    "idx": 18
   },
   {
+   "fieldname": "produtos_fonte",
+   "fieldtype": "Select",
+   "label": "Que produtos",
+   "options": "Montra da campanha\nEscolher à mão\nNovidades\nEm promoção\nMais vendidos\nCategoria",
+   "default": "Montra da campanha",
+   "depends_on": "eval:[\"Produtos\", \"Produto em destaque\"].includes(doc.tipo)",
+   "description": "De onde vêm os produtos deste bloco. «Montra da campanha» é a tabela de produtos da campanha; as outras vão à loja da marca, com o preço e o stock da altura."
+  },
+  {
+   "fieldname": "loja",
+   "fieldtype": "Link",
+   "label": "Loja",
+   "options": "Canal de Venda",
+   "depends_on": "eval:[\"Produtos\", \"Produto em destaque\"].includes(doc.tipo) && doc.produtos_fonte && doc.produtos_fonte !== \"Montra da campanha\"",
+   "description": "Vazio = a loja da marca da campanha."
+  },
+  {
+   "fieldname": "produtos_categoria",
+   "fieldtype": "Data",
+   "label": "Categoria da loja",
+   "depends_on": "eval:doc.produtos_fonte === \"Categoria\""
+  },
+  {
+   "fieldname": "produtos_ids",
+   "fieldtype": "Small Text",
+   "label": "Produtos escolhidos",
+   "depends_on": "eval:doc.produtos_fonte === \"Escolher à mão\"",
+   "description": "Os números dos produtos na loja, pela ordem, separados por vírgulas (o editor preenche)."
+  },
+  {
+   "fieldname": "produtos_fixados",
+   "fieldtype": "Long Text",
+   "label": "Produtos fixados",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "O que a loja deu ao aprovar e antes de sair; é o que vai no email e o que os cliques seguem."
+  },
+  {
    "fieldname": "nota",
    "fieldtype": "HTML",
    "label": "De onde vem",
@@ -174,7 +213,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-10-03 10:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,

@@ -150,6 +150,8 @@ def contexto():
         "classico": {"crm": "/crm", "desk": "/helpdesk"},
         "modulos": _modulos(),
         "admin": "System Manager" in frappe.get_roles(),
+        # 03-12-2026: editor de newsletters de arrastar (orbit/marketing/editor.py), por tenant
+        "editor_email": bool(cint(frappe.conf.get("orbit_editor_email"))),
     }
 
 

@@ -1,6 +1,7 @@
 // Stratechna Orbit — interface única (20-11-2026). Vue 3 sem compilação (vendor/vue.esm-browser.prod.js, MIT):
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
+import { criarMktEditor } from "./editor-email.js?v=131";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────
 async function api(metodo, args = {}, post = false) {
@@ -3748,6 +3749,9 @@ const MktComoFica = {
   template: `<section class="cartao erp-sec"><header><b>Como fica</b><span class="sub" v-if="m">{{ m.assunto ? 'Assunto: ' + m.assunto : 'Sem linha de assunto' }}</span></header>
     <iframe v-if="m" sandbox="" :srcdoc="m.html" class="mkt-como"></iframe><div v-else class="carregar">A desenhar…</div></section>`,
 };
+// Editor de arrastar e largar (F1, 03-12-2026): substitui a tabela de blocos e o «Como fica» onde está ligado
+const MktEditor = criarMktEditor({ api, toast, carregarFicheiro });
+const editorEmail = () => !!(window.__ctx && window.__ctx.editor_email);
 // Base legal automática (Definições do Marketing): ver quem passaria a poder receber, e só depois aplicar
 const MktBaseLegal = {
   setup() { const p = ref(null), a = ref(false);
@@ -5483,7 +5487,7 @@ const RegistoArea = {
 };
 
 const ErpFicha = {
-  components: { ErpCampo, ErpTabela, ErpMulti },
+  components: { ErpCampo, ErpTabela, ErpMulti, MktEditor },
   props: ["doctype", "name"],
   setup(props) {
     const meta = ref(null); const doc = ref(null); const novo = ref(false); const podeGravar = ref(true); const sujo = ref(false); const a = ref(false);
@@ -5668,7 +5672,7 @@ const ErpFicha = {
     };
     const aberta = (s, i) => !(s.collapsible && !fechadas.value[i + ":" + s.label]);
     const alternar = (s, i) => { fechadas.value[i + ":" + s.label] = !fechadas.value[i + ":" + s.label]; };
-    return { atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
+    return { editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
   },
   template: `<div v-if="meta && doc" class="erp-ficha">
     <div class="erp-topo">
@@ -5717,7 +5721,8 @@ const ErpFicha = {
               <template v-for="c in col" :key="c.fieldname">
                 <div v-if="visivel(c)" class="erp-campo" :class="{largo: c.fieldtype==='Table'}">
                   <label v-if="!['Check','Button','Heading','HTML'].includes(c.fieldtype)">{{ c.label }}<span v-if="obrig(c)" class="obrig">*</span></label>
-                  <ErpTabela v-if="c.fieldtype==='Table'" :c="c" :doc="doc" :filha="meta.filhas[c.options]" :ro="roCampo(c)"/>
+                  <MktEditor v-if="c.fieldtype==='Table' && doctype==='Campanha de Marketing' && c.fieldname==='blocos' && editorEmail()" :doc="doc" :ro="roCampo(c)"/>
+                  <ErpTabela v-else-if="c.fieldtype==='Table'" :c="c" :doc="doc" :filha="meta.filhas[c.options]" :ro="roCampo(c)"/>
                   <ErpMulti v-else-if="c.fieldtype==='Table MultiSelect'" :c="c" :doc="doc" :filha="meta.filhas[c.options]" :ro="roCampo(c)"/>
                   <ErpCampo v-else :c="c" :doc="doc" :ro="roCampo(c)" :botao="botao" :doctype="doctype"/>
                   <small v-if="c.descricao" class="sub">{{ c.descricao }}</small>
@@ -5728,7 +5733,7 @@ const ErpFicha = {
         </section>
       </template>
     </div>
-    <div class="erp-corpo" v-if="doctype==='Campanha de Marketing'"><MktComoFica :doc="doc"/></div>
+    <div class="erp-corpo" v-if="doctype==='Campanha de Marketing' && !editorEmail()"><MktComoFica :doc="doc"/></div>
     <div class="erp-corpo" v-if="doctype==='Definicoes de Marketing'"><MktBaseLegal/></div>
     <div v-if="ext && !novo && !meta.single" class="erp-registo">
       <div class="cartao erp-registo-principal">

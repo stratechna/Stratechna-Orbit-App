@@ -1,0 +1,332 @@
+// Editor de newsletters de arrastar e largar (F1/F1b, 03-12-2026; docs/PLANO-EDITOR-NEWSLETTERS-ARRASTAR.md).
+// Mexe só na lista de blocos da campanha (doc.blocos): ordem, acrescentar, duplicar, apagar, campos. O desenho é
+// sempre o dos modelos do servidor (orbit.marketing.editor.desenhar), com a identidade da marca — a tela é o email.
+// Arrastar pelo arrastar nativo do navegador (sem biblioteca); no telemóvel, ↑ ↓ na barra do bloco.
+import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
+
+const CSS_TELA = `
+html,body{min-height:100%}
+.ob{position:relative;outline:2px solid transparent;outline-offset:-2px;transition:outline-color .1s;cursor:pointer}
+.ob:hover{outline-color:rgba(37,99,235,.45)}
+.ob.sel{outline-color:#2563eb}
+.ob-barra{position:absolute;top:6px;right:6px;z-index:9;display:none;gap:2px;background:#161a1d;border-radius:7px;padding:3px;font-family:system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.ob:hover>.ob-barra,.ob.sel>.ob-barra{display:flex}
+.ob-barra span{color:#fff;font-size:13px;padding:3px 7px;border-radius:5px;cursor:pointer;line-height:1.2;user-select:none}
+.ob-barra span:hover{background:#353c43}
+.ob-barra .pega{cursor:grab}
+.ob-barra .nome{cursor:default;opacity:.7;font-size:11px;padding-top:5px}
+.ob-barra .nome:hover{background:none}
+.ob-cab,.ob-rod{position:relative}
+.trava{position:absolute;top:6px;left:6px;z-index:9;background:rgba(22,26,29,.85);color:#fff;font:11px system-ui,sans-serif;padding:3px 8px;border-radius:6px;display:none}
+.ob-cab:hover>.trava,.ob-rod:hover>.trava{display:block}
+.linha-largar{height:4px;background:#2563eb;border-radius:2px;margin:2px auto;max-width:640px}
+.ob.a-mover{opacity:.35}
+.ob-vazio{max-width:600px;margin:18px auto;padding:22px;border:2px dashed #9aa8b0;border-radius:10px;text-align:center;font:14px system-ui,sans-serif;color:#4a5a63;background:#fff}
+`;
+
+const novoNome = () => "novo-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+const copia = (x) => JSON.parse(JSON.stringify(x));
+function avaliarNoBloco(expr, b) {
+  if (!expr) return true;
+  if (expr.startsWith("eval:")) { try { return !!new Function("doc", "parent", `return (${expr.slice(5)})`)(b, b); } catch (e) { return true; } }
+  return !!b[expr];
+}
+
+let CATALOGO = null;   // um por página: os campos e as secções não mudam enquanto se trabalha
+
+export function criarMktEditor({ api, toast, carregarFicheiro }) {
+  const ed = (m, a = {}, post = false) => api("orbit.marketing.editor." + m, a, post);
+  const lp = (m, a = {}) => api("orbit.marketing.loja_produtos." + m, a);
+
+  return {
+    props: ["doc", "ro"],
+    setup(props) {
+      const cat = ref(CATALOGO);
+      const ifr = ref(null);
+      const r = ref(null);             // {assunto, html, kb, avisos}
+      const aDesenhar = ref(false);
+      const sel = ref(null);           // índice do bloco escolhido
+      const vista = ref("computador");
+      const grupoAberto = ref("Texto");
+      const pilha = [], futuro = [];
+      const passos = reactive({ atras: 0, frente: 0 });
+      const blocos = () => { if (!Array.isArray(props.doc.blocos)) props.doc.blocos = []; return props.doc.blocos; };
+
+      // ── desenhar ──────────────────────────────────────────────────────────────
+      let tDes, pedido = 0;
+      const desenhar = (espera = 450) => {
+        clearTimeout(tDes);
+        tDes = setTimeout(async () => {
+          const meu = ++pedido; aDesenhar.value = true;
+          try {
+            const x = await ed("desenhar", { doc: JSON.stringify(props.doc) }, true);
+            if (meu === pedido) r.value = x;
+          } catch (e) { /* o api() já avisou */ } finally { if (meu === pedido) aDesenhar.value = false; }
+        }, espera);
+      };
+
+      // ── desfazer / refazer (fotografias da lista de blocos) ─────────────────────
+      const foto = () => JSON.stringify(blocos());
+      let ultima = null;
+      const registar = () => {
+        const f = foto(); if (f === ultima) return;
+        if (ultima !== null) { pilha.push(ultima); if (pilha.length > 60) pilha.shift(); }
+        ultima = f; futuro.length = 0; passos.atras = pilha.length; passos.frente = 0;
+      };
+      const repor = (f) => { props.doc.blocos = JSON.parse(f); ultima = f; if (sel.value !== null && sel.value >= props.doc.blocos.length) sel.value = null; desenhar(0); };
+      const desfazer = () => { if (!pilha.length || props.ro) return; futuro.push(ultima); repor(pilha.pop()); passos.atras = pilha.length; passos.frente = futuro.length; };
+      const refazer = () => { if (!futuro.length || props.ro) return; pilha.push(ultima); repor(futuro.pop()); passos.atras = pilha.length; passos.frente = futuro.length; };
+      const mudou = () => { registar(); desenhar(); };
+
+      // ── operações sobre a lista ───────────────────────────────────────────────
+      const novo = (tipo, fonte) => {
+        const b = { name: novoNome(), doctype: "Bloco de Campanha", tipo, ...copia((cat.value?.por_omissao || {})[tipo] || {}) };
+        if (fonte && ["Produtos", "Produto em destaque"].includes(tipo)) b.produtos_fonte = fonte;
+        if (["Produtos", "Produto em destaque"].includes(tipo) && !(cat.value?.lojas || []).length) b.produtos_fonte = "Montra da campanha";
+        return b;
+      };
+      const inserir = (k, lista) => { if (props.ro) return; blocos().splice(k, 0, ...lista); sel.value = k; mudou(); };
+      const noFim = (lista) => inserir(sel.value !== null ? sel.value + 1 : blocos().length, lista);
+      const daSeccao = (s) => s.blocos.map((t) => novo(t, s.fonte));
+      const mover = (de, para) => {
+        if (props.ro || de === para || de + 1 === para) return;
+        const l = blocos(); const [b] = l.splice(de, 1); const k = para > de ? para - 1 : para; l.splice(k, 0, b); sel.value = k; mudou();
+      };
+      const duplicar = (i) => { const c = copia(blocos()[i]); c.name = novoNome(); delete c.idx; delete c.produtos_fixados; inserir(i + 1, [c]); };
+      const apagar = (i) => { if (props.ro) return; blocos().splice(i, 1); sel.value = null; mudou(); };
+      const subir = (i) => { if (i > 0) mover(i, i - 1); };
+      const descer = (i) => { if (i < blocos().length - 1) mover(i, i + 2); };
+
+      // ── a tela (o email dentro do iframe) ──────────────────────────────────────
+      const doc = () => ifr.value && ifr.value.contentDocument;
+      const altura = () => setTimeout(() => { const d = doc(); if (d && d.documentElement) ifr.value.style.height = Math.max(420, d.documentElement.scrollHeight + 4) + "px"; }, 40);
+      // Um bloco pode desenhar várias secções do MJML (ex.: 6 produtos = 2 linhas): juntam-se num só invólucro.
+      const agrupar = (d) => {
+        const vistos = {};
+        d.querySelectorAll('[class*="ob-"]').forEach((el) => {
+          const m = (typeof el.className === "string" ? el.className : "").match(/\bob-(\d+)\b/); if (!m) return;
+          if (vistos[m[1]]) { vistos[m[1]].appendChild(el); return; }
+          const w = d.createElement("div"); w.className = "ob"; w.dataset.n = m[1];
+          el.parentNode.insertBefore(w, el); w.appendChild(el); vistos[m[1]] = w;
+          el.classList.remove("ob");
+        });
+      };
+      const contentor = () => { const d = doc(); const p = d && d.querySelector(".ob"); return p ? p.parentNode : null; };
+      const obs = () => [...(doc()?.querySelectorAll(".ob") || [])];
+      // a posição onde se larga: antes do primeiro bloco cuja metade fica abaixo do rato
+      const posicao = (y) => { const l = obs(); for (const el of l) { const q = el.getBoundingClientRect(); if (y < q.top + q.height / 2) return +el.dataset.n; } return blocos().length; };
+      let linha = null;
+      const mostrarLinha = (k) => {
+        const d = doc(); if (!d) return;
+        if (!linha || linha.ownerDocument !== d) { linha = d.createElement("div"); linha.className = "linha-largar"; }
+        const alvo = obs().find((el) => +el.dataset.n === k);
+        if (alvo) alvo.before(linha);
+        else { const l = obs(); if (l.length) l[l.length - 1].after(linha); else (d.querySelector(".ob-vazio") || d.querySelector(".ob-rod") || d.body).before(linha); }
+      };
+      const tirarLinha = () => { if (linha) linha.remove(); };
+      const marcarSel = () => obs().forEach((el) => el.classList.toggle("sel", +el.dataset.n === sel.value));
+
+      const preparar = () => {
+        const d = doc(); if (!d || !d.body) return;
+        const st = d.createElement("style"); st.textContent = CSS_TELA; d.head.appendChild(st);
+        // nada na tela navega: as ligações do email só valem no email
+        d.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) e.preventDefault(); }, true);
+        d.querySelectorAll("img").forEach((im) => im.addEventListener("load", altura));
+        d.querySelectorAll(".ob-cab, .ob-rod").forEach((el) => {
+          const t = d.createElement("div"); t.className = "trava";
+          t.textContent = el.classList.contains("ob-rod") ? "🔒 Rodapé legal — sempre presente" : "Cabeçalho da marca";
+          el.prepend(t);
+        });
+        agrupar(d);
+        if (!props.ro && !blocos().length) {
+          const v = d.createElement("div"); v.className = "ob-vazio";
+          v.textContent = "Esta campanha ainda segue o modelo. Arraste para aqui um bloco ou uma secção da esquerda para a montar por blocos.";
+          (d.querySelector(".ob-rod") || d.body.lastElementChild || d.body).before(v);
+        }
+        if (!props.ro) {
+          obs().forEach((el) => {
+            const n = +el.dataset.n; const b = blocos()[n]; if (!b) return;
+            const barra = d.createElement("div"); barra.className = "ob-barra";
+            barra.innerHTML = `<span class="nome"></span><span class="pega" draggable="true" title="Arrastar para mudar de lugar">⠿</span>` +
+              `<span data-a="subir" title="Subir">↑</span><span data-a="descer" title="Descer">↓</span>` +
+              `<span data-a="dup" title="Duplicar">⧉</span><span data-a="apagar" title="Apagar">✕</span>`;
+            barra.querySelector(".nome").textContent = b.tipo;
+            barra.addEventListener("click", (e) => {
+              const a = e.target.dataset.a; if (!a) return; e.stopPropagation();
+              ({ subir, descer, dup: duplicar, apagar })[a](n);
+            });
+            const pega = barra.querySelector(".pega");
+            pega.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", "M:" + n); e.dataTransfer.effectAllowed = "move"; el.classList.add("a-mover"); });
+            pega.addEventListener("dragend", () => { el.classList.remove("a-mover"); tirarLinha(); });
+            el.prepend(barra);
+            el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); sel.value = n; marcarSel(); });
+          });
+          d.addEventListener("click", () => { sel.value = null; marcarSel(); });
+          d.addEventListener("dragover", (e) => { e.preventDefault(); mostrarLinha(posicao(e.clientY)); });
+          d.addEventListener("dragleave", (e) => { if (!e.relatedTarget) tirarLinha(); });
+          d.addEventListener("drop", (e) => {
+            e.preventDefault(); const k = posicao(e.clientY); tirarLinha();
+            const v = e.dataTransfer.getData("text/plain") || "";
+            if (v.startsWith("M:")) return mover(+v.slice(2), k);
+            if (v.startsWith("T:")) return inserir(k, [novo(v.slice(2))]);
+            if (v.startsWith("S:")) { const s = (cat.value?.seccoes || [])[+v.slice(2)]; if (s) inserir(k, daSeccao(s)); }
+          });
+          d.addEventListener("keydown", teclas);
+        }
+        marcarSel(); altura();
+      };
+      watch(() => r.value && r.value.html, async (h) => { if (!h) return; await nextTick(); if (ifr.value) ifr.value.srcdoc = h; });
+      watch(vista, altura);
+
+      // arrastar da paleta (fora da tela)
+      const arrastar = (e, v) => { e.dataTransfer.setData("text/plain", v); e.dataTransfer.effectAllowed = "copy"; };
+
+      // ── painel do bloco escolhido ─────────────────────────────────────────────
+      const bloco = computed(() => (sel.value !== null ? blocos()[sel.value] : null));
+      const campos = computed(() => {
+        const b = bloco.value; if (!b || !cat.value) return [];
+        return cat.value.campos.filter((c) => (c.tipos ? c.tipos.includes(b.tipo) : c.condicao ? avaliarNoBloco(c.condicao, b) : true));
+      });
+      let tCampo;
+      const mexeu = () => { desenhar(600); clearTimeout(tCampo); tCampo = setTimeout(registar, 900); };
+      const daLoja = computed(() => bloco.value && ["Produtos", "Produto em destaque"].includes(bloco.value.tipo) && bloco.value.produtos_fonte && bloco.value.produtos_fonte !== "Montra da campanha");
+      const aCarregar = ref("");
+      const carregarImagem = async (c, ev) => {
+        const fi = ev.target.files && ev.target.files[0]; if (!fi) return;
+        aCarregar.value = c.campo;
+        try {
+          bloco.value[c.campo] = await carregarFicheiro(fi, { doctype: "Campanha de Marketing", docname: props.doc.name, privado: 0 });
+          mudou();
+        } catch (e) { toast(e.message); } finally { aCarregar.value = ""; ev.target.value = ""; }
+      };
+
+      // produtos: categorias e escolha à mão
+      const cats = ref([]); const procura = ref(""); const achados = ref([]); const escolhidos = ref([]); const aProcurar = ref(false);
+      const ids = () => String(bloco.value?.produtos_ids || "").split(/[,\s]+/).filter((x) => /^\d+$/.test(x));
+      const lerCategorias = async () => { if (!bloco.value) return; cats.value = await lp("categorias", { loja: bloco.value.loja || "", marca: props.doc.marca || "" }).catch(() => []); };
+      const lerEscolhidos = async () => {
+        const l = ids(); if (!l.length) { escolhidos.value = []; return; }
+        escolhidos.value = await lp("pesquisar", { loja: bloco.value.loja || "", marca: props.doc.marca || "", ids: l.join(",") }).catch(() => []);
+      };
+      let tProc;
+      const procurar = () => {
+        clearTimeout(tProc);
+        tProc = setTimeout(async () => {
+          aProcurar.value = true;
+          try { achados.value = await lp("pesquisar", { loja: bloco.value.loja || "", marca: props.doc.marca || "", texto: procura.value }); }
+          catch (e) { achados.value = []; } finally { aProcurar.value = false; }
+        }, 350);
+      };
+      const juntar = (p) => {
+        const l = ids(); const max = bloco.value.tipo === "Produto em destaque" ? 1 : (cat.value?.maximo_produtos || 6);
+        if (l.includes(String(p.id))) return;
+        if (l.length >= max) { toast(max === 1 ? "Este bloco mostra um só produto: tire o que está para escolher outro." : `No máximo ${max} produtos por bloco.`); return; }
+        bloco.value.produtos_ids = [...l, String(p.id)].join(","); escolhidos.value = [...escolhidos.value, p]; mudou();
+      };
+      const tirar = (p) => { bloco.value.produtos_ids = ids().filter((x) => x !== String(p.id)).join(","); escolhidos.value = escolhidos.value.filter((x) => x.id !== p.id); mudou(); };
+      watch(() => bloco.value && [bloco.value.name, bloco.value.produtos_fonte, bloco.value.loja].join("|"), () => {
+        if (!daLoja.value) return;
+        if (bloco.value.produtos_fonte === "Categoria") lerCategorias();
+        if (bloco.value.produtos_fonte === "Escolher à mão") { lerEscolhidos(); procura.value = ""; procurar(); }
+      });
+
+      // ── teclas ────────────────────────────────────────────────────────────────
+      const teclas = (e) => {
+        if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+        const t = e.target; if (t && ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+        e.preventDefault(); e.shiftKey ? refazer() : desfazer();
+      };
+      onMounted(async () => {
+        if (!cat.value) { CATALOGO = await ed("catalogo").catch(() => null); cat.value = CATALOGO; }
+        ultima = foto(); desenhar(0); document.addEventListener("keydown", teclas);
+      });
+      onUnmounted(() => { document.removeEventListener("keydown", teclas); clearTimeout(tDes); });
+      // quando a ficha volta a carregar (gravar, ciclo), a lista é outra: começa-se de novo o histórico
+      watch(() => props.doc.modified, () => { pilha.length = 0; futuro.length = 0; ultima = foto(); passos.atras = 0; passos.frente = 0; desenhar(0); });
+      // os campos da campanha fora do editor (marca, modelo, assunto…) também mudam a tela
+      watch(() => JSON.stringify({ ...props.doc, blocos: undefined }), () => desenhar(700));
+
+      const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
+      return { cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+        preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
+    },
+    template: `<div class="ed">
+      <aside class="ed-paleta" v-if="!ro && cat">
+        <h6>Secções prontas</h6>
+        <template v-for="(s,i) in cat.seccoes" :key="s.nome">
+          <div v-if="visiveis(s)" class="ed-peca ed-seccao" draggable="true" @dragstart="arrastar($event,'S:'+i)" @click="noFim(daSeccao(s))" :title="'Arrastar para a tela, ou clicar para pôr depois do bloco escolhido'">
+            <b>{{ s.nome }}</b><small>{{ s.sub }}</small></div>
+        </template>
+        <h6>Blocos</h6>
+        <div v-for="g in cat.grupos" :key="g[0]" class="ed-grupo">
+          <button class="ed-grupo-t" @click="grupoAberto = grupoAberto===g[0] ? '' : g[0]">{{ g[0] }}<span>{{ grupoAberto===g[0] ? '▾' : '▸' }}</span></button>
+          <div v-show="grupoAberto===g[0]" class="ed-grupo-l">
+            <div v-for="t in g[1].filter(x => cat.tipos.includes(x))" :key="t" class="ed-peca" draggable="true" @dragstart="arrastar($event,'T:'+t)" @click="noFim([novo(t)])">{{ t }}</div>
+          </div>
+        </div>
+      </aside>
+      <div class="ed-centro">
+        <div class="ed-barra">
+          <div class="ed-vistas"><button :class="{ativo: vista==='computador'}" @click="vista='computador'">Computador</button><button :class="{ativo: vista==='movel'}" @click="vista='movel'">Telemóvel</button></div>
+          <template v-if="!ro"><button class="btn sm" :disabled="!passos.atras" title="Desfazer (⌘Z)" @click="desfazer">↶</button><button class="btn sm" :disabled="!passos.frente" title="Refazer (⇧⌘Z)" @click="refazer">↷</button></template>
+          <span class="sub" v-if="r">{{ r.kb }} KB</span>
+          <span class="sub" v-if="aDesenhar">A desenhar…</span>
+          <span class="sub ed-ro" v-if="ro">Só leitura — a campanha já não está em rascunho.</span>
+        </div>
+        <div v-if="r && r.avisos && r.avisos.length" class="ed-avisos"><div v-for="a in r.avisos" :key="a" class="aviso">{{ a }}</div></div>
+        <div class="ed-tela" :class="vista">
+          <iframe ref="ifr" class="ed-ifr" @load="preparar" title="O email"></iframe>
+          <div v-if="!r" class="carregar">A desenhar o email…</div>
+        </div>
+      </div>
+      <aside class="ed-painel" v-if="!ro">
+        <template v-if="bloco">
+          <header><b>{{ bloco.tipo }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
+          <div class="ed-accoes"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button></div>
+          <template v-for="c in campos" :key="c.campo">
+            <div class="erp-campo" v-if="c.campo==='produtos_ids'">
+              <label>Produtos escolhidos</label>
+              <div v-for="p in escolhidos" :key="p.id" class="ed-prod"><img :src="p.imagem" alt=""><span>{{ p.nome }}<small>{{ p.preco }}<s v-if="p.preco_antigo"> {{ p.preco_antigo }}</s></small></span><button class="btn sm" title="Tirar" @click="tirar(p)">✕</button></div>
+              <div v-if="!escolhidos.length" class="sub" style="font-size:12px;margin-bottom:6px">Nenhum ainda. Procure na loja e junte.</div>
+              <input v-model="procura" @input="procurar" placeholder="Procurar por nome ou referência">
+              <div class="ed-achados"><div v-if="aProcurar" class="sub">A procurar…</div>
+                <div v-for="p in achados" :key="p.id" class="ed-prod" @click="juntar(p)"><img :src="p.imagem" alt=""><span>{{ p.nome }}<small>{{ p.preco }}<s v-if="p.preco_antigo"> {{ p.preco_antigo }}</s></small></span><b>+</b></div>
+                <div v-if="!aProcurar && !achados.length" class="sub">Nada encontrado (só aparecem produtos em stock ou sob encomenda).</div></div>
+            </div>
+            <div class="erp-campo" v-else-if="c.campo==='produtos_categoria'">
+              <label>{{ c.rotulo }}</label>
+              <select v-if="cats.length" v-model="bloco.produtos_categoria" @change="mudou"><option value="">— escolher —</option><option v-for="x in cats" :key="x.id" :value="String(x.id)">{{ x.nome }} ({{ x.n }})</option></select>
+              <input v-else v-model="bloco.produtos_categoria" @input="mexeu" placeholder="Número da categoria">
+            </div>
+            <div class="erp-campo" v-else-if="c.tipo==='Link' && c.campo==='loja'">
+              <label>{{ c.rotulo }}</label>
+              <select v-model="bloco.loja" @change="mudou"><option value="">A da marca da campanha</option><option v-for="l in cat.lojas" :key="l.name" :value="l.name">{{ l.nome || l.name }}</option></select>
+            </div>
+            <div class="erp-campo" v-else-if="c.tipo==='Select'">
+              <label>{{ c.rotulo }}</label>
+              <select v-model="bloco[c.campo]" @change="mudou"><option v-for="o in c.opcoes" :key="o" :value="o">{{ o || '—' }}</option></select>
+            </div>
+            <div class="erp-campo" v-else-if="c.tipo==='Attach Image'">
+              <label>{{ c.rotulo }}</label>
+              <div class="ed-imagem"><img v-if="bloco[c.campo]" :src="bloco[c.campo]" alt=""><input v-model="bloco[c.campo]" @input="mexeu" placeholder="Endereço da imagem">
+                <label class="btn sm">{{ aCarregar===c.campo ? 'A carregar…' : 'Carregar' }}<input type="file" accept="image/*" hidden @change="carregarImagem(c,$event)"></label></div>
+            </div>
+            <div class="erp-campo" v-else-if="['Small Text','Text','Long Text'].includes(c.tipo)">
+              <label>{{ c.rotulo }}</label><textarea v-model="bloco[c.campo]" rows="4" @input="mexeu"></textarea>
+            </div>
+            <div class="erp-campo" v-else-if="c.tipo==='Int'">
+              <label>{{ c.rotulo }}</label><input type="number" min="1" :max="c.campo==='maximo' ? cat.maximo_produtos : null" v-model.number="bloco[c.campo]" @input="mexeu">
+            </div>
+            <div class="erp-campo" v-else>
+              <label>{{ c.rotulo }}</label><input v-model="bloco[c.campo]" @input="mexeu">
+            </div>
+            <small v-if="c.descricao" class="sub ed-desc">{{ c.descricao }}</small>
+          </template>
+          <p v-if="daLoja" class="sub ed-nota">Os produtos vêm da loja na hora: só os publicados e em stock ou sob encomenda, com as imagens e os preços da loja. O preço confirma-se ao aprovar e outra vez antes de sair.</p>
+          <p v-if="['Vantagens em colunas','Números','Lista de artigos','Evento'].includes(bloco.tipo)" class="sub ed-nota">O conteúdo deste bloco vem dos campos da campanha («A mensagem»).</p>
+        </template>
+        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá.</p><p>Grave a campanha no fim (⌘S).</p></div>
+      </aside>
+    </div>`,
+  };
+}

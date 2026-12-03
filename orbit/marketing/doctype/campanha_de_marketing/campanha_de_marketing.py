@@ -111,7 +111,12 @@ class CampanhadeMarketing(Document):
     def aprovar(self):
         if not _pode_aprovar():
             frappe.throw(_("Só quem gere o marketing da empresa pode aprovar."), frappe.PermissionError)
+        # F1b (03-12-2026): os blocos que vão buscar produtos à loja ficam com o preço e o stock de agora
+        from orbit.marketing import loja_produtos
+        avisos = loja_produtos.fixar(self) if self.estado == "Para aprovação" else []
         self._mudar(("Para aprovação",), "Aprovada", aprovada_por=frappe.session.user, aprovada_em=now_datetime())
+        for a in avisos:
+            self.add_comment("Comment", a)
 
     @frappe.whitelist()
     def rejeitar(self, motivo: str):

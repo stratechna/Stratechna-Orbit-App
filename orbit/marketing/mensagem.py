@@ -75,7 +75,9 @@ def _absoluto(u: str | None) -> str | None:
 
 
 CAMPOS_DO_BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_texto", "url", "alinhar", "fundo",
-                   "cor_botao", "colunas", "maximo", "posicao", "margens")
+                   "cor_botao", "colunas", "maximo", "posicao", "margens",
+                   # F1b (03-12-2026): produtos lidos na loja da marca (orbit/marketing/loja_produtos.py)
+                   "produtos_fonte", "loja", "produtos_categoria", "produtos_ids", "produtos_fixados")
 
 
 def conteudo(c, dados: dict | None = None) -> dict:
@@ -102,6 +104,12 @@ def conteudo(c, dados: dict | None = None) -> dict:
                     "imagem_2": _absoluto(b.get("imagem_2")), "imagem_3": _absoluto(b.get("imagem_3"))}
                    for b in (g("blocos") or []) if b.get("tipo")],
     }
+    from orbit.marketing import loja_produtos
+    for b in k["blocos"]:
+        ps = loja_produtos.do_bloco(b, g("marca"), g("estado"))
+        if ps is not None:
+            b["_produtos"] = ps
+        b.pop("produtos_fixados", None)
     if dados:
         if dados.get("produtos") is not None:
             k["produtos"] = dados["produtos"]
@@ -119,7 +127,7 @@ def url_publico(metodo: str, **params) -> str:
     return get_url(f"/api/method/orbit.marketing.publico.{metodo}?{urlencode(params)}")
 
 
-def compor(c, r: dict, token: str | None = None, dados: dict | None = None) -> dict:
+def compor(c, r: dict, token: str | None = None, dados: dict | None = None, edicao: bool = False) -> dict:
     """Sem `token` é pré-visualização ou teste: as ligações vão directas e não
     há píxel."""
     d = definicoes()
@@ -145,7 +153,7 @@ def compor(c, r: dict, token: str | None = None, dados: dict | None = None) -> d
         motivo=MOTIVO.get(r.get("mkt_base_legal") or "", ""),
         legal_texto=d.legal_texto or "",
         pixel=url_publico("aberto", t=token) if token and cint(d.medir_aberturas) else None,
-        assunto=c.linha_assunto or "", pre_cabecalho=c.pre_cabecalho or "", img=imagens.recortar)
+        assunto=c.linha_assunto or "", pre_cabecalho=c.pre_cabecalho or "", img=imagens.recortar, edicao=edicao)
     return {"assunto": _pessoal(c.linha_assunto, r), "html": html,
             "sair_um_clique": url_publico("sair", t=token) if token else None}
 
@@ -163,12 +171,14 @@ def acrescentar_cabecalhos(queue_name: str, sair_um_clique: str) -> None:
 
 
 @frappe.whitelist()
-def previsualizar_rascunho(doc) -> dict:
+def previsualizar_rascunho(doc, edicao=0) -> dict:
     """A pré-visualização do que está no formulário, gravado ou não — é o que
-    deixa ver a campanha a montar-se enquanto se escreve."""
+    deixa ver a campanha a montar-se enquanto se escreve. Com `edicao`, cada
+    bloco leva a marca que o editor de arrastar usa para o encontrar na tela
+    (orbit/marketing/editor.py); o email que sai nunca a leva."""
     frappe.has_permission("Campanha de Marketing", "read", throw=True)
     dados = json.loads(doc) if isinstance(doc, str) else dict(doc)
     dados["doctype"] = "Campanha de Marketing"
     c = frappe.get_doc(dados)
-    r = compor(c, {"nome": "Maria", "mkt_base_legal": "consentimento"})
+    r = compor(c, {"nome": "Maria", "mkt_base_legal": "consentimento"}, edicao=bool(cint(edicao)))
     return {"assunto": r["assunto"], "html": r["html"]}

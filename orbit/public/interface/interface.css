@@ -961,3 +961,40 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .enc-nota{border-top:1px solid var(--line);padding:6px 0}
 .enc-pendente{padding:12px 16px;margin-bottom:12px;border-left:3px solid var(--acao)}
 @media (max-width:1050px){.enc-colunas{grid-template-columns:1fr}}
+/* Editor de newsletters de arrastar e largar (F1, 03-12-2026) */
+.ed{display:grid;grid-template-columns:210px minmax(0,1fr) 300px;gap:14px;align-items:start;margin-top:4px}
+.ed-paleta,.ed-painel{position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.ed-paleta h6{margin:6px 4px 8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600}
+.ed-peca{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 9px;margin-bottom:6px;cursor:grab;font-size:13px;user-select:none}
+.ed-peca:hover{border-color:var(--azul)}
+.ed-seccao b{display:block;font-weight:600}
+.ed-seccao small{display:block;color:var(--ink-3);font-size:12px}
+.ed-grupo-t{all:unset;display:flex;justify-content:space-between;width:100%;box-sizing:border-box;padding:6px 4px;font-weight:600;cursor:pointer;font-size:13px}
+.ed-grupo-l{padding:2px 0 6px}
+.ed-centro{min-width:0}
+.ed-barra{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ed-vistas{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.ed-vistas button{border:0;background:var(--surface);color:var(--ink-2);padding:5px 11px;font-size:13px}
+.ed-vistas button.ativo{background:var(--nav);color:#fff}
+.ed-avisos .aviso{margin:0 0 8px}
+.ed-tela{background:#f2f2f0;border:1px solid var(--line);border-radius:10px;padding:12px 0;display:flex;justify-content:center;min-height:460px;position:relative}
+.ed-ifr{width:100%;max-width:680px;border:0;height:460px;background:#f2f2f0;display:block}
+.ed-tela.movel .ed-ifr{max-width:375px;border:1px solid #cfd6da;border-radius:18px}
+.ed-tela .carregar{position:absolute;inset:0}
+.ed-painel header{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.ed-accoes{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.ed-desc{display:block;margin:-8px 0 10px;font-size:12px}
+.ed-nota{font-size:12px;margin:6px 0}
+.ed-dica p{font-size:13px;color:var(--ink-2);margin:6px 0}
+.ed-imagem{display:flex;flex-direction:column;gap:6px}
+.ed-imagem img{max-width:100%;max-height:120px;object-fit:contain;border-radius:6px;background:var(--surface);border:1px solid var(--line)}
+.ed-imagem .btn{align-self:flex-start;cursor:pointer}
+.ed-prod{display:flex;align-items:center;gap:8px;padding:5px;border:1px solid var(--line);border-radius:7px;background:var(--surface);margin-bottom:5px;font-size:12.5px}
+.ed-achados .ed-prod{cursor:pointer}
+.ed-achados .ed-prod:hover{border-color:var(--azul)}
+.ed-prod img{width:40px;height:40px;object-fit:contain;flex:none;background:#fff;border-radius:4px}
+.ed-prod span{flex:1;min-width:0}
+.ed-prod small{display:block;color:var(--ink-3)}
+.ed-achados{max-height:280px;overflow:auto;margin-top:6px}
+@media (max-width:1200px){.ed{grid-template-columns:190px minmax(0,1fr)}.ed-painel{grid-column:1/-1;position:static;max-height:none}}
+@media (max-width:760px){.ed{grid-template-columns:minmax(0,1fr)}.ed-paleta{position:static;max-height:260px}.ed-tela{padding:6px 0}}

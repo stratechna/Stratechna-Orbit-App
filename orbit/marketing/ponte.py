@@ -31,7 +31,9 @@ _DEFINICOES = {
 }
 
 _BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_texto", "url", "imagem", "imagem_2", "imagem_3",
-          "alinhar", "fundo", "cor_botao", "colunas", "maximo", "posicao", "margens")
+          "alinhar", "fundo", "cor_botao", "colunas", "maximo", "posicao", "margens",
+          # F1b (03-12-2026): o portal pode mandar a regra dos produtos em vez da montra fixa
+          "produtos_fonte", "produtos_categoria", "produtos_ids")
 _TIPOS_DE_BLOCO = ('Título', 'Texto', 'Botão', 'Imagem', 'Imagem com título', 'Imagem e texto', 'Faixa de destaque', 'Faixa de chamada', 'Produtos', 'Produto em destaque', 'Vantagens em colunas', 'Números', 'Lista de artigos', 'Evento', 'Testemunho', 'Galeria', 'Cupão', 'Assinatura', 'Separador', 'Espaço')
 _CAMPANHA = ("rotulo", "titulo", "modelo", "linha_assunto", "pre_cabecalho", "titulo_email", "subtitulo",
              "texto", "cta_texto", "cta_url", "imagem_topo", "destaque_texto", "destaque_subtexto",

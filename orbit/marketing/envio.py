@@ -80,7 +80,10 @@ def simula(d=None) -> bool:
 
 
 def preparar(campanha) -> int:
-    from orbit.marketing import volume
+    from orbit.marketing import loja_produtos, volume
+    # F1b (03-12-2026): antes de sair, a loja é lida outra vez — o que esgotou sai, o preço é o de agora
+    for aviso in loja_produtos.fixar(campanha):
+        campanha.add_comment("Comment", aviso)
     quem = destinatarios.da_campanha(campanha)
     if not volume.cabe(len(quem)):
         # A verificação ao submeter pode ter ficado desactualizada (outras

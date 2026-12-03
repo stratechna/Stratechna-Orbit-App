@@ -600,13 +600,28 @@ def _corpo(chave: str, t: _Tema, c: dict, ir) -> str:
     return _desenhar(t, blocos_do_modelo(chave, c), c, ir)
 
 
-def _desenhar(t: _Tema, blocos: list, c: dict, ir) -> str:
+def _marcar(mjml: str, classe: str) -> str:
+    """Modo de edição (F0 do editor de arrastar, 03-12-2026): põe a classe do
+    bloco em todas as secções que ele desenha, para o editor as encontrar na
+    tela. Nunca usado no email que sai."""
+    return re.sub(r"<mj-section(?![^>]*css-class)", f'<mj-section css-class="{classe}"', mjml)
+
+
+def _desenhar(t: _Tema, blocos: list, c: dict, ir, edicao: bool = False) -> str:
     """Os blocos pela ordem. Depois de um «Produto em destaque», as grelhas
     seguintes deixam de fora o produto que ele já mostrou."""
-    saida = []
-    for b in blocos:
-        saida.append(_bloco(t, b, c, ir))
-        if b.get("tipo") == "Produto em destaque" and c.get("produtos"):
+    saida, mostrados = [], set()
+    for i, b in enumerate(blocos):
+        # F1b (03-12-2026): um bloco de produtos com a sua própria escolha na loja traz `_produtos`;
+        # um produto já mostrado mais acima no mesmo email não se repete.
+        if b.get("_produtos") is not None:
+            b = {**b, "_produtos": [p for p in b["_produtos"] if p.get("url") not in mostrados]}
+        h = _bloco(t, b, c, ir)
+        saida.append(_marcar(h, f"ob ob-{i}") if edicao else h)
+        if b.get("_produtos") is not None:
+            usados = b["_produtos"][:1] if b.get("tipo") == "Produto em destaque" else b["_produtos"][:int(b.get("maximo") or 6)]
+            mostrados.update(p.get("url") for p in usados)
+        elif b.get("tipo") == "Produto em destaque" and c.get("produtos"):
             c = {**c, "produtos": c["produtos"][1:]}
     return "".join(saida)
 
@@ -627,7 +642,7 @@ def _bloco(t: _Tema, b: dict, c: dict, ir) -> str:
     tipo = b.get("tipo")
     alinhar = "center" if b.get("alinhar") == "Centro" else "left"
     fundo = t.suave if b.get("fundo") == "Suave" else "#ffffff"
-    ps = c.get("produtos") or []
+    ps = b["_produtos"] if b.get("_produtos") is not None else (c.get("produtos") or [])
     if tipo == "Título":
         return _titulo(t, {"rotulo": b.get("rotulo"), "titulo": b.get("titulo"), "subtitulo": b.get("subtitulo")},
                        30, alinhar, fundo)
@@ -719,7 +734,7 @@ def blocos_do_modelo(chave: str, c: dict) -> list:
 
 def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str, motivo: str,
           legal_texto: str, pixel: Optional[str] = None, assunto: str = "",
-          pre_cabecalho: str = "", img: Optional[Callable] = None) -> str:
+          pre_cabecalho: str = "", img: Optional[Callable] = None, edicao: bool = False) -> str:
     """O HTML final da mensagem. `ir` transforma cada endereço no que é medido;
     `img(url, largura, altura)` devolve o endereço da imagem recortada à medida."""
     from mjml import mjml2html
@@ -729,8 +744,11 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
         f'<mj-font name="{_e(f)}" href="https://fonts.googleapis.com/css2?family={_e(f).replace(" ", "+")}:wght@400;700;800&amp;display=swap" />'
         for f in {x for x in (t.fonte_titulos, t.fonte_texto) if x})
     rastos = f'<mj-raw><img src="{_e(pixel)}" width="1" height="1" alt="" style="display:block;border:0" /></mj-raw>' if pixel else ""
-    corpo = (_desenhar(t, conteudo["blocos"], conteudo, ir) if conteudo.get("blocos")
+    corpo = (_desenhar(t, conteudo["blocos"], conteudo, ir, edicao) if conteudo.get("blocos")
              else _corpo(chave, t, conteudo, ir))
+    cab, rod = _cabecalho(t, ident), _rodape(t, ident, motivo, remover, legal_texto)
+    if edicao:
+        cab, rod = _marcar(cab, "ob-cab"), _marcar(rod, "ob-rod")
     fonte_mjml = (
         f'<mjml lang="pt"><mj-head><mj-title>{_e(assunto)}</mj-title>'
         f'<mj-preview>{_e(pre_cabecalho)}</mj-preview>{fontes}'
@@ -741,7 +759,7 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
         f'{{ width:100% !important; max-width:100% !important; }} }}</mj-style>'
         f'</mj-head><mj-body background-color="{t.fundo_pagina}" width="{LARGURA}px">'
         f'<mj-wrapper padding="28px 0 0" background-color="{t.fundo_pagina}">'
-        + _cabecalho(t, ident) + corpo + _espaco(12) + _rodape(t, ident, motivo, remover, legal_texto)
+        + cab + corpo + _espaco(12) + rod
         + f'</mj-wrapper>{rastos}</mj-body></mjml>')
     resultado = mjml2html(fonte_mjml)
     return resultado if isinstance(resultado, str) else getattr(resultado, "html", str(resultado))
@@ -755,6 +773,9 @@ def ligacoes(conteudo: dict) -> list:
     # Os blocos no fim: as posições acima não mudam, e um clique registado
     # numa campanha antiga continua a apontar para o mesmo sítio.
     urls += [b.get("url") for b in conteudo.get("blocos") or []]
+    # F1b: os produtos que cada bloco foi buscar à loja (fixados ao aprovar e antes de sair, por isso as
+    # posições não mudam entre o envio e o clique). Sempre no fim, pela mesma razão dos blocos.
+    urls += [p.get("url") for b in conteudo.get("blocos") or [] for p in b.get("_produtos") or []]
     saida = []
     for u in urls:
         u = _url(u)
