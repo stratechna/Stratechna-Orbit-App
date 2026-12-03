@@ -139,7 +139,8 @@ ATALHOS = [
     {"nome": "Mail", "url": "https://{mail}", "simbolo": "mail", "ordem": 1},
     # O Docs é um arquivo por cliente (05-11-2026, R4): <slug>.docs.orbit.stratechna.com — ver _docs_do_tenant.
     {"nome": "Docs", "url": "https://{docs}", "simbolo": "docs", "ordem": 2},
-    {"nome": "Sign", "url": "https://sign.{dominio}", "simbolo": "sign", "ordem": 3},
+    # O Sign é uma instância por cliente quando a tem (03-12-2026: a JF em sign.orbit.shopinox.eu) — ver _sign_do_tenant.
+    {"nome": "Sign", "url": "https://{sign}", "simbolo": "sign", "ordem": 3},
     # O Events e o Social saíram do Orbit a 05-11-2026 (decisão do Vítor, DP1/DP7 de
     # docs/PLANO-PENDENCIAS-ORBIT-PRIMEIRO.md): são ferramentas internas da Stratechna, o
     # cliente vê as redes e os inscritos no portal e no CRM. Os atalhos antigos apagam-se em
@@ -207,6 +208,13 @@ def _mail_do_tenant() -> str:
     return frappe.conf.get("orbit_mail_host") or f"mail.orbit.{_dominio_do_tenant()}"
 
 
+def _sign_do_tenant() -> str:
+    """O endereço do Sign (DocuSeal) deste tenant. O partilhado sign.<domínio> é o da Stratechna, e no DocuSeal todos
+    os utilizadores de uma conta vêem os mesmos documentos — por isso um cliente com Sign tem instância própria
+    (sign-<slug> no servidor das apps, 03-12-2026) e o endereço dela em `orbit_sign_host`."""
+    return frappe.conf.get("orbit_sign_host") or f"sign.{_dominio_do_tenant()}"
+
+
 def _docs_do_tenant() -> str:
     """O endereço do Docs deste tenant. O da Stratechna ficou em docs.<domínio>; cada cliente tem o seu arquivo em
     <slug>.docs.orbit.stratechna.com, criado na compra por docs-novo-cliente.sh (05-11-2026). `orbit_docs_host`
@@ -240,7 +248,8 @@ def repor_atalhos():
     for a in ATALHOS:
         if a.get("precisa") and not frappe.db.exists("DocType", a["precisa"]):
             continue
-        url = a["url"].format(dominio=dominio, chat=chat, docs=_docs_do_tenant(), mail=_mail_do_tenant())
+        url = a["url"].format(dominio=dominio, chat=chat, docs=_docs_do_tenant(), mail=_mail_do_tenant(),
+                           sign=_sign_do_tenant())
         valores = {
             "link": url,
             "app": "orbit",

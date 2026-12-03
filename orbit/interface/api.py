@@ -206,7 +206,7 @@ def _apps():
     from orbit import marca
     try:
         valores = {"mail": marca._mail_do_tenant(), "docs": marca._docs_do_tenant(), "chat": marca._chat_do_tenant(),
-                   "dominio": marca._dominio_do_tenant()}
+                   "sign": marca._sign_do_tenant(), "dominio": marca._dominio_do_tenant()}
     except Exception:  # noqa: BLE001
         return []
     icones = {"Mail": "mail", "Meet": "video", "Chat": "chat", "Docs": "livro", "Sign": "nota", "Booking": "cal",

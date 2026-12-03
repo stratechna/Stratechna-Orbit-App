@@ -51,7 +51,7 @@ def apps_do_tenant() -> list[dict]:
             itens.append({"chave": "desk", "nome": "Desk", "url": f"{base}/helpdesk", "icone": icone("desk")})
     try:
         valores = {"mail": marca._mail_do_tenant(), "docs": marca._docs_do_tenant(), "chat": marca._chat_do_tenant(),
-                   "dominio": marca._dominio_do_tenant()}
+                   "sign": marca._sign_do_tenant(), "dominio": marca._dominio_do_tenant()}
     except Exception:  # noqa: BLE001
         valores = {}
     for a in sorted(marca.ATALHOS, key=lambda x: x.get("ordem", 99)):

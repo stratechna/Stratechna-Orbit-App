@@ -29,7 +29,7 @@ def _guarda():
 
 def _base() -> str:
     from orbit import marca
-    return f"https://sign.{marca._dominio_do_tenant()}/api"
+    return f"https://{marca._sign_do_tenant()}/api"
 
 
 def _token():
