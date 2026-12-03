@@ -132,7 +132,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         // nada na tela navega: as ligações do email só valem no email
         d.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) e.preventDefault(); }, true);
         d.querySelectorAll("img").forEach((im) => im.addEventListener("load", altura));
-        d.querySelectorAll(".ob-cab, .ob-rod").forEach((el) => {
+        [d.querySelector(".ob-cab"), d.querySelector(".ob-rod")].filter(Boolean).forEach((el) => {
           const t = d.createElement("div"); t.className = "trava";
           t.textContent = el.classList.contains("ob-rod") ? "🔒 Rodapé legal — sempre presente" : "Cabeçalho da marca";
           el.prepend(t);
@@ -268,7 +268,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       <div class="ed-centro">
         <div class="ed-barra">
           <div class="ed-vistas"><button :class="{ativo: vista==='computador'}" @click="vista='computador'">Computador</button><button :class="{ativo: vista==='movel'}" @click="vista='movel'">Telemóvel</button></div>
-          <template v-if="!ro"><button class="btn sm" :disabled="!passos.atras" title="Desfazer (⌘Z)" @click="desfazer">↶</button><button class="btn sm" :disabled="!passos.frente" title="Refazer (⇧⌘Z)" @click="refazer">↷</button></template>
+          <template v-if="!ro"><button class="btn sm" :disabled="!passos.atras" title="⌘Z" @click="desfazer">Desfazer</button><button class="btn sm" :disabled="!passos.frente" title="⇧⌘Z" @click="refazer">Refazer</button></template>
           <span class="sub" v-if="r">{{ r.kb }} KB</span>
           <span class="sub" v-if="aDesenhar">A desenhar…</span>
           <span class="sub ed-ro" v-if="ro">Só leitura — a campanha já não está em rascunho.</span>
@@ -304,7 +304,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Select'">
               <label>{{ c.rotulo }}</label>
-              <select v-model="bloco[c.campo]" @change="mudou"><option v-for="o in c.opcoes" :key="o" :value="o">{{ o || '—' }}</option></select>
+              <select :value="bloco[c.campo] || c.opcoes[0]" @change="bloco[c.campo] = $event.target.value; mudou()"><option v-for="o in c.opcoes" :key="o" :value="o">{{ o || '—' }}</option></select>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Attach Image'">
               <label>{{ c.rotulo }}</label>
