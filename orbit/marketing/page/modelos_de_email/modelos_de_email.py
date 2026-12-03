@@ -13,7 +13,7 @@ def variantes() -> list[dict]:
     casa = mensagem._norm((frappe.local.site or "").removeprefix("orbit."))
     saida = []
     for e in mensagem.marcas_portal():
-        marca = mensagem.marca_do_dominio(e["dominio"]) or e.get("nome") or e["dominio"]
+        marca = mensagem.marca_do_dominio(e["dominio"], e.get("nome")) or e.get("nome") or e["dominio"]
         saida.append({"dominio": e["dominio"], "marca": marca if frappe.db.exists("Brand", marca) else "",
                       "rotulo": f"{marca} · {e['dominio']}", "casa": bool(casa) and mensagem._norm(e["dominio"]) == casa})
     saida.sort(key=lambda v: (not v["casa"], v["rotulo"].lower()))

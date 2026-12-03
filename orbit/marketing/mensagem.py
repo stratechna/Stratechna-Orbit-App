@@ -59,12 +59,22 @@ def marcas_portal(d=None) -> list[dict]:
     return [m for m in v if isinstance(m, dict) and m.get("dominio")] if isinstance(v, list) else []
 
 
-def marca_do_dominio(dominio: str) -> str | None:
-    """A Marca (Brand) deste tenant a que um site pertence: a que aparece no domínio (stratechna.com → Stratechna)."""
-    dn = _norm(dominio)
-    for b in sorted(frappe.get_all("Brand", pluck="name"), key=len, reverse=True):
-        if _norm(b) and _norm(b) in dn:
+def _primeiro(dominio: str | None) -> str:
+    return _norm((dominio or "").lower().removeprefix("www.").split(".")[0])
+
+
+def marca_do_dominio(dominio: str, nome: str | None = None) -> str | None:
+    """A Marca (Brand) deste tenant a que um site pertence: a que tem o nome da identidade do site, senão a que
+    aparece no início do domínio (arnox.jfusados.com → Arnox), senão em qualquer parte dele (stratechna.com)."""
+    marcas = [b for b in frappe.get_all("Brand", pluck="name") if _norm(b)]
+    if nome:
+        b = next((b for b in marcas if _norm(b) == _norm(nome)), None)
+        if b:
             return b
+    for alvo in (_primeiro(dominio), _norm(dominio)):
+        for b in sorted(marcas, key=len, reverse=True):
+            if _norm(b) in alvo:
+                return b
     return None
 
 
@@ -79,18 +89,19 @@ def entrada_da_marca(marca: str | None, d=None, dominio: str | None = None) -> d
     n = _norm(marca)
     if not n:
         return None
-    return (next((m for m in lista if n in _norm(m["dominio"])), None)
-            or next((m for m in lista if _norm(m.get("nome")) == n), None))
+    return (next((m for m in lista if _norm(m.get("nome")) == n), None)
+            or next((m for m in lista if n in _primeiro(m["dominio"])), None)
+            or next((m for m in lista if n in _norm(m["dominio"])), None))
 
 
 def identidade_do_site(dominio: str, d=None) -> dict:
     """A identidade com que se desenha um email de um site (galeria de modelos por marca)."""
     d = d or definicoes()
-    marca = marca_do_dominio(dominio)
+    e = entrada_da_marca(None, d, dominio)
+    marca = marca_do_dominio(dominio, (e or {}).get("nome"))
     ident = identidade(d)
     if marca and frappe.db.exists("Brand", marca):
         return _da_marca(ident, marca, d, dominio, forcar=True)
-    e = entrada_da_marca(None, d, dominio)
     return _com_entrada(ident, e, e.get("nome") or ident.get("nome")) if e else ident
 
 
