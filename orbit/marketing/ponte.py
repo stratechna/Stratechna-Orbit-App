@@ -42,7 +42,9 @@ _CAMPANHA = ("rotulo", "titulo", "modelo", "linha_assunto", "pre_cabecalho", "ti
              "texto", "cta_texto", "cta_url", "imagem_topo", "destaque_texto", "destaque_subtexto",
              "evento_data", "evento_hora", "evento_local", "assinatura", "agendar_para", "marca",
              # 03-12-2026: nas propostas do portal é o portal que escolhe a caixa de envio
-             "remetente")
+             "remetente",
+             # 03-12-2026: o site da campanha (stratechna.com nos serviços, stratechna.pt nos produtos)
+             "dominio")
 
 
 def definicoes(pedido: dict) -> dict:

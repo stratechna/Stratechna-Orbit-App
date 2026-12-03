@@ -28,7 +28,7 @@ def definicoes():
     return frappe.get_cached_doc("Definicoes de Marketing")
 
 
-def identidade(d=None, marca: str | None = None) -> dict:
+def identidade(d=None, marca: str | None = None, dominio: str | None = None) -> dict:
     d = d or definicoes()
 
     def _json(v):
@@ -41,7 +41,7 @@ def identidade(d=None, marca: str | None = None) -> dict:
              "cores": {k: v for k, v in (("primaria", d.cor_primaria), ("acento", d.cor_acento)) if v},
              "fontes": {k: v for k, v in (("titulos", d.fonte_titulos), ("texto", d.fonte_texto)) if v},
              "redes": _json(d.redes), "contactos": _json(d.contactos)}
-    return _da_marca(ident, marca, d)
+    return _da_marca(ident, marca, d, (dominio or "").strip().lower().removeprefix("https://").removeprefix("www.").strip("/") or None)
 
 
 def _norm(t: str | None) -> str:
@@ -129,10 +129,15 @@ def _da_marca(ident: dict, marca: str | None, d=None, dominio: str | None = None
     e = entrada_da_marca(marca, d, dominio)
     if e:
         out = _com_entrada(ident, e, marca)
-        if not (e.get("contactos") or {}).get("site") and e.get("dominio"):
+        # Com o site da campanha escolhido (serviços na .com, produtos na .pt), a ligação é a desse site e não a
+        # da ficha da Marca.
+        pelo_site = bool(dominio) and e.get("dominio") == dominio
+        if pelo_site:
+            out["contactos"]["site"] = "https://" + dominio
+        elif not (e.get("contactos") or {}).get("site") and e.get("dominio"):
             out["contactos"].setdefault("site", "https://" + e["dominio"])
         for chave, campo in (("site", "orbit_site"), ("email", "orbit_email"), ("telefone", "orbit_telefones")):
-            if b.get(campo):
+            if b.get(campo) and not (pelo_site and chave == "site"):
                 out["contactos"][chave] = b.get(campo)
         return out
     # Outra marca: nunca com o logótipo das Definições (era o da marca principal). Sem logótipo na ficha, o modelo
@@ -230,7 +235,7 @@ def compor(c, r: dict, token: str | None = None, dados: dict | None = None, edic
 
     remover = get_url(f"/deixar-de-receber?t={token}") if token else get_url("/deixar-de-receber")
     html = modelos.gerar(
-        k, identidade(d, c.get("marca")), ir=ir, remover=remover,
+        k, identidade(d, c.get("marca"), c.get("dominio")), ir=ir, remover=remover,
         motivo=MOTIVO.get(r.get("mkt_base_legal") or "", ""),
         legal_texto=d.legal_texto or "",
         pixel=url_publico("aberto", t=token) if token and cint(d.medir_aberturas) else None,
