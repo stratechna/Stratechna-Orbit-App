@@ -756,6 +756,17 @@ def cronologia(doctype: str, name: str, tipo: str = ""):
                           "texto": _texto(c.content, 400), "privado": bool(c.orbit_privado_de),
                           "lido": bool(c.read_by_recipient)})
 
+    # 03-12-2026 (E5 das estatísticas): os emails de marketing que a pessoa recebeu e o que fez em cada um
+    if emails and tipo in ("", "emails", "marketing") and frappe.db.exists("DocType", "Envio de Marketing"):
+        try:
+            from orbit.marketing import envolvimento
+            for m in envolvimento.da_pessoa(list(emails)):
+                itens.append({"tipo": "marketing", "id": m["envio"], "data": m["data"],
+                              "titulo": "Email de marketing · " + m["titulo"], "quem": m["marca"] or "",
+                              "texto": m["texto"], "campanha": m["campanha"], "automacao": m["automacao"]})
+        except Exception:
+            frappe.log_error(title="Orbit: marketing na cronologia")
+
     # 27-11-2026: o Stratechna Chat (orbit/chat_crm.py) — um registo por tópico, por ficha e por dia
     chat_nomes = set()
     for dt, n in pares:

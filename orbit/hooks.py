@@ -103,6 +103,8 @@ scheduler_events = {
         "*/5 * * * *": ["orbit.inventario.encomendas_loja.periodico"],
         # 29-11-2026: marca por omissão a quem entrou há 1–8 dias sem sinal de marca (listas separadas, L7)
         "20 5 * * *": ["orbit.interface.marcas.por_omissao_diaria"],
+        # 03-12-2026 (E5 das estatísticas do email marketing): envolvimento de cada pessoa, pelos últimos 90 dias
+        "40 3 * * *": ["orbit.marketing.envolvimento.actualizar"],
         # 05-11-2026 (DP8): faturação certificada — repetir o que ficou por emitir e ler anulações do programa
         "*/15 * * * *": ["orbit.faturacao.emissao.periodico", "orbit.faturacao.sincronizacao.periodico", "orbit.interface.trabalho.lembretes",
                          "orbit.interface.desk.enviar_inqueritos"],

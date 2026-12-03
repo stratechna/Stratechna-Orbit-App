@@ -104,7 +104,8 @@ const ICONES = {
 const Icone = { props: ["n"], template: `<svg viewBox="0 0 24 24" v-html="html"></svg>`, computed: { html() { return ICONES[this.n] || ""; } } };
 const IC_EVENTO = { email: ["mail", "var(--cinza-bg)", "var(--ink-2)"], nota: ["nota", "var(--ambar-bg)", "var(--ambar)"], tarefa: ["tarefa", "var(--ambar-bg)", "var(--ambar)"],
   chamada: ["tel", "var(--verde-bg)", "var(--verde)"], reuniao: ["cal", "var(--azul-bg)", "var(--azul)"], ticket: ["ticket", "var(--cinza-bg)", "var(--ink-2)"],
-  comentario: ["chat", "var(--roxo-bg)", "var(--roxo)"], chat: ["chat", "var(--azul-bg)", "var(--azul)"] };
+  comentario: ["chat", "var(--roxo-bg)", "var(--roxo)"], chat: ["chat", "var(--azul-bg)", "var(--azul)"],
+  marketing: ["megafone", "var(--roxo-bg)", "var(--roxo)"] };
 
 
 // ── Corpo de um email: numa moldura própria (sem scripts), com o histórico citado recolhido ─────────────
@@ -2167,7 +2168,9 @@ const Ficha = {
     const carregarFix = async () => { fixadasL.value = await apiA("fixadas", { doctype: props.doctype, name: props.name }).catch(() => []);
       agendadosL.value = await apiA("agendados", { doctype: props.doctype, name: props.name }).catch(() => []); };
     onMounted(carregarFix);
-    const abrirItem = (i) => { if (i.tipo === "tarefa") tarefaAberta.value = { id: i.id }; else if (i.tipo === "nota") notaAberta.value = { id: i.id }; else abrirEmail(i); };
+    const abrirItem = (i) => { if (i.tipo === "tarefa") tarefaAberta.value = { id: i.id }; else if (i.tipo === "nota") notaAberta.value = { id: i.id };
+      else if (i.tipo === "marketing") { if (i.campanha) location.hash = irErp("Campanha de Marketing", i.campanha); else if (i.automacao) location.hash = irErp("Automacao de Marketing", i.automacao); }
+      else abrirEmail(i); };
     const depoisAtividade = () => { carregarCron(); carregarFix(); };
     // «Ligar»: regista a chamada ao tocar e, ao voltar ao Orbit, pergunta «Como correu a chamada?» (orbit/chamadas_crm.py)
     const ligar = async () => {
@@ -2295,7 +2298,7 @@ const Ficha = {
       <div class="separ">
         <button :class="{ativo:filtro===''}" @click="filtro=''">Atividade</button>
         <button :class="{ativo:filtro==='detalhes'}" @click="filtro='detalhes'">Detalhes</button>
-        <button :class="{ativo:filtro==='emails'}" @click="filtro='emails'">Emails <span class="sub">{{ cron?.contagem?.email || '' }}</span></button>
+        <button :class="{ativo:filtro==='emails'}" @click="filtro='emails'">Emails <span class="sub">{{ ((cron?.contagem?.email||0) + (cron?.contagem?.marketing||0)) || '' }}</span></button>
         <button :class="{ativo:filtro==='conversa'}" @click="filtro='conversa'">Conversa <span class="sub">{{ cron?.contagem?.comentario || '' }}</span></button>
         <button :class="{ativo:filtro==='notas'}" @click="filtro='notas'">Notas</button>
         <button :class="{ativo:filtro==='chamadas'}" @click="filtro='chamadas'">Chamadas</button>
@@ -2328,7 +2331,7 @@ const Ficha = {
         <div v-if="!grupos.length && !cron.proximos.length" class="vazio">Ainda não há atividade.<br><button class="btn sm" style="margin-top:10px" @click="procurar">Procurar emails antigos nas caixas ligadas</button></div>
         <template v-for="g in grupos" :key="g.mes"><div class="mes">{{ g.mes }}</div>
           <div class="evento" v-for="i in g.itens" :key="i.tipo+i.id"><div class="ic" :style="{background:ic(i.tipo)[1],color:ic(i.tipo)[2]}"><Icone :n="ic(i.tipo)[0]"/></div>
-            <div class="cartao corpo" :class="{abre:['email','tarefa','nota'].includes(i.tipo)}" @click="abrirItem(i)">
+            <div class="cartao corpo" :class="{abre:['email','tarefa','nota','marketing'].includes(i.tipo)}" @click="abrirItem(i)">
               <header><b><template v-if="i.tipo==='email'">{{ i.sentido==='Sent' ? 'Email enviado: ' : 'Email recebido: ' }}</template>{{ i.titulo }}</b>
                 <span class="sub">{{ data(i.data) }}<template v-if="i.duracao"> · {{ Math.round(i.duracao/60) }} min</template></span></header>
               <p v-if="i.tipo==='email'" class="sub" style="margin-top:2px">{{ i.sentido==='Sent' ? 'Para ' + (i.para||'') : 'De ' + (i.quem||'') }}<template v-if="i.conta"> · {{ i.conta }}</template> <span v-if="i.privado" class="priv">· só para si</span> <span v-if="i.sentido==='Sent' && i.lido" class="etq verde" style="font-size:11px">Aberto</span></p>

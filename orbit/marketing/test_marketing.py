@@ -537,6 +537,66 @@ class TestResultados(IntegrationTestCase):
                          {"r2@exemplo.invalid", "r3@exemplo.invalid"})
 
 
+class TestEnvolvimento(IntegrationTestCase):
+    """E5 (03-12-2026): envolvimento, regras de segmento e emails de marketing na cronologia do CRM."""
+
+    def _envio(self, c, email, quando, aberto=None, clicado=None):
+        e = frappe.get_doc({"doctype": "Envio de Marketing", "campanha": c, "email": email, "estado": "Enviado",
+                            "token": frappe.generate_hash(length=32), "enviado_em": quando,
+                            "aberto_em": aberto, "aberturas": 1 if aberto else 0,
+                            "clicado_em": clicado, "cliques": 1 if clicado else 0})
+        e.insert(ignore_permissions=True)
+        return e
+
+    def test_niveis_e_regras(self):
+        from frappe.utils import add_days
+        from orbit.marketing import destinatarios, envolvimento
+        agora = now_datetime()
+        antigo = add_days(agora, -200)
+        cs = []
+        for i in range(3):
+            cs.append(frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": f"Env {i}", "modelo": "Novidades",
+                                      "linha_assunto": f"Env {i}", "texto": "Olá", "cta_texto": "Ver",
+                                      "cta_url": "https://exemplo.invalid/a"}).insert(ignore_permissions=True).name)
+        self._envio(cs[0], "activo@exemplo.invalid", agora, clicado=agora, aberto=agora)
+        self._envio(cs[0], "morno@exemplo.invalid", agora, aberto=agora)
+        self._envio(cs[0], "frio@exemplo.invalid", antigo, aberto=antigo)
+        for i, c in enumerate(cs):
+            self._envio(c, "nunca@exemplo.invalid", add_days(agora, -i))
+            self._envio(c, "frio@exemplo.invalid", add_days(agora, -i))
+        n = envolvimento.calcular(["activo@exemplo.invalid", "morno@exemplo.invalid", "frio@exemplo.invalid",
+                                   "nunca@exemplo.invalid", "ninguem@exemplo.invalid"])
+        self.assertEqual(n, {"activo@exemplo.invalid": "Activo", "morno@exemplo.invalid": "Morno",
+                             "frio@exemplo.invalid": "Frio", "nunca@exemplo.invalid": "Nunca abriu"})
+        base = [{"email": e} for e in ("activo@exemplo.invalid", "morno@exemplo.invalid", "frio@exemplo.invalid",
+                                       "nunca@exemplo.invalid")]
+        frio = destinatarios.filtrar(base, [{"regra": "Envolvimento é", "valor": "Frio", "negar": 0}])
+        self.assertEqual([b["email"] for b in frio], ["frio@exemplo.invalid"])
+        tres = destinatarios.filtrar(base, [{"regra": "Não abriu nas últimas N campanhas", "valor": "3", "negar": 0}])
+        self.assertEqual({b["email"] for b in tres}, {"nunca@exemplo.invalid", "frio@exemplo.invalid"})
+        hist = envolvimento.da_pessoa(["ACTIVO@exemplo.invalid"])
+        self.assertEqual(len(hist), 1)
+        self.assertIn("Abriu", hist[0]["texto"])
+        self.assertEqual(hist[0]["titulo"], "Env 0")
+        from orbit.marketing import segmentos
+        self.assertIn("Envolvimento é", segmentos.TIPOS)
+        self.assertIn("Clicou na campanha", segmentos.TIPOS)   # já não se perde ao gravar pelo ecrã
+
+    def test_campo_actualizado_de_noite(self):
+        from orbit.marketing import envolvimento
+        if not frappe.db.has_column("Contact", "mkt_envolvimento"):
+            self.skipTest("sem o campo")
+        ct = frappe.get_doc({"doctype": "Contact", "first_name": "Envolvido",
+                             "email_ids": [{"email_id": "envolvido@exemplo.invalid", "is_primary": 1}]}
+                            ).insert(ignore_permissions=True)
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "Noite", "modelo": "Novidades",
+                            "linha_assunto": "Noite", "texto": "Olá", "cta_texto": "Ver",
+                            "cta_url": "https://exemplo.invalid/a"}).insert(ignore_permissions=True)
+        self._envio(c.name, "envolvido@exemplo.invalid", now_datetime(), aberto=now_datetime())
+        envolvimento.actualizar(commit=False)
+        self.assertEqual(frappe.db.get_value("Contact", ct.name, "mkt_envolvimento"), "Morno")
+
+
 class TestListasSeparadas(IntegrationTestCase):
     """29-11-2026: listas por marca e público; serviços e loja da mesma marca em listas diferentes."""
 

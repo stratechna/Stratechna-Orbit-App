@@ -249,6 +249,17 @@ def listar(doctype, name):
             "texto": _texto(e.content), "origem": o, "ligacao": lig,
         })
 
+    # 03-12-2026 (E5 das estatísticas): os emails de marketing e o que a pessoa fez em cada um
+    if amb["emails"] and frappe.db.exists("DocType", "Envio de Marketing"):
+        try:
+            from orbit.marketing import envolvimento
+            for m in envolvimento.da_pessoa(list(amb["emails"])):
+                itens.append({"tipo": "email", "data": _quando(m["data"]), "titulo": m["titulo"],
+                              "detalhe": " · ".join(x for x in ["Email de marketing", m["marca"] or "", m["email"]] if x),
+                              "texto": m["texto"], "origem": "", "ligacao": ""})
+        except Exception:
+            frappe.log_error(title="Orbit: marketing na Actividade do CRM")
+
     # Tarefas
     tarefas = {}
     for dt, ns in refs:

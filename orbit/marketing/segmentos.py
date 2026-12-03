@@ -33,6 +33,9 @@ TIPOS = {
     "Clicou nos últimos N dias": "numero", "Idioma": "lista", "Base legal": "lista", "Tipo de registo": "lista",
     "Estado do lead": "lista", "Campo do CRM": "texto",
     "Comprou na loja": "lista", "Cliente fora da loja": "nenhum",
+    # E3/E5 das estatísticas (03-12-2026): comportamento nas campanhas e envolvimento
+    "Recebeu e não abriu a campanha": "lista", "Abriu a campanha": "lista", "Clicou na campanha": "lista",
+    "Não abriu nas últimas N campanhas": "numero", "Envolvimento é": "lista",
 }
 GRUPOS = [
     ("Marcadores e marca", ["Tem o marcador", "É da marca", "Assunto de interesse"]),
@@ -43,7 +46,9 @@ GRUPOS = [
                              "Comprou artigos da marca", "Comprou o artigo", "Tem pelo menos N encomendas",
                              "Faturado pelo menos (€, 12 meses)", "Tem faturas vencidas", "Grupo de cliente",
                              "Comprou na loja", "Cliente fora da loja"]),
-    ("Correio", ["Abriu nos últimos N dias", "Clicou nos últimos N dias", "Idioma", "Base legal"]),
+    ("Correio", ["Abriu nos últimos N dias", "Clicou nos últimos N dias", "Envolvimento é",
+                 "Não abriu nas últimas N campanhas", "Abriu a campanha", "Clicou na campanha",
+                 "Recebeu e não abriu a campanha", "Idioma", "Base legal"]),
     ("Avançado", ["Campo do CRM"]),
 ]
 
@@ -83,7 +88,14 @@ def _valores() -> dict:
         "Tipo de registo": ["lead", "contacto"],
         "Estado do lead": _todos("CRM Lead Status", "name"),
         "Comprou na loja": sorted(lojas_conhecidas()),
+        "Envolvimento é": ["Activo", "Morno", "Frio", "Nunca abriu"],
+        **{r: _campanhas_enviadas() for r in ("Recebeu e não abriu a campanha", "Abriu a campanha", "Clicou na campanha")},
     }
+
+
+def _campanhas_enviadas() -> list:
+    return frappe.get_all("Campanha de Marketing", filters={"estado": ["in", ["Enviada", "A enviar", "Pausada"]]},
+                          pluck="name", order_by="enviada_em desc", limit_page_length=200)
 
 
 def lojas_conhecidas() -> dict:

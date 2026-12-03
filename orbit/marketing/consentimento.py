@@ -41,6 +41,11 @@ CAMPOS = [
      "description": "Separados por vírgulas: Novidades, Promoções…"},
     {"fieldname": "mkt_segmento", "label": "Segmento", "fieldtype": "Data"},
     {"fieldname": "mkt_idioma", "label": "Idioma", "fieldtype": "Select", "options": "\npt\nen\nes\nfr"},
+    # E5 das estatísticas (03-12-2026): calculado de noite pelos últimos 90 dias (orbit/marketing/envolvimento.py)
+    {"fieldname": "mkt_envolvimento", "label": "Envolvimento com o email", "fieldtype": "Select",
+     "options": "\nActivo\nMorno\nFrio\nNunca abriu", "read_only": 1,
+     "description": "Últimos 90 dias, sem as aberturas feitas por programas. Activo: clicou ou abriu 2 ou mais · "
+                    "Morno: abriu 1 · Frio: recebeu e não abriu · Nunca abriu: nunca abriu nenhum"},
 ]
 NOMES = [c["fieldname"] for c in CAMPOS]
 

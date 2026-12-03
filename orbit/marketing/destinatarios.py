@@ -330,6 +330,25 @@ def _cumpre(r: dict, regra: str, valor: str, cache: dict) -> bool:
             cache[chave] = {(e or "").lower() for (e,) in frappe.db.sql(
                 f"SELECT email FROM `tabEnvio de Marketing` WHERE campanha = %s AND {onde}", v)}
         return r["email"] in cache[chave]
+    if regra == "Envolvimento é":
+        # E5 (03-12-2026): Activo / Morno / Frio / Nunca abriu — calculado na hora (o campo da ficha é de cada noite)
+        if "envolvimento" not in cache:
+            from orbit.marketing import envolvimento
+            cache["envolvimento"] = envolvimento.calcular()
+        return (cache["envolvimento"].get(r["email"]) or "").lower() == baixo
+    if regra == "Não abriu nas últimas N campanhas":
+        # E5: das últimas N campanhas que a pessoa recebeu não abriu nenhuma (quem recebeu menos de N fica de fora)
+        n = max(cint(v), 1)
+        chave = ("ultimas", n)
+        if chave not in cache:
+            por = {}
+            for email, aberto in frappe.db.sql("""SELECT LOWER(email), aberto_em FROM `tabEnvio de Marketing`
+                    WHERE IFNULL(campanha, '') != '' AND estado = 'Enviado' ORDER BY enviado_em DESC"""):
+                lst = por.setdefault(email, [])
+                if len(lst) < n:
+                    lst.append(aberto)
+            cache[chave] = {e for e, lst in por.items() if len(lst) >= n and not any(lst)}
+        return r["email"] in cache[chave]
     if regra in ("Abriu nos últimos N dias", "Clicou nos últimos N dias"):
         coluna = "aberto_em" if regra.startswith("Abriu") else "clicado_em"
         chave = (coluna, cint(v))
