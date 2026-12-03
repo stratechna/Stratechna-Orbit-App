@@ -140,8 +140,10 @@ def contexto():
     _guarda()
     u = frappe.session.user
     nome = _nome_user(u)
+    # 03-12-2026: quem não tem acesso aos tickets fica com 0 — o Frappe 16.62 passou a recusar o get_list (antes
+    # devolvia vazio) e a recusa deixava o /orbit inteiro sem abrir (comercial@arnox.pt na Shopinox)
     abertos = frappe.get_list("HD Ticket", filters=_tickets_abertos(), pluck="name", limit=500) \
-        if frappe.db.exists("DocType", "HD Ticket") else []
+        if frappe.db.exists("DocType", "HD Ticket") and frappe.has_permission("HD Ticket", "read") else []
     return {
         "utilizador": u, "nome": nome, "iniciais": _iniciais(nome),
         "tenant": frappe.db.get_single_value("Website Settings", "app_name") or frappe.local.site,
