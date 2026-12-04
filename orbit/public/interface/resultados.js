@@ -68,6 +68,15 @@ export function criarMktResultados({ api, toast, link }) {
       <div v-else-if="!r" class="carregar">A contar…</div>
       <div v-else style="padding:0 16px 14px">
         <div class="mkt-res-cartoes"><div v-for="c in cartoes" :key="c[0]" class="mkt-res-cartao"><small>{{ c[0] }}</small><b>{{ c[1] }}</b><span class="sub">{{ c[2] }}</span></div></div>
+        <div v-if="r.ab" class="mkt-res-ab" style="margin-top:12px;border:1px solid var(--borda, #e3e3e0);border-radius:8px;padding:10px 12px">
+          <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:13px">Teste A/B do assunto</b>
+            <span class="etq">{{ r.ab.estado }}</span>
+            <span v-if="r.ab.estado==='A testar'" class="sub">{{ r.ab.decidir_em ? 'escolhe o vencedor a ' + data(r.ab.decidir_em) : 'a enviar a parte do teste' }} · ganha quem tiver mais {{ r.ab.criterio.toLowerCase() }}</span></div>
+          <div v-if="r.ab.estado!=='Sem teste (lista pequena)'" class="tabela-wrap" style="margin:8px 0 0"><table><thead><tr><th></th><th>Assunto</th><th>Entregues</th><th>Abertura</th><th>Clique</th></tr></thead><tbody>
+            <tr v-for="v in ['A','B']" :key="v" style="cursor:default"><td><b>{{ v }}</b><span v-if="r.ab.vencedor===v" class="etq" style="margin-left:6px">vencedor</span></td>
+              <td style="max-width:360px">{{ r.ab.assuntos[v] }}</td><td>{{ (r.ab.contas[v] || {}).base || 0 }}</td>
+              <td>{{ pct((r.ab.contas[v] || {}).abertura) }}</td><td>{{ pct((r.ab.contas[v] || {}).clique) }}</td></tr></tbody></table></div>
+          <div v-if="r.ab.resultado" class="sub" style="font-size:12px;margin-top:6px">{{ r.ab.resultado }}</div></div>
         <div class="vistas" style="padding:12px 0 8px"><button v-for="x in [['resumo','Primeiras 48 h'],['mapa','Mapa de cliques'],['ligacoes','Ligações'],['aparelhos','Dispositivos e programas'],['pessoas','Quem fez o quê']].concat(r.receita && r.receita.ligada ? [['encomendas','Encomendas']] : [])" :key="x[0]" :class="{ativo: aba===x[0]}" @click="escolher(x[0])">{{ x[1] }}</button></div>
 
         <div v-if="aba==='resumo'">

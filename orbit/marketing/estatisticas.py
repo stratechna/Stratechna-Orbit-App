@@ -40,7 +40,7 @@ def resumo(campanha: str) -> dict:
     r = frappe.db.sql("""SELECT COUNT(*) AS destinatarios,
             SUM(estado IN ('Enviado', 'Devolvido', 'Queixa')) AS enviados,
             SUM(estado = 'Simulado') AS simulados,
-            SUM(estado IN ('Na fila')) AS na_fila,
+            SUM(estado IN ('Na fila', 'Em espera')) AS na_fila,
             SUM(estado IN ('Falhou', 'Saltado')) AS falhados,
             SUM(entregue_em IS NOT NULL) AS entregues,
             SUM(estado = 'Devolvido') AS devolvidos, SUM(estado = 'Queixa') AS queixas,
@@ -132,7 +132,17 @@ def resultados(campanha: str) -> dict:
         html = None
     return {"resumo": r, "horas": primeiras_horas(campanha, r["primeiro"]), "ligacoes": cliques,
             "dispositivos": _grupo(campanha, "dispositivo"), "programas": _grupo(campanha, "programa"),
-            "mapa": html, "estado": c.estado, "receita": _receita_campanha(campanha)}
+            "mapa": html, "estado": c.estado, "receita": _receita_campanha(campanha), "ab": _ab(c)}
+
+
+def _ab(c) -> dict | None:
+    """E8: o teste A/B da campanha, com os números de cada assunto."""
+    if not c.get("ab_estado"):
+        return None
+    from orbit.marketing import ab
+    return {"estado": c.ab_estado, "vencedor": c.get("ab_vencedor"), "resultado": c.get("ab_resultado"),
+            "decidir_em": c.get("ab_decidir_em"), "criterio": c.get("ab_criterio") or "Aberturas",
+            "assuntos": {"A": c.linha_assunto, "B": c.get("ab_assunto_b")}, "contas": ab.contas_por_variante(c.name)}
 
 
 def _receita_campanha(campanha: str) -> dict:
