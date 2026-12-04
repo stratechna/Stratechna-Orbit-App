@@ -168,7 +168,9 @@ CAMPOS_DO_BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_text
                    "variante", "espaco_cima", "espaco_baixo", "esconder_em", "titulo_2", "texto_2", "botao_texto_2",
                    "url_2", "ligacoes",
                    # F4 (04-12-2026): texto alternativo das imagens e o bloco «Código HTML» (só a equipa o escreve)
-                   "alt", "codigo")
+                   "alt", "codigo",
+                   # F5 (04-12-2026): conteúdo por público (decidido por pessoa ao sair, envio.preparar)
+                   "mostrar_a", "mostrar_modo")
 
 
 def conteudo(c, dados: dict | None = None) -> dict:
@@ -192,7 +194,8 @@ def conteudo(c, dados: dict | None = None) -> dict:
                       "etiqueta": p.get("etiqueta"), "url": p.url, "imagem": _absoluto(p.imagem),
                       "descricao": p.descricao} for p in (g("produtos") or [])],
         "blocos": [{**{k: b.get(k) for k in CAMPOS_DO_BLOCO}, "imagem": _absoluto(b.get("imagem")),
-                    "imagem_2": _absoluto(b.get("imagem_2")), "imagem_3": _absoluto(b.get("imagem_3"))}
+                    "imagem_2": _absoluto(b.get("imagem_2")), "imagem_3": _absoluto(b.get("imagem_3")),
+                    "_nome": b.get("name")}
                    for b in (g("blocos") or []) if b.get("tipo")],
     }
     from orbit.marketing import loja_produtos
@@ -206,6 +209,14 @@ def conteudo(c, dados: dict | None = None) -> dict:
             k["produtos"] = dados["produtos"]
         if dados.get("cta_url"):
             k["cta_url"] = dados["cta_url"]
+        # F5 do editor: os blocos que esta pessoa não vê (por segmento) e os produtos escolhidos para ela
+        fora = set(dados.get("ocultos") or [])
+        if fora:
+            k["blocos"] = [b for b in k["blocos"] if b.get("_nome") not in fora]
+        for b in k["blocos"]:
+            ps = (dados.get("produtos_bloco") or {}).get(b.get("_nome") or "")
+            if ps is not None:
+                b["_produtos"] = ps
     return k
 
 

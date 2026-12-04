@@ -226,6 +226,16 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           if (!ver.value && !el.classList.contains("ob")) el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); fixar(el.classList.contains("ob-rod") ? "Rodapé" : "Cabeçalho"); });
         });
         agrupar(d);
+        // F5: «Ver como» — esconde os blocos que essa pessoa não vê (o «Mostrar só a» decide-se por pessoa ao sair)
+        if (verComo.value) {
+          const [lado, seg] = [verComo.value.slice(0, verComo.value.indexOf(":")), verComo.value.slice(verComo.value.indexOf(":") + 1)];
+          obs().forEach((el) => {
+            const b = blocos()[+el.dataset.n]; if (!b || !b.mostrar_a) return;
+            const esta = b.mostrar_a === seg && lado === "dentro";
+            const quer = !b.mostrar_modo || b.mostrar_modo.startsWith("A quem está");
+            if (esta !== quer) el.style.display = "none";
+          });
+        }
         if (!ver.value) d.querySelectorAll("[data-campo]").forEach((sp) => {
           sp.title = "Duplo clique para escrever aqui";
           sp.addEventListener("dblclick", (e) => { e.preventDefault(); e.stopPropagation(); escreverNoSitio(sp); });
@@ -243,7 +253,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             barra.innerHTML = fixo(b) ? `<span class="nome"></span>` : `<span class="nome"></span><span class="pega" draggable="true" title="Arrastar para mudar de lugar">⠿</span>` +
               `<span data-a="subir" title="Subir">↑</span><span data-a="descer" title="Descer">↓</span>` +
               `<span data-a="dup" title="Duplicar">⧉</span><span data-a="apagar" title="Apagar">✕</span>`;
-            barra.querySelector(".nome").textContent = b.tipo;
+            barra.querySelector(".nome").textContent = b.tipo + (b.mostrar_a ? ` · ${b.mostrar_modo && !b.mostrar_modo.startsWith("A quem está") ? "não" : "só"} ${b.mostrar_a}` : "");
             barra.addEventListener("click", (e) => {
               const a = e.target.dataset.a; if (!a) return; e.stopPropagation();
               ({ subir, descer, dup: duplicar, apagar })[a](n);
@@ -413,6 +423,9 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
 
       // ── F5: modo escuro, verificação e IA ───────────────────────────────────────
       const escuro = ref(false);
+      const verComo = ref("");
+      const publicos = computed(() => [...new Set(blocos().filter((b) => b.mostrar_a).map((b) => b.mostrar_a))]);
+      watch(verComo, () => { if (r.value && ifr.value) { aEscrever = null; ifr.value.srcdoc = r.value.html; } });
       watch(escuro, () => { if (r.value && ifr.value) { aEscrever = null; ifr.value.srcdoc = r.value.html; } });
       const verif = ref(null), aVerificar = ref(false);
       const verificar = async () => {
@@ -436,7 +449,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
 
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
       return { aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
-        escuro, verif, aVerificar, verificar, aReescrever, reescrever, guardadas, usarGuardado, guardarComo, apagarGuardado, versoesAbertas, versoesLista, abrirVersoes, reporVersao, quando,
+        escuro, verComo, publicos, verif, aVerificar, verificar, aReescrever, reescrever, guardadas, usarGuardado, guardarComo, apagarGuardado, versoesAbertas, versoesLista, abrirVersoes, reporVersao, quando,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
     template: `<div :class="{'ed-ecra': aEditar}">
@@ -478,6 +491,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       <div class="ed-centro">
         <div class="ed-barra">
           <div class="ed-vistas"><button :class="{ativo: vista==='computador'}" @click="vista='computador'">Computador</button><button :class="{ativo: vista==='movel'}" @click="vista='movel'">Telemóvel</button><button :class="{ativo: escuro}" @click="escuro=!escuro" title="Simula o modo escuro que o Gmail (app) e o Outlook aplicam">Escuro</button></div>
+          <select v-if="publicos.length" v-model="verComo" class="ed-ver-como" title="Ver o email como o vê uma pessoa de cada público"><option value="">Ver como: toda a gente</option>
+            <template v-for="p in publicos" :key="p"><option :value="'dentro:' + p">Quem está em «{{ p }}»</option><option :value="'fora:' + p">Quem não está em «{{ p }}»</option></template></select>
           <button class="btn sm" :disabled="aVerificar" @click="verificar" title="Ligações, imagens sem texto alternativo, contraste, tamanho e palavras de spam">{{ aVerificar ? 'A verificar…' : verif ? 'Fechar a verificação' : 'Verificar' }}</button>
           <template v-if="!ver"><button class="btn sm" :disabled="!passos.atras" title="⌘Z" @click="desfazer">Desfazer</button><button class="btn sm" :disabled="!passos.frente" title="⇧⌘Z" @click="refazer">Refazer</button></template>
           <span class="sub" v-if="r">{{ r.kb }} KB</span>
@@ -515,6 +530,10 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
               <label>{{ c.rotulo }}</label>
               <select v-if="cats.length" v-model="bloco.produtos_categoria" @change="mudou"><option value="">— escolher —</option><option v-for="x in cats" :key="x.id" :value="String(x.id)">{{ x.nome }} ({{ x.n }})</option></select>
               <input v-else v-model="bloco.produtos_categoria" @input="mexeu" placeholder="Número da categoria">
+            </div>
+            <div class="erp-campo" v-else-if="c.campo==='mostrar_a'">
+              <label>{{ c.rotulo }}</label>
+              <select v-model="bloco.mostrar_a" @change="mudou"><option value="">Toda a gente</option><option v-for="x in (cat.segmentos || [])" :key="x" :value="x">{{ x }}</option></select>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Link' && c.campo==='loja'">
               <label>{{ c.rotulo }}</label>

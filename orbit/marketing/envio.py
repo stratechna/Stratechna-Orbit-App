@@ -79,6 +79,31 @@ def simula(d=None) -> bool:
     return d.modo != "Real" or bool(falta_para_enviar(d))
 
 
+def _por_pessoa(campanha, quem: list):
+    """F5 do editor (04-12-2026): o que muda de pessoa para pessoa, decidido ao sair e guardado no envio (o email e
+    os cliques seguem-no): os blocos «Mostrar só a» um segmento que ela não vê, e os produtos «Para cada pessoa»."""
+    from orbit.marketing import loja_produtos
+    blocos = [b for b in (campanha.get("blocos") or []) if b.tipo]
+    publicos = {}
+    for b in blocos:
+        if b.get("mostrar_a"):
+            if b.mostrar_a not in publicos:
+                publicos[b.mostrar_a] = {x["email"] for x in destinatarios.do_segmento(b.mostrar_a, quem)}
+    por_pessoa = [b for b in blocos if b.tipo in loja_produtos.TIPOS and b.get("produtos_fonte") == loja_produtos.POR_PESSOA]
+
+    def dados(r) -> dict:
+        out = {}
+        ocultos = [b.name for b in blocos if b.get("mostrar_a")
+                   and (r["email"] in publicos[b.mostrar_a]) != ((b.get("mostrar_modo") or "").startswith("A quem está") or not b.get("mostrar_modo"))]
+        if ocultos:
+            out["ocultos"] = ocultos
+        if por_pessoa:
+            out["produtos_bloco"] = {b.name: loja_produtos.para_a_pessoa(b.as_dict(), campanha.get("marca"), r["email"])
+                                     for b in por_pessoa if b.name not in ocultos}
+        return out
+    return dados
+
+
 def preparar(campanha) -> int:
     from orbit.marketing import loja_produtos, volume
     # F1b (03-12-2026): antes de sair, a loja é lida outra vez — o que esgotou sai, o preço é o de agora
@@ -91,12 +116,14 @@ def preparar(campanha) -> int:
         campanha.db_set("estado", "Pausada")
         campanha.add_comment("Comment", "Não saiu: " + volume.recusa(len(quem)))
         return 0
+    por_pessoa = _por_pessoa(campanha, quem)
     for r in quem:
+        dados = por_pessoa(r)
         frappe.get_doc({
             "doctype": "Envio de Marketing", "campanha": campanha.name, "email": r["email"],
             "estado": "Na fila", "referencia_doctype": r["doctype"], "referencia_nome": r["name"],
             "nome_destinatario": " ".join(x for x in (r.get("nome"), r.get("apelido")) if x)[:140],
-            "token": uuid.uuid4().hex,
+            "token": uuid.uuid4().hex, **({"dados": json.dumps(dados, ensure_ascii=False)} if dados else {}),
         }).insert(ignore_permissions=True)
     campanha.db_set({"estado": "A enviar", "destinatarios": len(quem), "simulada": int(simula())})
     campanha.add_comment("Info", f"Saída começou: {len(quem)} destinatários"

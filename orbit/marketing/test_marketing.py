@@ -957,6 +957,28 @@ class TestEditorF4(IntegrationTestCase):
         self.assertFalse(frappe.db.exists("Versao de Campanha", {"campanha": c.name}))
 
 
+class TestEditorF5(IntegrationTestCase):
+    """F5 do editor (04-12-2026): o que muda por pessoa fica no envio e o email segue-o."""
+
+    def setUp(self):
+        frappe.set_user("Administrator")
+
+    def test_blocos_ocultos_e_produtos_por_pessoa(self):
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "P", "modelo": "Novidades", "linha_assunto": "x",
+                            "blocos": [{"tipo": "Título", "titulo": "Para todos"},
+                                       {"tipo": "Título", "titulo": "Só para alguns"},
+                                       {"tipo": "Produtos", "produtos_fonte": "Para cada pessoa"}]}).insert()
+        try:
+            b = c.blocos
+            k = mensagem.conteudo(c, {"ocultos": [b[1].name],
+                                      "produtos_bloco": {b[2].name: [{"id": 1, "nome": "Caneca", "url": "https://loja.pt/caneca",
+                                                                      "imagem": "https://loja.pt/c.jpg", "preco": "5,00 €"}]}})
+            self.assertEqual([x.get("titulo") for x in k["blocos"] if x["tipo"] == "Título"], ["Para todos"])
+            self.assertIn("https://loja.pt/caneca", modelos.ligacoes(k))
+        finally:
+            c.delete()
+
+
 class TestPropostasEmPreparacao(IntegrationTestCase):
     """F1c (03-12-2026): a proposta da IA nasce no Orbit «Em preparação», invisível ao cliente, e é promovida pela
     entrega do portal sem perder o que a Stratechna paginou."""

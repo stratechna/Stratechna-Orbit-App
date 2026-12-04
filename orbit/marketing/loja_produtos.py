@@ -25,7 +25,8 @@ import re
 
 import frappe
 
-FONTES_DA_LOJA = ("Escolher à mão", "Novidades", "Em promoção", "Mais vendidos", "Categoria")
+FONTES_DA_LOJA = ("Escolher à mão", "Novidades", "Em promoção", "Mais vendidos", "Categoria", "Para cada pessoa")
+POR_PESSOA = "Para cada pessoa"
 TIPOS = ("Produtos", "Produto em destaque")
 MAXIMO = 6            # mais do que isto e o email aproxima-se dos 102 KB em que o Gmail corta (F0, §10.2)
 VALIDADE = 600        # segundos em cache: um envio de milhares de destinatários faz uma leitura à loja
@@ -111,7 +112,7 @@ def _params(b: dict) -> list | None:
         return p + [("orderby", "date"), ("order", "desc")]
     if fonte == "Em promoção":
         return p + [("on_sale", "true"), ("orderby", "date"), ("order", "desc")]
-    if fonte == "Mais vendidos":
+    if fonte in ("Mais vendidos", POR_PESSOA):   # «Para cada pessoa» sem pessoa (aprovação, quem nunca comprou)
         return p + [("orderby", "popularity"), ("order", "desc")]
     if fonte == "Categoria":
         cat = (b.get("produtos_categoria") or "").strip()
@@ -213,3 +214,44 @@ def categorias(loja: str | None = None, marca: str | None = None) -> list:
     saida.sort(key=lambda x: x["nome"])
     frappe.cache().set_value(chave, saida, expires_in_sec=3600)
     return saida
+
+
+# ── F5 do editor (04-12-2026): «Para cada pessoa» ────────────────────────────────────────────────────────────────
+def para_a_pessoa(b: dict, marca: str | None, email: str | None) -> list:
+    """Produtos da mesma categoria do que a pessoa comprou nesta loja (as últimas 3 encomendas), sem os que já
+    comprou; quem nunca comprou — ou se a loja não tiver nada dessas categorias — vê os mais vendidos."""
+    c = canal(b, marca)
+    if not c:
+        return []
+    quantos = 1 if b.get("tipo") == "Produto em destaque" else min(int(b.get("maximo") or MAXIMO), MAXIMO)
+    skus = []
+    if email and frappe.db.exists("DocType", "Encomenda da Loja"):
+        for a in frappe.get_all("Encomenda da Loja", filters={"canal": c.name, "cliente_email": email},
+                                fields=["artigos"], order_by="criada desc", limit=3):
+            try:
+                skus += [str(x.get("sku")) for x in json.loads(a.artigos or "[]") if x.get("sku")]
+            except ValueError:
+                pass
+    escolha, vistos = [], set()
+    if skus:
+        comprados = _ler(c.url, [("sku", ",".join(dict.fromkeys(skus[:20]))), ("per_page", 20)])
+        vistos = {p.get("id") for p in comprados}
+        cats = list(dict.fromkeys(cat.get("id") for p in comprados for cat in (p.get("categories") or []) if cat.get("id")))
+        base = [("per_page", min(quantos + 8, 24)), ("stock_status[]", "instock"), ("stock_status[]", "onbackorder"),
+                ("orderby", "popularity"), ("order", "desc")]
+        for cat in cats[:3]:
+            for p in _ler(c.url, base + [("category", str(cat))]):
+                if p.get("id") in vistos:
+                    continue
+                n = normalizar(p)
+                if n:
+                    vistos.add(p.get("id"))
+                    escolha.append(n)
+            if len(escolha) >= quantos:
+                break
+    if len(escolha) < quantos:
+        for n in da_loja({**b, "produtos_fonte": "Mais vendidos"}, marca):
+            if n["id"] not in vistos and len(escolha) < quantos:
+                vistos.add(n["id"])
+                escolha.append(n)
+    return escolha[:quantos]

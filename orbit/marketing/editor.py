@@ -121,7 +121,8 @@ def catalogo() -> dict:
     from orbit.marketing import modelos, preparacao
     return {"tipos": tipos, "grupos": GRUPOS, "campos": campos, "por_omissao": POR_OMISSAO, "seccoes": SECCOES,
             "equipa": preparacao.da_casa(), "variantes": modelos.VARIANTES, "so_fundos_claros": modelos.SO_FUNDOS_CLAROS, "fixos": modelos.FIXOS,
-            "lojas": loja_produtos.lojas(), "maximo_produtos": loja_produtos.MAXIMO}
+            "lojas": loja_produtos.lojas(), "maximo_produtos": loja_produtos.MAXIMO,
+            "segmentos": frappe.get_all("Segmento de Marketing", pluck="name", order_by="name", limit=200)}
 
 
 @frappe.whitelist()

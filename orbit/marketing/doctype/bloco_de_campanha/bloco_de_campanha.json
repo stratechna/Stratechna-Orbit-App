@@ -217,6 +217,22 @@
    "description": "No Outlook do Windows «No computador» não funciona: o bloco aparece."
   },
   {
+   "fieldname": "mostrar_a",
+   "fieldtype": "Link",
+   "label": "Mostrar só a",
+   "options": "Segmento de Marketing",
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\", \"Código HTML\"].includes(doc.tipo)",
+   "description": "Vazio = a toda a gente. Com um segmento, o bloco só aparece a quem está nele (ou, com «A quem não está», só a quem não está). Decide-se por pessoa ao sair."
+  },
+  {
+   "fieldname": "mostrar_modo",
+   "fieldtype": "Select",
+   "label": "Quem vê",
+   "options": "A quem está no segmento\nA quem não está no segmento",
+   "default": "A quem está no segmento",
+   "depends_on": "eval:doc.mostrar_a"
+  },
+  {
    "fieldname": "colunas",
    "fieldtype": "Select",
    "label": "Colunas",
@@ -237,10 +253,10 @@
    "fieldname": "produtos_fonte",
    "fieldtype": "Select",
    "label": "Que produtos",
-   "options": "Montra da campanha\nEscolher à mão\nNovidades\nEm promoção\nMais vendidos\nCategoria",
+   "options": "Montra da campanha\nEscolher à mão\nNovidades\nEm promoção\nMais vendidos\nCategoria\nPara cada pessoa",
    "default": "Montra da campanha",
    "depends_on": "eval:[\"Produtos\", \"Produto em destaque\"].includes(doc.tipo)",
-   "description": "De onde vêm os produtos deste bloco. «Montra da campanha» é a tabela de produtos da campanha; as outras vão à loja da marca, com o preço e o stock da altura."
+   "description": "De onde vêm os produtos deste bloco. «Montra da campanha» é a tabela de produtos da campanha; as outras vão à loja da marca, com o preço e o stock da altura. «Para cada pessoa»: produtos da mesma categoria do que a pessoa comprou na loja (os que já comprou não); quem nunca comprou vê os mais vendidos."
   },
   {
    "fieldname": "loja",
@@ -289,7 +305,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-12-04 09:20:30.996981",
+ "modified": "2026-12-04 13:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,
