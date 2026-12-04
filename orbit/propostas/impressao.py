@@ -4,7 +4,6 @@ O Jinja fica só com a forma; as contas e as regras (numeração 1, 1A, 2…; tr
 vivem aqui, onde se testam.
 """
 import re
-from urllib.parse import quote_plus
 
 import frappe
 from frappe.utils import cint, flt, formatdate
@@ -156,9 +155,32 @@ def _contactos(m, email, site, morada):
         "email_href": ("mailto:" + email) if email else "",
         "site_href": (s if s.startswith("http") else "https://" + s) if s else "",
         "site_texto": re.sub(r"^https?://(www\.)?", "", s).rstrip("/"),
-        "morada_href": ("https://www.google.com/maps/search/?api=1&query=" + quote_plus(" ".join((morada or "").split())))
+        # 04-12-2026: sem codificar — o wkhtmltopdf codifica o endereço outra vez («%2C» saía «%252C» no mapa)
+        "morada_href": ("https://www.google.com/maps/search/?api=1&query=" + "+".join(re.sub(r"[,;()/]", " ", morada).split()))
                        if morada else "",
     }
+
+
+# 04-12-2026 (Vítor): ícones de telefone, WhatsApp, email e site antes de cada contacto (Material Icons, Apache 2.0;
+# WhatsApp do Simple Icons, CC0), na cor do texto onde aparecem. SVG em data URI — o wkhtmltopdf desenha-o nítido.
+_ICONES = {
+    "tel": "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z",
+    "whatsapp": "M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z",
+    "email": "M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z",
+    "site": "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z",
+}
+
+
+def _icones(cor):
+    import base64
+    return {k: "data:image/svg+xml;base64," + base64.b64encode(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path fill="{cor}" d="{d}"/></svg>'.encode()).decode()
+        for k, d in _ICONES.items()}
+
+
+def _um_tel(numero):
+    d = _digitos(numero)
+    return [{"d": d, "texto": _fone(numero), "href": "tel:+" + d}] if len(d) >= 9 else []
 
 
 def _colunas(html):
@@ -204,9 +226,10 @@ def _marca(doc):
     empresa = frappe.get_cached_doc("Company", doc.company) if doc.company else None
     cor = (m.get("orbit_cor") if m else None) or _COR
     clara = _luz(cor) > 0.35   # laranja, amarelo…: texto branco por cima não se lê
-    return frappe._dict({
+    cor_texto = "#1d2329" if clara else "#ffffff"
+    d = frappe._dict({
         "nome": (m.name if m else (empresa.company_name if empresa else "")),
-        "cor_texto": "#1d2329" if clara else "#ffffff",
+        "cor_texto": cor_texto,
         "cor_letra": _escurecer(cor) if clara else cor,   # títulos pequenos e referências sobre o branco
         "logo": _imagem(m.image) if m and m.image else None,
         "cor": cor,
@@ -228,6 +251,9 @@ def _marca(doc):
         "ligacoes": _contactos(m, (m.get("orbit_email") if m else None) or (empresa.email if empresa else ""),
                                (m.get("orbit_site") if m else None) or "", (m.get("orbit_morada") if m else None) or ""),
     })
+    d.ligacoes["ic_rodape"] = _icones(cor_texto)      # sobre a faixa da cor da marca
+    d.ligacoes["ic"] = _icones(d.cor_letra)           # sobre o branco (caixa «DE», nota das condições)
+    return d
 
 
 def proposta(doc):
@@ -305,6 +331,7 @@ def proposta(doc):
         "outras": _outras_versoes(doc),
         "valido_ate": formatdate(doc.valid_till, "dd-MM-yyyy") if doc.valid_till else "",
         "telefone_comercial": frappe.db.get_value("User", doc.owner, "mobile_no") if doc.owner else "",
+        "tels_comercial": _um_tel(frappe.db.get_value("User", doc.owner, "mobile_no") if doc.owner else ""),
         "email_comercial": doc.owner if doc.owner and "@" in doc.owner and doc.owner != "Administrator" else "",
         # 30-11-2026: disposição «Resumo e fichas em anexo» (maqueta v2)
         "resumo": marca.disposicao == "Resumo e fichas em anexo",

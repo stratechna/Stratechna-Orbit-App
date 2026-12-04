@@ -1,3 +1,12 @@
+{#- 04-12-2026 (Vítor): todos os contactos com ligação (telefone, WhatsApp, email, site) e ícone antes de cada um -#}
+{%- macro contactos(lg, ic, tels=None, email=None, site=True, sep=" · ", wa=True) -%}
+{%- set ct = [] -%}
+{%- for t in (lg.tels if tels is none else tels) %}{% set _ = ct.append('<a class="op-ct" href="' ~ t.href ~ '"><img class="op-ic" src="' ~ ic.tel ~ '">' ~ t.texto ~ '</a>') %}{% endfor -%}
+{%- if wa and lg.whatsapp %}{% set _ = ct.append('<a class="op-ct" href="' ~ lg.whatsapp.href ~ '"><img class="op-ic" src="' ~ ic.whatsapp ~ '">' ~ lg.whatsapp.texto ~ '</a>') %}{% endif -%}
+{%- if email %}{% set _ = ct.append('<a class="op-ct" href="mailto:' ~ email ~ '"><img class="op-ic" src="' ~ ic.email ~ '">' ~ email ~ '</a>') %}{% endif -%}
+{%- if site and lg.site_href %}{% set _ = ct.append('<a class="op-ct" href="' ~ lg.site_href ~ '"><img class="op-ic" src="' ~ ic.site ~ '">' ~ lg.site_texto ~ '</a>') %}{% endif -%}
+{{ ct | join(sep) }}
+{%- endmacro -%}
 {#- Proposta Orbit — modelo de impressão do Orçamento (orbit/propostas). Reposto a cada migração: alterar AQUI.
     Layout de 24-11-2026 (aprovado pelo Vítor): cada produto num bloco com a imagem grande e as características
     em tabela; sem resumo no início; totais só no fim e só com «Imprimir o total»; alternativas = outras versões.
@@ -91,6 +100,8 @@
   .op-rodape table { width: 100%; }
   .op-rodape td.lin { width: 88%; }
   .op-rodape a { color: {{ m.cor_texto }}; text-decoration: none; }
+  .op-ct { color: inherit; text-decoration: none; white-space: nowrap; }
+  img.op-ic { width: 1.15em; height: 1.15em; vertical-align: -0.22em; margin-right: 0.3em; border: 0; }
   .op-rodape .pag { text-align: right; white-space: nowrap; vertical-align: middle; font-weight: bold; padding-right: 0; font-size: 11px; }   /* 04-12-2026: +30 % */
   /* 27-11-2026 (Vítor): margem em cima em todas as páginas (a 2.ª começava encostada ao topo) e a barra da marca
      no cabeçalho, que o wkhtmltopdf repete em cada página */
@@ -192,8 +203,8 @@
       <div class="op-rot">DE</div>
       <div class="op-quem">{{ p.comercial }}{% if p.comercial %} · {% endif %}{{ m.nome }}</div>
       <div class="op-mais">
-        {{ m.email or p.email_comercial }}{% if m.ligacoes.tels %} · {{ m.ligacoes.tels[0].texto }}{% elif p.telefone_comercial %} · {{ p.telefone_comercial }}{% endif %}
-        {%- if m.site or m.nif %}<br>{% if m.site %}{{ m.ligacoes.site_texto }}{% endif %}{% if m.site and m.nif %} · {% endif %}{% if m.nif %}NIF {{ m.nif }}{% endif %}{% endif %}
+        {{ contactos(m.ligacoes, m.ligacoes.ic, tels=(m.ligacoes.tels[:1] if m.ligacoes.tels else p.tels_comercial), email=(m.email or p.email_comercial), site=False, sep="&nbsp;&nbsp;") }}
+        {%- if m.site or m.nif %}<br>{% if m.site %}{{ contactos(m.ligacoes, m.ligacoes.ic, tels=[], wa=False) }}{% endif %}{% if m.site and m.nif %} · {% endif %}{% if m.nif %}NIF {{ m.nif }}{% endif %}{% endif %}
       </div>
     </td>
   </tr></table>
@@ -322,7 +333,7 @@
       <div class="op-rot">DE</div>
       <div class="op-quem">{{ p.comercial }}{% if p.comercial %} · {% endif %}{{ m.nome }}</div>
       <div class="op-mais">
-        {{ p.email_comercial or m.email }}{% if p.telefone_comercial or m.telefones %} · {{ p.telefone_comercial or m.telefones }}{% endif %}
+        {{ contactos(m.ligacoes, m.ligacoes.ic, tels=(p.tels_comercial or m.ligacoes.tels), email=(p.email_comercial or m.email), site=False, sep="&nbsp;&nbsp;") }}
         {%- if doc.orbit_prazo %}<br>Prazo de entrega: {{ doc.orbit_prazo }}{% endif %}
       </div>
     </td>
@@ -418,7 +429,7 @@
   <div class="op-anexo">
     {% if p.resumo %}<div class="rz-titulo"><small>Condições gerais de venda</small>Fazem parte deste orçamento</div>
     <table class="op-cg"><tr><td>{{ m.condicoes_colunas[0] }}</td><td class="s"></td><td>{{ m.condicoes_colunas[1] }}</td></tr></table>
-    <div class="rz-nota">{{ m.empresa }} · NIF {{ m.nif }}{% if m.email %} · {{ m.email }}{% endif %}{% if m.ligacoes.tels %} · {{ m.ligacoes.tels[0].texto }}{% endif %}{% if m.site %} · {{ m.ligacoes.site_texto }}{% endif %}</div>
+    <div class="rz-nota">{{ m.empresa }} · NIF {{ m.nif }}&nbsp;&nbsp;{{ contactos(m.ligacoes, m.ligacoes.ic, tels=m.ligacoes.tels[:1], email=m.email, sep="&nbsp;&nbsp;") }}</div>
     {% else %}
     <h2>Condições Gerais de Venda</h2>
     <div class="ent">{{ m.nome }} — {{ m.empresa }} · NIF {{ m.nif }}{% if m.morada %} · {{ " ".join(m.morada.split()) }}{% endif %}</div>
@@ -459,12 +470,7 @@
       <b>{% if lg.site_href %}<a href="{{ lg.site_href }}">{{ m.nome }}</a>{% else %}{{ m.nome }}{% endif %}</b>
       {%- if m.morada %} · <a href="{{ lg.morada_href }}">{{ m.morada.split("\n") | map("trim") | select | join(", ") }}</a>{% endif %}<br>
       {{ m.empresa }} · NIF {{ m.nif }}{% if m.iban %} · IBAN {{ m.iban }}{% endif %}<br>
-      {%- set ct = [] -%}
-      {%- for t in lg.tels %}{% set _ = ct.append('<a href="' ~ t.href ~ '">' ~ t.texto ~ '</a>') %}{% endfor -%}
-      {%- if lg.whatsapp %}{% set _ = ct.append('WhatsApp <a href="' ~ lg.whatsapp.href ~ '">' ~ lg.whatsapp.texto ~ '</a>') %}{% endif -%}
-      {%- if m.email %}{% set _ = ct.append('<a href="' ~ lg.email_href ~ '">' ~ m.email ~ '</a>') %}{% endif -%}
-      {%- if m.site %}{% set _ = ct.append('<a href="' ~ lg.site_href ~ '">' ~ lg.site_texto ~ '</a>') %}{% endif -%}
-      {{ ct | join(" · ") }}</td>
+      {{ contactos(lg, lg.ic_rodape, email=m.email, sep="&nbsp;&nbsp;&nbsp;") }}</td>
     <td class="pag"><span class="page"></span> / <span class="topage"></span></td>
   </tr></table></div>
   <div class="op-rodape-folga"></div>
