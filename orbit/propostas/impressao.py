@@ -296,8 +296,9 @@ def proposta(doc):
             "caracteristicas": _caracteristicas(l.get("orbit_caracteristicas")),
             "qtd": (f"{flt(l.qty):g}".replace(".", ",")), "unidade": l.uom,
             "preco": _eur(l.rate), "total": _eur(l.amount), "iva": _taxa(taxa),
-            # 04-12-2026: linha isenta pelo modelo de IVA do artigo (ex.: usado no regime da margem, M13)
-            "motivo": motivo_l, "iva_rotulo": ("Regime da margem" if motivo_l == "M13" else "Isento") if motivo_l
+            # 04-12-2026: linha isenta pelo modelo de IVA do artigo (ex.: usado no regime da margem, M13); por baixo do
+            # preço sempre «Isento IVA» (Vítor) — a menção do regime fica na nota do fim (notas_iva)
+            "motivo": motivo_l, "iva_rotulo": "Isento IVA" if motivo_l
             else "IVA " + _taxa(taxa),
             "observacoes": l.get("orbit_observacoes") or "", "extras": extras,
             "resumo": (l.get("orbit_resumo") or "").strip() or _resumo(l.description, l.item_name, 110),
