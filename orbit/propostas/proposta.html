@@ -12,47 +12,48 @@
   .orbit-prop { font-size: 10.5px; line-height: 1.45; padding: 0 13mm; }
   .orbit-prop table { width: 100%; border-collapse: collapse; }
   .op-barra { height: 7px; background: {{ m.cor }}; }
-  .op-cabeca .op-barra { margin: 0 -13mm 12px; }
-  .op-cab td { vertical-align: bottom; padding: 0 0 14px; }
-  .op-logo { max-height: 64px; max-width: 260px; }
+  .op-cabeca .op-barra { margin: 0 -13mm 7px; }
+  .op-cab td { vertical-align: bottom; padding: 0 0 5px; }
+  .op-logo { max-height: 51px; max-width: 208px; }   /* 04-12-2026: 80 % */
   .op-nome { font-size: 26px; font-weight: bold; color: {{ m.cor_letra }}; }
   .op-doc { text-align: right; }
   .op-tipo { font-size: 8.5px; font-weight: bold; letter-spacing: .12em; color: {{ m.cor_letra }}; }
-  .op-num { font-size: 15px; font-weight: bold; margin-top: 2px; }
+  .op-num { font-size: 13.5px; font-weight: bold; margin-top: 1px; }
   .op-data { font-size: 9.5px; color: #4a535c; }
   .op-blocos td.b { width: 49%; background: #f6f7f8; border-radius: 6px; padding: 9px 12px; vertical-align: top; }
   .op-blocos td.s { width: 2%; }
   .op-rot { font-size: 7.5px; font-weight: bold; letter-spacing: .1em; color: #4a535c; }
   .op-quem { font-size: 12px; font-weight: bold; margin: 2px 0 1px; }
   .op-mais { font-size: 9.5px; color: #3d454d; }
-  .op-intro { margin: 14px 0 4px; font-size: 10.5px; color: #2b3238; }
+  .op-intro { margin: 10px 0 2px; font-size: 10.5px; color: #2b3238; }
   .op-intro p { margin: 0 0 5px; }
   .op-intro .ql-align-center { text-align: center; } .op-intro .ql-align-right { text-align: right; } .op-intro .ql-align-justify { text-align: justify; }
   .op-intro ul, .op-intro ol { margin: 0 0 5px 16px; padding: 0; }
-  .op-prod { margin-top: 16px; border-top: 3px solid {{ m.cor }}; page-break-inside: avoid; }
-  .op-prod > tbody > tr > td { vertical-align: top; padding-top: 12px; }
-  .op-foto { width: 150px; padding-right: 14px; }
-  .op-foto div { width: 148px; height: 148px; border: 1px solid #e3e6e9; border-radius: 6px; text-align: center; line-height: 146px; background: #fff; }
-  .op-foto img { max-width: 140px !important; max-height: 140px; width: auto; height: auto; vertical-align: middle; }
+  .op-prod { margin-top: 7px; border-top: 3px solid {{ m.cor }}; page-break-inside: avoid; }
+  .op-prod > tbody > tr > td { vertical-align: top; padding-top: 7px; }
+  .op-foto { width: 116px; padding-right: 12px; }
+  .op-foto div { width: 114px; height: 114px; border: 1px solid #e3e6e9; border-radius: 6px; text-align: center; line-height: 112px; background: #fff; }
+  .op-foto img { max-width: 108px !important; max-height: 108px; width: auto; height: auto; vertical-align: middle; }
   .op-ref { font-size: 8.5px; font-weight: bold; letter-spacing: .04em; color: {{ m.cor_letra }}; text-transform: uppercase; }
-  .op-desig { font-size: 13.5px; font-weight: bold; line-height: 1.25; margin: 2px 0 0; }
-  .op-texto { font-size: 9.5px; color: #3d454d; margin-top: 3px; }
-  .op-texto p { margin: 0 0 3px; }
-  .op-preco { width: 118px; }
+  .op-desig { font-size: 12.5px; font-weight: bold; line-height: 1.22; margin: 1px 0 0; }
+  .op-cima td.nm { width: 99%; padding-right: 10px; }
+  .op-texto { font-size: 9.2px; line-height: 1.35; color: #3d454d; margin-top: 2px; }
+  .op-texto p { margin: 0 0 2px; }
+  .op-preco { width: 118px; min-width: 118px; }
   .op-preco div { background: #f6f7f8; border-radius: 6px; padding: 6px 9px; text-align: right; }
   .op-preco .q { font-size: 9px; color: #4a535c; }
   .op-preco .t { font-size: 13px; font-weight: bold; }
   .op-preco .i { font-size: 8px; color: #4a535c; }
-  .op-specs { margin-top: 9px; table-layout: fixed; }
-  .op-specs td { padding: 3px 6px; font-size: 9.5px; vertical-align: top; border: 0; }
+  .op-specs { margin-top: 5px; table-layout: fixed; }
+  .op-specs td { padding: 2px 6px; font-size: 9px; vertical-align: top; border: 0; }
   .op-specs td.k { color: #4a535c; width: 25%; }
   .op-specs tr.z td { background: #f6f7f8; }
-  .op-extras { margin-top: 8px; }
+  .op-extras { margin-top: 5px; }
   .op-extras td { padding: 0 6px 0 0; border: 0; }
   .op-chip { display: inline-block; white-space: nowrap; padding: 3px 8px; border-radius: 4px; background: #f6f7f8; font-size: 9.5px; margin: 0 5px 3px 0; }
   .op-nota { display: inline-block; padding: 3px 8px; border-radius: 4px; border: 1px dashed #b8bec4; font-size: 9.5px; color: #2b3238; }
-  .op-serv { margin-top: 14px; border-top: 3px solid {{ m.cor }}; page-break-inside: avoid; }
-  .op-serv td { padding-top: 10px; vertical-align: top; }
+  .op-serv { margin-top: 7px; border-top: 3px solid {{ m.cor }}; page-break-inside: avoid; }
+  .op-serv td { padding-top: 7px; vertical-align: top; }
   .op-selo { font-size: 7.5px; font-weight: bold; letter-spacing: .06em; text-transform: uppercase; color: #6b4a00; border: 1px solid #6b4a00; padding: 0 4px; }
   .op-totais { width: 46% !important; margin: 20px 0 0 auto; page-break-inside: avoid; }
   .op-totais td { padding: 4px 0; border: 0; font-size: 10.5px; }
@@ -84,11 +85,13 @@
   .op-cg ul { margin: 0 0 2px 9px; padding: 0; }
   .op-cg li { margin: 0; }
   .op-rodape-folga { height: 5mm; background: #fff; }
-  .op-rodape { background: {{ m.cor }}; padding: 10px 13mm; font-family: "DM Sans", Helvetica, Arial, sans-serif; }
-  .op-rodape td { color: {{ m.cor_texto }}; font-size: 8px; line-height: 1.45; vertical-align: top; padding-right: 12px; border: 0; }
-  .op-rodape b { font-size: 8.5px; }
+  .op-rodape { background: {{ m.cor }}; padding: 6px 13mm; font-family: "DM Sans", Helvetica, Arial, sans-serif; }
+  .op-rodape td { color: {{ m.cor_texto }}; font-size: 7.8px; line-height: 1.32; vertical-align: top; padding-right: 12px; border: 0; }
+  .op-rodape b { font-size: 8.3px; }
+  .op-rodape table { width: 100%; }
+  .op-rodape td.lin { width: 88%; }
   .op-rodape a { color: {{ m.cor_texto }}; text-decoration: none; }
-  .op-rodape .pag { text-align: right; white-space: nowrap; vertical-align: bottom; font-weight: bold; padding-right: 0; }
+  .op-rodape .pag { text-align: right; white-space: nowrap; vertical-align: middle; font-weight: bold; padding-right: 0; font-size: 11px; }   /* 04-12-2026: +30 % */
   /* 27-11-2026 (Vítor): margem em cima em todas as páginas (a 2.ª começava encostada ao topo) e a barra da marca
      no cabeçalho, que o wkhtmltopdf repete em cada página */
   {% if t -%}
@@ -98,7 +101,7 @@
   .op-tcab { padding-top: {{ [t.topo - 15, 4] | max }}mm; text-align: right; }
   .op-tpag { text-align: right; font-size: 8.5px; font-weight: bold; color: #4a535c; padding-bottom: {{ [t.fundo - 10, 0] | max }}mm; }
   {%- else -%}
-  .print-format { padding: 0 !important; margin-top: 40mm; margin-bottom: 45mm; }
+  .print-format { padding: 0 !important; margin-top: 31mm; margin-bottom: 30mm; }
   {%- endif %}
   /* 30-11-2026 — disposição «Resumo e fichas em anexo» (maqueta v2 aprovada pelo Vítor) */
   .rz-cab td { vertical-align: bottom; border-bottom: 1px solid #dfe3e6; padding: 0 0 5px; }
@@ -163,7 +166,7 @@
   .op-fim { page-break-inside: avoid; }
   /* 27-11-2026 (Vítor): o último produto fecha com o traço azul, que fica sempre com ele (nunca passa sozinho à página seguinte) */
   .op-prod.ultimo, .op-serv.ultimo { border-bottom: 3px solid {{ m.cor }}; }
-  .op-prod.ultimo > tbody > tr > td, .op-prod.ultimo > tr > td, .op-serv.ultimo > tbody > tr > td, .op-serv.ultimo > tr > td { padding-bottom: 12px; }
+  .op-prod.ultimo > tbody > tr > td, .op-prod.ultimo > tr > td, .op-serv.ultimo > tbody > tr > td, .op-serv.ultimo > tr > td { padding-bottom: 8px; }
   /* o cabeçalho e o rodapé são documentos à parte com os mesmos estilos (o corpo deles tem onload="subst()"):
      aí as margens da página não se aplicam, senão empurram a barra e o rodapé para fora da folha */
   body[onload] .print-format { margin-top: 0 !important; margin-bottom: 0 !important; }
@@ -346,8 +349,8 @@
     <table class="op-prod{% if loop.last %} ultimo{% endif %}"><tr>
       <td class="op-foto">{% if l.imagem %}<div><img src="{{ l.imagem }}"></div>{% endif %}</td>
       <td>
-        <table><tr>
-          <td style="vertical-align:top">
+        <table class="op-cima"><tr>
+          <td class="nm" style="vertical-align:top">
             {% if l.alternativa %}<span class="op-selo">Alternativa à linha {{ l.de }}</span><br>{% endif %}
             <div class="op-ref">{{ l.numero }} · Ref. {{ l.referencia }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}</div>
             <div class="op-desig">{{ l.nome }}</div>
@@ -451,14 +454,17 @@
   {# 27-11-2026 (Vítor): o rodapé cortava-se na impressão — fica cerca de 5 mm acima do fundo da folha #}
   <div class="op-rodape"><table><tr>
     {%- set lg = m.ligacoes -%}
-    <td style="width:33%"><b>{% if lg.site_href %}<a href="{{ lg.site_href }}">{{ m.nome }}</a>{% else %}{{ m.nome }}{% endif %}</b><br>
-      {%- if m.morada %}<a href="{{ lg.morada_href }}">{{ m.morada | replace("\n", "<br>") }}</a>{% endif %}</td>
-    <td style="width:25%">{{ m.empresa }}<br>NIF {{ m.nif }}{% if m.iban %}<br>IBAN {{ m.iban }}{% endif %}</td>
-    <td style="width:32%">
-      {%- for t in lg.tels %}<a href="{{ t.href }}">{{ t.texto }}</a>{{ " · " if not loop.last else "" }}{% endfor %}
-      {%- if lg.whatsapp %}<br>WhatsApp <a href="{{ lg.whatsapp.href }}">{{ lg.whatsapp.texto }}</a>{% endif %}
-      {%- if m.email %}<br><a href="{{ lg.email_href }}">{{ m.email }}</a>{% endif %}
-      {%- if m.site %}<br><a href="{{ lg.site_href }}">{{ lg.site_texto }}</a>{% endif %}</td>
+    {#- 04-12-2026 (Vítor): rodapé mais baixo — três linhas a toda a largura em vez de colunas que se partiam em quatro -#}
+    <td class="lin">
+      <b>{% if lg.site_href %}<a href="{{ lg.site_href }}">{{ m.nome }}</a>{% else %}{{ m.nome }}{% endif %}</b>
+      {%- if m.morada %} · <a href="{{ lg.morada_href }}">{{ m.morada.split("\n") | map("trim") | select | join(", ") }}</a>{% endif %}<br>
+      {{ m.empresa }} · NIF {{ m.nif }}{% if m.iban %} · IBAN {{ m.iban }}{% endif %}<br>
+      {%- set ct = [] -%}
+      {%- for t in lg.tels %}{% set _ = ct.append('<a href="' ~ t.href ~ '">' ~ t.texto ~ '</a>') %}{% endfor -%}
+      {%- if lg.whatsapp %}{% set _ = ct.append('WhatsApp <a href="' ~ lg.whatsapp.href ~ '">' ~ lg.whatsapp.texto ~ '</a>') %}{% endif -%}
+      {%- if m.email %}{% set _ = ct.append('<a href="' ~ lg.email_href ~ '">' ~ m.email ~ '</a>') %}{% endif -%}
+      {%- if m.site %}{% set _ = ct.append('<a href="' ~ lg.site_href ~ '">' ~ lg.site_texto ~ '</a>') %}{% endif -%}
+      {{ ct | join(" · ") }}</td>
     <td class="pag"><span class="page"></span> / <span class="topage"></span></td>
   </tr></table></div>
   <div class="op-rodape-folga"></div>
