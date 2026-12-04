@@ -207,8 +207,14 @@ def conteudo(c, dados: dict | None = None) -> dict:
     return k
 
 
+_CAMPO_PESSOAL = re.compile(r"\{\{\s*nome\s*(?:\|\s*([^}]*?)\s*)?\}\}")
+
+
 def _pessoal(texto: str | None, r: dict) -> str:
-    return (texto or "").replace("{{nome}}", (r.get("nome") or "").strip())
+    """{{nome}} → o nome da pessoa. F3 (04-12-2026): {{nome|Cliente}} → «Cliente» quando não há nome (sem valor por
+    omissão e sem nome, fica vazio, como sempre)."""
+    nome = (r.get("nome") or "").strip()
+    return _CAMPO_PESSOAL.sub(lambda m: nome or (m.group(1) or ""), texto or "")
 
 
 def url_publico(metodo: str, **params) -> str:
@@ -221,11 +227,13 @@ def compor(c, r: dict, token: str | None = None, dados: dict | None = None, edic
     há píxel."""
     d = definicoes()
     k = conteudo(c, dados)
-    for campo in ("rotulo", "titulo", "subtitulo", "assinatura"):
+    # F3: na tela do editor os campos ficam como se escrevem ({{nome}}), para se poderem editar no sítio
+    for campo in (() if edicao else ("rotulo", "titulo", "subtitulo", "assinatura")):
         if k.get(campo):
             k[campo] = _pessoal(k[campo], r)
-    k["paragrafos"] = [_pessoal(p, r) for p in k["paragrafos"]]
-    for b in k["blocos"]:
+    if not edicao:
+        k["paragrafos"] = [_pessoal(p, r) for p in k["paragrafos"]]
+    for b in ([] if edicao else k["blocos"]):
         for campo in ("titulo", "subtitulo", "texto", "titulo_2", "texto_2"):
             if b.get(campo):
                 b[campo] = _pessoal(b[campo], r)

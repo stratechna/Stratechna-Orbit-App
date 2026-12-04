@@ -47,7 +47,7 @@
    "label": "Texto",
    "in_list_view": 1,
    "columns": 3,
-   "description": "Um parágrafo por bloco de linhas, separados por uma linha em branco. {{nome}} é o nome de quem recebe.",
+   "description": "Aceita negrito <b>…</b>, itálico <i>…</i> e ligações <a href=\"https://…\">…</a> — ou duplo clique no texto do email para escrever lá. Parágrafos separados por uma linha em branco.",
    "depends_on": "eval:[\"Texto\", \"Assinatura\", \"Imagem e texto\", \"Faixa de chamada\", \"Testemunho\", \"Cupão\", \"Duas colunas\"].includes(doc.tipo)",
    "idx": 5
   },
@@ -99,7 +99,8 @@
    "fieldname": "texto_2",
    "fieldtype": "Small Text",
    "label": "Texto (2.ª coluna)",
-   "depends_on": "eval:[\"Duas colunas\"].includes(doc.tipo)"
+   "depends_on": "eval:[\"Duas colunas\"].includes(doc.tipo)",
+   "description": "Aceita negrito <b>…</b>, itálico <i>…</i> e ligações <a href=\"https://…\">…</a> — ou duplo clique no texto do email para escrever lá. Parágrafos separados por uma linha em branco."
   },
   {
    "fieldname": "botao_texto_2",

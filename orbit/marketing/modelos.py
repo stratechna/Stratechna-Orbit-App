@@ -50,6 +50,7 @@ fiel em `app/mailing_modelos.py`, para a pré-visualização que o cliente aprov
 ser a mensagem que sai. Muda-se no Orbit e copia-se para cá — nunca o inverso.
 É código puro, sem Frappe: testa-se e lê-se sem um site à volta.
 """
+import contextvars
 import copy
 import html
 import re
@@ -215,8 +216,18 @@ def _col(conteudo: str, largura=None, extra="") -> str:
     return f'<mj-column{w}{extra}>{conteudo}</mj-column>'
 
 
+# F3 (04-12-2026): os textos podem ter negrito, itálico e ligações (orbit/marketing/rico.py, a única porta); as
+# ligações escritas no texto são medidas como as outras — o `ir` da mensagem que está a ser desenhada.
+_IR = contextvars.ContextVar("modelos_ir", default=None)
+
+
+def _rico(texto) -> str:
+    from orbit.marketing import rico
+    return rico.desenhar(texto, _IR.get())
+
+
 def _paragrafos_html(ps) -> str:
-    return "".join(f'<p style="margin:0 0 16px">{_e(p).replace(chr(10), "<br>")}</p>' for p in ps)
+    return "".join(f'<p style="margin:0 0 16px">{_rico(p)}</p>' for p in ps)
 
 
 # ── Peças ──────────────────────────────────────────────────────────────────
@@ -385,7 +396,7 @@ def _chamada(t: _Tema, c: dict, ir, imagem=None) -> str:
     titulo = (f'<mj-text align="center" font-size="28px" font-weight="800" line-height="1.2" color="#ffffff" '
               f'font-family="{t.familia(True)}" padding="0 0 10px">{_e(c.get("titulo"))}</mj-text>' if c.get("titulo") else "")
     texto = (f'<mj-text align="center" font-size="16px" line-height="1.6" color="#d9dde3" padding="0">'
-             f'{_e(c.get("texto"))}</mj-text>' if c.get("texto") else "")
+             f'{_rico(c.get("texto"))}</mj-text>' if c.get("texto") else "")
     botao = _botao_mj(t, c.get("cta_texto"), c.get("cta_url"), ir, t.acento, "center", padding="22px 0 0")
     src = t.img(imagem, LARGURA * 2, 700) if imagem else ""
     if src:
@@ -568,7 +579,7 @@ def _testemunho(t: _Tema, b: dict) -> str:
             + _col(f'<mj-text align="center" font-size="56px" line-height="0.6" color="{t.acento}" '
                    f'font-family="Georgia, serif" padding="10px 0 6px">&ldquo;</mj-text>'
                    f'<mj-text align="center" font-size="19px" line-height="1.6" font-style="italic" color="{t.titulos}" '
-                   f'font-family="Georgia, \'Times New Roman\', serif" padding="0">{_e(b["texto"])}</mj-text>'
+                   f'font-family="Georgia, \'Times New Roman\', serif" padding="0">{_rico(b["texto"])}</mj-text>'
                    f'{foto}{quem}{cargo}')
             + '</mj-section>')
 
@@ -594,7 +605,7 @@ def _cupao(t: _Tema, b: dict) -> str:
             + f'<mj-text align="center" font-size="32px" font-weight="900" letter-spacing="4px" color="{t.titulos}" '
               f'font-family="\'Courier New\', Courier, monospace" padding="0">{_e(b["titulo"])}</mj-text>'
             + (f'<mj-text align="center" font-size="15px" line-height="1.5" color="{t.texto}" padding="10px 0 0">'
-               f'{_e(b["texto"])}</mj-text>' if b.get("texto") else "")
+               f'{_rico(b["texto"])}</mj-text>' if b.get("texto") else "")
             + (f'<mj-text align="center" font-size="12px" color="{CINZA_SUAVE}" padding="8px 0 0">{_e(b["subtitulo"])}</mj-text>'
                if b.get("subtitulo") else "")
             + '</mj-column></mj-section>')
@@ -604,7 +615,7 @@ def _assinatura(t: _Tema, c: dict) -> str:
     if not c.get("assinatura"):
         return ""
     return _sec(_col(f'<mj-text font-size="16px" line-height="1.6" color="{t.texto}" padding="0">'
-                     f'{_e(c["assinatura"]).replace(chr(10), "<br>")}</mj-text>'), "#ffffff", f"8px {LATERAL}px 40px")
+                     f'{_rico(c["assinatura"])}</mj-text>'), "#ffffff", f"8px {LATERAL}px 40px")
 
 
 def _separador(t: _Tema) -> str:
@@ -795,6 +806,31 @@ def _marcar(mjml: str, classe: str) -> str:
     bloco em todas as secções que ele desenha, para o editor as encontrar na
     tela. Nunca usado no email que sai."""
     return _classe(mjml, classe)
+
+
+# F3 (04-12-2026): no modo de edição cada texto do bloco vai marcado, para se escrever no próprio email (duplo clique
+# na tela). As marcas são caracteres de uso privado que atravessam o MJML e no fim viram
+# <span data-campo="<bloco>:<campo>[:<parágrafo>]">; nunca no email que sai.
+_INI, _MEIO, _FIM = "\ue000", "\ue001", "\ue002"
+CAMPOS_NO_SITIO = ("rotulo", "titulo", "subtitulo", "botao_texto", "titulo_2", "botao_texto_2")
+TEXTOS_NO_SITIO = ("texto", "texto_2")
+
+
+def _marcar_campos(i: int, b: dict) -> dict:
+    b = dict(b)
+    for campo in CAMPOS_NO_SITIO:
+        if b.get(campo) and "\n" not in str(b[campo]):
+            b[campo] = f"{_INI}{i}:{campo}{_MEIO}{b[campo]}{_FIM}"
+    for campo in TEXTOS_NO_SITIO:
+        if b.get(campo):
+            ps = _paragrafos(b[campo])
+            b[campo] = "\n\n".join(f"{_INI}{i}:{campo}:{k}{_MEIO}{p}{_FIM}" for k, p in enumerate(ps))
+    return b
+
+
+def _desmarcar(h: str) -> str:
+    h = re.sub(_INI + "([0-9]+:[a-z_0-9]+(?::[0-9]+)?)" + _MEIO, r'<span data-campo="\1">', h)
+    return h.replace(_FIM, "</span>")
 
 
 # F2 (04-12-2026): cabeçalho e rodapé passam a blocos com variantes, mas desenham-se sempre no topo e no fundo.
@@ -988,6 +1024,9 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
     `img(url, largura, altura)` devolve o endereço da imagem recortada à medida."""
     from mjml import mjml2html
     t = _Tema(ident, img)
+    _IR.set(ir)
+    if edicao and conteudo.get("blocos"):
+        conteudo = {**conteudo, "blocos": [_marcar_campos(i, b) for i, b in enumerate(conteudo["blocos"])]}
     chave = conteudo.get("modelo") if conteudo.get("modelo") in MODELOS else "relacao"
     fontes = "".join(
         f'<mj-font name="{_e(f)}" href="https://fonts.googleapis.com/css2?family={_e(f).replace(" ", "+")}:wght@400;700;800&amp;display=swap" />'
@@ -1025,7 +1064,11 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
         + cab + corpo + _espaco(12) + rod
         + f'</mj-wrapper>{rastos}</mj-body></mjml>')
     resultado = mjml2html(fonte_mjml)
-    return resultado if isinstance(resultado, str) else getattr(resultado, "html", str(resultado))
+    h = resultado if isinstance(resultado, str) else getattr(resultado, "html", str(resultado))
+    if edicao:
+        h = _desmarcar(h)
+    # um texto marcado que tenha ido parar a um atributo (nunca devia) não pode deixar as marcas no HTML
+    return h.replace(_INI, "").replace(_MEIO, "").replace(_FIM, "")
 
 
 def ligacoes(conteudo: dict) -> list:
@@ -1040,6 +1083,10 @@ def ligacoes(conteudo: dict) -> list:
     urls += [b.get("url_2") for b in conteudo.get("blocos") or []]
     urls += [u for b in conteudo.get("blocos") or [] if b.get("tipo") == "Cabeçalho"
              for _r, u in _ligacoes_do_cabecalho(b.get("ligacoes"))]
+    # F3 (04-12-2026): as ligações escritas dentro dos textos — também no fim
+    from orbit.marketing import rico
+    urls += [u for b in conteudo.get("blocos") or [] for campo in ("texto", "texto_2") for u in rico.ligacoes(b.get(campo))]
+    urls += [u for p in conteudo.get("paragrafos") or [] for u in rico.ligacoes(p)]
     # F1b: os produtos que cada bloco foi buscar à loja (fixados ao aprovar e antes de sair, por isso as
     # posições não mudam entre o envio e o clique). Sempre no fim, pela mesma razão dos blocos.
     urls += [p.get("url") for b in conteudo.get("blocos") or [] for p in b.get("_produtos") or []]

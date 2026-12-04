@@ -850,6 +850,49 @@ class TestEditorF2(IntegrationTestCase):
                 self.assertIn(b if isinstance(b, str) else b["tipo"], c["tipos"])
 
 
+class TestEditorF3(IntegrationTestCase):
+    """F3 do editor (04-12-2026): escrever no próprio email, texto com formatação mínima e {{nome|Cliente}}."""
+
+    def test_saneador(self):
+        from orbit.marketing import rico
+        self.assertEqual(rico.limpar("<strong>a</strong> <em>b</em>"), "<b>a</b> <i>b</i>")
+        self.assertEqual(rico.limpar('<a href="javascript:alert(1)">x</a>'), "x")
+        self.assertEqual(rico.limpar("<script>mal()</script>ok"), "ok")
+        self.assertEqual(rico.limpar('<img src=x onerror=1>a < b & c'), "a &lt; b &amp; c")
+        self.assertEqual(rico.limpar("<b>aberto"), "<b>aberto</b>")
+        self.assertEqual(rico.limpar("um<br>dois"), "um\ndois")
+        self.assertIn('href="https://x.pt/a"', rico.limpar('<a href="https://x.pt/a" onclick="y">ver</a>'))
+        self.assertNotIn("onclick", rico.limpar('<a href="https://x.pt/a" onclick="y">ver</a>'))
+        self.assertEqual(rico.ligacoes('ver <a href="https://x.pt/a">aqui</a>'), ["https://x.pt/a"])
+
+    def test_texto_rico_no_email_e_ligacao_medida(self):
+        b = [{"tipo": "Texto", "texto": 'Olá <b>forte</b> e <a href="https://m.pt/x">ligação</a>'}]
+        k = {"modelo": "relacao", "blocos": b}
+        self.assertIn("https://m.pt/x", modelos.ligacoes(k))
+        h = modelos.gerar(k, {}, ir=lambda u: "https://medido/" + str(len(u)), remover="#", motivo="m", legal_texto="L")
+        self.assertIn("<b>forte</b>", h)
+        self.assertIn("https://medido/14", h)
+
+    def test_marcas_so_na_tela(self):
+        b = [{"tipo": "Título", "titulo": "Olá"}, {"tipo": "Texto", "texto": "Um\n\nDois"},
+             {"tipo": "Botão", "botao_texto": "Ir", "url": "https://m.pt"}]
+        args = dict(ir=lambda u: u or "#", remover="#", motivo="m", legal_texto="L")
+        e = modelos.gerar({"modelo": "relacao", "blocos": b}, {}, edicao=True, **args)
+        for marca in ('data-campo="0:titulo"', 'data-campo="1:texto:0"', 'data-campo="1:texto:1"', 'data-campo="2:botao_texto"'):
+            self.assertIn(marca, e)
+        self.assertNotIn("\ue000", e)
+        self.assertNotIn('="<span', e)
+        n = modelos.gerar({"modelo": "relacao", "blocos": b}, {}, **args)
+        self.assertNotIn("data-campo", n)
+
+    def test_nome_com_valor_por_omissao(self):
+        from orbit.marketing.mensagem import _pessoal
+        self.assertEqual(_pessoal("Olá {{nome|Cliente}}!", {"nome": ""}), "Olá Cliente!")
+        self.assertEqual(_pessoal("Olá {{ nome | Cliente }}!", {"nome": "Ana"}), "Olá Ana!")
+        self.assertEqual(_pessoal("Olá {{nome}}!", {"nome": "Ana"}), "Olá Ana!")
+        self.assertEqual(_pessoal("Olá {{nome}}!", {}), "Olá !")
+
+
 class TestPropostasEmPreparacao(IntegrationTestCase):
     """F1c (03-12-2026): a proposta da IA nasce no Orbit «Em preparação», invisível ao cliente, e é promovida pela
     entrega do portal sem perder o que a Stratechna paginou."""

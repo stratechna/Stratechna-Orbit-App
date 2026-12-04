@@ -24,6 +24,14 @@ html,body{min-height:100%}
 .ob-cab,.ob-rod{cursor:pointer}
 .linha-largar{height:4px;background:#2563eb;border-radius:2px;margin:2px auto;max-width:640px}
 .ob.a-mover{opacity:.35}
+[data-campo]{border-radius:3px;transition:box-shadow .1s}
+.ob:hover [data-campo]{box-shadow:0 0 0 1px rgba(37,99,235,.25)}
+[data-campo][contenteditable=true]{outline:2px solid #2563eb;outline-offset:2px;box-shadow:none;cursor:text;background:rgba(255,255,255,.08)}
+.ob-fmt{position:absolute;z-index:20;display:flex;gap:2px;background:#161a1d;border-radius:7px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.3);font:13px system-ui,sans-serif}
+.ob-fmt span{color:#fff;padding:4px 9px;border-radius:5px;cursor:pointer;user-select:none}
+.ob-fmt span:hover{background:#353c43}
+.ob-fmt .dica{cursor:default;opacity:.6;font-size:11px;padding-top:6px}
+.ob-fmt .dica:hover{background:none}
 .ob-vazio{max-width:600px;margin:18px auto;padding:22px;border:2px dashed #9aa8b0;border-radius:10px;text-align:center;font:14px system-ui,sans-serif;color:#4a5a63;background:#fff}
 `;
 
@@ -138,6 +146,65 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       const tirarLinha = () => { if (linha) linha.remove(); };
       const marcarSel = () => obs().forEach((el) => el.classList.toggle("sel", +el.dataset.n === sel.value));
 
+      // ── F3: escrever no próprio email (duplo clique num texto da tela) ─────────────────────────────────────
+      // Os títulos e botões ficam texto simples; os textos (texto, texto_2) aceitam negrito, itálico e ligação
+      // (D5 = a). O servidor limpa tudo ao desenhar (orbit/marketing/rico.py), por isso aqui basta arrumar.
+      const RICOS = ["texto", "texto_2"];
+      const paraTexto = (sp) => {
+        const c = sp.cloneNode(true);
+        c.querySelectorAll("br").forEach((x) => x.replaceWith("\n"));
+        c.querySelectorAll("div,p").forEach((x) => { x.prepend("\n"); x.replaceWith(...x.childNodes); });
+        c.querySelectorAll("span,font").forEach((x) => x.replaceWith(...x.childNodes));
+        c.querySelectorAll("strong").forEach((x) => { const b = document.createElement("b"); b.append(...x.childNodes); x.replaceWith(b); });
+        c.querySelectorAll("em").forEach((x) => { const b = document.createElement("i"); b.append(...x.childNodes); x.replaceWith(b); });
+        c.querySelectorAll("a").forEach((a) => { const h = a.getAttribute("href") || ""; [...a.attributes].forEach((at) => a.removeAttribute(at.name)); if (/^https?:\/\//i.test(h)) a.setAttribute("href", h); else a.replaceWith(...a.childNodes); });
+        c.querySelectorAll("*").forEach((x) => { if (!["B", "I", "A"].includes(x.tagName)) x.replaceWith(...x.childNodes); else if (x.tagName !== "A") [...x.attributes].forEach((at) => x.removeAttribute(at.name)); });
+        return c.innerHTML.replace(/&nbsp;/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+      };
+      let aEscrever = null;
+      const fecharEscrita = (gravar = true) => {
+        const e = aEscrever; if (!e) return; aEscrever = null;
+        e.barra && e.barra.remove();
+        e.sp.removeAttribute("contenteditable");
+        if (!gravar) { desenhar(0); return; }
+        const [n, campo, k] = e.sp.dataset.campo.split(":"); const b = blocos()[+n]; if (!b) return;
+        let valor = RICOS.includes(campo) ? paraTexto(e.sp) : e.sp.innerText.replace(/\s+/g, " ").trim();
+        if (k !== undefined) {
+          const ps = String(b[campo] || "").split(/\n\n+/).map((x) => x.trim()).filter(Boolean);
+          const partes = valor.split(/\n\n+/).map((x) => x.trim()).filter(Boolean);   // um Enter duplo abre parágrafo novo
+          ps.splice(+k, 1, ...partes); valor = ps.join("\n\n");
+        }
+        if (valor === (b[campo] || "")) return;
+        b[campo] = valor; mudou();
+      };
+      const escreverNoSitio = (sp) => {
+        if (props.ro || aEscrever) return;
+        const d = doc(); const [n, campo] = sp.dataset.campo.split(":");
+        sel.value = +n; marcarSel();
+        sp.setAttribute("contenteditable", "true"); sp.focus();
+        const rg = d.createRange(); rg.selectNodeContents(sp); rg.collapse(false); const s1 = d.getSelection(); s1.removeAllRanges(); s1.addRange(rg);
+        let barra = null;
+        if (RICOS.includes(campo)) {
+          barra = d.createElement("div"); barra.className = "ob-fmt";
+          barra.innerHTML = '<span data-c="bold" title="Negrito (⌘B)"><b>B</b></span><span data-c="italic" title="Itálico (⌘I)"><i>I</i></span><span data-c="link" title="Ligação">🔗</span><span data-c="unlink" title="Tirar a ligação">⌀</span><span class="dica">Enter duplo = parágrafo · Esc cancela</span>';
+          barra.addEventListener("mousedown", (ev) => {
+            const c = ev.target.closest("[data-c]")?.dataset.c; if (!c) return; ev.preventDefault();
+            if (c === "link") { const u = prompt("Endereço da ligação (https://…)", "https://"); if (u && /^https?:\/\/\S+\.\S+/i.test(u)) d.execCommand("createLink", false, u.trim()); }
+            else d.execCommand(c);
+          });
+          const q = sp.getBoundingClientRect();
+          barra.style.top = Math.max(0, q.top + d.defaultView.scrollY - 40) + "px"; barra.style.left = Math.max(4, q.left + d.defaultView.scrollX) + "px";
+          d.body.appendChild(barra);
+        }
+        aEscrever = { sp, barra };
+        sp.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape") { ev.preventDefault(); fecharEscrita(false); }
+          else if (ev.key === "Enter" && !RICOS.includes(campo)) { ev.preventDefault(); sp.blur(); }
+          else if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); d.execCommand("insertLineBreak"); }
+        });
+        sp.addEventListener("blur", () => setTimeout(() => { if (aEscrever && aEscrever.sp === sp && d.activeElement !== sp) fecharEscrita(true); }, 120), { once: false });
+      };
+
       const preparar = () => {
         const d = doc(); if (!d || !d.body) return;
         const st = d.createElement("style"); st.textContent = CSS_TELA; d.head.appendChild(st);
@@ -151,6 +218,11 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           if (!props.ro && !el.classList.contains("ob")) el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); fixar(el.classList.contains("ob-rod") ? "Rodapé" : "Cabeçalho"); });
         });
         agrupar(d);
+        if (!props.ro) d.querySelectorAll("[data-campo]").forEach((sp) => {
+          sp.title = "Duplo clique para escrever aqui";
+          sp.addEventListener("dblclick", (e) => { e.preventDefault(); e.stopPropagation(); escreverNoSitio(sp); });
+          sp.addEventListener("click", (e) => { if (sp.isContentEditable) e.stopPropagation(); });
+        });
         if (!props.ro && !blocos().length) {
           const v = d.createElement("div"); v.className = "ob-vazio";
           v.textContent = "Esta campanha ainda segue o modelo. Arraste para aqui um bloco ou uma secção da esquerda para a montar por blocos.";
@@ -188,7 +260,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         }
         marcarSel(); altura();
       };
-      watch(() => r.value && r.value.html, async (h) => { if (!h) return; await nextTick(); if (ifr.value) ifr.value.srcdoc = h; });
+      watch(() => r.value && r.value.html, async (h) => { if (!h) return; await nextTick(); if (ifr.value) { aEscrever = null; ifr.value.srcdoc = h; } });
       watch(vista, altura);
 
       // arrastar da paleta (fora da tela)
@@ -254,7 +326,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       // ── teclas ────────────────────────────────────────────────────────────────
       const teclas = (e) => {
         if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
-        const t = e.target; if (t && ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+        const t = e.target; if (t && (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable)) return;
         e.preventDefault(); e.shiftKey ? refazer() : desfazer();
       };
       onMounted(async () => {
@@ -350,7 +422,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <p v-if="daLoja" class="sub ed-nota">Os produtos vêm da loja na hora: só os publicados e em stock ou sob encomenda, com as imagens e os preços da loja. O preço confirma-se ao aprovar e outra vez antes de sair.</p>
           <p v-if="['Vantagens em colunas','Números','Lista de artigos','Evento'].includes(bloco.tipo)" class="sub ed-nota">O conteúdo deste bloco vem dos campos da campanha («A mensagem»).</p>
         </template>
-        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Em cada bloco, «Estilo» muda o fundo (só as cores da marca), os espaços e onde aparece.</p><p>Grave a campanha no fim (⌘S).</p></div>
+        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Em cada bloco, «Estilo» muda o fundo (só as cores da marca), os espaços e onde aparece.</p><p>Grave a campanha no fim (⌘S).</p></div>
       </aside>
     </div>`,
   };
