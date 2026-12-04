@@ -255,17 +255,16 @@
   {% endif %}
   {% if p.notas_iva %}<div style="font-size:8.5px;color:#4a535c;margin:4px 0 6px">{% for t in p.notas_iva %}Artigos em «{{ "Regime da margem" if t.startswith("M13") else "Isento" }}»: {{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 
-  <table class="rz-cond">
+  {#- 04-12-2026: condição sem texto (ex.: validade e garantia nos usados) não aparece; as restantes juntam-se aos pares -#}
+  {%- set conds = [] -%}
+  {%- for r, v in [("VALIDADE", p.validade), ("PAGAMENTO", doc.orbit_pagamento), ("PRAZO DE ENTREGA", doc.orbit_prazo), ("GARANTIA", doc.orbit_garantia)] if (v or "") | striptags | trim -%}{%- set _ = conds.append((r, v)) -%}{%- endfor %}
+  {% if conds %}<table class="rz-cond">
+    {% for par in conds | batch(2) %}{% if not loop.first %}<tr class="e"><td></td><td></td><td></td></tr>{% endif %}
     <tr>
-      <td class="c"><span class="op-rot">VALIDADE</span>{{ p.validade or "—" }}</td><td class="s"></td>
-      <td class="c"><span class="op-rot">PAGAMENTO</span>{{ doc.orbit_pagamento or "—" }}</td>
-    </tr>
-    <tr class="e"><td></td><td></td><td></td></tr>
-    <tr>
-      <td class="c"><span class="op-rot">PRAZO DE ENTREGA</span>{{ doc.orbit_prazo or "—" }}</td><td class="s"></td>
-      <td class="c"><span class="op-rot">GARANTIA</span>{{ doc.orbit_garantia or "—" }}</td>
-    </tr>
-  </table>
+      <td class="c"><span class="op-rot">{{ par[0][0] }}</span>{{ par[0][1] }}</td><td class="s"></td>
+      {% if par | length > 1 %}<td class="c"><span class="op-rot">{{ par[1][0] }}</span>{{ par[1][1] }}</td>{% else %}<td style="border:0"></td>{% endif %}
+    </tr>{% endfor %}
+  </table>{% endif %}
 
   {%- set assinaturas -%}
   <table class="op-aceite" style="margin-top:28px"><tr>
@@ -405,17 +404,16 @@
   {% endif %}
   {% if p.notas_iva %}<div style="font-size:8.5px;color:#4a535c;margin:4px 0 6px">{% for t in p.notas_iva %}Artigos em «{{ "Regime da margem" if t.startswith("M13") else "Isento" }}»: {{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 
-  <table class="op-cond">
+  {#- 04-12-2026: condição sem texto (ex.: validade e garantia nos usados) não aparece; as restantes juntam-se aos pares -#}
+  {%- set conds = [] -%}
+  {%- for r, v in [("VALIDADE", p.validade), ("GARANTIA", doc.orbit_garantia), ("PAGAMENTO", doc.orbit_pagamento), ("PRAZO DE ENTREGA", doc.orbit_prazo)] if (v or "") | striptags | trim -%}{%- set _ = conds.append((r, v)) -%}{%- endfor %}
+  {% if conds %}<table class="op-cond">
+    {% for par in conds | batch(2) %}{% if not loop.first %}<tr class="e"><td></td><td></td><td></td></tr>{% endif %}
     <tr>
-      <td class="c"><div class="op-rot">VALIDADE</div>{{ p.validade or "—" }}</td><td class="s"></td>
-      <td class="c"><div class="op-rot">GARANTIA</div>{{ doc.orbit_garantia or "—" }}</td>
-    </tr>
-    <tr class="e"><td></td><td></td><td></td></tr>
-    <tr>
-      <td class="c"><div class="op-rot">PAGAMENTO</div>{{ doc.orbit_pagamento or "—" }}</td><td class="s"></td>
-      <td class="c"><div class="op-rot">PRAZO DE ENTREGA</div>{{ doc.orbit_prazo or "—" }}</td>
-    </tr>
-  </table>
+      <td class="c"><div class="op-rot">{{ par[0][0] }}</div>{{ par[0][1] }}</td><td class="s"></td>
+      {% if par | length > 1 %}<td class="c"><div class="op-rot">{{ par[1][0] }}</div>{{ par[1][1] }}</td>{% else %}<td style="border:0"></td>{% endif %}
+    </tr>{% endfor %}
+  </table>{% endif %}
   {% if p.anexar %}<div class="op-anexar">Aplicam-se as Condições Gerais de Venda da {{ m.nome }}, na última página desta proposta, que dela fazem parte.</div>{% endif %}
 
   <table class="op-aceite"><tr>
