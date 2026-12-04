@@ -603,6 +603,59 @@ class TestEnvolvimento(IntegrationTestCase):
         self.assertEqual(frappe.db.get_value("Contact", ct.name, "mkt_envolvimento"), "Morno")
 
 
+class TestReceita(IntegrationTestCase):
+    """E6 (04-12-2026): encomendas das lojas atribuídas às campanhas (UTM ganha; senão, clique nos 7 dias)."""
+
+    def _encomenda(self, ref, **v):
+        d = frappe.get_doc({"doctype": "Encomenda da Loja", "referencia": ref, "canal": "loja-ensaio.invalid",
+                            "numero": ref.split("#")[-1], "origem": "Espelho", **v})
+        d.flags.ignore_links = True
+        d.insert(ignore_permissions=True)
+        return d
+
+    def test_atribuicao_e_receita(self):
+        from frappe.utils import add_days
+        from orbit.marketing import receita
+        if not frappe.db.has_column("Encomenda da Loja", "mkt_campanha"):
+            self.skipTest("sem os campos")
+        agora = now_datetime()
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "Receita", "modelo": "Novidades",
+                            "linha_assunto": "Receita", "texto": "Olá", "cta_texto": "Ver",
+                            "cta_url": "https://exemplo.invalid/a"}).insert(ignore_permissions=True)
+        outra = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "Outra", "modelo": "Novidades",
+                                "linha_assunto": "Outra", "texto": "Olá", "cta_texto": "Ver",
+                                "cta_url": "https://exemplo.invalid/a"}).insert(ignore_permissions=True)
+        frappe.get_doc({"doctype": "Evento de Marketing", "campanha": outra.name, "email": "clicou@exemplo.invalid",
+                        "tipo": "Clique", "quando": add_days(agora, -2)}).insert(ignore_permissions=True)
+        frappe.get_doc({"doctype": "Evento de Marketing", "campanha": c.name, "email": "robo@exemplo.invalid",
+                        "tipo": "Clique", "quando": add_days(agora, -1), "automatico": 1}).insert(ignore_permissions=True)
+        frappe.get_doc({"doctype": "Evento de Marketing", "campanha": c.name, "email": "tarde@exemplo.invalid",
+                        "tipo": "Clique", "quando": add_days(agora, -9)}).insert(ignore_permissions=True)
+        base = {"estado": "processing", "total": 123.0, "total_sem_iva": 100.0, "reembolsado": 0, "criada": agora}
+        # a ligação da campanha ganha ao clique noutra campanha
+        a = receita.atribuir({**base, "cliente_email": "clicou@exemplo.invalid", "utm_source": "orbit",
+                              "utm_campaign": c.name})
+        self.assertEqual((a["mkt_campanha"], a["mkt_atribuicao"], a["mkt_valor"]), (c.name, "Ligação da campanha", 100.0))
+        b = receita.atribuir({**base, "cliente_email": "CLICOU@exemplo.invalid", "utm_source": "google"})
+        self.assertEqual((b["mkt_campanha"], b["mkt_atribuicao"]), (outra.name, "Clique nos 7 dias"))
+        self.assertFalse(receita.atribuir({**base, "cliente_email": "robo@exemplo.invalid"})["mkt_atribuicao"])
+        self.assertFalse(receita.atribuir({**base, "cliente_email": "tarde@exemplo.invalid"})["mkt_atribuicao"])
+        # por pagar e anuladas valem zero; o reembolso tira-se em proporção
+        self.assertEqual(receita.valor({**base, "estado": "pending"}), 0.0)
+        self.assertEqual(receita.valor({**base, "estado": "cancelled", "paga_em": agora}), 0.0)
+        self.assertEqual(receita.valor({**base, "reembolsado": 61.5}), 50.0)
+        self._encomenda("loja-ensaio.invalid#1", **base, cliente_email="clicou@exemplo.invalid", **a)
+        self._encomenda("loja-ensaio.invalid#2", **{**base, "total_sem_iva": 40.0}, cliente_email="x@exemplo.invalid",
+                        **{**a, "mkt_valor": 40.0})
+        self._encomenda("loja-ensaio.invalid#3", **{**base, "estado": "cancelled"}, cliente_email="y@exemplo.invalid", **a)
+        r = receita.da_campanha(c.name)
+        self.assertEqual((r["encomendas"], r["valor"]), (2, 140.0))
+        self.assertGreaterEqual(receita.periodo(add_days(agora, -1))["valor"], 140.0)
+        self.assertEqual(receita.por_origem("mkt_campanha")[c.name]["encomendas"], 2)
+        from orbit.marketing import estatisticas
+        self.assertEqual(estatisticas.resultados(c.name)["receita"]["valor"], 140.0)
+
+
 class TestListasSeparadas(IntegrationTestCase):
     """29-11-2026: listas por marca e público; serviços e loja da mesma marca em listas diferentes."""
 

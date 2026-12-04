@@ -7,6 +7,7 @@ const M = "orbit.marketing.estatisticas.";
 const FILTROS = [["todos", "Todos"], ["abriu", "Abriram"], ["clicou", "Clicaram"], ["nao_abriu", "Não abriram"],
   ["saiu", "Saíram"], ["devolveu", "Devolvidos e queixas"]];
 const pct = (v) => (v === null || v === undefined ? "—" : String(v).replace(".", ",") + " %");
+const euros = (v) => (Number(v) || 0).toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
 const data = (v) => (v ? new Date(String(v).replace(" ", "T")).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 
 export function criarMktResultados({ api, toast, link }) {
@@ -36,7 +37,7 @@ export function criarMktResultados({ api, toast, link }) {
           ["Saíram", pct(t.saida), s.sairam + " pessoas"],
           ["Devolvidos", pct(t.devolucao), s.devolvidos + " · queixas " + s.queixas],
           ["Abertas por programas", s.automaticas, "fora das taxas"],
-        ];
+        ].concat(r.value.receita && r.value.receita.ligada ? [["Receita (sem IVA)", euros(r.value.receita.valor), r.value.receita.encomendas + " encomenda(s) nas lojas"]] : []);
       });
       const exportar = async () => {
         const d = await api(M + "pessoas", { campanha: props.doc.name, filtro: filtro.value, quantos: 5000 });
@@ -57,7 +58,7 @@ export function criarMktResultados({ api, toast, link }) {
         } finally { a.value = false; }
       };
       onMounted(carregar);
-      return { r, erro, aba, filtro, lista, a, escolher, verPessoas, maxH, cartoes, exportar, reenviar, pct, data, FILTROS, link, carregar };
+      return { r, erro, aba, filtro, lista, a, escolher, verPessoas, maxH, cartoes, exportar, reenviar, pct, data, euros, FILTROS, link, carregar };
     },
     template: `<section class="cartao erp-sec mkt-res"><header><b>Resultados</b>
       <span class="sub" v-if="r && r.resumo.primeiro">Saiu a {{ data(r.resumo.primeiro) }}<template v-if="r.resumo.base_estimada"> · taxas sobre os enviados menos os devolvidos (sem avisos de entrega)</template><template v-else> · taxas sobre os entregues</template></span>
@@ -67,7 +68,7 @@ export function criarMktResultados({ api, toast, link }) {
       <div v-else-if="!r" class="carregar">A contar…</div>
       <div v-else style="padding:0 16px 14px">
         <div class="mkt-res-cartoes"><div v-for="c in cartoes" :key="c[0]" class="mkt-res-cartao"><small>{{ c[0] }}</small><b>{{ c[1] }}</b><span class="sub">{{ c[2] }}</span></div></div>
-        <div class="vistas" style="padding:12px 0 8px"><button v-for="x in [['resumo','Primeiras 48 h'],['mapa','Mapa de cliques'],['ligacoes','Ligações'],['aparelhos','Dispositivos e programas'],['pessoas','Quem fez o quê']]" :key="x[0]" :class="{ativo: aba===x[0]}" @click="escolher(x[0])">{{ x[1] }}</button></div>
+        <div class="vistas" style="padding:12px 0 8px"><button v-for="x in [['resumo','Primeiras 48 h'],['mapa','Mapa de cliques'],['ligacoes','Ligações'],['aparelhos','Dispositivos e programas'],['pessoas','Quem fez o quê']].concat(r.receita && r.receita.ligada ? [['encomendas','Encomendas']] : [])" :key="x[0]" :class="{ativo: aba===x[0]}" @click="escolher(x[0])">{{ x[1] }}</button></div>
 
         <div v-if="aba==='resumo'">
           <div v-if="!r.horas.length" class="sub">Ainda não saiu.</div>
@@ -95,6 +96,14 @@ export function criarMktResultados({ api, toast, link }) {
           <div v-for="g in [['Dispositivos', r.dispositivos], ['Programas de correio', r.programas]]" :key="g[0]"><b style="font-size:13px">{{ g[0] }}</b>
             <div v-if="!g[1].length" class="sub">Sem dados ainda.</div>
             <div v-for="x in g[1]" :key="x.nome" class="mkt-res-linha"><span>{{ x.nome }}</span><span class="mkt-res-barra"><i :style="{width: (x.parte||0) + '%'}"></i></span><span class="sub">{{ pct(x.parte) }} · {{ x.pessoas }}</span></div></div>
+        </div>
+
+        <div v-else-if="aba==='encomendas'">
+          <p class="sub" style="margin:0 0 8px;font-size:13px">Encomendas das lojas atribuídas a esta campanha: vindas de uma ligação do email, ou de quem clicou nele nos 7 dias antes de comprar. Valor sem IVA, sem o que foi reembolsado.</p>
+          <div v-if="!r.receita.lista.length" class="sub">Ainda nenhuma encomenda.</div>
+          <div v-else class="tabela-wrap" style="margin:0"><table><thead><tr><th>Encomenda</th><th>Cliente</th><th>Data</th><th>Estado</th><th>Valor</th><th>Atribuída por</th></tr></thead><tbody>
+            <tr v-for="e in r.receita.lista" :key="e.name" style="cursor:default"><td><b>#{{ e.numero }}</b><div class="sub">{{ e.canal }}</div></td><td>{{ e.cliente_nome }}<div class="sub">{{ e.cliente_email }}</div></td>
+              <td class="sub">{{ data(e.criada) }}</td><td><span class="etq">{{ e.estado_nome }}</span></td><td><b>{{ euros(e.valor) }}</b></td><td class="sub">{{ e.atribuicao }}</td></tr></tbody></table></div>
         </div>
 
         <div v-else-if="aba==='pessoas'">
@@ -137,9 +146,10 @@ export function criarMktPainel({ api, link }) {
         return [["Campanhas enviadas", s.campanhas, null, ""], ["Emails enviados", s.enviados, null, s.entregues ? s.entregues + " entregues" : ""],
           ["Abertura", pct(t.abertura), dif("abertura"), s.abriram + " pessoas"], ["Clique", pct(t.clique), dif("clique"), s.clicaram + " pessoas"],
           ["Cliques / aberturas", pct(t.ctor), dif("ctor"), "CTOR"], ["Saídas", pct(t.saida), dif("saida"), s.sairam + " pessoas"],
-          ["Devolvidos", pct(t.devolucao), dif("devolucao"), s.devolvidos + " · queixas " + s.queixas], ["Abertas por programas", s.automaticas, null, "fora das taxas"]];
+          ["Devolvidos", pct(t.devolucao), dif("devolucao"), s.devolvidos + " · queixas " + s.queixas], ["Abertas por programas", s.automaticas, null, "fora das taxas"]]
+          .concat(s.lojas_ligadas && s.receita ? [["Receita (sem IVA)", euros(s.receita.valor), null, s.receita.encomendas + " encomenda(s) · antes " + euros((p.value.anterior.receita || {}).valor)]] : []);
       });
-      const valor = (x, k) => (k.startsWith("t:") ? (x.taxas[k.slice(2)] ?? -1) : x[k] ?? "");
+      const valor = (x, k) => (k.startsWith("t:") ? (x.taxas[k.slice(2)] ?? -1) : k === "receita" ? ((x.receita || {}).valor || 0) : x[k] ?? "");
       const campanhas = computed(() => {
         if (!p.value) return [];
         const [k, s] = ordem.value;
@@ -152,7 +162,7 @@ export function criarMktPainel({ api, link }) {
       watch([dias, marca], carregar);
       onMounted(carregar);
       const abrir = (dt, n) => { location.hash = link(dt, n); };
-      return { p, dias, marca, erro, cartoes, campanhas, ordenar, seta, maxMes, nomeMes, pct, data, abrir, carregar };
+      return { p, dias, marca, erro, cartoes, campanhas, ordenar, seta, maxMes, nomeMes, pct, data, euros, abrir, carregar };
     },
     template: `<div><div class="pad" style="padding-bottom:12px"><h1>Painel do Marketing</h1><div class="sub">Taxas sobre os emails entregues, sem as aberturas feitas por programas. A seta compara com o período anterior.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
@@ -167,8 +177,9 @@ export function criarMktPainel({ api, link }) {
         <section class="cartao erp-sec"><header><b>Últimos 12 meses</b><span class="sub">barras: emails enviados · linhas: abertura e clique</span></header>
           <div v-if="!p.meses.length" class="sub" style="padding:0 16px 14px">Ainda não saiu nenhum email.</div>
           <div v-else style="padding:0 16px 14px"><div class="mkt-pn-meses">
-            <div v-for="m in p.meses" :key="m.mes" class="mkt-pn-mes" :title="m.enviados + ' enviados · abertura ' + pct(m.taxas.abertura) + ' · clique ' + pct(m.taxas.clique)">
-              <span class="sub" style="font-size:11px">{{ pct(m.taxas.abertura) }}</span><i :style="{height: (4 + 96*m.enviados/maxMes) + 'px'}"></i><small>{{ nomeMes(m.mes) }}</small></div></div></div></section>
+            <div v-for="m in p.meses" :key="m.mes" class="mkt-pn-mes" :title="m.enviados + ' enviados · abertura ' + pct(m.taxas.abertura) + ' · clique ' + pct(m.taxas.clique) + (m.receita && m.receita.encomendas ? ' · receita ' + euros(m.receita.valor) : '')">
+              <span class="sub" style="font-size:11px">{{ pct(m.taxas.abertura) }}</span><i :style="{height: (4 + 96*m.enviados/maxMes) + 'px'}"></i><small>{{ nomeMes(m.mes) }}</small></div></div>
+            <div v-if="p.actual.receita_meses && p.actual.receita_meses.length" class="sub" style="font-size:12px;margin-top:8px">Receita atribuída por mês (sem IVA): <span v-for="x in p.actual.receita_meses" :key="x.mes" style="margin-right:10px">{{ nomeMes(x.mes) }} {{ euros(x.valor) }}</span></div></div></section>
 
         <section class="cartao erp-sec"><header><b>Campanhas</b><span class="sub">{{ p.campanhas.length }} com envios{{ marca ? ' da marca ' + marca : '' }}</span></header>
           <div v-if="!p.campanhas.length" class="sub" style="padding:0 16px 14px">Nenhuma campanha enviada.</div>
@@ -176,13 +187,13 @@ export function criarMktPainel({ api, link }) {
             <th @click="ordenar('titulo')" style="cursor:pointer">Campanha{{ seta('titulo') }}</th><th @click="ordenar('enviada_em')" style="cursor:pointer">Saiu{{ seta('enviada_em') }}</th>
             <th @click="ordenar('enviados')" style="cursor:pointer">Enviados{{ seta('enviados') }}</th><th @click="ordenar('t:abertura')" style="cursor:pointer">Abertura{{ seta('t:abertura') }}</th>
             <th @click="ordenar('t:clique')" style="cursor:pointer">Clique{{ seta('t:clique') }}</th><th @click="ordenar('t:ctor')" style="cursor:pointer">CTOR{{ seta('t:ctor') }}</th>
-            <th @click="ordenar('t:saida')" style="cursor:pointer">Saídas{{ seta('t:saida') }}</th><th @click="ordenar('t:devolucao')" style="cursor:pointer">Devolvidos{{ seta('t:devolucao') }}</th></tr></thead><tbody>
+            <th @click="ordenar('t:saida')" style="cursor:pointer">Saídas{{ seta('t:saida') }}</th><th @click="ordenar('t:devolucao')" style="cursor:pointer">Devolvidos{{ seta('t:devolucao') }}</th><th v-if="p.actual.lojas_ligadas" @click="ordenar('receita')" style="cursor:pointer">Receita{{ seta('receita') }}</th></tr></thead><tbody>
             <tr v-for="c in campanhas" :key="c.name" @click="abrir('Campanha de Marketing', c.name)"><td><b>{{ c.titulo || c.name }}</b><div class="sub">{{ c.name }}<template v-if="c.marca"> · {{ c.marca }}</template></div></td>
-              <td class="sub">{{ data(c.enviada_em) }}</td><td>{{ c.enviados }}</td><td>{{ pct(c.taxas.abertura) }}</td><td>{{ pct(c.taxas.clique) }}</td><td>{{ pct(c.taxas.ctor) }}</td><td>{{ pct(c.taxas.saida) }}</td><td>{{ pct(c.taxas.devolucao) }}</td></tr></tbody></table></div></section>
+              <td class="sub">{{ data(c.enviada_em) }}</td><td>{{ c.enviados }}</td><td>{{ pct(c.taxas.abertura) }}</td><td>{{ pct(c.taxas.clique) }}</td><td>{{ pct(c.taxas.ctor) }}</td><td>{{ pct(c.taxas.saida) }}</td><td>{{ pct(c.taxas.devolucao) }}</td><td v-if="p.actual.lojas_ligadas">{{ c.receita && c.receita.encomendas ? euros(c.receita.valor) : '—' }}</td></tr></tbody></table></div></section>
 
         <section v-if="p.automacoes.length" class="cartao erp-sec"><header><b>Automações</b><span class="sub">envios no período</span></header>
-          <div class="tabela-wrap" style="margin:0 16px 14px"><table><thead><tr><th>Automação</th><th>Enviados</th><th>Abertura</th><th>Clique</th><th>Saídas</th></tr></thead><tbody>
-            <tr v-for="a in p.automacoes" :key="a.name" @click="abrir('Automacao de Marketing', a.name)"><td><b>{{ a.titulo }}</b><div class="sub">{{ a.name }}<template v-if="a.marca"> · {{ a.marca }}</template></div></td><td>{{ a.enviados }}</td><td>{{ pct(a.taxas.abertura) }}</td><td>{{ pct(a.taxas.clique) }}</td><td>{{ pct(a.taxas.saida) }}</td></tr></tbody></table></div></section>
+          <div class="tabela-wrap" style="margin:0 16px 14px"><table><thead><tr><th>Automação</th><th>Enviados</th><th>Abertura</th><th>Clique</th><th>Saídas</th><th v-if="p.actual.lojas_ligadas">Receita</th></tr></thead><tbody>
+            <tr v-for="a in p.automacoes" :key="a.name" @click="abrir('Automacao de Marketing', a.name)"><td><b>{{ a.titulo }}</b><div class="sub">{{ a.name }}<template v-if="a.marca"> · {{ a.marca }}</template></div></td><td>{{ a.enviados }}</td><td>{{ pct(a.taxas.abertura) }}</td><td>{{ pct(a.taxas.clique) }}</td><td>{{ pct(a.taxas.saida) }}</td><td v-if="p.actual.lojas_ligadas">{{ a.receita && a.receita.encomendas ? euros(a.receita.valor) : '—' }}</td></tr></tbody></table></div></section>
 
         <section class="cartao erp-sec"><header><b>Listas</b><span class="sub">tamanho hoje e envolvimento nas campanhas dos últimos 90 dias que as usaram</span></header>
           <div class="tabela-wrap" style="margin:0 16px 14px"><table><thead><tr><th>Lista</th><th>Podem receber</th><th>Campanhas</th><th>Enviados</th><th>Abertura</th><th>Clique</th><th>Saídas</th></tr></thead><tbody>
