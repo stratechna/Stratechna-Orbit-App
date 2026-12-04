@@ -245,7 +245,7 @@
   {% if p.imprimir_total %}
   <table class="rz-totais">
     {% if p.desconto %}<tr><td>Desconto</td><td class="v">− {{ p.desconto }}</td></tr>{% endif %}
-    <tr class="sem"><td>Total sem IVA</td><td class="v">{{ p.sem_iva }}</td></tr>
+    <tr class="sem"><td>{{ p.rotulo_total or "Total sem IVA" }}</td><td class="v">{{ p.sem_iva }}</td></tr>
     {% if p.mostrar_iva %}
       {% for i in p.ivas %}<tr><td>{{ i.rotulo }}</td><td class="v">{{ i.valor }}</td></tr>{% endfor %}
       <tr><td colspan="2" style="padding:0"><table class="rz-final"><tr><td>Total com IVA</td><td class="v">{{ p.com_iva }}</td></tr></table></td></tr>
@@ -395,7 +395,7 @@
       <tr class="sub"><td>Montagem</td><td class="v">{{ p.montagem }}</td></tr>
     {% endif %}
     {% if p.desconto %}<tr class="sub"><td>Desconto</td><td class="v">− {{ p.desconto }}</td></tr>{% endif %}
-    <tr class="sem"><td>Total sem IVA</td><td class="v">{{ p.sem_iva }}</td></tr>
+    <tr class="sem"><td>{{ p.rotulo_total or "Total sem IVA" }}</td><td class="v">{{ p.sem_iva }}</td></tr>
     {% if p.mostrar_iva %}
       {% for i in p.ivas %}<tr class="sub"><td>{{ i.rotulo }}</td><td class="v">{{ i.valor }}</td></tr>{% endfor %}
       <tr><td colspan="2" style="padding:0"><table class="op-final"><tr><td>Total com IVA</td><td class="v" style="text-align:right">{{ p.com_iva }}</td></tr></table></td></tr>
