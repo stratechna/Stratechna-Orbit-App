@@ -31,9 +31,14 @@ ITEM = [
      "description": "Campos mudados aqui: o importador já não os escreve por cima e a loja recebe o valor do Orbit. Apague a linha para voltar ao importador."},
     {"fieldname": "orbit_imagens", "fieldtype": "Long Text", "label": "Imagens (endereços)",
      "insert_after": "orbit_campos_manuais", "read_only": 1, "no_copy": 1,
-     "description": "Endereços alojados, um por linha — as galerias não entram nos ficheiros do Orbit."},
+     "description": "Endereços de origem, um por linha — vão no feed da loja. A cópia de cada uma fica em «Imagens guardadas no Orbit»."},
+    # 04-12-2026 (Vítor): cópia da galeria no Orbit. A coluna de cima fica com os endereços de origem — é ela que vai
+    # no feed da loja (sync3.py) e o espelho reescreve-a; aqui guarda-se «endereço de origem<TAB>/files/…» (orbit/inventario/imagens.py)
+    {"fieldname": "orbit_imagens_locais", "fieldtype": "Long Text", "label": "Imagens guardadas no Orbit",
+     "insert_after": "orbit_imagens", "read_only": 1, "no_copy": 1,
+     "description": "Cópia de cada imagem da galeria: endereço de origem e ficheiro no Orbit. «-» = não foi possível copiar."},
     {"fieldname": "orbit_dados_loja", "fieldtype": "Long Text", "label": "Produto na loja (feed)",
-     "insert_after": "orbit_imagens", "hidden": 1, "read_only": 1, "no_copy": 1,
+     "insert_after": "orbit_imagens_locais", "hidden": 1, "read_only": 1, "no_copy": 1,
      "description": "O produto tal como o importador o leva à loja — base do feed do Orbit (F2)."},
     {"fieldname": "orbit_hash_espelho", "fieldtype": "Data", "label": "Assinatura do espelho",
      "insert_after": "orbit_dados_loja", "hidden": 1, "read_only": 1, "no_copy": 1},
