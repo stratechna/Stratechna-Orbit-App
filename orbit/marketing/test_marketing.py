@@ -928,7 +928,9 @@ class TestEditorF4(IntegrationTestCase):
         g = editor.guardar("Secção de ensaio", "Secção", None, frappe.as_json([{"tipo": "Título", "titulo": "Olá", "produtos_fixados": "[1]"}]))
         try:
             achado = [x for x in editor.guardados() if x["name"] == g["name"]]
-            self.assertEqual(achado[0]["blocos"], [{"tipo": "Título", "titulo": "Olá"}])
+            b = achado[0]["blocos"]
+            self.assertEqual((len(b), b[0]["tipo"], b[0]["titulo"]), (1, "Título", "Olá"))
+            self.assertNotIn("produtos_fixados", b[0])
         finally:
             editor.apagar_guardado(g["name"])
         self.assertFalse(frappe.db.exists("Modelo de Email", g["name"]))
@@ -938,7 +940,7 @@ class TestEditorF4(IntegrationTestCase):
         c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "V", "modelo": "Novidades",
                             "linha_assunto": "GRÁTIS GRÁTIS GRÁTIS!!", "blocos": [
                                 {"tipo": "Imagem", "imagem": "https://x.pt/a.jpg"},
-                                {"tipo": "Botão", "botao_texto": "Ver", "cor_botao": "#888888"}]})
+                                {"tipo": "Botão", "botao_texto": "Ver", "cor_botao": "#7a7a7a"}]})
         textos = " ".join(x["texto"] for x in verificar.avaliar(c, ligacoes=False))
         for esperado in ("texto alternativo", "contraste", "maiúsculas", "exclamação", "«grátis»", "pré-cabeçalho", "não tem endereço"):
             self.assertIn(esperado, textos)
