@@ -774,7 +774,8 @@ class TestEditorNewsletters(IntegrationTestCase):
             self.assertIn(tipo, cat["tipos"])
         for s in cat["seccoes"]:
             for t in s["blocos"]:
-                self.assertIn(t, cat["tipos"], s["nome"])
+                # F2: um bloco da secção é o nome do tipo ou {"tipo": …, campos próprios}
+                self.assertIn(t["tipo"] if isinstance(t, dict) else t, cat["tipos"], s["nome"])
 
 
 class TestEditorF2(IntegrationTestCase):
