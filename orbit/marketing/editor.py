@@ -163,3 +163,63 @@ def montar(doc) -> list:
     c = frappe.get_doc(dados)
     k = mensagem.conteudo(c)
     return modelos.blocos_do_modelo(k["modelo"], k)
+
+
+# ── F4 (04-12-2026): secções e emails guardados por marca, e versões da campanha ─────────────────────────────────
+def _blocos_limpos(blocos) -> list:
+    from orbit.marketing.doctype.campanha_de_marketing.campanha_de_marketing import blocos_da_versao
+    linhas = json.loads(blocos) if isinstance(blocos, str) else list(blocos or [])
+    return blocos_da_versao([frappe._dict(b) for b in linhas if (b or {}).get("tipo")])
+
+
+@frappe.whitelist()
+def guardados(marca: str | None = None) -> list:
+    """As secções e os emails guardados que servem esta marca (os da marca e os sem marca)."""
+    frappe.has_permission("Campanha de Marketing", "read", throw=True)
+    ou = [["marca", "=", marca], ["marca", "is", "not set"]] if marca else None
+    nomes = frappe.get_all("Modelo de Email", or_filters=ou, fields=["name", "nome", "genero", "marca", "modified"],
+                           order_by="modified desc", limit=200, ignore_permissions=True)
+    out = []
+    for n in nomes:
+        d = frappe.get_doc("Modelo de Email", n.name)
+        out.append({**n, "blocos": _blocos_limpos([r.as_dict() for r in d.blocos])})
+    return out
+
+
+@frappe.whitelist(methods=["POST"])
+def guardar(nome: str, genero: str = "Secção", marca: str | None = None, blocos=None) -> dict:
+    frappe.has_permission("Campanha de Marketing", "write", throw=True)
+    linhas = _blocos_limpos(blocos)
+    if not linhas:
+        frappe.throw("Não há blocos para guardar.")
+    if any(b.get("tipo") == "Código HTML" for b in linhas):
+        from orbit.marketing import preparacao
+        if not preparacao.da_casa():
+            linhas = [b for b in linhas if b.get("tipo") != "Código HTML"]
+    d = frappe.get_doc({"doctype": "Modelo de Email", "nome": (nome or "").strip()[:140] or "Sem nome",
+                        "genero": genero if genero in ("Secção", "Email inteiro") else "Secção",
+                        "marca": marca or None, "blocos": linhas})
+    d.insert(ignore_permissions=True)
+    return {"name": d.name, "nome": d.nome}
+
+
+@frappe.whitelist(methods=["POST"])
+def apagar_guardado(name: str):
+    frappe.has_permission("Campanha de Marketing", "write", throw=True)
+    frappe.delete_doc("Modelo de Email", name, ignore_permissions=True)
+
+
+@frappe.whitelist()
+def versoes(campanha: str) -> list:
+    frappe.has_permission("Campanha de Marketing", "read", doc=campanha, throw=True)
+    return frappe.get_all("Versao de Campanha", filters={"campanha": campanha}, fields=["name", "resumo", "creation", "owner"],
+                          order_by="creation desc", limit=30, ignore_permissions=True)
+
+
+@frappe.whitelist()
+def versao(name: str) -> list:
+    v = frappe.db.get_value("Versao de Campanha", name, ["campanha", "blocos"], as_dict=True)
+    if not v:
+        frappe.throw("Versão inexistente.")
+    frappe.has_permission("Campanha de Marketing", "read", doc=v.campanha, throw=True)
+    return json.loads(v.blocos or "[]")

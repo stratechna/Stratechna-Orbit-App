@@ -922,6 +922,40 @@ class TestEditorF4(IntegrationTestCase):
         self.assertEqual(blocos[0]["tipo"], "Título")
         self.assertIn("Chegou", [b.get("titulo") for b in blocos])
 
+    def test_guardados(self):
+        from orbit.marketing import editor
+        g = editor.guardar("Secção de ensaio", "Secção", None, frappe.as_json([{"tipo": "Título", "titulo": "Olá", "produtos_fixados": "[1]"}]))
+        try:
+            achado = [x for x in editor.guardados() if x["name"] == g["name"]]
+            self.assertEqual(achado[0]["blocos"], [{"tipo": "Título", "titulo": "Olá"}])
+        finally:
+            editor.apagar_guardado(g["name"])
+        self.assertFalse(frappe.db.exists("Modelo de Email", g["name"]))
+
+    def test_verificar(self):
+        from orbit.marketing import verificar
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "V", "modelo": "Novidades",
+                            "linha_assunto": "GRÁTIS GRÁTIS GRÁTIS!!", "blocos": [
+                                {"tipo": "Imagem", "imagem": "https://x.pt/a.jpg"},
+                                {"tipo": "Botão", "botao_texto": "Ver", "cor_botao": "#888888"}]})
+        textos = " ".join(x["texto"] for x in verificar.avaliar(c, ligacoes=False))
+        for esperado in ("texto alternativo", "contraste", "maiúsculas", "exclamação", "«grátis»", "pré-cabeçalho", "não tem endereço"):
+            self.assertIn(esperado, textos)
+
+    def test_versoes(self):
+        from orbit.marketing import editor
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "Versões", "modelo": "Novidades", "linha_assunto": "x",
+                            "blocos": [{"tipo": "Título", "titulo": "Primeiro"}]}).insert()
+        try:
+            c.blocos[0].titulo = "Segundo"; c.save()
+            c.save()   # sem mudança nos blocos: não deixa versão
+            vs = editor.versoes(c.name)
+            self.assertEqual(len(vs), 1)
+            self.assertEqual(editor.versao(vs[0]["name"])[0]["titulo"], "Primeiro")
+        finally:
+            c.delete()
+        self.assertFalse(frappe.db.exists("Versao de Campanha", {"campanha": c.name}))
+
 
 class TestPropostasEmPreparacao(IntegrationTestCase):
     """F1c (03-12-2026): a proposta da IA nasce no Orbit «Em preparação», invisível ao cliente, e é promovida pela

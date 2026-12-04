@@ -214,6 +214,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       const preparar = () => {
         const d = doc(); if (!d || !d.body) return;
         const st = d.createElement("style"); st.textContent = CSS_TELA; d.head.appendChild(st);
+        // F5: simulação do modo escuro que o Gmail (app) e o Outlook forçam — inverte as cores, não as imagens
+        if (escuro.value) { const e = d.createElement("style"); e.textContent = "html{filter:invert(1) hue-rotate(180deg);background:#fff}img,[style*='background-image']{filter:invert(1) hue-rotate(180deg)}"; d.head.appendChild(e); }
         // nada na tela navega: as ligações do email só valem no email
         d.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) e.preventDefault(); }, true);
         d.querySelectorAll("img").forEach((im) => im.addEventListener("load", altura));
@@ -261,6 +263,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             if (v.startsWith("M:")) return mover(+v.slice(2), k);
             if (v.startsWith("T:")) return inserir(k, [novo(v.slice(2))]);
             if (v.startsWith("S:")) { const s = (cat.value?.seccoes || [])[+v.slice(2)]; if (s) inserir(k, daSeccao(s)); }
+            if (v.startsWith("G:")) { const g = guardadas.value[+v.slice(2)]; if (g) inserir(k, doGuardado(g)); }
           });
           d.addEventListener("keydown", teclas);
         }
@@ -356,7 +359,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             props.doc.blocos = (l || []).map((b) => ({ name: novoNome(), doctype: "Bloco de Campanha", ...b }));
           }
           fotoEntrada = foto(); pilha.length = 0; futuro.length = 0; ultima = fotoEntrada; passos.atras = 0; passos.frente = 0;
-          aEditar.value = true; sel.value = null; document.body.style.overflow = "hidden"; desenhar(0);
+          aEditar.value = true; sel.value = null; document.body.style.overflow = "hidden"; desenhar(0); carregarGuardados();
         } finally { aAbrir.value = false; }
       };
       const aGuardar = ref(false);
@@ -364,7 +367,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         if (!props.gravar) return;
         if (aEscrever) fecharEscrita(true);
         aGuardar.value = true;
-        try { await props.gravar(); fotoEntrada = foto(); } finally { aGuardar.value = false; }
+        try { await props.gravar(); fotoEntrada = foto(); versoesAbertas.value = false; } finally { aGuardar.value = false; }
       };
       const fechar = () => {
         if (aEscrever) fecharEscrita(true);
@@ -376,8 +379,64 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       // ao entrar e ao sair a tela tem de voltar a ser preparada (com ou sem barras e escolhas), mesmo com o mesmo HTML
       watch(aEditar, () => { if (r.value && ifr.value) { aEscrever = null; ifr.value.srcdoc = r.value.html; } });
 
+      // ── F4: guardados por marca e versões ───────────────────────────────────────
+      const guardadas = ref([]);
+      const carregarGuardados = async () => { guardadas.value = await ed("guardados", { marca: props.doc.marca || "" }).catch(() => []) || []; };
+      const doGuardado = (g) => g.blocos.map((b) => { const c = novo(b.tipo); Object.assign(c, copia(b)); c.name = novoNome(); return c; });
+      const usarGuardado = (g) => {
+        if (g.genero === "Email inteiro") {
+          if (blocos().length && !confirm(`Trocar o email todo pelo modelo «${g.nome}»? (Pode desfazer.)`)) return;
+          props.doc.blocos = doGuardado(g); sel.value = null; mudou();
+        } else noFim(doGuardado(g));
+      };
+      const guardarComo = async (genero) => {
+        const lista = genero === "Secção" ? [bloco.value] : blocos().filter((b) => !fixo(b));
+        if (!lista.length || !lista[0]) return;
+        const nome = prompt(genero === "Secção" ? "Nome desta secção (fica na paleta, em «Guardados»):" : "Nome deste modelo de email:", genero === "Secção" ? (bloco.value.titulo || bloco.value.tipo) : (props.doc.titulo || ""));
+        if (!nome) return;
+        const soMarca = props.doc.marca && confirm(`Só para a marca «${props.doc.marca}»? (Cancelar = para todas as marcas)`);
+        await ed("guardar", { nome, genero, marca: soMarca ? props.doc.marca : "", blocos: JSON.stringify(lista) }, true);
+        toast(genero === "Secção" ? "Secção guardada." : "Modelo guardado."); carregarGuardados();
+      };
+      const apagarGuardado = async (g) => { if (!confirm(`Apagar «${g.nome}» dos guardados?`)) return; await ed("apagar_guardado", { name: g.name }, true); carregarGuardados(); };
+      const versoesAbertas = ref(false), versoesLista = ref([]);
+      const abrirVersoes = async () => {
+        versoesAbertas.value = !versoesAbertas.value;
+        if (versoesAbertas.value) versoesLista.value = props.doc.name && !String(props.doc.name).startsWith("new") ? await ed("versoes", { campanha: props.doc.name }).catch(() => []) : [];
+      };
+      const reporVersao = async (v) => {
+        const l = await ed("versao", { name: v.name });
+        props.doc.blocos = (l || []).map((b) => { const c = novo(b.tipo); Object.assign(c, copia(b)); c.name = novoNome(); return c; });
+        sel.value = null; versoesAbertas.value = false; mudou(); toast("Versão reposta. «Guardar» para a manter.");
+      };
+      const quando = (d) => { try { return new Date(String(d).replace(" ", "T")).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return d; } };
+
+      // ── F5: modo escuro, verificação e IA ───────────────────────────────────────
+      const escuro = ref(false);
+      watch(escuro, () => { if (r.value && ifr.value) { aEscrever = null; ifr.value.srcdoc = r.value.html; } });
+      const verif = ref(null), aVerificar = ref(false);
+      const verificar = async () => {
+        if (verif.value) { verif.value = null; return; }
+        aVerificar.value = true;
+        try { verif.value = await api("orbit.marketing.verificar.verificar", { doc: JSON.stringify(props.doc) }, true) || []; }
+        finally { aVerificar.value = false; }
+      };
+      const aReescrever = ref(false);
+      const reescrever = async () => {
+        const b = bloco.value; if (!b || ver.value) return;
+        const pedido = prompt("O que quer mudar neste bloco? (ex.: «mais curto», «tom mais próximo», «realçar a promoção»)\nDeixe vazio para tornar o texto mais claro e apelativo. Gasta créditos de IA da conta.", "");
+        if (pedido === null) return;
+        aReescrever.value = true;
+        try {
+          const x = await api("orbit.marketing.ia_bloco.reescrever", { bloco: JSON.stringify(b), pedido, marca: props.doc.marca || "" }, true);
+          if (x && x.nao_subscrito) { toast("A IA não está incluída nesta conta. Pode subscrever o serviço «Créditos de IA» no portal da Stratechna."); return; }
+          Object.assign(b, (x && x.campos) || {}); mudou(); toast("Bloco reescrito. «Desfazer» repõe o texto de antes.");
+        } finally { aReescrever.value = false; }
+      };
+
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
       return { aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+        escuro, verif, aVerificar, verificar, aReescrever, reescrever, guardadas, usarGuardado, guardarComo, apagarGuardado, versoesAbertas, versoesLista, abrirVersoes, reporVersao, quando,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
     template: `<div :class="{'ed-ecra': aEditar}">
@@ -385,6 +444,14 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         <b>A editar a mensagem</b><span class="sub">{{ doc.titulo || doc.name }}</span>
         <span class="ed-topo-esp"></span>
         <span class="sub" v-if="porGuardar">Alterações por guardar</span>
+        <div class="ed-versoes-w">
+          <button class="btn" @click="abrirVersoes">Versões</button>
+          <div v-if="versoesAbertas" class="ed-versoes">
+            <div v-if="!versoesLista.length" class="sub">Ainda não há versões anteriores. Cada «Guardar» que muda os blocos deixa a versão de antes aqui (as 30 últimas).</div>
+            <div v-for="v in versoesLista" :key="v.name" class="ed-versao"><span><b>{{ quando(v.creation) }}</b><small>{{ v.resumo }}</small></span><button class="btn sm" @click="reporVersao(v)">Repor</button></div>
+          </div>
+        </div>
+        <button class="btn" @click="guardarComo('Email inteiro')" title="Guarda este email como modelo para as próximas campanhas">Guardar como modelo</button>
         <button class="btn" @click="fechar">Fechar</button>
         <button class="btn prim" :disabled="aGuardar" @click="guardar">{{ aGuardar ? 'A guardar…' : 'Guardar' }}</button>
       </div>
@@ -394,6 +461,11 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         <template v-for="(s,i) in cat.seccoes" :key="s.nome">
           <div v-if="visiveis(s)" class="ed-peca ed-seccao" draggable="true" @dragstart="arrastar($event,'S:'+i)" @click="noFim(daSeccao(s))" :title="'Arrastar para a tela, ou clicar para pôr depois do bloco escolhido'">
             <b>{{ s.nome }}</b><small>{{ s.sub }}</small></div>
+        </template>
+        <template v-if="guardadas.length"><h6>Guardados</h6>
+          <div v-for="(g,i) in guardadas" :key="g.name" class="ed-peca ed-seccao ed-guardado" :draggable="g.genero !== 'Email inteiro'" @dragstart="arrastar($event,'G:'+i)" @click="usarGuardado(g)" :title="g.genero === 'Email inteiro' ? 'Clicar para usar este email como base' : 'Arrastar para a tela, ou clicar para pôr depois do bloco escolhido'">
+            <b>{{ g.nome }}</b><small>{{ g.genero === 'Email inteiro' ? 'Email inteiro' : g.blocos.length + (g.blocos.length === 1 ? ' bloco' : ' blocos') }}{{ g.marca ? ' · ' + g.marca : '' }}</small>
+            <button class="ed-guardado-x" title="Apagar" @click.stop="apagarGuardado(g)">✕</button></div>
         </template>
         <h6>Blocos</h6>
         <div v-for="g in cat.grupos" :key="g[0]" class="ed-grupo">
@@ -405,7 +477,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       </aside>
       <div class="ed-centro">
         <div class="ed-barra">
-          <div class="ed-vistas"><button :class="{ativo: vista==='computador'}" @click="vista='computador'">Computador</button><button :class="{ativo: vista==='movel'}" @click="vista='movel'">Telemóvel</button></div>
+          <div class="ed-vistas"><button :class="{ativo: vista==='computador'}" @click="vista='computador'">Computador</button><button :class="{ativo: vista==='movel'}" @click="vista='movel'">Telemóvel</button><button :class="{ativo: escuro}" @click="escuro=!escuro" title="Simula o modo escuro que o Gmail (app) e o Outlook aplicam">Escuro</button></div>
+          <button class="btn sm" :disabled="aVerificar" @click="verificar" title="Ligações, imagens sem texto alternativo, contraste, tamanho e palavras de spam">{{ aVerificar ? 'A verificar…' : verif ? 'Fechar a verificação' : 'Verificar' }}</button>
           <template v-if="!ver"><button class="btn sm" :disabled="!passos.atras" title="⌘Z" @click="desfazer">Desfazer</button><button class="btn sm" :disabled="!passos.frente" title="⇧⌘Z" @click="refazer">Refazer</button></template>
           <span class="sub" v-if="r">{{ r.kb }} KB</span>
           <span class="sub" v-if="aDesenhar">A desenhar…</span>
@@ -414,6 +487,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         </div>
         <div v-if="!ver && r && r.escondidos && r.escondidos.length" class="ed-escondidos"><span class="sub">Não aparecem no email (falta preencher):</span>
           <button v-for="i in r.escondidos.filter(i => blocos()[i])" :key="i" class="reg-chip" :class="{ativo: sel===i}" @click="sel = i">{{ blocos()[i].tipo }} · bloco {{ i + 1 }}</button></div>
+        <div v-if="verif" class="ed-verif"><b v-if="!verif.length">✓ Nada a apontar: ligações a abrir, imagens descritas, tamanho e assunto bem.</b>
+          <div v-for="(v,i) in verif" :key="i" :class="['ed-verif-l', v.nivel]">{{ v.nivel === 'erro' ? '✕' : '•' }} {{ v.texto }}</div></div>
         <div v-if="r && r.avisos && r.avisos.length" class="ed-avisos"><div v-for="a in r.avisos" :key="a" class="aviso">{{ a }}</div></div>
         <div class="ed-tela" :class="vista">
           <iframe ref="ifr" class="ed-ifr" @load="preparar" title="O email"></iframe>
@@ -423,7 +498,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       <aside class="ed-painel" v-if="!ver">
         <template v-if="bloco">
           <header><b>{{ bloco.tipo }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
-          <div class="ed-accoes" v-if="!fixo(bloco)"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button></div>
+          <div class="ed-accoes" v-if="!fixo(bloco)"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button><button class="btn sm" @click="guardarComo('Secção')" title="Fica na paleta, em «Guardados», para outras campanhas">☆ Guardar como secção</button><button class="btn sm" :disabled="aReescrever" @click="reescrever" title="A IA reescreve os textos deste bloco (gasta créditos de IA da conta)">{{ aReescrever ? 'A reescrever…' : '✨ Reescrever com IA' }}</button></div>
           <div class="ed-accoes" v-else><span class="sub" style="font-size:12px">Está sempre no email; só se troca o desenho.</span><button class="btn sm" @click="apagar(sel)">Repor o de origem</button></div>
           <template v-for="(c, ci) in campos" :key="c.campo">
             <h6 v-if="novoGrupo(ci) && campos.length > 1" class="ed-grupo-campos">{{ c.grupo }}</h6>

@@ -1040,3 +1040,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media (max-width:760px){.ed,.ed.sem-paleta{grid-template-columns:minmax(0,1fr)}.ed-paleta{position:static;max-height:260px}.ed-tela{padding:6px 0}}
 .ed-escondidos{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;font-size:13px}
 .ed-escondidos .reg-chip.ativo{border-color:var(--azul);color:var(--azul)}
+
+/* Editor F4 (04-12-2026): guardados e versões */
+.ed-guardado{position:relative;padding-right:26px}
+.ed-guardado-x{position:absolute;top:6px;right:6px;border:0;background:none;color:var(--sub,#888);cursor:pointer;font-size:12px}
+.ed-guardado-x:hover{color:#b20009}
+.ed-versoes-w{position:relative}
+.ed-versoes{position:absolute;right:0;top:calc(100% + 6px);width:340px;max-height:60vh;overflow:auto;background:var(--bg,#fff);border:1px solid var(--linha,#ddd);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:8px;z-index:5}
+.ed-versao{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--linha,#eee)}
+.ed-versao:last-child{border-bottom:0}
+.ed-versao span{flex:1;display:flex;flex-direction:column;font-size:13px}
+.ed-versao small{color:var(--sub,#888);font-size:11px}
+.ed-verif{margin:8px 0;padding:10px 12px;border:1px solid var(--linha,#ddd);border-radius:10px;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.ed-verif-l.erro{color:#b20009}

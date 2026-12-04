@@ -166,7 +166,9 @@ CAMPOS_DO_BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_text
                    "produtos_fonte", "loja", "produtos_categoria", "produtos_ids", "produtos_fixados",
                    # F2 (04-12-2026): estilo por bloco e os blocos novos (docs/PLANO-EDITOR-NEWSLETTERS-ARRASTAR.md §13)
                    "variante", "espaco_cima", "espaco_baixo", "esconder_em", "titulo_2", "texto_2", "botao_texto_2",
-                   "url_2", "ligacoes")
+                   "url_2", "ligacoes",
+                   # F4 (04-12-2026): texto alternativo das imagens e o bloco «Código HTML» (só a equipa o escreve)
+                   "alt", "codigo")
 
 
 def conteudo(c, dados: dict | None = None) -> dict:

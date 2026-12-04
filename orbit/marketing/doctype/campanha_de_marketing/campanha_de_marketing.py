@@ -47,7 +47,41 @@ def _guarda_codigo(doc):
             frappe.throw(_("O bloco «Código HTML» só pode ser escrito pela equipa Stratechna."))
 
 
+VERSOES_GUARDADAS = 30
+
+
+def blocos_da_versao(tabela) -> list:
+    """Os blocos como ficam numa versão: só o que se escreve no editor (os produtos fixados na aprovação não)."""
+    campos = tuple(k for k in mensagem.CAMPOS_DO_BLOCO if k != "produtos_fixados") + ("imagem", "imagem_2", "imagem_3")
+    return [{k: (r.get(k) if hasattr(r, "get") else None) for k in campos if r.get(k) not in (None, "")}
+            for r in (tabela or [])]
+
+
+def _guardar_versao(doc):
+    """F4 (04-12-2026): cada gravação que muda os blocos deixa a versão de antes, para se poder repor. Ficam as 30
+    mais recentes por campanha."""
+    antes = doc.get_doc_before_save()
+    if not antes or doc.estado not in EDITAVEIS:
+        return
+    velho = blocos_da_versao(antes.get("blocos"))
+    if not velho or velho == blocos_da_versao(doc.get("blocos")):
+        return
+    frappe.get_doc({"doctype": "Versao de Campanha", "campanha": doc.name,
+                    "resumo": f"{len(velho)} blocos — " + ", ".join(dict.fromkeys(b.get("tipo") or "" for b in velho))[:120],
+                    "blocos": frappe.as_json(velho)}).insert(ignore_permissions=True)
+    velhas = frappe.get_all("Versao de Campanha", filters={"campanha": doc.name}, order_by="creation desc",
+                            pluck="name", start=VERSOES_GUARDADAS, limit=100)
+    for n in velhas:
+        frappe.delete_doc("Versao de Campanha", n, ignore_permissions=True, force=True)
+
+
 class CampanhadeMarketing(Document):
+    def on_update(self):
+        _guardar_versao(self)
+
+    def on_trash(self):
+        frappe.db.delete("Versao de Campanha", {"campanha": self.name})
+
     def validate(self):
         _guarda_codigo(self)
         if self.is_new():
@@ -127,6 +161,9 @@ class CampanhadeMarketing(Document):
             frappe.throw(_("Falta {0}.").format(", ".join(falta)))
         self._quota()
         self._mudar(("Rascunho",), "Para aprovação")
+        # F5 do editor (04-12-2026): o que pode correr mal fica à vista de quem aprova
+        from orbit.marketing import verificar
+        verificar.comentar(self)
 
     @frappe.whitelist()
     def aprovar(self):
