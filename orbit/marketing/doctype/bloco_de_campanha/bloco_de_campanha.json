@@ -9,7 +9,7 @@
    "fieldname": "tipo",
    "fieldtype": "Select",
    "label": "Bloco",
-   "options": "Título\nTexto\nBotão\nImagem\nImagem com título\nImagem e texto\nFaixa de destaque\nFaixa de chamada\nProdutos\nProduto em destaque\nVantagens em colunas\nNúmeros\nLista de artigos\nEvento\nTestemunho\nGaleria\nCupão\nAssinatura\nSeparador\nEspaço",
+   "options": "Título\nTexto\nBotão\nImagem\nImagem com título\nImagem e texto\nFaixa de destaque\nFaixa de chamada\nProdutos\nProduto em destaque\nVantagens em colunas\nNúmeros\nLista de artigos\nEvento\nTestemunho\nGaleria\nCupão\nAssinatura\nSeparador\nEspaço\nDois botões\nDuas colunas\nVídeo\nRedes sociais\nCabeçalho\nRodapé",
    "reqd": 1,
    "in_list_view": 1,
    "columns": 2,
@@ -29,7 +29,7 @@
    "label": "Título",
    "in_list_view": 1,
    "columns": 3,
-   "depends_on": "eval:[\"Título\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Testemunho\", \"Cupão\"].includes(doc.tipo)",
+   "depends_on": "eval:[\"Título\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Testemunho\", \"Cupão\", \"Duas colunas\", \"Vídeo\"].includes(doc.tipo)",
    "idx": 3,
    "description": "No testemunho, o nome de quem fala; no cupão, o código."
   },
@@ -48,14 +48,14 @@
    "in_list_view": 1,
    "columns": 3,
    "description": "Um parágrafo por bloco de linhas, separados por uma linha em branco. {{nome}} é o nome de quem recebe.",
-   "depends_on": "eval:[\"Texto\", \"Assinatura\", \"Imagem e texto\", \"Faixa de chamada\", \"Testemunho\", \"Cupão\"].includes(doc.tipo)",
+   "depends_on": "eval:[\"Texto\", \"Assinatura\", \"Imagem e texto\", \"Faixa de chamada\", \"Testemunho\", \"Cupão\", \"Duas colunas\"].includes(doc.tipo)",
    "idx": 5
   },
   {
    "fieldname": "botao_texto",
    "fieldtype": "Data",
    "label": "Texto do botão",
-   "depends_on": "eval:[\"Botão\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Produto em destaque\"].includes(doc.tipo)",
+   "depends_on": "eval:[\"Botão\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Produto em destaque\", \"Duas colunas\", \"Dois botões\"].includes(doc.tipo)",
    "idx": 6
   },
   {
@@ -64,14 +64,14 @@
    "label": "Endereço",
    "in_list_view": 1,
    "columns": 2,
-   "depends_on": "eval:[\"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Galeria\"].includes(doc.tipo)",
+   "depends_on": "eval:[\"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Galeria\", \"Duas colunas\", \"Dois botões\", \"Vídeo\"].includes(doc.tipo)",
    "idx": 7
   },
   {
    "fieldname": "imagem",
    "fieldtype": "Attach Image",
    "label": "Imagem",
-   "depends_on": "eval:[\"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Testemunho\", \"Galeria\"].includes(doc.tipo)",
+   "depends_on": "eval:[\"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Testemunho\", \"Galeria\", \"Duas colunas\", \"Vídeo\"].includes(doc.tipo)",
    "idx": 8,
    "description": "Na faixa de chamada, fica por trás do texto (opcional); no testemunho, a fotografia de quem fala."
   },
@@ -79,7 +79,7 @@
    "fieldname": "imagem_2",
    "fieldtype": "Attach Image",
    "label": "Segunda imagem",
-   "depends_on": "eval:[\"Galeria\"].includes(doc.tipo)",
+   "depends_on": "eval:[\"Galeria\", \"Duas colunas\"].includes(doc.tipo)",
    "idx": 9
   },
   {
@@ -90,27 +90,65 @@
    "idx": 10
   },
   {
+   "fieldname": "titulo_2",
+   "fieldtype": "Data",
+   "label": "Título (2.ª coluna)",
+   "depends_on": "eval:[\"Duas colunas\"].includes(doc.tipo)"
+  },
+  {
+   "fieldname": "texto_2",
+   "fieldtype": "Small Text",
+   "label": "Texto (2.ª coluna)",
+   "depends_on": "eval:[\"Duas colunas\"].includes(doc.tipo)"
+  },
+  {
+   "fieldname": "botao_texto_2",
+   "fieldtype": "Data",
+   "label": "Texto do 2.º botão / ligação",
+   "depends_on": "eval:[\"Duas colunas\", \"Dois botões\"].includes(doc.tipo)"
+  },
+  {
+   "fieldname": "url_2",
+   "fieldtype": "Data",
+   "label": "Endereço do 2.º botão / ligação",
+   "depends_on": "eval:[\"Duas colunas\", \"Dois botões\"].includes(doc.tipo)"
+  },
+  {
+   "fieldname": "ligacoes",
+   "fieldtype": "Small Text",
+   "label": "Ligações do cabeçalho",
+   "depends_on": "eval:doc.tipo === \"Cabeçalho\" && doc.variante === \"Logótipo e ligações\"",
+   "description": "Até três, uma por linha: «Texto | https://endereço»"
+  },
+  {
    "fieldname": "cb_aspecto",
    "fieldtype": "Column Break",
    "idx": 11
   },
   {
+   "fieldname": "variante",
+   "fieldtype": "Select",
+   "label": "Desenho",
+   "options": "\nLogótipo e site\nLogótipo ao centro\nLogótipo e ligações\nFaixa da marca\nCompleto\nCompacto\nCheio\nContorno\nToda a largura\nCheio e contorno\nDois cheios\nTexto e texto\nImagem e texto em cada coluna\nÍcones\nPílulas",
+   "depends_on": "eval:[\"Cabeçalho\", \"Rodapé\", \"Botão\", \"Dois botões\", \"Duas colunas\", \"Redes sociais\"].includes(doc.tipo)"
+  },
+  {
    "fieldname": "alinhar",
    "fieldtype": "Select",
    "label": "Alinhamento",
-   "options": "Esquerda\nCentro",
+   "options": "Esquerda\nCentro\nDireita",
    "default": "Esquerda",
-   "depends_on": "eval:[\"Título\", \"Botão\"].includes(doc.tipo)",
+   "depends_on": "eval:[\"Título\", \"Botão\", \"Texto\", \"Dois botões\", \"Redes sociais\", \"Duas colunas\"].includes(doc.tipo)",
    "idx": 12
   },
   {
    "fieldname": "fundo",
    "fieldtype": "Select",
    "label": "Fundo",
-   "options": "Branco\nSuave",
+   "options": "Branco\nSuave\nMarca\nEscuro",
    "default": "Branco",
-   "description": "Suave é um tom claro da cor da marca.",
-   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Produtos\", \"Vantagens em colunas\", \"Números\", \"Imagem e texto\"].includes(doc.tipo)",
+   "description": "Só as cores da marca. Nos blocos com cartões (produtos, vantagens, cupão…) só Branco ou Suave.",
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Produtos\", \"Vantagens em colunas\", \"Números\", \"Imagem e texto\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\", \"Assinatura\", \"Separador\"].includes(doc.tipo)",
    "idx": 13
   },
   {
@@ -139,6 +177,28 @@
    "default": "Toda a largura",
    "depends_on": "eval:[\"Imagem\"].includes(doc.tipo)",
    "idx": 16
+  },
+  {
+   "fieldname": "espaco_cima",
+   "fieldtype": "Select",
+   "label": "Espaço por cima",
+   "options": "\nPequeno\nMédio\nGrande",
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\"].includes(doc.tipo)"
+  },
+  {
+   "fieldname": "espaco_baixo",
+   "fieldtype": "Select",
+   "label": "Espaço por baixo",
+   "options": "\nPequeno\nMédio\nGrande",
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\"].includes(doc.tipo)"
+  },
+  {
+   "fieldname": "esconder_em",
+   "fieldtype": "Select",
+   "label": "Esconder",
+   "options": "\nNo telemóvel\nNo computador",
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\"].includes(doc.tipo)",
+   "description": "No Outlook do Windows «No computador» não funciona: o bloco aparece."
   },
   {
    "fieldname": "colunas",
@@ -213,7 +273,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-12-03 18:00:00.000000",
+ "modified": "2026-12-04 08:38:43.142322",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,

@@ -50,6 +50,7 @@ fiel em `app/mailing_modelos.py`, para a pré-visualização que o cliente aprov
 ser a mensagem que sai. Muda-se no Orbit e copia-se para cá — nunca o inverso.
 É código puro, sem Frappe: testa-se e lê-se sem um site à volta.
 """
+import copy
 import html
 import re
 from typing import Callable, Optional
@@ -115,6 +116,11 @@ def _sobre(cor: str) -> str:
     return "#ffffff" if (1.05 / (l + 0.05)) >= ((l + 0.05) / 0.0625) else "#1d1d1f"
 
 
+def _contraste(a: str, b: str) -> float:
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
 def _misturar(cor: str, com: str, quanto: float) -> str:
     def rgb(x):
         x = (x or "#888888").lstrip("#")
@@ -163,7 +169,21 @@ class _Tema:
         self.logo = _url(logos.get("claro"))
         self.logo_escuro = _url(logos.get("escuro"))
         self.nome = ident.get("nome") or ""
+        self.ident = ident
         self._img = img
+
+    def no_fundo(self, cor: str) -> "_Tema":
+        """F2 (04-12-2026): o mesmo tema sobre outro fundo do bloco. Num fundo escuro (Marca ou Escuro) os textos
+        passam a claros e o acento/botão que não se leia sobre ele passa a branco."""
+        if _lum(cor) >= 0.35:
+            return self
+        t = copy.copy(self)
+        t.texto, t.titulos = "#e6e9ee", "#ffffff"
+        if _contraste(t.acento, cor) < 3:
+            t.acento, t.sobre_acento = "#ffffff", _sobre("#ffffff")
+        if _contraste(t.primaria, cor) < 3:
+            t.primaria, t.sobre_primaria = t.acento, _sobre(t.acento)
+        return t
 
     def familia(self, titulos=False) -> str:
         f = self.fonte_titulos if titulos else self.fonte_texto
@@ -208,10 +228,33 @@ def _rotulo(t: _Tema, texto, alinhar="left", cor=None) -> str:
             f'text-transform="uppercase" color="{cor or t.acento}" padding="0 0 10px">{_e(texto)}</mj-text>')
 
 
-def _cabecalho(t: _Tema, ident: dict) -> str:
+def _ligacoes_do_cabecalho(texto) -> list:
+    """«Texto | endereço» por linha, até três."""
+    saida = []
+    for linha in str(texto or "").splitlines():
+        if "|" in linha:
+            r, u = (x.strip() for x in linha.split("|", 1))
+            if r and _url(u):
+                saida.append((r, u))
+    return saida[:3]
+
+
+def _cabecalho(t: _Tema, ident: dict, b: Optional[dict] = None, ir=None) -> str:
+    """O cabeçalho da marca. F2 (04-12-2026): passa a bloco com variantes (o cliente troca o desenho, nunca o tira —
+    D6): «Logótipo e site» (o de sempre), «Logótipo ao centro», «Logótipo e ligações», «Faixa da marca»."""
+    b = b or {}
+    variante = b.get("variante") or "Logótipo e site"
+    ir = ir or (lambda u: u)
     site = _url((ident.get("contactos") or {}).get("site"))
     if site:
         rotulo_site = re.sub(r"^https?://(www\.)?", "", site).rstrip("/")
+    if variante == "Faixa da marca":
+        fundo = t.primaria
+        logo = t.logo_escuro if _lum(fundo) < 0.35 else t.logo
+        marca = (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="170px" align="center" padding="0" />' if logo else
+                 f'<mj-text align="center" font-size="24px" font-weight="800" color="{_sobre(fundo)}" padding="0" '
+                 f'font-family="{t.familia(True)}">{_e(t.nome)}</mj-text>')
+        return _sec(_col(marca), fundo, f"34px {LATERAL}px")
     escuro = bool(t.logo_escuro)
     fundo = t.escuro if escuro else "#ffffff"
     logo = t.logo_escuro if escuro else t.logo
@@ -223,10 +266,26 @@ def _cabecalho(t: _Tema, ident: dict) -> str:
     direita = (f'<mj-text align="right" font-size="13px" padding="0"><a href="{_e(site)}" '
                f'style="color:{cor_lig};text-decoration:none">{_e(rotulo_site)} &rarr;</a></mj-text>'
                if site else "")
+    larg = ("60%", "40%")
+    if variante == "Logótipo e ligações":
+        lig = _ligacoes_do_cabecalho(b.get("ligacoes"))
+        if lig:
+            direita = (f'<mj-text align="right" font-size="14px" font-weight="700" padding="0">'
+                       + " &nbsp;&nbsp; ".join(f'<a href="{_e(ir(u))}" style="color:{_sobre(fundo) if escuro else t.titulos};'
+                                               f'text-decoration:none">{_e(r)}</a>' for r, u in lig)
+                       + '</mj-text>')
+            larg = ("40%", "60%")
+    if variante == "Logótipo ao centro":
+        miolo = (f'<mj-section background-color="{fundo}" padding="28px {LATERAL}px">'
+                 + _col(marca.replace('align="left"', 'align="center"').replace("<mj-text ", '<mj-text align="center" ', 1)
+                        if not logo else marca.replace('align="left"', 'align="center"'))
+                 + '</mj-section>')
+    else:
+        miolo = (f'<mj-section background-color="{fundo}" padding="26px {LATERAL}px">'
+                 + _col(marca, larg[0], ' vertical-align="middle"') + _col(direita, larg[1], ' vertical-align="middle"')
+                 + '</mj-section>')
     return (_sec(_col('<mj-spacer height="4px" />'), t.acento, "0")
-            + f'<mj-section background-color="{fundo}" padding="26px {LATERAL}px">'
-            + _col(marca, "60%", ' vertical-align="middle"') + _col(direita, "40%", ' vertical-align="middle"')
-            + '</mj-section>'
+            + miolo
             + ("" if escuro else _sec(_col(f'<mj-divider border-width="1px" border-color="{LINHA}" padding="0" />'), "#ffffff", "0")))
 
 
@@ -552,16 +611,19 @@ def _separador(t: _Tema) -> str:
     return _sec(_col(f'<mj-divider border-width="1px" border-color="{LINHA}" padding="0" />'), "#ffffff", f"20px {LATERAL}px")
 
 
-def _espaco(altura=28) -> str:
-    return _sec(_col(f'<mj-spacer height="{altura}px" />'), "#ffffff", "0")
+def _espaco(altura=28, fundo="#ffffff") -> str:
+    return _sec(_col(f'<mj-spacer height="{altura}px" />'), fundo, "0")
 
 
 _REDES = {"facebook": "Facebook", "instagram": "Instagram", "linkedin": "LinkedIn",
           "youtube": "YouTube", "tiktok": "TikTok", "x": "X", "pinterest": "Pinterest"}
 
 
-def _rodape(t: _Tema, ident: dict, motivo: str, remover: str, legal_texto: str) -> str:
-    redes = ident.get("redes") or {}
+def _rodape(t: _Tema, ident: dict, motivo: str, remover: str, legal_texto: str, b: Optional[dict] = None) -> str:
+    """O rodapé legal: a identificação e o «Deixar de receber» estão sempre lá (trancados). F2 (04-12-2026): variante
+    «Compacto» — sem logótipo nem redes, só os contactos e a parte legal."""
+    compacto = (b or {}).get("variante") == "Compacto"
+    redes = {} if compacto else (ident.get("redes") or {})
     pilulas = "&nbsp; ".join(
         f'<a href="{_e(u)}" style="display:inline-block;color:#ffffff;text-decoration:none;font-weight:700;'
         f'font-size:12px;letter-spacing:0.5px;border:1px solid #4b525c;border-radius:20px;padding:6px 14px;margin:0 0 6px">{n}</a>'
@@ -570,9 +632,9 @@ def _rodape(t: _Tema, ident: dict, motivo: str, remover: str, legal_texto: str) 
     contactos = " &nbsp;·&nbsp; ".join(_e(v) for v in (cont.get("telefone"), cont.get("email"),
                                                         re.sub(r"^https?://(www\.)?", "", cont.get("site") or "").rstrip("/")) if v)
     logo = t.logo_escuro or ""
-    marca = (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="120px" padding="0 0 18px" />' if logo else
+    marca = "" if compacto else (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="120px" padding="0 0 18px" />' if logo else
              f'<mj-text align="center" font-size="18px" font-weight="800" color="#ffffff" padding="0 0 14px">{_e(t.nome)}</mj-text>')
-    faixa = (f'<mj-section background-color="{t.escuro}" padding="40px {LATERAL}px 34px">'
+    faixa = (f'<mj-section background-color="{t.escuro}" padding="{"26px" if compacto else "40px"} {LATERAL}px {"24px" if compacto else "34px"}">'
              + _col(marca
                     + (f'<mj-text align="center" padding="0 0 12px">{pilulas}</mj-text>' if pilulas else "")
                     + (f'<mj-text align="center" font-size="13px" line-height="1.6" color="#aab0b9" padding="0">{contactos}</mj-text>'
@@ -592,6 +654,124 @@ def _rodape(t: _Tema, ident: dict, motivo: str, remover: str, legal_texto: str) 
                         f'</mj-text>'), t.fundo_pagina, f"20px {LATERAL}px 32px"))
 
 
+# ── Blocos novos da F2 (04-12-2026) ─────────────────────────────────────────
+
+_REDES_MJML = {"facebook": "facebook-noshare", "instagram": "instagram-noshare", "linkedin": "linkedin-noshare",
+               "youtube": "youtube-noshare", "x": "x-noshare", "pinterest": "pinterest-noshare"}
+
+
+def _redes_sociais(t: _Tema, ident: dict, b: dict, ir, fundo="#ffffff") -> str:
+    """As redes da identidade da marca. «Ícones» (os ícones do MJML na cor da marca; o TikTok, que não tem ícone,
+    vai como texto) ou «Pílulas» (só texto, como no rodapé)."""
+    redes = [(k, n, u) for k, n in _REDES.items() if _url(u := (ident.get("redes") or {}).get(k))]
+    if not redes:
+        return ""
+    alinhar = {"Centro": "center", "Direita": "right"}.get(b.get("alinhar") or "Centro", "left")
+    cor = t.primaria if _contraste(t.primaria, fundo) >= 3 else _sobre(fundo)
+    if (b.get("variante") or "Ícones") == "Ícones":
+        icones = "".join(f'<mj-social-element name="{_REDES_MJML[k]}" href="{_e(ir(u))}" background-color="{cor}" '
+                         f'alt="{n}"></mj-social-element>' for k, n, u in redes if k in _REDES_MJML)
+        resto = [(k, n, u) for k, n, u in redes if k not in _REDES_MJML]
+        corpo = (f'<mj-social mode="horizontal" align="{alinhar}" icon-size="30px" border-radius="15px" '
+                 f'inner-padding="6px" padding="0" font-family="{t.familia()}">{icones}</mj-social>' if icones else "")
+        if resto:
+            corpo += (f'<mj-text align="{alinhar}" font-size="13px" font-weight="700" padding="8px 0 0">'
+                      + " &nbsp;·&nbsp; ".join(f'<a href="{_e(ir(u))}" style="color:{cor};text-decoration:none">{n}</a>'
+                                              for k, n, u in resto) + '</mj-text>')
+    else:
+        corpo = (f'<mj-text align="{alinhar}" padding="0">'
+                 + "&nbsp; ".join(f'<a href="{_e(ir(u))}" style="display:inline-block;color:{cor};text-decoration:none;'
+                                  f'font-weight:700;font-size:12px;letter-spacing:0.5px;border:1px solid {cor};'
+                                  f'border-radius:20px;padding:6px 14px;margin:0 0 6px">{n}</a>' for k, n, u in redes)
+                 + '</mj-text>')
+    return _sec(_col(corpo), fundo, f"24px {LATERAL}px")
+
+
+def _coluna(t: _Tema, titulo, texto, botao, url, imagem, ir, alinhar="left") -> str:
+    src = t.img(imagem, 520, 340) if imagem else ""
+    partes = ((f'<mj-image src="{_e(src)}" alt="" border-radius="10px" padding="0 0 16px"'
+               + (f' href="{_e(ir(url))}"' if _url(url) else "") + ' />') if src else "")
+    if titulo:
+        partes += (f'<mj-text align="{alinhar}" font-size="20px" font-weight="800" line-height="1.25" color="{t.titulos}" '
+                   f'font-family="{t.familia(True)}" padding="0 0 8px">{_e(titulo)}</mj-text>')
+    if texto:
+        partes += (f'<mj-text align="{alinhar}" font-size="15px" line-height="1.65" color="{t.texto}" padding="0">'
+                   f'{_paragrafos_html(_paragrafos(texto))}</mj-text>')
+    if _url(url) and botao:
+        partes += (f'<mj-text align="{alinhar}" font-size="15px" font-weight="700" padding="2px 0 0"><a href="{_e(ir(url))}" '
+                   f'style="color:{t.acento};text-decoration:none">{_e(botao)} &rarr;</a></mj-text>')
+    return partes
+
+
+def _duas_colunas(t: _Tema, b: dict, ir, fundo="#ffffff") -> str:
+    """Duas colunas de tipos fixos (nunca paginação livre): texto|texto, ou imagem+texto em cada coluna. No
+    telemóvel ficam uma por baixo da outra."""
+    com_imagens = b.get("variante") == "Imagem e texto em cada coluna"
+    alinhar = {"Centro": "center", "Direita": "right"}.get(b.get("alinhar"), "left")
+    a = _coluna(t, b.get("titulo"), b.get("texto"), b.get("botao_texto"), b.get("url"),
+                b.get("imagem") if com_imagens else None, ir, alinhar)
+    d = _coluna(t, b.get("titulo_2"), b.get("texto_2"), b.get("botao_texto_2"), b.get("url_2"),
+                b.get("imagem_2") if com_imagens else None, ir, alinhar)
+    if not (a or d):
+        return ""
+    return (f'<mj-section background-color="{fundo}" padding="28px 28px 12px">'
+            f'<mj-column width="50%" padding="0 12px 20px">{a}</mj-column>'
+            f'<mj-column width="50%" padding="0 12px 20px">{d}</mj-column></mj-section>')
+
+
+def _id_youtube(u: str) -> str:
+    m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/)|youtu\.be/)([\w-]{11})", u or "")
+    return m.group(1) if m else ""
+
+
+def _video(t: _Tema, b: dict, ir, fundo="#ffffff") -> str:
+    """Nenhum programa de email reproduz vídeo: é a imagem de capa com ▶ e a ligação para o vídeo. Sem capa e com
+    um endereço do YouTube, usa a miniatura do próprio YouTube (recortada a 16:9)."""
+    url = _url(b.get("url"))
+    if not url:
+        return ""
+    capa = b.get("imagem") or (f"https://img.youtube.com/vi/{_id_youtube(url)}/hqdefault.jpg" if _id_youtube(url) else "")
+    largura = LARGURA
+    src = t.img(capa, largura * 2, int(largura * 9 / 16) * 2) if capa else ""
+    play = (f'<mj-text align="center" padding="0"><a href="{_e(ir(url))}" style="display:inline-block;width:76px;height:76px;'
+            f'line-height:76px;border-radius:38px;background:rgba(12,14,18,0.72);color:#ffffff;font-size:30px;'
+            f'text-decoration:none;font-family:Arial,sans-serif">&#9654;</a></mj-text>')
+    altura_v = int(largura * 9 / 16)
+    pad = max(20, (altura_v - 76) // 2)
+    if src:
+        quadro = (f'<mj-section background-url="{_e(src)}" background-size="cover" background-position="center center" '
+                  f'background-repeat="no-repeat" background-color="{t.escuro}" padding="{pad}px 20px">'
+                  f'{_col(play)}</mj-section>')
+    else:
+        quadro = _sec(_col(play), t.escuro, f"{pad}px 20px")
+    legenda = ""
+    if b.get("titulo"):
+        legenda = _sec(_col(f'<mj-text align="center" font-size="17px" font-weight="700" padding="0">'
+                            f'<a href="{_e(ir(url))}" style="color:{t.titulos};text-decoration:none">{_e(b["titulo"])} &rarr;</a>'
+                            f'</mj-text>'), fundo, f"14px {LATERAL}px 0")
+    return quadro + legenda
+
+
+def _dois_botoes(t: _Tema, b: dict, ir, fundo="#ffffff") -> str:
+    """Dois botões lado a lado (comprar / saber mais); no telemóvel um por baixo do outro."""
+    alinhar = {"Centro": "center", "Direita": "right"}.get(b.get("alinhar") or "Centro", "left")
+    segundo_cheio = b.get("variante") == "Dois cheios"
+    b1 = _botao_mj(t, b.get("botao_texto"), b.get("url"), ir, alinhar="center", padding="0 0 12px")
+    b2 = _botao_mj(t, b.get("botao_texto_2"), b.get("url_2"), ir, t.acento if segundo_cheio else None, "center",
+                   contorno=not segundo_cheio, padding="0 0 12px")
+    if not (b1 or b2):
+        return ""
+    if not (b1 and b2):
+        return _sec(_col((b1 or b2).replace('align="center"', f'align="{alinhar}"', 1)), fundo, f"20px {LATERAL}px 28px")
+    a1, a2 = {"center": ("right", "left"), "left": ("left", "left"), "right": ("right", "right")}[alinhar]
+    b1 = b1.replace('align="center"', 'align="%s"' % a1, 1)
+    b2 = b2.replace('align="center"', 'align="%s"' % a2, 1)
+    return (f'<mj-section background-color="{fundo}" padding="20px {LATERAL}px 28px">'
+            f'<mj-column width="50%" padding="0 6px">{b1}</mj-column>'
+            f'<mj-column width="50%" padding="0 6px">{b2}</mj-column>'
+            f'</mj-section>')
+
+
 # ── Os doze ────────────────────────────────────────────────────────────────
 
 def _corpo(chave: str, t: _Tema, c: dict, ir) -> str:
@@ -600,11 +780,25 @@ def _corpo(chave: str, t: _Tema, c: dict, ir) -> str:
     return _desenhar(t, blocos_do_modelo(chave, c), c, ir)
 
 
+def _classe(mjml: str, classe: str) -> str:
+    """Junta `classe` ao css-class de todas as secções de um bloco."""
+    def um(m):
+        tag = m.group(0)
+        if 'css-class="' in tag:
+            return tag.replace('css-class="', f'css-class="{classe} ', 1)
+        return tag.replace(m.group(1), f'{m.group(1)} css-class="{classe}"', 1)
+    return re.sub(r"(<mj-section)\b[^>]*>", um, mjml)
+
+
 def _marcar(mjml: str, classe: str) -> str:
     """Modo de edição (F0 do editor de arrastar, 03-12-2026): põe a classe do
     bloco em todas as secções que ele desenha, para o editor as encontrar na
     tela. Nunca usado no email que sai."""
-    return re.sub(r"<mj-section(?![^>]*css-class)", f'<mj-section css-class="{classe}"', mjml)
+    return _classe(mjml, classe)
+
+
+# F2 (04-12-2026): cabeçalho e rodapé passam a blocos com variantes, mas desenham-se sempre no topo e no fundo.
+FIXOS = ("Cabeçalho", "Rodapé")
 
 
 def _desenhar(t: _Tema, blocos: list, c: dict, ir, edicao: bool = False) -> str:
@@ -612,6 +806,8 @@ def _desenhar(t: _Tema, blocos: list, c: dict, ir, edicao: bool = False) -> str:
     seguintes deixam de fora o produto que ele já mostrou."""
     saida, mostrados = [], set()
     for i, b in enumerate(blocos):
+        if b.get("tipo") in FIXOS:
+            continue
         # F1b (03-12-2026): um bloco de produtos com a sua própria escolha na loja traz `_produtos`;
         # um produto já mostrado mais acima no mesmo email não se repete.
         if b.get("_produtos") is not None:
@@ -638,10 +834,50 @@ def _paragrafos(texto) -> list:
     return [p.strip() for p in str(texto or "").split("\n\n") if p.strip()]
 
 
+# Os fundos da paleta da marca (D4) e os blocos que só aceitam os claros (têm cartões ou cores próprias por dentro).
+FUNDOS = ("Branco", "Suave", "Marca", "Escuro")
+SO_FUNDOS_CLAROS = ("Produtos", "Produto em destaque", "Vantagens em colunas", "Números", "Lista de artigos",
+                    "Cupão", "Testemunho", "Evento", "Galeria")
+ESPACOS = {"Pequeno": 12, "Médio": 28, "Grande": 48}
+VARIANTES = {
+    "Cabeçalho": ["Logótipo e site", "Logótipo ao centro", "Logótipo e ligações", "Faixa da marca"],
+    "Rodapé": ["Completo", "Compacto"],
+    "Botão": ["Cheio", "Contorno", "Toda a largura"],
+    "Dois botões": ["Cheio e contorno", "Dois cheios"],
+    "Duas colunas": ["Texto e texto", "Imagem e texto em cada coluna"],
+    "Redes sociais": ["Ícones", "Pílulas"],
+}
+
+
+def _cor_do_fundo(t: _Tema, b: dict) -> str:
+    f = b.get("fundo") or "Branco"
+    if b.get("tipo") in SO_FUNDOS_CLAROS and f in ("Marca", "Escuro"):
+        f = "Suave"
+    return {"Suave": t.suave, "Marca": t.primaria, "Escuro": t.escuro}.get(f, "#ffffff")
+
+
 def _bloco(t: _Tema, b: dict, c: dict, ir) -> str:
+    """Um bloco com o estilo da F2 (04-12-2026) por cima: fundo da paleta da marca (os textos passam a claros num
+    fundo escuro), espaço por cima e por baixo em degraus fixos, e esconder no telemóvel ou no computador. Campos
+    vazios = o desenho de sempre, por isso as campanhas antigas não mudam."""
+    fundo = _cor_do_fundo(t, b)
+    tb = t.no_fundo(fundo)
+    h = _bloco_corpo(tb, b, c, ir, fundo)
+    if not h:
+        return ""
+    if fundo != "#ffffff":
+        h = h.replace('<mj-section background-color="#ffffff"', f'<mj-section background-color="{fundo}"')
+    if ESPACOS.get(b.get("espaco_cima")):
+        h = _espaco(ESPACOS[b["espaco_cima"]], fundo) + h
+    if ESPACOS.get(b.get("espaco_baixo")):
+        h = h + _espaco(ESPACOS[b["espaco_baixo"]], fundo)
+    esconder = {"No telemóvel": "ob-esc-tel", "No computador": "ob-esc-pc"}.get(b.get("esconder_em"))
+    return _classe(h, esconder) if esconder else h
+
+
+def _bloco_corpo(t: _Tema, b: dict, c: dict, ir, fundo: str = "#ffffff") -> str:
     tipo = b.get("tipo")
-    alinhar = "center" if b.get("alinhar") == "Centro" else "left"
-    fundo = t.suave if b.get("fundo") == "Suave" else "#ffffff"
+    alinhar = {"Centro": "center", "Direita": "right"}.get(b.get("alinhar"), "left")
     ps = b["_produtos"] if b.get("_produtos") is not None else (c.get("produtos") or [])
     if tipo == "Título":
         return _titulo(t, {"rotulo": b.get("rotulo"), "titulo": b.get("titulo"), "subtitulo": b.get("subtitulo")},
@@ -650,7 +886,20 @@ def _bloco(t: _Tema, b: dict, c: dict, ir) -> str:
         return _texto(t, {"paragrafos": _paragrafos(b.get("texto"))}, fundo, alinhar)
     if tipo == "Botão":
         cor = t.acento if b.get("cor_botao") == "Destaque" else None
-        return _botao(t, {"cta_texto": b.get("botao_texto"), "cta_url": b.get("url")}, ir, cor, alinhar, fundo)
+        v = b.get("variante") or "Cheio"
+        if v == "Cheio":
+            return _botao(t, {"cta_texto": b.get("botao_texto"), "cta_url": b.get("url")}, ir, cor, alinhar, fundo)
+        h = _botao_mj(t, b.get("botao_texto"), b.get("url"), ir, cor, alinhar,
+                      largura_total=v == "Toda a largura", contorno=v == "Contorno")
+        return _sec(_col(h), fundo, f"20px {LATERAL}px 40px") if h else ""
+    if tipo == "Dois botões":
+        return _dois_botoes(t, b, ir, fundo)
+    if tipo == "Duas colunas":
+        return _duas_colunas(t, b, ir, fundo)
+    if tipo == "Vídeo":
+        return _video(t, b, ir, fundo)
+    if tipo == "Redes sociais":
+        return _redes_sociais(t, t.ident or {}, b, ir, fundo)
     if tipo == "Imagem":
         return _imagem(t, b.get("imagem"), ir, b.get("url"), margens=b.get("margens") == "Com margens")
     if tipo == "Imagem com título":
@@ -687,7 +936,7 @@ def _bloco(t: _Tema, b: dict, c: dict, ir) -> str:
     if tipo == "Assinatura":
         return _assinatura(t, {"assinatura": b.get("texto")})
     if tipo == "Separador":
-        return _separador(t)
+        return _separador(t).replace('background-color="#ffffff"', f'background-color="{fundo}"')
     if tipo == "Espaço":
         return _espaco()
     return ""
@@ -746,9 +995,23 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
     rastos = f'<mj-raw><img src="{_e(pixel)}" width="1" height="1" alt="" style="display:block;border:0" /></mj-raw>' if pixel else ""
     corpo = (_desenhar(t, conteudo["blocos"], conteudo, ir, edicao) if conteudo.get("blocos")
              else _corpo(chave, t, conteudo, ir))
-    cab, rod = _cabecalho(t, ident), _rodape(t, ident, motivo, remover, legal_texto)
+    blocos = conteudo.get("blocos") or []
+    i_cab = next((i for i, b in enumerate(blocos) if b.get("tipo") == "Cabeçalho"), None)
+    i_rod = next((i for i, b in enumerate(blocos) if b.get("tipo") == "Rodapé"), None)
+    cab = _cabecalho(t, ident, blocos[i_cab] if i_cab is not None else None, ir)
+    rod = _rodape(t, ident, motivo, remover, legal_texto, blocos[i_rod] if i_rod is not None else None)
     if edicao:
-        cab, rod = _marcar(cab, "ob-cab"), _marcar(rod, "ob-rod")
+        cab = _marcar(cab, "ob-cab" + (f" ob ob-{i_cab}" if i_cab is not None else ""))
+        rod = _marcar(rod, "ob-rod" + (f" ob ob-{i_rod}" if i_rod is not None else ""))
+    # esconder no telemóvel / no computador; na tela do editor ficam só esbatidos, para se poderem escolher
+    if edicao:
+        esconder = ('.ob-esc-pc {{ opacity:.4 }} @media (max-width:480px) {{ .ob-esc-pc {{ opacity:1 }} '
+                    '.ob-esc-tel {{ opacity:.4 }} }}')
+    else:
+        esconder = ('.ob-esc-pc {{ display:none !important; mso-hide:all; max-height:0; overflow:hidden }} '
+                    '@media (max-width:480px) {{ .ob-esc-tel {{ display:none !important }} '
+                    '.ob-esc-pc {{ display:block !important; max-height:none !important; overflow:visible !important }} }}')
+    esconder = esconder.replace("{{", "{").replace("}}", "}")
     fonte_mjml = (
         f'<mjml lang="pt"><mj-head><mj-title>{_e(assunto)}</mj-title>'
         f'<mj-preview>{_e(pre_cabecalho)}</mj-preview>{fontes}'
@@ -756,7 +1019,7 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
         f'<mj-section text-align="left" /></mj-attributes>'
         f'<mj-style>a {{ color: {t.acento}; }} '
         f'@media (max-width:480px) {{ .mj-column-per-50, .mj-column-per-33-333, .mj-column-per-38, .mj-column-per-62 '
-        f'{{ width:100% !important; max-width:100% !important; }} }}</mj-style>'
+        f'{{ width:100% !important; max-width:100% !important; }} }} {esconder}</mj-style>'
         f'</mj-head><mj-body background-color="{t.fundo_pagina}" width="{LARGURA}px">'
         f'<mj-wrapper padding="28px 0 0" background-color="{t.fundo_pagina}">'
         + cab + corpo + _espaco(12) + rod
@@ -773,6 +1036,10 @@ def ligacoes(conteudo: dict) -> list:
     # Os blocos no fim: as posições acima não mudam, e um clique registado
     # numa campanha antiga continua a apontar para o mesmo sítio.
     urls += [b.get("url") for b in conteudo.get("blocos") or []]
+    # F2 (04-12-2026): a segunda ligação (Duas colunas, Dois botões) e as do cabeçalho — também no fim
+    urls += [b.get("url_2") for b in conteudo.get("blocos") or []]
+    urls += [u for b in conteudo.get("blocos") or [] if b.get("tipo") == "Cabeçalho"
+             for _r, u in _ligacoes_do_cabecalho(b.get("ligacoes"))]
     # F1b: os produtos que cada bloco foi buscar à loja (fixados ao aprovar e antes de sair, por isso as
     # posições não mudam entre o envio e o clique). Sempre no fim, pela mesma razão dos blocos.
     urls += [p.get("url") for b in conteudo.get("blocos") or [] for p in b.get("_produtos") or []]

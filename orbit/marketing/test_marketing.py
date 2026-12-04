@@ -777,6 +777,79 @@ class TestEditorNewsletters(IntegrationTestCase):
                 self.assertIn(t, cat["tipos"], s["nome"])
 
 
+class TestEditorF2(IntegrationTestCase):
+    """F2 do editor (04-12-2026): estilo por bloco, cabeçalho/rodapé como blocos e blocos novos."""
+
+    IDENT = {"nome": "Marca", "cores": {"primaria": "#0b3d5c", "acento": "#e3a21a"},
+             "redes": {"facebook": "https://facebook.com/m", "tiktok": "https://tiktok.com/@m"},
+             "contactos": {"site": "https://marca.pt"}}
+    ARGS = dict(ir=lambda u: u or "#", remover="#", motivo="m", legal_texto="Marca, NIF 1")
+
+    def setUp(self):
+        frappe.set_user("Administrator")
+
+    def _gerar(self, blocos, **kw):
+        return modelos.gerar({"modelo": "relacao", "blocos": blocos}, self.IDENT, **{**self.ARGS, **kw})
+
+    def test_campanha_antiga_igual(self):
+        b = [{"tipo": "Título", "titulo": "Olá"}, {"tipo": "Texto", "texto": "Corpo"}]
+        self.assertNotIn("ob-esc", self._gerar(b).split("</style>")[-1])
+
+    def test_fundo_da_marca_e_texto_claro(self):
+        h = self._gerar([{"tipo": "Título", "titulo": "Olá", "fundo": "Marca"}])
+        self.assertIn("#0b3d5c", h)
+        self.assertIn("color:#ffffff", h.replace(" ", ""))
+
+    def test_blocos_com_cartoes_so_em_fundos_claros(self):
+        t = modelos._Tema(self.IDENT)
+        self.assertEqual(modelos._cor_do_fundo(t, {"tipo": "Produtos", "fundo": "Escuro"}), t.suave)
+        self.assertEqual(modelos._cor_do_fundo(t, {"tipo": "Texto", "fundo": "Escuro"}), t.escuro)
+
+    def test_espaco_e_esconder(self):
+        h = self._gerar([{"tipo": "Texto", "texto": "a", "espaco_cima": "Grande", "esconder_em": "No telemóvel"},
+                         {"tipo": "Texto", "texto": "b", "esconder_em": "No computador"}])
+        self.assertIn("ob-esc-tel", h)
+        self.assertIn("ob-esc-pc", h)
+        self.assertIn("height:48px", h.replace(" ", ""))
+
+    def test_cabecalho_e_rodape_como_blocos(self):
+        b = [{"tipo": "Texto", "texto": "a"},
+             {"tipo": "Cabeçalho", "variante": "Logótipo e ligações", "ligacoes": "Loja | https://marca.pt/loja"},
+             {"tipo": "Rodapé", "variante": "Compacto"}]
+        h = self._gerar(b)
+        self.assertIn("marca.pt/loja", h)
+        e = self._gerar(b, edicao=True)
+        self.assertIn("ob-cab ob ob-1", e)
+        self.assertIn("ob-rod ob ob-2", e)
+        self.assertIn("https://marca.pt/loja", modelos.ligacoes({"blocos": b}))
+
+    def test_blocos_novos(self):
+        b = [{"tipo": "Dois botões", "botao_texto": "Comprar", "url": "https://m.pt/c", "botao_texto_2": "Saber",
+              "url_2": "https://m.pt/s"},
+             {"tipo": "Duas colunas", "titulo": "A", "texto": "a", "titulo_2": "B", "texto_2": "b"},
+             {"tipo": "Vídeo", "url": "https://youtu.be/dQw4w9WgXcQ"},
+             {"tipo": "Redes sociais", "variante": "Ícones"}]
+        h = self._gerar(b, edicao=True)
+        for i in range(4):
+            self.assertTrue(f'ob-{i}"' in h or f"ob-{i} " in h, b[i]["tipo"])
+        self.assertIn("img.youtube.com/vi/dQw4w9WgXcQ", h)
+        self.assertIn("tiktok.com/@m", h)
+        self.assertIn("https://m.pt/s", modelos.ligacoes({"blocos": b}))
+        self.assertEqual(modelos._id_youtube("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3"), "dQw4w9WgXcQ")
+
+    def test_catalogo_traz_variantes_e_seccoes(self):
+        from orbit.marketing import editor
+        c = editor.catalogo()
+        for tipo in ("Dois botões", "Duas colunas", "Vídeo", "Redes sociais", "Cabeçalho", "Rodapé"):
+            self.assertIn(tipo, c["tipos"])
+        self.assertIn("Faixa da marca", c["variantes"]["Cabeçalho"])
+        self.assertGreaterEqual(len(c["seccoes"]), 15)
+        self.assertTrue(any(x["grupo"] == "Estilo" for x in c["campos"]))
+        for s in c["seccoes"]:
+            for b in s["blocos"]:
+                self.assertIn(b if isinstance(b, str) else b["tipo"], c["tipos"])
+
+
 class TestPropostasEmPreparacao(IntegrationTestCase):
     """F1c (03-12-2026): a proposta da IA nasce no Orbit «Em preparação», invisível ao cliente, e é promovida pela
     entrega do portal sem perder o que a Stratechna paginou."""

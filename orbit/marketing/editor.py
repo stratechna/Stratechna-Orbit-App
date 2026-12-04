@@ -19,7 +19,15 @@ from orbit.marketing import mensagem
 POR_OMISSAO = {
     "Título": {"rotulo": "Novidade", "titulo": "Um título que chama a atenção", "subtitulo": "E uma frase por baixo"},
     "Texto": {"texto": "{{nome}}, escreva aqui o texto da mensagem.\n\nUm segundo parágrafo curto."},
-    "Botão": {"botao_texto": "Saber mais", "alinhar": "Centro"},
+    "Botão": {"botao_texto": "Saber mais", "alinhar": "Centro", "variante": "Cheio"},
+    "Dois botões": {"botao_texto": "Comprar", "botao_texto_2": "Saber mais", "alinhar": "Centro",
+                    "variante": "Cheio e contorno"},
+    "Duas colunas": {"variante": "Texto e texto", "titulo": "Primeiro ponto", "texto": "Uma frase curta que explica.",
+                     "titulo_2": "Segundo ponto", "texto_2": "Outra frase curta."},
+    "Vídeo": {"titulo": "Veja o vídeo"},
+    "Redes sociais": {"variante": "Ícones", "alinhar": "Centro"},
+    "Cabeçalho": {"variante": "Logótipo e site"},
+    "Rodapé": {"variante": "Completo"},
     "Imagem": {"margens": "Com margens"},
     "Imagem com título": {"rotulo": "Destaque", "titulo": "Fotografia com título", "botao_texto": "Ver mais"},
     "Imagem e texto": {"titulo": "Imagem e texto lado a lado", "texto": "Uma frase que explica.", "botao_texto": "Saber mais"},
@@ -32,32 +40,46 @@ POR_OMISSAO = {
     "Assinatura": {"texto": "Com os melhores cumprimentos,\nA equipa"},
 }
 
-# Secções prontas: sequências de blocos que se largam de uma vez (§4.3 do plano; a biblioteca completa é da F2).
+# Secções prontas (§4.3 do plano; F2, 04-12-2026): sequências de blocos que se largam de uma vez e ficam desfeitas em
+# blocos editáveis. Cada bloco é o nome do tipo ou {"tipo": …, campos que mudam o que vem por omissão}.
 SECCOES = [
-    {"nome": "Abertura", "sub": "Título, texto e botão", "blocos": ["Título", "Texto", "Botão"]},
+    {"nome": "Abertura", "sub": "Sobretítulo, título, texto e botão", "blocos": ["Título", "Texto", "Botão"]},
+    {"nome": "Destaque com imagem", "sub": "Fotografia com título e botão", "blocos": ["Imagem com título"]},
+    {"nome": "Imagem e texto", "sub": "Lado a lado", "blocos": ["Imagem e texto"]},
+    {"nome": "Duas colunas com imagens", "sub": "Imagem, título e ligação em cada coluna",
+     "blocos": [{"tipo": "Duas colunas", "variante": "Imagem e texto em cada coluna",
+                 "botao_texto": "Saber mais", "botao_texto_2": "Saber mais"}]},
     {"nome": "Novidades da loja", "sub": "Título e produtos novos", "blocos": ["Título", "Produtos", "Botão"],
      "loja": True},
-    {"nome": "Produto do mês", "sub": "Um produto em destaque e texto", "blocos": ["Produto em destaque", "Texto"],
-     "loja": True},
-    {"nome": "Promoção", "sub": "Faixa −% e produtos em promoção", "blocos": ["Faixa de destaque", "Produtos", "Botão"],
+    {"nome": "Produto do mês", "sub": "Um produto em destaque e três relacionados",
+     "blocos": ["Produto em destaque", "Texto", {"tipo": "Produtos", "maximo": 3}], "loja": True},
+    {"nome": "Promoção", "sub": "Faixa −% e produtos em promoção",
+     "blocos": ["Faixa de destaque", "Produtos", {"tipo": "Botão", "cor_botao": "Destaque"}],
      "loja": True, "fonte": "Em promoção"},
     {"nome": "Mais vendidos", "sub": "Os que mais saem na loja", "blocos": ["Título", "Produtos"], "loja": True,
      "fonte": "Mais vendidos"},
-    {"nome": "Destaque com imagem", "sub": "Fotografia com título e botão", "blocos": ["Imagem com título"]},
-    {"nome": "Imagem e texto", "sub": "Lado a lado", "blocos": ["Imagem e texto"]},
+    {"nome": "Comprar ou saber mais", "sub": "Texto e dois botões", "blocos": ["Texto", "Dois botões"]},
     {"nome": "Prova", "sub": "Números e testemunho", "blocos": ["Números", "Testemunho"]},
+    {"nome": "Vantagens", "sub": "Título e três vantagens em colunas",
+     "blocos": ["Título", {"tipo": "Vantagens em colunas", "fundo": "Suave"}]},
+    {"nome": "Evento", "sub": "Título, data/hora/local e inscrição",
+     "blocos": [{"tipo": "Título", "alinhar": "Centro"}, "Evento", {"tipo": "Botão", "botao_texto": "Inscrever-me"}]},
+    {"nome": "Vídeo", "sub": "Capa com ▶ que leva ao vídeo", "blocos": ["Vídeo"]},
     {"nome": "Cupão", "sub": "Código com validade", "blocos": ["Cupão"]},
     {"nome": "Chamada final", "sub": "Faixa com botão", "blocos": ["Faixa de chamada"]},
-    {"nome": "Despedida", "sub": "Separador e assinatura", "blocos": ["Separador", "Assinatura"]},
+    {"nome": "Faixa da marca", "sub": "Título e botão sobre a cor da marca",
+     "blocos": [{"tipo": "Título", "fundo": "Marca", "alinhar": "Centro"},
+                {"tipo": "Botão", "fundo": "Marca", "alinhar": "Centro", "espaco_baixo": "Pequeno"}]},
+    {"nome": "Despedida", "sub": "Separador, assinatura e redes", "blocos": ["Separador", "Assinatura", "Redes sociais"]},
 ]
 
 GRUPOS = [
-    ("Texto", ["Título", "Texto", "Botão", "Assinatura"]),
+    ("Texto", ["Título", "Texto", "Botão", "Dois botões", "Duas colunas", "Assinatura"]),
     ("Loja", ["Produtos", "Produto em destaque", "Cupão", "Faixa de destaque"]),
-    ("Imagem", ["Imagem", "Imagem com título", "Imagem e texto", "Galeria"]),
+    ("Imagem", ["Imagem", "Imagem com título", "Imagem e texto", "Galeria", "Vídeo"]),
     ("Prova e chamada", ["Números", "Vantagens em colunas", "Testemunho", "Faixa de chamada"]),
     ("Da campanha", ["Lista de artigos", "Evento"]),
-    ("Arrumação", ["Separador", "Espaço"]),
+    ("Arrumação", ["Separador", "Espaço", "Redes sociais"]),
 ]
 
 
@@ -82,17 +104,23 @@ def catalogo() -> dict:
     """Tudo o que o editor precisa de uma vez: blocos (com os campos de cada um), secções e lojas."""
     frappe.has_permission("Campanha de Marketing", "read", throw=True)
     meta = frappe.get_meta("Bloco de Campanha")
-    campos = []
+    campos, grupo = [], "Conteúdo"
     for f in meta.fields:
+        if f.fieldname == "cb_aspecto":
+            grupo = "Estilo"
+        if f.fieldname == "produtos_fonte":
+            grupo = "Produtos"
         if f.fieldtype in ("Column Break", "Section Break", "HTML") or f.hidden or f.fieldname == "tipo":
             continue
-        campos.append({"campo": f.fieldname, "rotulo": f.label, "tipo": f.fieldtype, "opcoes": (f.options or "").split("\n")
+        campos.append({"grupo": grupo, "campo": f.fieldname, "rotulo": f.label, "tipo": f.fieldtype, "opcoes": (f.options or "").split("\n")
                        if f.fieldtype == "Select" else f.options, "tipos": _tipos_do_campo(f.depends_on),
                        "condicao": f.depends_on if not _tipos_do_campo(f.depends_on) else None,
                        "descricao": f.description})
     tipos = (meta.get_field("tipo").options or "").split("\n")
     from orbit.marketing import loja_produtos
+    from orbit.marketing import modelos
     return {"tipos": tipos, "grupos": GRUPOS, "campos": campos, "por_omissao": POR_OMISSAO, "seccoes": SECCOES,
+            "variantes": modelos.VARIANTES, "so_fundos_claros": modelos.SO_FUNDOS_CLAROS, "fixos": modelos.FIXOS,
             "lojas": loja_produtos.lojas(), "maximo_produtos": loja_produtos.MAXIMO}
 
 
@@ -114,6 +142,11 @@ def desenhar(doc) -> dict:
                 avisos.append(f"O bloco {i + 1} («{b['tipo']}») não encontrou produtos na loja com essa regra — não aparece no email.")
         elif b.get("tipo") in ("Produtos", "Produto em destaque") and not (dados.get("produtos") or []):
             avisos.append(f"O bloco {i + 1} («{b['tipo']}») segue a montra da campanha, que está vazia — escolha «Que produtos».")
+        elif b.get("tipo") == "Redes sociais" and f'ob-{i}"' not in html and f"ob-{i} " not in html:
+            avisos.append(f"O bloco {i + 1} («Redes sociais») não tem redes para mostrar: a identidade da marca não "
+                          "tem endereços das redes.")
+        if b.get("esconder_em") == "No computador":
+            avisos.append(f"O bloco {i + 1} está escondido no computador — no Outlook do Windows aparece na mesma.")
     # blocos que o desenhador deixou de fora (ex.: botão sem endereço): o editor lista-os para se poderem escolher
     escondidos = [i for i in range(len(dados.get("blocos") or [])) if f'ob-{i}"' not in html and f"ob-{i} " not in html]
     return {"assunto": r["assunto"], "html": html, "kb": kb, "avisos": avisos, "escondidos": escondidos}

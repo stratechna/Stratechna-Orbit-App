@@ -2,6 +2,8 @@
 // Mexe só na lista de blocos da campanha (doc.blocos): ordem, acrescentar, duplicar, apagar, campos. O desenho é
 // sempre o dos modelos do servidor (orbit.marketing.editor.desenhar), com a identidade da marca — a tela é o email.
 // Arrastar pelo arrastar nativo do navegador (sem biblioteca); no telemóvel, ↑ ↓ na barra do bloco.
+// F2 (04-12-2026): estilo por bloco (fundo da marca, espaços, esconder), variantes («Desenho»), cabeçalho e rodapé
+// como blocos (clica-se neles para trocar o desenho; nunca se tiram — D6), blocos novos e 17 secções prontas.
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
 
 const CSS_TELA = `
@@ -18,7 +20,8 @@ html,body{min-height:100%}
 .ob-barra .nome:hover{background:none}
 .ob-cab,.ob-rod{position:relative}
 .trava{position:absolute;top:6px;left:6px;z-index:9;background:rgba(22,26,29,.85);color:#fff;font:11px system-ui,sans-serif;padding:3px 8px;border-radius:6px;display:none}
-.ob-cab:hover>.trava,.ob-rod:hover>.trava{display:block}
+.ob-cab:hover>.trava,.ob-rod:hover>.trava,.ob:hover .trava{display:block}
+.ob-cab,.ob-rod{cursor:pointer}
 .linha-largar{height:4px;background:#2563eb;border-radius:2px;margin:2px auto;max-width:640px}
 .ob.a-mover{opacity:.35}
 .ob-vazio{max-width:600px;margin:18px auto;padding:22px;border:2px dashed #9aa8b0;border-radius:10px;text-align:center;font:14px system-ui,sans-serif;color:#4a5a63;background:#fff}
@@ -79,8 +82,11 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       const mudou = () => { registar(); desenhar(); };
 
       // ── operações sobre a lista ───────────────────────────────────────────────
-      const novo = (tipo, fonte) => {
+      const fixo = (b) => !!b && (cat.value?.fixos || ["Cabeçalho", "Rodapé"]).includes(b.tipo);
+      const novo = (spec, fonte) => {
+        const tipo = typeof spec === "string" ? spec : spec.tipo;
         const b = { name: novoNome(), doctype: "Bloco de Campanha", tipo, ...copia((cat.value?.por_omissao || {})[tipo] || {}) };
+        if (typeof spec === "object") Object.assign(b, copia(spec));
         if (fonte && ["Produtos", "Produto em destaque"].includes(tipo)) b.produtos_fonte = fonte;
         if (["Produtos", "Produto em destaque"].includes(tipo) && !(cat.value?.lojas || []).length) b.produtos_fonte = "Montra da campanha";
         return b;
@@ -91,6 +97,12 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       const mover = (de, para) => {
         if (props.ro || de === para || de + 1 === para) return;
         const l = blocos(); const [b] = l.splice(de, 1); const k = para > de ? para - 1 : para; l.splice(k, 0, b); sel.value = k; mudou();
+      };
+      // cabeçalho/rodapé: há sempre um; clicar no da marca cria o bloco para se poder trocar o desenho
+      const fixar = (tipo) => {
+        const l = blocos(); let k = l.findIndex((b) => b.tipo === tipo);
+        if (k < 0) { if (props.ro) return; k = tipo === "Cabeçalho" ? 0 : l.length; l.splice(k, 0, novo(tipo)); registar(); desenhar(0); }
+        sel.value = k; marcarSel();
       };
       const duplicar = (i) => { const c = copia(blocos()[i]); c.name = novoNome(); delete c.idx; delete c.produtos_fixados; inserir(i + 1, [c]); };
       const apagar = (i) => { if (props.ro) return; blocos().splice(i, 1); sel.value = null; mudou(); };
@@ -134,8 +146,9 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         d.querySelectorAll("img").forEach((im) => im.addEventListener("load", altura));
         [d.querySelector(".ob-cab"), d.querySelector(".ob-rod")].filter(Boolean).forEach((el) => {
           const t = d.createElement("div"); t.className = "trava";
-          t.textContent = el.classList.contains("ob-rod") ? "🔒 Rodapé legal — sempre presente" : "Cabeçalho da marca";
+          t.textContent = el.classList.contains("ob-rod") ? "🔒 Rodapé legal — clique para trocar o desenho" : "Cabeçalho da marca — clique para trocar o desenho";
           el.prepend(t);
+          if (!props.ro && !el.classList.contains("ob")) el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); fixar(el.classList.contains("ob-rod") ? "Rodapé" : "Cabeçalho"); });
         });
         agrupar(d);
         if (!props.ro && !blocos().length) {
@@ -147,7 +160,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           obs().forEach((el) => {
             const n = +el.dataset.n; const b = blocos()[n]; if (!b) return;
             const barra = d.createElement("div"); barra.className = "ob-barra";
-            barra.innerHTML = `<span class="nome"></span><span class="pega" draggable="true" title="Arrastar para mudar de lugar">⠿</span>` +
+            barra.innerHTML = fixo(b) ? `<span class="nome"></span>` : `<span class="nome"></span><span class="pega" draggable="true" title="Arrastar para mudar de lugar">⠿</span>` +
               `<span data-a="subir" title="Subir">↑</span><span data-a="descer" title="Descer">↓</span>` +
               `<span data-a="dup" title="Duplicar">⧉</span><span data-a="apagar" title="Apagar">✕</span>`;
             barra.querySelector(".nome").textContent = b.tipo;
@@ -156,8 +169,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
               ({ subir, descer, dup: duplicar, apagar })[a](n);
             });
             const pega = barra.querySelector(".pega");
-            pega.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", "M:" + n); e.dataTransfer.effectAllowed = "move"; el.classList.add("a-mover"); });
-            pega.addEventListener("dragend", () => { el.classList.remove("a-mover"); tirarLinha(); });
+            if (pega) pega.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", "M:" + n); e.dataTransfer.effectAllowed = "move"; el.classList.add("a-mover"); });
+            if (pega) pega.addEventListener("dragend", () => { el.classList.remove("a-mover"); tirarLinha(); });
             el.prepend(barra);
             el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); sel.value = n; marcarSel(); });
           });
@@ -187,6 +200,14 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         const b = bloco.value; if (!b || !cat.value) return [];
         return cat.value.campos.filter((c) => (c.tipos ? c.tipos.includes(b.tipo) : c.condicao ? avaliarNoBloco(c.condicao, b) : true));
       });
+      // as opções de um Select que valem para este bloco: o «Desenho» do tipo e, nos blocos com cartões, só os fundos claros
+      const opcoes = (c) => {
+        const b = bloco.value;
+        if (c.campo === "variante") return (cat.value?.variantes || {})[b.tipo] || c.opcoes;
+        if (c.campo === "fundo" && (cat.value?.so_fundos_claros || []).includes(b.tipo)) return c.opcoes.filter((o) => ["Branco", "Suave"].includes(o));
+        return c.opcoes;
+      };
+      const novoGrupo = (i) => i === 0 || campos.value[i - 1].grupo !== campos.value[i].grupo;
       let tCampo;
       const mexeu = () => { desenhar(600); clearTimeout(tCampo); tCampo = setTimeout(registar, 900); };
       const daLoja = computed(() => bloco.value && ["Produtos", "Produto em destaque"].includes(bloco.value.tipo) && bloco.value.produtos_fonte && bloco.value.produtos_fonte !== "Montra da campanha");
@@ -247,7 +268,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       watch(() => JSON.stringify({ ...props.doc, blocos: undefined }), () => desenhar(700));
 
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
-      return { cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+      return { fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
     template: `<div class="ed" :class="{'sem-paleta': ro || !cat, 'sem-painel': ro}">
@@ -284,8 +305,10 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       <aside class="ed-painel" v-if="!ro">
         <template v-if="bloco">
           <header><b>{{ bloco.tipo }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
-          <div class="ed-accoes"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button></div>
-          <template v-for="c in campos" :key="c.campo">
+          <div class="ed-accoes" v-if="!fixo(bloco)"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button></div>
+          <div class="ed-accoes" v-else><span class="sub" style="font-size:12px">Está sempre no email; só se troca o desenho.</span><button class="btn sm" @click="apagar(sel)">Repor o de origem</button></div>
+          <template v-for="(c, ci) in campos" :key="c.campo">
+            <h6 v-if="novoGrupo(ci) && campos.length > 1" class="ed-grupo-campos">{{ c.grupo }}</h6>
             <div class="erp-campo" v-if="c.campo==='produtos_ids'">
               <label>Produtos escolhidos</label>
               <div v-for="p in escolhidos" :key="p.id" class="ed-prod"><img :src="p.imagem" alt=""><span>{{ p.nome }}<small>{{ p.preco }}<s v-if="p.preco_antigo"> {{ p.preco_antigo }}</s></small></span><button class="btn sm" title="Tirar" @click="tirar(p)">✕</button></div>
@@ -306,7 +329,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Select'">
               <label>{{ c.rotulo }}</label>
-              <select :value="bloco[c.campo] || c.opcoes[0]" @change="bloco[c.campo] = $event.target.value; mudou()"><option v-for="o in c.opcoes" :key="o" :value="o">{{ o || '—' }}</option></select>
+              <select :value="bloco[c.campo] || opcoes(c)[0]" @change="bloco[c.campo] = $event.target.value; mudou()"><option v-for="o in opcoes(c)" :key="o" :value="o">{{ o || (['espaco_cima','espaco_baixo'].includes(c.campo) ? 'Como está' : c.campo==='esconder_em' ? 'Nunca' : '—') }}</option></select>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Attach Image'">
               <label>{{ c.rotulo }}</label>
@@ -327,7 +350,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <p v-if="daLoja" class="sub ed-nota">Os produtos vêm da loja na hora: só os publicados e em stock ou sob encomenda, com as imagens e os preços da loja. O preço confirma-se ao aprovar e outra vez antes de sair.</p>
           <p v-if="['Vantagens em colunas','Números','Lista de artigos','Evento'].includes(bloco.tipo)" class="sub ed-nota">O conteúdo deste bloco vem dos campos da campanha («A mensagem»).</p>
         </template>
-        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá.</p><p>Grave a campanha no fim (⌘S).</p></div>
+        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Em cada bloco, «Estilo» muda o fundo (só as cores da marca), os espaços e onde aparece.</p><p>Grave a campanha no fim (⌘S).</p></div>
       </aside>
     </div>`,
   };

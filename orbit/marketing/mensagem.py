@@ -163,7 +163,10 @@ def _absoluto(u: str | None) -> str | None:
 CAMPOS_DO_BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_texto", "url", "alinhar", "fundo",
                    "cor_botao", "colunas", "maximo", "posicao", "margens",
                    # F1b (03-12-2026): produtos lidos na loja da marca (orbit/marketing/loja_produtos.py)
-                   "produtos_fonte", "loja", "produtos_categoria", "produtos_ids", "produtos_fixados")
+                   "produtos_fonte", "loja", "produtos_categoria", "produtos_ids", "produtos_fixados",
+                   # F2 (04-12-2026): estilo por bloco e os blocos novos (docs/PLANO-EDITOR-NEWSLETTERS-ARRASTAR.md §13)
+                   "variante", "espaco_cima", "espaco_baixo", "esconder_em", "titulo_2", "texto_2", "botao_texto_2",
+                   "url_2", "ligacoes")
 
 
 def conteudo(c, dados: dict | None = None) -> dict:
@@ -223,7 +226,7 @@ def compor(c, r: dict, token: str | None = None, dados: dict | None = None, edic
             k[campo] = _pessoal(k[campo], r)
     k["paragrafos"] = [_pessoal(p, r) for p in k["paragrafos"]]
     for b in k["blocos"]:
-        for campo in ("titulo", "subtitulo", "texto"):
+        for campo in ("titulo", "subtitulo", "texto", "titulo_2", "texto_2"):
             if b.get(campo):
                 b[campo] = _pessoal(b[campo], r)
     ligacoes = modelos.ligacoes(k)

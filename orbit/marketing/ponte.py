@@ -35,9 +35,13 @@ _DEFINICOES = {
 
 _BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_texto", "url", "imagem", "imagem_2", "imagem_3",
           "alinhar", "fundo", "cor_botao", "colunas", "maximo", "posicao", "margens",
+          # F2 (04-12-2026): estilo por bloco e os blocos novos
+          "variante", "espaco_cima", "espaco_baixo", "esconder_em", "titulo_2", "texto_2", "botao_texto_2", "url_2",
+          "ligacoes",
           # F1b (03-12-2026): o portal pode mandar a regra dos produtos em vez da montra fixa
           "produtos_fonte", "produtos_categoria", "produtos_ids")
-_TIPOS_DE_BLOCO = ('Título', 'Texto', 'Botão', 'Imagem', 'Imagem com título', 'Imagem e texto', 'Faixa de destaque', 'Faixa de chamada', 'Produtos', 'Produto em destaque', 'Vantagens em colunas', 'Números', 'Lista de artigos', 'Evento', 'Testemunho', 'Galeria', 'Cupão', 'Assinatura', 'Separador', 'Espaço')
+_TIPOS_DE_BLOCO = ('Título', 'Texto', 'Botão', 'Imagem', 'Imagem com título', 'Imagem e texto', 'Faixa de destaque', 'Faixa de chamada', 'Produtos', 'Produto em destaque', 'Vantagens em colunas', 'Números', 'Lista de artigos', 'Evento', 'Testemunho', 'Galeria', 'Cupão', 'Assinatura', 'Separador', 'Espaço',
+                   'Dois botões', 'Duas colunas', 'Vídeo', 'Redes sociais', 'Cabeçalho', 'Rodapé')
 _CAMPANHA = ("rotulo", "titulo", "modelo", "linha_assunto", "pre_cabecalho", "titulo_email", "subtitulo",
              "texto", "cta_texto", "cta_url", "imagem_topo", "destaque_texto", "destaque_subtexto",
              "evento_data", "evento_hora", "evento_local", "assinatura", "agendar_para", "marca",
@@ -136,7 +140,7 @@ def campanha(pedido: dict) -> dict:
         # Os blocos montados no editor do portal chegam como estão: a campanha
         # sai como o cliente a aprovou lá.
         "blocos": [{k: b.get(k) for k in _BLOCO if b.get(k) not in (None, "")}
-                   for b in (pedido.get("blocos") or [])[:30] if isinstance(b, dict) and b.get("tipo") in _TIPOS_DE_BLOCO],
+                   for b in (pedido.get("blocos") or [])[:40] if isinstance(b, dict) and b.get("tipo") in _TIPOS_DE_BLOCO],
     })
     doc.flags.do_portal = True
     cliente = str(pedido.get("aprovada_pelo_cliente") or "").strip()[:140]
@@ -163,6 +167,9 @@ _TEXTO_DO_BLOCO = {
     "Imagem com título": ("rotulo", "titulo", "subtitulo", "botao_texto", "url"),
     "Faixa de destaque": ("titulo", "subtitulo"),
     "Faixa de chamada": ("titulo", "texto", "botao_texto", "url"),
+    "Duas colunas": ("titulo", "texto", "botao_texto", "url", "titulo_2", "texto_2", "botao_texto_2", "url_2"),
+    "Dois botões": ("botao_texto", "url", "botao_texto_2", "url_2"),
+    "Vídeo": ("titulo", "url"),
     "Assinatura": ("texto",),
 }
 
@@ -202,7 +209,7 @@ def _conteudo_do_pedido(pedido: dict) -> dict:
 def _blocos_novos(pedido: dict) -> list:
     """Os blocos do pedido, ou — sem blocos — a sequência do modelo cheia com o texto (o ponto de partida do editor)."""
     blocos = [{k: b.get(k) for k in _BLOCO if b.get(k) not in (None, "")}
-              for b in (pedido.get("blocos") or [])[:30] if isinstance(b, dict) and b.get("tipo") in _TIPOS_DE_BLOCO]
+              for b in (pedido.get("blocos") or [])[:40] if isinstance(b, dict) and b.get("tipo") in _TIPOS_DE_BLOCO]
     if blocos:
         return blocos
     chave = modelos.POR_NOME.get(pedido.get("modelo"), "relacao")
