@@ -1,7 +1,7 @@
 // Stratechna Orbit — interface única (20-11-2026). Vue 3 sem compilação (vendor/vue.esm-browser.prod.js, MIT):
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
-import { criarMktEditor } from "./editor-email.js?v=134";
+import { criarMktEditor } from "./editor-email.js?v=135";
 import { criarMktResultados, criarMktPainel } from "./resultados.js?v=2";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -3763,7 +3763,10 @@ const MktComoFica = {
 };
 // Editor de arrastar e largar (F1, 03-12-2026): substitui a tabela de blocos e o «Como fica» onde está ligado
 const MktEditor = criarMktEditor({ api, toast, carregarFicheiro });
-const editorEmail = () => !!(window.__ctx && window.__ctx.editor_email);
+// 04-12-2026: reactivo — a ficha aberta por endereço directo (ou recarregada) desenha-se antes de o contexto chegar;
+// com window.__ctx (não reactivo) o editor nunca aparecia e ficava o «Como fica» (rascunho da Shopinox).
+const CTX_EDITOR = reactive({ ligado: false });
+const editorEmail = () => CTX_EDITOR.ligado || !!(window.__ctx && window.__ctx.editor_email);
 // Resultados da campanha (E3 das estatísticas, 03-12-2026): resultados.js
 const MktResultados = criarMktResultados({ api, toast, link });
 const MktPainel = criarMktPainel({ api, link });
@@ -6516,7 +6519,7 @@ const App = {
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
     const gaveta = ref(false);   // 25-11-2026: menu ☰ abaixo de 1100 px (no telemóvel só se navegava no CRM)
     window.addEventListener("hashchange", () => { gaveta.value = false; rota.value = location.hash || "#/inicio"; estado.erroEcra = ""; document.querySelector(".ecra")?.scrollTo(0, 0); });
-    onMounted(async () => { ctx.value = await api("contexto"); window.__ctx = ctx.value; contarChat(); setInterval(() => { if (!document.hidden) contarChat(); }, 60000); });
+    onMounted(async () => { ctx.value = await api("contexto"); window.__ctx = ctx.value; CTX_EDITOR.ligado = !!ctx.value.editor_email; contarChat(); setInterval(() => { if (!document.hidden) contarChat(); }, 60000); });
     // 23-11-2026: as não lidas do Chat no menu (mensagens diretas e tópicos dos canais)
     const contarChat = async () => {
       try {
