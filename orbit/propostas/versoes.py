@@ -88,6 +88,14 @@ def sugestoes(txt: str, marca: str | None = None):
     # Cada consulta usa agora um índice (name, orbit_ref_feed, orbit_ean, orbit_mpn, item_name); nada de upper()/OR que
     # obrigue a ler a tabela. As palavras do nome procuram-se só no índice de item_name.
     achados = []
+    # 04-12-2026 (Vítor): no orçamento de uma marca só aparecem os artigos dessa marca (Item.brand). Só filtra quando a
+    # conta separa os artigos por marca — num tenant sem artigos com marca a procura ficaria sempre vazia.
+    so = marca if marca and frappe.db.sql("select 1 from tabItem where brand=%s limit 1", (marca,)) else None
+    def _da_marca(codigos):
+        if not so or not codigos:
+            return codigos
+        bons = {r[0] for r in frappe.db.sql("select name from tabItem where brand=%s and name in %s", (so, tuple(codigos)))}
+        return [c for c in codigos if c in bons]
     for sql, args in (
         ("select name from tabItem where name=%s", (txt,)),
         ("select parent from `tabItem Supplier` where parenttype='Item' and supplier_part_no=%s", (txt,)),
@@ -95,19 +103,19 @@ def sugestoes(txt: str, marca: str | None = None):
         ("select name from tabItem where orbit_ref_feed=%s", (txt,)),
         ("select name from tabItem where orbit_ean=%s", (txt,)),
         ("select name from tabItem where orbit_mpn=%s", (txt,)),
-        ("select name from tabItem where name like %s limit 10", (txt + "%",)),
-        ("select name from tabItem where orbit_ref_feed like %s limit 10", (txt + "%",)),
+        ("select name from tabItem where name like %s" + (" and brand=%s" if so else "") + " limit 10", (txt + "%",) + ((so,) if so else ())),
+        ("select name from tabItem where orbit_ref_feed like %s" + (" and brand=%s" if so else "") + " limit 10", (txt + "%",) + ((so,) if so else ())),
     ):
         try:
-            achados += [r[0] for r in frappe.db.sql(sql, args)]
+            achados += _da_marca([r[0] for r in frappe.db.sql(sql, args)])
         except Exception:
             pass   # tenant sem os campos do importador
         if len(set(achados)) >= 10:
             break
     palavras = [p for p in re.split(r"\s+", txt) if len(p) >= 2][:5]
     if len(set(achados)) < 10 and palavras:
-        cond = " and ".join(["item_name like %s"] * len(palavras))
-        args = tuple(f"%{p}%" for p in palavras)
+        cond = " and ".join(["item_name like %s"] * len(palavras)) + (" and brand=%s" if so else "")
+        args = tuple(f"%{p}%" for p in palavras) + ((so,) if so else ())
         try:
             linhas = frappe.db.sql(f"select name from tabItem force index (item_name) where {cond} limit 40", args)
         except Exception:
