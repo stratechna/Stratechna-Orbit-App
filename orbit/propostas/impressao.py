@@ -78,7 +78,34 @@ def _imagem(url):
         return None
     if url.startswith("/"):
         return frappe.utils.get_url(url)
-    return url
+    return url if _responde(url) else None
+
+
+def _responde(url) -> bool:
+    """04-12-2026: o gerador do PDF esperava sem fim por imagens de sites pendurados (arnox.jfusados.com) e a
+    pré-visualização caía. Uma imagem de fora só entra se o site responder em 4 s; a resposta fica 1 h em cache,
+    e um site em baixo (também o marcado pela cópia das imagens, orbit/inventario/imagens.py) sai de todas."""
+    from urllib.parse import urlparse
+    import requests
+    host = urlparse(url).netloc
+    c = frappe.cache()
+    if c.get_value(f"orbit:img-site-falha:{host}"):
+        return False
+    chave = "orbit:pdf-img:" + url[:300]
+    guardado = c.get_value(chave)
+    if guardado is not None:
+        return guardado == "1"
+    try:
+        r = requests.get(url, timeout=(4, 4), stream=True, headers={"User-Agent": "Mozilla/5.0 (Orbit; PDF)"})
+        ok = r.status_code < 400
+        r.close()
+    except (requests.ConnectionError, requests.Timeout):
+        c.set_value(f"orbit:img-site-falha:{host}", "pdf", expires_in_sec=3600)
+        return False
+    except Exception:
+        ok = False
+    c.set_value(chave, "1" if ok else "0", expires_in_sec=3600)
+    return ok
 
 
 def _luz(cor: str) -> float:
