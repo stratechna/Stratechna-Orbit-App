@@ -4225,7 +4225,16 @@ const ErpCampo = {
     const tracar = (e) => { if (!aDesenhar) return; e.preventDefault(); const g = quadro.value.getContext("2d"); g.lineTo(...ponto(e)); g.stroke(); };
     const acabar = () => { if (!aDesenhar) return; aDesenhar = false; v.value = quadro.value.toDataURL("image/png"); };
     const limparAss = () => { v.value = null; if (quadro.value) quadro.value.getContext("2d").clearRect(0, 0, quadro.value.width, quadro.value.height); };
-    return { v, dt, num, editor, html, textoValor, opcoes, aCarregar, anexar, estrelas, nota, classificar, dur, mudarDur, sugestoes, idLista, quadro, comecar, tracar, acabar, limparAss, MONO };
+    // 04-12-2026 (Vítor): a galeria do artigo em imagens — a cópia guardada no Orbit quando existe, senão o endereço de origem
+    const galeria = computed(() => {
+      if (props.c.fieldname !== "orbit_imagens") return [];
+      const locais = {};
+      for (const ln of String(props.doc?.orbit_imagens_locais || "").split("\n")) { const [u, l] = ln.split("\t"); if (u && l && l !== "-") locais[u.trim()] = l.trim(); }
+      const vistos = new Set();
+      return String(v.value || "").split("\n").map((u) => u.trim()).filter((u) => u && !vistos.has(u) && vistos.add(u))
+        .map((u) => ({ origem: u, src: locais[u] || u, guardada: !!locais[u] }));
+    });
+    return { v, dt, num, editor, html, textoValor, opcoes, aCarregar, anexar, estrelas, nota, classificar, dur, mudarDur, sugestoes, idLista, quadro, comecar, tracar, acabar, limparAss, MONO, galeria };
   },
   template: `
     <template v-if="c.fieldtype==='Check'"><label class="erp-chk"><input type="checkbox" :checked="!!v" :disabled="ro" @change="v = $event.target.checked ? 1 : 0"> <span v-if="!compacto">{{ c.label }}</span></label></template>
@@ -4240,6 +4249,12 @@ const ErpCampo = {
     <input v-else-if="c.fieldtype==='Color'" type="color" v-model="v" :disabled="ro">
     <div v-else-if="c.fieldtype==='Text Editor'" ref="editor" class="erp-editor" :contenteditable="!ro" @input="html"></div>
     <textarea v-else-if="MONO.includes(c.fieldtype) && !compacto" v-model="v" :disabled="ro" rows="6" class="erp-mono" spellcheck="false"></textarea>
+    <div v-else-if="c.fieldname==='orbit_imagens' && !compacto" class="erp-galeria">
+      <a v-for="(g, k) in galeria" :key="g.origem" :href="g.src" target="_blank" rel="noopener" :title="g.guardada ? 'Guardada no Orbit' : 'Ainda no site de origem: ' + g.origem">
+        <img :src="g.src" :alt="'Imagem ' + (k + 1)" loading="lazy"><span v-if="!g.guardada" class="erp-galeria-fora">fora</span></a>
+      <span v-if="!galeria.length" class="sub">Sem imagens na galeria.</span>
+      <div v-else class="sub erp-galeria-nota">{{ galeria.filter(g => g.guardada).length }} de {{ galeria.length }} guardadas no Orbit<template v-if="galeria.some(g => !g.guardada)"> · as restantes copiam-se sozinhas</template></div>
+    </div>
     <textarea v-else-if="['Small Text','Text','Long Text'].includes(c.fieldtype) && !compacto" v-model="v" :disabled="ro" rows="3"></textarea>
     <div v-else-if="['Attach','Attach Image'].includes(c.fieldtype)" class="erp-anexo">
       <img v-if="c.fieldtype==='Attach Image' && v" :src="v" class="erp-img" alt="">
@@ -5005,7 +5020,7 @@ const ErpProposta = {
       a.value = true;
       try { const r = await api("erp.gravar", { doctype: "Quotation", dados: JSON.stringify(doc.value) }, true); toast("Gravado");
         if (novo.value || r.doc.name !== props.name) { location.hash = irErp("Quotation", r.doc.name); return; }
-        doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0); } finally { a.value = false; }
+        descTxt.value = {}; doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0); } finally { a.value = false; }
     };
     const alternativa = async () => {
       if (sujo.value || novo.value) { toast("Grave o orçamento primeiro"); return; }
@@ -5067,9 +5082,14 @@ const ErpProposta = {
       return (d.textContent || "").split("\n").map((x) => x.trim()).filter(Boolean).join("\n"); };
     const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const htmlDesc = (t) => (t || "").split("\n").map((x) => x.trim()).filter(Boolean).map((x) => "<p>" + esc(x) + "</p>").join("\n");
+    // o que se escreve fica tal e qual na caixa (espaços, linhas novas); só a cópia para gravar é arrumada em parágrafos.
+    // Vazia, grava o nome do artigo (a descrição da linha é obrigatória no ERPNext).
+    const descTxt = ref({});
+    const valorDesc = (l) => (descTxt.value[l.name] ?? textoDesc(l.description));
+    const escreverDesc = (l, t) => { descTxt.value[l.name] = t; l.description = htmlDesc(t) || "<p>" + esc(l.item_name || l.item_code || "") + "</p>"; };
     const NA_LINHA = ["item_code", "item_name", "description", "qty", "rate", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de"];
     return { NA_PROPOSTA, NA_LINHA, linhaMais, aSugerir, sugDe, fab, rever, eUrl, lerPagina, lerComIa, depoisDeCriar, statusPt, link, doc, novo, sujo, a, aviso, marcas, versoes, ro, linhas, docstatus, moeda, totais, marcaSel, corMarca, q, sug, procurando, acrescentar, internet, remover,
-      gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC, imgFalha, origemImg, textoDesc, htmlDesc,
+      gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC, imgFalha, origemImg, textoDesc, htmlDesc, valorDesc, escreverDesc,
       linhasVista, pos, mover, pega, arrastada, alvo, inicioArrastar, fimArrastar, largar };
   },
   template: `<div v-if="doc" class="pad prop">
@@ -5143,7 +5163,7 @@ const ErpProposta = {
             <div class="prop-info">
               <div class="prop-ref" :style="{color: corMarca(marcaSel)}">Ref. {{ l.item_code }}<span v-if="l.is_alternative" class="etq ambar" style="margin-left:6px">alternativa antiga</span></div>
               <input class="prop-nome" v-model="l.item_name" :disabled="ro" aria-label="Designação">
-              <label class="prop-desc"><span class="so-leitor">Descrição breve</span><textarea rows="5" :value="textoDesc(l.description)" @input="l.description = htmlDesc($event.target.value)" :disabled="ro" placeholder="Descrição breve — sai no orçamento por baixo do nome"></textarea></label>
+              <label class="prop-desc"><span class="so-leitor">Descrição breve</span><textarea rows="5" :value="valorDesc(l)" @input="escreverDesc(l, $event.target.value)" :disabled="ro" placeholder="Descrição breve — sai no orçamento por baixo do nome"></textarea></label>
               <div v-if="curtas(l).length" class="prop-specs"><div v-for="c in curtas(l)" :key="c.k"><small>{{ c.k }}</small><b>{{ c.v }}</b></div></div>
               <button v-if="nCaract(l) || !ro" type="button" class="link" @click="abertas[l.name] = !abertas[l.name]">{{ abertas[l.name] ? 'Fechar as características' : (nCaract(l) ? 'Ver e editar as ' + nCaract(l) + ' características' : 'Acrescentar características') }}</button>
               <label v-if="abertas[l.name]" class="prop-caract">Uma por linha, «Nome: valor»<textarea rows="8" v-model="l.orbit_caracteristicas" :disabled="ro"></textarea></label>

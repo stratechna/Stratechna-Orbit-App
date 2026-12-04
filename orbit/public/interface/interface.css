@@ -1054,3 +1054,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ed-verif{margin:8px 0;padding:10px 12px;border:1px solid var(--linha,#ddd);border-radius:10px;font-size:13px;display:flex;flex-direction:column;gap:4px}
 .ed-verif-l.erro{color:#b20009}
 .ed-ver-como{font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--linha,#d5dae0);border-radius:6px;background:var(--bg,#fff);color:var(--ink)}
+
+/* 04-12-2026: galeria do artigo (orbit_imagens + cópias em orbit_imagens_locais) */
+.erp-galeria{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}.erp-galeria a{position:relative;width:96px;height:96px;border:1px solid var(--line);border-radius:8px;background:#fff;display:grid;place-items:center;overflow:hidden}.erp-galeria img{max-width:100%;max-height:100%;object-fit:contain}.erp-galeria-fora{position:absolute;right:3px;bottom:3px;font-size:10px;background:#8a5a00;color:#fff;border-radius:4px;padding:0 4px}.erp-galeria-nota{flex-basis:100%}
