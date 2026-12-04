@@ -105,6 +105,89 @@
    "idx": 12
   },
   {
+   "fieldname": "sec_ab",
+   "fieldtype": "Section Break",
+   "label": "Teste A/B e hora de envio",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "ab_activo",
+   "fieldtype": "Check",
+   "label": "Testar dois assuntos",
+   "description": "Uma parte da lista recebe o assunto A e outra o assunto B. Passado o tempo de espera, o que tiver melhor resultado (sem as aberturas feitas por programas) segue para o resto da lista."
+  },
+  {
+   "fieldname": "ab_assunto_b",
+   "fieldtype": "Data",
+   "label": "Assunto B",
+   "depends_on": "ab_activo",
+   "mandatory_depends_on": "ab_activo"
+  },
+  {
+   "fieldname": "ab_percentagem",
+   "fieldtype": "Int",
+   "label": "Parte da lista no teste (%)",
+   "default": "20",
+   "depends_on": "ab_activo",
+   "description": "Metade recebe o A e metade o B. Com 20 %, 10 % para cada assunto."
+  },
+  {
+   "fieldname": "ab_horas",
+   "fieldtype": "Int",
+   "label": "Esperar (horas) antes de escolher",
+   "default": "4",
+   "depends_on": "ab_activo"
+  },
+  {
+   "fieldname": "ab_criterio",
+   "fieldtype": "Select",
+   "label": "Ganha o assunto com mais",
+   "options": "Aberturas\nCliques",
+   "default": "Aberturas",
+   "depends_on": "ab_activo",
+   "description": "Com «Cliques», se nenhum dos dois tiver cliques decide-se pelas aberturas. Em empate fica o A."
+  },
+  {
+   "fieldname": "col_ab",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "melhor_hora",
+   "fieldtype": "Check",
+   "label": "Enviar à hora habitual de cada pessoa",
+   "description": "Quem já abriu pelo menos 3 emails recebe à hora a que costuma abrir, no próprio dia (se essa hora já passou, recebe logo). Os restantes recebem à hora marcada. Não se junta ao teste A/B."
+  },
+  {
+   "fieldname": "ab_estado",
+   "fieldtype": "Select",
+   "label": "Teste A/B",
+   "options": "\nA testar\nVencedor escolhido\nSem teste (lista pequena)",
+   "read_only": 1,
+   "depends_on": "ab_activo"
+  },
+  {
+   "fieldname": "ab_decidir_em",
+   "fieldtype": "Datetime",
+   "label": "Escolhe o vencedor a",
+   "read_only": 1,
+   "depends_on": "eval:doc.ab_estado=='A testar'"
+  },
+  {
+   "fieldname": "ab_vencedor",
+   "fieldtype": "Select",
+   "label": "Assunto vencedor",
+   "options": "\nA\nB",
+   "read_only": 1,
+   "depends_on": "ab_vencedor"
+  },
+  {
+   "fieldname": "ab_resultado",
+   "fieldtype": "Small Text",
+   "label": "Resultado do teste",
+   "read_only": 1,
+   "depends_on": "ab_resultado"
+  },
+  {
    "fieldname": "sec_quem",
    "fieldtype": "Section Break",
    "label": "A quem",
@@ -401,7 +484,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-12-03 21:30:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,
@@ -421,6 +504,18 @@
   "dominio",
   "remetente",
   "agendar_para",
+  "sec_ab",
+  "ab_activo",
+  "ab_assunto_b",
+  "ab_percentagem",
+  "ab_horas",
+  "ab_criterio",
+  "col_ab",
+  "melhor_hora",
+  "ab_estado",
+  "ab_decidir_em",
+  "ab_vencedor",
+  "ab_resultado",
   "sec_quem",
   "segmentos",
   "destinatarios",

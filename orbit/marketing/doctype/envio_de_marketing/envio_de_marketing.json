@@ -52,7 +52,7 @@
    "fieldname": "estado",
    "fieldtype": "Select",
    "label": "Estado",
-   "options": "Na fila\nEnviado\nSimulado\nFalhou\nDevolvido\nQueixa\nSaltado\nCancelado",
+   "options": "Na fila\nEm espera\nEnviado\nSimulado\nFalhou\nDevolvido\nQueixa\nSaltado\nCancelado",
    "default": "Na fila",
    "in_list_view": 1,
    "in_standard_filter": 1,
@@ -86,6 +86,20 @@
    "read_only": 1,
    "hidden": 1,
    "idx": 10
+  },
+  {
+   "fieldname": "variante",
+   "fieldtype": "Select",
+   "label": "Assunto (teste A/B)",
+   "options": "\nA\nB",
+   "read_only": 1
+  },
+  {
+   "fieldname": "enviar_apos",
+   "fieldtype": "Datetime",
+   "label": "Sai a partir de",
+   "read_only": 1,
+   "description": "Hora habitual da pessoa (opção «Enviar à hora habitual»). Vazio: sai pela ordem da fila."
   },
   {
    "fieldname": "email_queue",
@@ -177,7 +191,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-12-03 16:53:02.000000",
+ "modified": "2026-12-04 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,

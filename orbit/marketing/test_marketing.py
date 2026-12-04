@@ -57,6 +57,81 @@ class TestMarketing(IntegrationTestCase):
         c.agendar(_passado())
         envio.processar()
 
+    def test_ab_do_assunto(self):
+        """E8 (04-12-2026): parte da lista recebe A ou B, o resto espera; o vencedor solta-os."""
+        from orbit.marketing import ab
+        for i in range(4):
+            _contacto(f"ab{i}@exemplo.invalid", assuntos="Novidades", nome=f"AB{i}")
+        with self.assertRaises(frappe.ValidationError):
+            self._campanha(ab_activo=1, ab_assunto_b="Outro", melhor_hora=1)
+        c = self._campanha(ab_activo=1, ab_assunto_b="Assunto B {{nome}}", ab_percentagem=50, ab_horas=2)
+        minimo = ab.MINIMO_LISTA
+        ab.MINIMO_LISTA = 2
+        try:
+            self._sair(c)
+        finally:
+            ab.MINIMO_LISTA = minimo
+        c.reload()
+        self.assertEqual(c.ab_estado, "A testar")
+        envios = frappe.get_all("Envio de Marketing", filters={"campanha": c.name}, fields=["name", "estado", "variante"])
+        n = len(envios)
+        self.assertGreaterEqual(n, 4)
+        testados = [e for e in envios if e.variante]
+        self.assertEqual(sorted(e.variante for e in testados).count("A"), sorted(e.variante for e in testados).count("B"))
+        self.assertTrue(all(e.estado == "Em espera" for e in envios if not e.variante))
+        self.assertTrue(any(e.estado == "Em espera" for e in envios))
+        for _ in range(3):                               # a parte do teste acaba de sair; começa a espera
+            envio.processar()
+        c.reload()
+        self.assertTrue(c.ab_decidir_em)
+        self.assertEqual(c.estado, "A enviar")
+        self.assertTrue(frappe.db.count("Envio de Marketing", {"campanha": c.name, "estado": "Em espera"}))
+        b = next(e for e in testados if e.variante == "B")
+        frappe.db.set_value("Envio de Marketing", b.name, {"aberto_em": now_datetime(), "aberturas": 1})
+        c.db_set("ab_decidir_em", _passado())
+        for _ in range(10):
+            envio.processar()
+        c.reload()
+        self.assertEqual((c.ab_estado, c.ab_vencedor), ("Vencedor escolhido", "B"))
+        self.assertIn("Vencedor: B", c.ab_resultado)
+        self.assertFalse(frappe.db.count("Envio de Marketing", {"campanha": c.name, "estado": ("in", ["Em espera", "Na fila"])}))
+        self.assertEqual(c.estado, "Enviada")
+        from orbit.marketing import estatisticas
+        r = estatisticas.resultados(c.name)["ab"]
+        self.assertEqual((r["vencedor"], r["contas"]["B"]["abriram"]), ("B", 1))
+
+    def test_ab_lista_pequena_e_regras(self):
+        from orbit.marketing import ab
+        c = self._campanha(ab_activo=1, ab_assunto_b="Outro")
+        minimo = ab.MINIMO_LISTA
+        ab.MINIMO_LISTA = 10 ** 6
+        try:
+            self._sair(c)
+        finally:
+            ab.MINIMO_LISTA = minimo
+        c.reload()
+        self.assertEqual(c.ab_estado, "Sem teste (lista pequena)")
+        self.assertFalse(frappe.db.count("Envio de Marketing", {"campanha": c.name, "estado": "Em espera"}))
+        papeis = ab.repartir(1000, 20, semente=1)
+        self.assertEqual((papeis.count("A"), papeis.count("B"), papeis.count("")), (100, 100, 800))
+        self.assertEqual(ab.vencedor({"A": {"abertura": 10, "clicaram": 0}, "B": {"abertura": 12, "clicaram": 0}}, "Cliques")[0], "B")
+        self.assertEqual(ab.vencedor({"A": {"clique": 1, "clicaram": 1, "abertura": 5}, "B": {"clique": 1, "clicaram": 1, "abertura": 9}}, "Cliques")[0], "A")
+        self.assertEqual(ab.vencedor({}, "Aberturas")[0], "A")
+
+    def test_hora_habitual(self):
+        from frappe.utils import get_datetime
+        from orbit.marketing import ab
+        for h in (10, 10, 15):
+            frappe.get_doc({"doctype": "Evento de Marketing", "email": "hora@exemplo.invalid", "tipo": "Abertura",
+                            "quando": f"2026-11-0{h % 9 + 1} {h}:20:00"}).insert(ignore_permissions=True)
+        frappe.get_doc({"doctype": "Evento de Marketing", "email": "hora@exemplo.invalid", "tipo": "Abertura",
+                        "quando": "2026-11-05 03:00:00", "automatico": 1}).insert(ignore_permissions=True)
+        frappe.get_doc({"doctype": "Evento de Marketing", "email": "pouco@exemplo.invalid", "tipo": "Abertura",
+                        "quando": "2026-11-05 09:00:00"}).insert(ignore_permissions=True)
+        self.assertEqual(ab.horas_habituais(["HORA@exemplo.invalid", "pouco@exemplo.invalid"]), {"hora@exemplo.invalid": 10})
+        self.assertEqual(ab.hora_de_saida(10, "2026-12-04 08:00:00"), get_datetime("2026-12-04 10:00:00"))
+        self.assertIsNone(ab.hora_de_saida(10, "2026-12-04 11:00:00"))
+
     def test_campos_de_consentimento(self):
         meta = frappe.get_meta("Contact")
         for campo in consentimento.NOMES:

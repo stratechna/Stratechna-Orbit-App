@@ -84,6 +84,8 @@ class CampanhadeMarketing(Document):
 
     def validate(self):
         _guarda_codigo(self)
+        if cint(self.get("ab_activo")) and cint(self.get("melhor_hora")):
+            frappe.throw(_("O teste A/B e o envio à hora habitual de cada pessoa não se juntam: escolha um dos dois."))
         if self.is_new():
             # Uma campanha do portal já foi escrita pela IA e revista pela
             # Stratechna: chega à espera do cliente. Tudo o resto nasce em
@@ -136,6 +138,8 @@ class CampanhadeMarketing(Document):
             falta.append(_("o texto"))
         if not self.segmentos:
             falta.append(_("pelo menos um segmento"))
+        if cint(self.get("ab_activo")) and not (self.get("ab_assunto_b") or "").strip():
+            falta.append(_("o assunto B do teste A/B"))
         if not self.get("marca") and len(destinatarios.marcas_da_conta()) > 1:
             falta.append(_("a marca (esta conta tem várias)"))
         return falta
@@ -200,7 +204,7 @@ class CampanhadeMarketing(Document):
     @frappe.whitelist()
     def cancelar(self):
         self._mudar(("Rascunho", "Em preparação", "Para aprovação", "Aprovada", "A enviar", "Pausada"), "Cancelada")
-        for e in frappe.get_all("Envio de Marketing", filters={"campanha": self.name, "estado": "Na fila"}, pluck="name"):
+        for e in frappe.get_all("Envio de Marketing", filters={"campanha": self.name, "estado": ("in", ["Na fila", "Em espera"])}, pluck="name"):
             frappe.db.set_value("Envio de Marketing", e, "estado", "Cancelado")
         # O que já estava na fila do Frappe e ainda não saiu, não sai.
         for q in frappe.get_all("Envio de Marketing", filters={"campanha": self.name, "email_queue": ("is", "set")},

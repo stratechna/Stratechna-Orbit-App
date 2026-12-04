@@ -23,7 +23,7 @@ import uuid
 import frappe
 from frappe.utils import cint, now_datetime
 
-from orbit.marketing import destinatarios, mensagem
+from orbit.marketing import ab, destinatarios, mensagem
 
 
 def falta_para_enviar(d=None) -> list[str]:
@@ -117,16 +117,32 @@ def preparar(campanha) -> int:
         campanha.add_comment("Comment", "Não saiu: " + volume.recusa(len(quem)))
         return 0
     por_pessoa = _por_pessoa(campanha, quem)
-    for r in quem:
+    # E8 (04-12-2026): teste A/B do assunto e hora habitual de cada pessoa (orbit/marketing/ab.py)
+    papeis, estado_ab, nota = [""] * len(quem), None, ""
+    if cint(campanha.get("ab_activo")) and (campanha.get("ab_assunto_b") or "").strip():
+        if len(quem) < ab.MINIMO_LISTA:
+            estado_ab, nota = "Sem teste (lista pequena)", f"; sem teste A/B (menos de {ab.MINIMO_LISTA} destinatários, sai com o assunto A)"
+        else:
+            papeis, estado_ab = ab.repartir(len(quem), campanha.get("ab_percentagem")), "A testar"
+            nota = f"; teste A/B com {papeis.count('A')} + {papeis.count('B')}, os outros {papeis.count('')} esperam pelo vencedor"
+    horas = ab.horas_habituais([r["email"] for r in quem]) \
+        if cint(campanha.get("melhor_hora")) and estado_ab != "A testar" else {}
+    if horas:
+        nota += f"; {len(horas)} à hora habitual de cada um"
+    for r, papel in zip(quem, papeis):
+        h = horas.get((r["email"] or "").strip().lower())
         dados = por_pessoa(r)
         frappe.get_doc({
             "doctype": "Envio de Marketing", "campanha": campanha.name, "email": r["email"],
-            "estado": "Na fila", "referencia_doctype": r["doctype"], "referencia_nome": r["name"],
+            "estado": "Em espera" if estado_ab == "A testar" and not papel else "Na fila",
+            "variante": papel or None, "enviar_apos": ab.hora_de_saida(h) if h is not None else None,
+            "referencia_doctype": r["doctype"], "referencia_nome": r["name"],
             "nome_destinatario": " ".join(x for x in (r.get("nome"), r.get("apelido")) if x)[:140],
             "token": uuid.uuid4().hex, **({"dados": json.dumps(dados, ensure_ascii=False)} if dados else {}),
         }).insert(ignore_permissions=True)
-    campanha.db_set({"estado": "A enviar", "destinatarios": len(quem), "simulada": int(simula())})
-    campanha.add_comment("Info", f"Saída começou: {len(quem)} destinatários"
+    campanha.db_set({"estado": "A enviar", "destinatarios": len(quem), "simulada": int(simula()),
+                     **({"ab_estado": estado_ab} if estado_ab else {})})
+    campanha.add_comment("Info", f"Saída começou: {len(quem)} destinatários{nota}"
                          + (" (simulação: nada sai)" if simula() else ""))
     return len(quem)
 
@@ -192,12 +208,19 @@ def despachar(campanha, lote: int | None = None) -> None:
     if razao:
         pausar(campanha, razao)
         return
+    if chave == "campanha" and ab.ver_teste(campanha):
+        actualizar_contagens(campanha.name, chave)   # o teste A/B segura o resto da lista até ao vencedor
+        return
     d = mensagem.definicoes()
     lote = lote or max(1, math.ceil(cint(d.limite_hora or 200) / 60))
-    fila = frappe.get_all("Envio de Marketing", filters={chave: campanha.name, "estado": "Na fila"},
-                          fields=["name"], order_by="creation", limit_page_length=lote)
+    # E8: quem tem hora habitual só sai a partir dela (`enviar_apos`)
+    fila = frappe.db.sql(f"""SELECT name FROM `tabEnvio de Marketing` WHERE {chave} = %s AND estado = 'Na fila'
+        AND (enviar_apos IS NULL OR enviar_apos <= %s) ORDER BY creation LIMIT %s""",
+                         (campanha.name, now_datetime(), cint(lote)), as_dict=True)
     if not fila:
-        if chave == "campanha":
+        por_sair = chave == "campanha" and frappe.db.count(
+            "Envio de Marketing", {"campanha": campanha.name, "estado": ("in", ["Na fila", "Em espera"])})
+        if chave == "campanha" and not por_sair:
             campanha.db_set({"estado": "Enviada", "enviada_em": now_datetime()})
         actualizar_contagens(campanha.name, chave)
         return
@@ -216,6 +239,8 @@ def despachar(campanha, lote: int | None = None) -> None:
             continue
         try:
             m = mensagem.compor(campanha, r, e.token, json.loads(e.dados) if e.get("dados") else None)
+            if e.get("variante") == "B" and (campanha.get("ab_assunto_b") or "").strip():
+                m["assunto"] = mensagem._pessoal(campanha.ab_assunto_b, r)
             # Os cabeçalhos X- passam pelo Frappe tal e qual. São eles que
             # deixam o portal ligar uma devolução ou queixa do relay ao envio
             # certo, no tenant certo.

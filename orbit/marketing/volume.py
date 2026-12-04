@@ -11,7 +11,7 @@ dizer sem tecto — as contas da casa.
 import frappe
 from frappe.utils import cint, get_first_day, nowdate
 
-CONTAM = ("Na fila", "Enviado", "Devolvido", "Queixa")
+CONTAM = ("Na fila", "Em espera", "Enviado", "Devolvido", "Queixa")
 
 
 def limite() -> int:
