@@ -251,6 +251,9 @@ class CampanhadeMarketing(Document):
         frappe.utils.validate_email_address(para, throw=True)
         d = mensagem.definicoes()
         m = mensagem.compor(self, {"nome": "Teste", "mkt_base_legal": "consentimento"})
-        frappe.sendmail(recipients=[para], sender=frappe.db.get_value("Email Account", d.email_account, "email_id"),
+        # o teste sai como a campanha: o mesmo «De» com o nome da marca e o mesmo «Responder a» (04-12-2026)
+        de, responder = envio.de_e_responder(self, d)
+        frappe.sendmail(recipients=[para], sender=de or frappe.db.get_value("Email Account", d.email_account, "email_id"),
+                        reply_to=responder,
                         subject="[TESTE] " + m["assunto"], message=m["html"], add_unsubscribe_link=0,
                         with_container=False, raw_html=True, add_css=False, now=True)

@@ -1045,6 +1045,21 @@ class TestEditorF4(IntegrationTestCase):
         for esperado in ("texto alternativo", "contraste", "maiúsculas", "exclamação", "«grátis»", "pré-cabeçalho", "não tem endereço"):
             self.assertIn(esperado, textos)
 
+    def test_de_e_responder_pela_marca(self):
+        # 04-12-2026: a MKT-2026-00001 saiu «Marketing (relay)» e com Reply-To mb@mbontime.pt (o das Definições)
+        from orbit.marketing import envio
+        d = frappe._dict(responder_para="geral@definicoes.pt")
+        c = frappe._dict(marca=None, dominio=None, remetente=None)
+        orig_r, orig_i = envio.remetente, envio.mensagem.identidade
+        try:
+            envio.remetente = lambda *a, **k: "marketing@marca.pt"
+            envio.mensagem.identidade = lambda *a, **k: {"nome": "Marca X", "contactos": {"email": "info@marca.pt"}}
+            self.assertEqual(envio.de_e_responder(c, d), ("Marca X <marketing@marca.pt>", "info@marca.pt"))
+            envio.mensagem.identidade = lambda *a, **k: {"nome": "", "contactos": {}}
+            self.assertEqual(envio.de_e_responder(c, d), ("marketing@marca.pt", "geral@definicoes.pt"))
+        finally:
+            envio.remetente, envio.mensagem.identidade = orig_r, orig_i
+
     def test_spam_so_no_texto_visivel(self):
         # 04-12-2026: o «100%» do CSS dos emails (text-size-adjust, larguras) dava sempre aviso
         from orbit.marketing import verificar

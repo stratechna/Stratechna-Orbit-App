@@ -167,7 +167,7 @@ def _absoluto(u: str | None) -> str | None:
     fora do site: tem de levar o endereço completo."""
     if not u:
         return None
-    return u if u.startswith(("http://", "https://")) else get_url(u)
+    return u if u.startswith(("http://", "https://")) else _url(u)
 
 
 CAMPOS_DO_BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_texto", "url", "alinhar", "fundo",
@@ -242,9 +242,16 @@ def _pessoal(texto: str | None, r: dict) -> str:
     return _CAMPO_PESSOAL.sub(lambda m: nome or (m.group(1) or ""), texto or "")
 
 
+def _url(caminho: str) -> str:
+    """Endereço público do tenant, sempre em https (04-12-2026): sem `host_name` no site, o trabalho de envio
+    (sem pedido) fazia http:// — e o List-Unsubscribe de um clique só vale em https (RFC 8058, Gmail)."""
+    u = get_url(caminho)
+    return "https://" + u[len("http://"):] if u.startswith("http://") else u
+
+
 def url_publico(metodo: str, **params) -> str:
     from urllib.parse import urlencode
-    return get_url(f"/api/method/orbit.marketing.publico.{metodo}?{urlencode(params)}")
+    return _url(f"/api/method/orbit.marketing.publico.{metodo}?{urlencode(params)}")
 
 
 def compor(c, r: dict, token: str | None = None, dados: dict | None = None, edicao: bool = False) -> dict:
@@ -269,7 +276,7 @@ def compor(c, r: dict, token: str | None = None, dados: dict | None = None, edic
             return u or "#"
         return url_publico("ir", t=token, i=ligacoes.index(u))
 
-    remover = get_url(f"/deixar-de-receber?t={token}") if token else get_url("/deixar-de-receber")
+    remover = _url(f"/deixar-de-receber?t={token}") if token else _url("/deixar-de-receber")
     html = modelos.gerar(
         k, identidade(d, c.get("marca"), c.get("dominio")), ir=ir, remover=remover,
         motivo=MOTIVO.get(r.get("mkt_base_legal") or "", ""),

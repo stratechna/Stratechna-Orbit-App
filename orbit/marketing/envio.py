@@ -44,6 +44,22 @@ def _conta_de_envio(email: str | None) -> str | None:
     return None
 
 
+def de_e_responder(campanha, d=None) -> tuple[str | None, str | None]:
+    """O «De» com o nome da marca e o «Responder a» com o email dela (04-12-2026). Antes saía «Marketing (relay)»
+    — o nome da conta de envio — e as respostas iam para o email das Definições, que numa conta com várias marcas
+    é o de uma só (na Stratechna era mb@mbontime.pt para as campanhas da Stratechna)."""
+    from email.utils import formataddr
+    d = d or mensagem.definicoes()
+    de = remetente(campanha, d)
+    try:
+        ident = mensagem.identidade(d, campanha.get("marca"), campanha.get("dominio"))
+    except Exception:   # noqa: BLE001 — sem identidade, fica como estava
+        ident = {}
+    nome = (ident.get("nome") or "").strip()
+    responder = ((ident.get("contactos") or {}).get("email") or d.get("responder_para") or "").strip() or None
+    return (formataddr((nome, de)) if de and nome else de), responder
+
+
 def remetente(campanha, d=None) -> str | None:
     """De onde sai a campanha (03-12-2026, regra do Vítor):
       1. o remetente da própria campanha — nas propostas do portal é o portal que o escolhe;
@@ -225,7 +241,7 @@ def despachar(campanha, lote: int | None = None) -> None:
         actualizar_contagens(campanha.name, chave)
         return
     simulada = cint(campanha.simulada) if chave == "campanha" else int(simula(d))
-    de = remetente(campanha, d)
+    de, responder = de_e_responder(campanha, d)
     for linha in fila:
         e = frappe.get_doc("Envio de Marketing", linha.name)
         r = _registo(e)
@@ -249,7 +265,7 @@ def despachar(campanha, lote: int | None = None) -> None:
                 cabecalhos["X-SES-CONFIGURATION-SET"] = d.conjunto_configuracao
             q = frappe.sendmail(
                 recipients=[e.email], sender=de, subject=m["assunto"], message=m["html"],
-                email_headers=cabecalhos, reply_to=d.get("responder_para") or None,
+                email_headers=cabecalhos, reply_to=responder,
                 reference_doctype="Envio de Marketing", reference_name=e.name,
                 add_unsubscribe_link=0, with_container=False, delayed=True, raw_html=True,
                 # Os modelos MJML já levam os estilos em linha. A folha do
