@@ -335,10 +335,11 @@
     <td class="s"></td>
     <td class="b">
       <div class="op-rot">DE</div>
-      <div class="op-quem">{{ p.comercial }}{% if p.comercial %} · {% endif %}{{ m.nome }}</div>
+      {#- 04-12-2026 (Vítor): só a empresa e os telefones/WhatsApp da marca — sem quem preparou, sem email e sem o
+          prazo (o prazo continua nas condições do fim) -#}
+      <div class="op-quem">{{ m.nome }}</div>
       <div class="op-mais">
-        {{ contactos(m.ligacoes, m.ligacoes.ic, tels=(p.tels_comercial or m.ligacoes.tels), email=(p.email_comercial or m.email), site=False, sep="&nbsp;&nbsp;") }}
-        {%- if doc.orbit_prazo %}<br>Prazo de entrega: {{ doc.orbit_prazo }}{% endif %}
+        {{ contactos(m.ligacoes, m.ligacoes.ic, site=False, sep="&nbsp;&nbsp;") }}
       </div>
     </td>
   </tr></table>
