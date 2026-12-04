@@ -375,12 +375,17 @@ def resultados(pedido: dict) -> dict:
                                order_by="modified desc", limit=500)
     # E7 das estatísticas (03-12-2026): as taxas novas — sobre os entregues, sem as aberturas automáticas — e as
     # ligações mais clicadas, para o ecrã do portal e para o RT-EMAIL. Os contadores antigos ficam como estavam.
-    from orbit.marketing import estatisticas
+    from orbit.marketing import estatisticas, receita
+    # E6 no portal (04-12-2026): a receita atribuída de cada campanha (encomendas das lojas ligadas, sem IVA).
+    ligadas = receita._lojas_ligadas() if receita._existe() else False
+    por_campanha = receita.por_origem("mkt_campanha") if ligadas else {}
     for c in campanhas:
         if c.estado in ("A enviar", "Enviada", "Pausada"):
             try:
                 c["estatisticas"] = {**estatisticas.resumo(c.name),
                                      "ligacoes": estatisticas.ligacoes(c.name)[:5]}
+                if ligadas:
+                    c["estatisticas"]["receita"] = por_campanha.get(c.name, {"encomendas": 0, "valor": 0.0})
             except Exception:
                 frappe.log_error(title=f"Marketing: estatísticas de {c.name} para o portal")
     return {"ok": True, "volume": volume.estado(), "campanhas": campanhas}
@@ -529,18 +534,27 @@ def resumo_mes(pedido: dict) -> dict:
             FROM `tabEnvio de Marketing` WHERE {chave} = %s AND creation BETWEEN %s AND %s""",
             (nome, ini, f"{fim} 23:59:59"), as_dict=True)[0]
         return {k: cint(v) for k, v in r.items()}
+    # E6 no portal (04-12-2026): receita atribuída pelas encomendas FEITAS no mês (sem IVA, lojas ligadas).
+    from frappe.utils import add_days
+    from orbit.marketing import receita
+    ligadas = receita._existe() and receita._lojas_ligadas()
+    seguinte = add_days(fim, 1)
+    rc = receita.por_origem("mkt_campanha", ini, seguinte) if ligadas else {}
+    ra = receita.por_origem("mkt_automacao", ini, seguinte) if ligadas else {}
+    vazio = {"encomendas": 0, "valor": 0.0}
     campanhas = []
     for c in frappe.get_all("Campanha de Marketing", filters={"estado": ("in", ["A enviar", "Enviada", "Pausada"])},
                             fields=["name", "titulo", "origem", "portal_ref", "modelo", "linha_assunto", "enviada_em"]):
         n = _numeros("campanha", c.name)
-        if n["destinatarios"]:
-            campanhas.append({**c, **n})
+        if n["destinatarios"] or c.name in rc:
+            campanhas.append({**c, **n, **({"receita": rc.get(c.name, vazio)} if ligadas else {})})
     automacoes = []
     for a in frappe.get_all("Automacao de Marketing", fields=["name", "tipo", "estado"]):
         n = _numeros("automacao", a.name)
-        if n["destinatarios"] or a.estado == "Activa":
-            automacoes.append({**a, **n})
+        if n["destinatarios"] or a.estado == "Activa" or a.name in ra:
+            automacoes.append({**a, **n, **({"receita": ra.get(a.name, vazio)} if ligadas else {})})
     return {"ok": True, "mes": str(ini), "campanhas": campanhas, "automacoes": automacoes,
+            "receita": ({**receita.periodo(ini, seguinte), "lojas_ligadas": True} if ligadas else None),
             "lista": {"contactaveis": len(destinatarios.contactaveis()),
                       "suprimidos_no_mes": frappe.db.count("Supressao de Marketing", {"data": ("between", [ini, fim])}),
                       "sairam_no_mes": frappe.db.count("Email Unsubscribe", {"creation": ("between", [ini, f"{fim} 23:59:59"])})},

@@ -130,10 +130,16 @@ def por_mes(desde, marca: str | None = None) -> dict:
         AND e.criada >= %s{f} GROUP BY mes""", (desde,) + a, as_dict=True)}
 
 
-def por_origem(campo: str) -> dict:
-    """Receita por campanha (campo='mkt_campanha') ou por automação (campo='mkt_automacao'), sem limite de datas."""
+def por_origem(campo: str, desde=None, ate=None) -> dict:
+    """Receita por campanha (campo='mkt_campanha') ou por automação (campo='mkt_automacao'); sem datas, desde
+    sempre; com `desde`/`ate`, só as encomendas feitas nesse período (relatório mensal do portal)."""
     if not _existe() or campo not in ("mkt_campanha", "mkt_automacao"):
         return {}
+    datas, args = "", ()
+    if desde:
+        datas, args = " AND e.criada >= %s", (desde,)
+    if ate:
+        datas, args = datas + " AND e.criada < %s", args + (ate,)
     return {x.k: {"encomendas": cint(x.n), "valor": round(flt(x.v), 2)} for x in frappe.db.sql(
         f"""SELECT e.{campo} AS k, COUNT(*) AS n, SUM(e.mkt_valor) AS v FROM `tab{DT}` e
-        WHERE e.{campo} IS NOT NULL AND {VALIDA} GROUP BY e.{campo}""", as_dict=True)}
+        WHERE e.{campo} IS NOT NULL AND {VALIDA}{datas} GROUP BY e.{campo}""", args, as_dict=True)}

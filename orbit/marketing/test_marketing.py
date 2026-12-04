@@ -750,6 +750,8 @@ class TestReceita(IntegrationTestCase):
         self.assertEqual((r["encomendas"], r["valor"]), (2, 140.0))
         self.assertGreaterEqual(receita.periodo(add_days(agora, -1))["valor"], 140.0)
         self.assertEqual(receita.por_origem("mkt_campanha")[c.name]["encomendas"], 2)
+        self.assertEqual(receita.por_origem("mkt_campanha", add_days(agora, -1), add_days(agora, 1))[c.name]["valor"], 140.0)
+        self.assertNotIn(c.name, receita.por_origem("mkt_campanha", add_days(agora, 1)))
         from orbit.marketing import estatisticas
         self.assertEqual(estatisticas.resultados(c.name)["receita"]["valor"], 140.0)
 
