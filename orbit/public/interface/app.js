@@ -5143,7 +5143,7 @@ const ErpProposta = {
             <div class="prop-info">
               <div class="prop-ref" :style="{color: corMarca(marcaSel)}">Ref. {{ l.item_code }}<span v-if="l.is_alternative" class="etq ambar" style="margin-left:6px">alternativa antiga</span></div>
               <input class="prop-nome" v-model="l.item_name" :disabled="ro" aria-label="Designação">
-              <label class="prop-desc"><span class="so-leitor">Descrição breve</span><textarea rows="2" :value="textoDesc(l.description)" @input="l.description = htmlDesc($event.target.value)" :disabled="ro" placeholder="Descrição breve — sai no orçamento por baixo do nome"></textarea></label>
+              <label class="prop-desc"><span class="so-leitor">Descrição breve</span><textarea rows="5" :value="textoDesc(l.description)" @input="l.description = htmlDesc($event.target.value)" :disabled="ro" placeholder="Descrição breve — sai no orçamento por baixo do nome"></textarea></label>
               <div v-if="curtas(l).length" class="prop-specs"><div v-for="c in curtas(l)" :key="c.k"><small>{{ c.k }}</small><b>{{ c.v }}</b></div></div>
               <button v-if="nCaract(l) || !ro" type="button" class="link" @click="abertas[l.name] = !abertas[l.name]">{{ abertas[l.name] ? 'Fechar as características' : (nCaract(l) ? 'Ver e editar as ' + nCaract(l) + ' características' : 'Acrescentar características') }}</button>
               <label v-if="abertas[l.name]" class="prop-caract">Uma por linha, «Nome: valor»<textarea rows="8" v-model="l.orbit_caracteristicas" :disabled="ro"></textarea></label>

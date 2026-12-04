@@ -113,7 +113,9 @@ scheduler_events = {
     # 23-11-2026: menções por ver há mais de 3 h seguem por email (orbit/interface/conversa.py)
     "hourly": ["orbit.marketing.envio.contagens_do_dia", "orbit.marketing.automacoes.correr",
                "orbit.marketing.segmentos.marcadores_automaticos", "orbit.marketing.listas.gerar",
-               "orbit.interface.conversa.avisos_por_email", "orbit.interface.desk.sem_resposta"],
+               "orbit.interface.conversa.avisos_por_email", "orbit.interface.desk.sem_resposta",
+               # 04-12-2026: imagens dos artigos guardadas no Orbit, não no site do fornecedor
+               "orbit.inventario.imagens.periodico"],
 }
 
 # Esta app não tem nada que valha a pena mostrar no ecrã de apps: é marca e
@@ -187,7 +189,9 @@ doc_events = {
     # 10-11-2026: marca → série/timbre/textos, linhas de transporte e montagem, IVA (orbit/propostas/regras.py)
     # 10-11-2026: a marca do artigo pelo prefixo da referência (A… JFusados, N… Arnox) → armazém da marca
     "Item": {"before_validate": ["orbit.marcas_artigos.antes_de_validar_artigo", "orbit.inventario.manuais.antes_de_validar",
-                                 "orbit.propostas.servicos.antes_de_validar_artigo"]},
+                                 "orbit.propostas.servicos.antes_de_validar_artigo"],
+             # 04-12-2026: imagem vinda de fora copiada para o Orbit (orbit/inventario/imagens.py)
+             "on_update": "orbit.inventario.imagens.depois_de_gravar"},
     # 28-11-2026: a lista «Stratechna — serviços» é o espelho dos preços do portal (orbit/propostas/servicos.py)
     "Item Price": {"before_validate": "orbit.propostas.servicos.antes_de_validar_preco"},
     "Quotation": {"before_insert": ["orbit.propostas.regras.antes_de_inserir", "orbit.propostas.negocio.antes_de_inserir"],
