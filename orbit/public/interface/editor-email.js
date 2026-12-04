@@ -50,8 +50,14 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
   const lp = (m, a = {}) => api("orbit.marketing.loja_produtos." + m, a);
 
   return {
-    props: ["doc", "ro"],
+    props: ["doc", "ro", "gravar"],
     setup(props) {
+      // 04-12-2026 (pedido do Vítor): na ficha só se VÊ o email; «Editar» abre o editor no ecrã inteiro (como o
+      // Elementor), com «Guardar» e «Fechar». Uma campanha que ainda segue o modelo é desfeita em blocos ao entrar,
+      // para cada parte do email ter as suas propriedades.
+      const aEditar = ref(false);
+      const ver = computed(() => props.ro || !aEditar.value);
+      let fotoEntrada = null;
       const cat = ref(CATALOGO);
       const ifr = ref(null);
       const r = ref(null);             // {assunto, html, kb, avisos}
@@ -85,8 +91,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         ultima = f; futuro.length = 0; passos.atras = pilha.length; passos.frente = 0;
       };
       const repor = (f) => { props.doc.blocos = JSON.parse(f); ultima = f; if (sel.value !== null && sel.value >= props.doc.blocos.length) sel.value = null; desenhar(0); };
-      const desfazer = () => { if (!pilha.length || props.ro) return; futuro.push(ultima); repor(pilha.pop()); passos.atras = pilha.length; passos.frente = futuro.length; };
-      const refazer = () => { if (!futuro.length || props.ro) return; pilha.push(ultima); repor(futuro.pop()); passos.atras = pilha.length; passos.frente = futuro.length; };
+      const desfazer = () => { if (!pilha.length || ver.value) return; futuro.push(ultima); repor(pilha.pop()); passos.atras = pilha.length; passos.frente = futuro.length; };
+      const refazer = () => { if (!futuro.length || ver.value) return; pilha.push(ultima); repor(futuro.pop()); passos.atras = pilha.length; passos.frente = futuro.length; };
       const mudou = () => { registar(); desenhar(); };
 
       // ── operações sobre a lista ───────────────────────────────────────────────
@@ -99,21 +105,21 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         if (["Produtos", "Produto em destaque"].includes(tipo) && !(cat.value?.lojas || []).length) b.produtos_fonte = "Montra da campanha";
         return b;
       };
-      const inserir = (k, lista) => { if (props.ro) return; blocos().splice(k, 0, ...lista); sel.value = k; mudou(); };
+      const inserir = (k, lista) => { if (ver.value) return; blocos().splice(k, 0, ...lista); sel.value = k; mudou(); };
       const noFim = (lista) => inserir(sel.value !== null ? sel.value + 1 : blocos().length, lista);
       const daSeccao = (s) => s.blocos.map((t) => novo(t, s.fonte));
       const mover = (de, para) => {
-        if (props.ro || de === para || de + 1 === para) return;
+        if (ver.value || de === para || de + 1 === para) return;
         const l = blocos(); const [b] = l.splice(de, 1); const k = para > de ? para - 1 : para; l.splice(k, 0, b); sel.value = k; mudou();
       };
       // cabeçalho/rodapé: há sempre um; clicar no da marca cria o bloco para se poder trocar o desenho
       const fixar = (tipo) => {
         const l = blocos(); let k = l.findIndex((b) => b.tipo === tipo);
-        if (k < 0) { if (props.ro) return; k = tipo === "Cabeçalho" ? 0 : l.length; l.splice(k, 0, novo(tipo)); registar(); desenhar(0); }
+        if (k < 0) { if (ver.value) return; k = tipo === "Cabeçalho" ? 0 : l.length; l.splice(k, 0, novo(tipo)); registar(); desenhar(0); }
         sel.value = k; marcarSel();
       };
       const duplicar = (i) => { const c = copia(blocos()[i]); c.name = novoNome(); delete c.idx; delete c.produtos_fixados; inserir(i + 1, [c]); };
-      const apagar = (i) => { if (props.ro) return; blocos().splice(i, 1); sel.value = null; mudou(); };
+      const apagar = (i) => { if (ver.value) return; blocos().splice(i, 1); sel.value = null; mudou(); };
       const subir = (i) => { if (i > 0) mover(i, i - 1); };
       const descer = (i) => { if (i < blocos().length - 1) mover(i, i + 2); };
 
@@ -178,7 +184,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         b[campo] = valor; mudou();
       };
       const escreverNoSitio = (sp) => {
-        if (props.ro || aEscrever) return;
+        if (ver.value || aEscrever) return;
         const d = doc(); const [n, campo] = sp.dataset.campo.split(":");
         sel.value = +n; marcarSel();
         sp.setAttribute("contenteditable", "true"); sp.focus();
@@ -215,20 +221,20 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           const t = d.createElement("div"); t.className = "trava";
           t.textContent = el.classList.contains("ob-rod") ? "🔒 Rodapé legal — clique para trocar o desenho" : "Cabeçalho da marca — clique para trocar o desenho";
           el.prepend(t);
-          if (!props.ro && !el.classList.contains("ob")) el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); fixar(el.classList.contains("ob-rod") ? "Rodapé" : "Cabeçalho"); });
+          if (!ver.value && !el.classList.contains("ob")) el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); fixar(el.classList.contains("ob-rod") ? "Rodapé" : "Cabeçalho"); });
         });
         agrupar(d);
-        if (!props.ro) d.querySelectorAll("[data-campo]").forEach((sp) => {
+        if (!ver.value) d.querySelectorAll("[data-campo]").forEach((sp) => {
           sp.title = "Duplo clique para escrever aqui";
           sp.addEventListener("dblclick", (e) => { e.preventDefault(); e.stopPropagation(); escreverNoSitio(sp); });
           sp.addEventListener("click", (e) => { if (sp.isContentEditable) e.stopPropagation(); });
         });
-        if (!props.ro && !blocos().length) {
+        if (!ver.value && !blocos().length) {
           const v = d.createElement("div"); v.className = "ob-vazio";
           v.textContent = "Esta campanha ainda segue o modelo. Arraste para aqui um bloco ou uma secção da esquerda para a montar por blocos.";
           (d.querySelector(".ob-rod") || d.body.lastElementChild || d.body).before(v);
         }
-        if (!props.ro) {
+        if (!ver.value) {
           obs().forEach((el) => {
             const n = +el.dataset.n; const b = blocos()[n]; if (!b) return;
             const barra = d.createElement("div"); barra.className = "ob-barra";
@@ -333,18 +339,57 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         if (!cat.value) { CATALOGO = await ed("catalogo").catch(() => null); cat.value = CATALOGO; }
         ultima = foto(); desenhar(0); document.addEventListener("keydown", teclas);
       });
-      onUnmounted(() => { document.removeEventListener("keydown", teclas); clearTimeout(tDes); });
+      onUnmounted(() => { document.removeEventListener("keydown", teclas); clearTimeout(tDes); document.body.style.overflow = ""; });
       // quando a ficha volta a carregar (gravar, ciclo), a lista é outra: começa-se de novo o histórico
       watch(() => props.doc.modified, () => { pilha.length = 0; futuro.length = 0; ultima = foto(); passos.atras = 0; passos.frente = 0; desenhar(0); });
       // os campos da campanha fora do editor (marca, modelo, assunto…) também mudam a tela
       watch(() => JSON.stringify({ ...props.doc, blocos: undefined }), () => desenhar(700));
 
+      // ── entrar / guardar / fechar ───────────────────────────────────────────────
+      const aAbrir = ref(false);
+      const editar = async () => {
+        if (props.ro) return;
+        aAbrir.value = true;
+        try {
+          if (!blocos().length) {
+            const l = await ed("montar", { doc: JSON.stringify(props.doc) }, true);
+            props.doc.blocos = (l || []).map((b) => ({ name: novoNome(), doctype: "Bloco de Campanha", ...b }));
+          }
+          fotoEntrada = foto(); pilha.length = 0; futuro.length = 0; ultima = fotoEntrada; passos.atras = 0; passos.frente = 0;
+          aEditar.value = true; sel.value = null; document.body.style.overflow = "hidden"; desenhar(0);
+        } finally { aAbrir.value = false; }
+      };
+      const aGuardar = ref(false);
+      const guardar = async () => {
+        if (!props.gravar) return;
+        if (aEscrever) fecharEscrita(true);
+        aGuardar.value = true;
+        try { await props.gravar(); fotoEntrada = foto(); } finally { aGuardar.value = false; }
+      };
+      const fechar = () => {
+        if (aEscrever) fecharEscrita(true);
+        if (foto() !== fotoEntrada && !confirm("Há alterações por guardar. Fechar e deitá-las fora?")) return;
+        if (foto() !== fotoEntrada) props.doc.blocos = JSON.parse(fotoEntrada);
+        aEditar.value = false; sel.value = null; document.body.style.overflow = ""; desenhar(0);
+      };
+      const porGuardar = computed(() => aEditar.value && passos.atras > 0);
+      // ao entrar e ao sair a tela tem de voltar a ser preparada (com ou sem barras e escolhas), mesmo com o mesmo HTML
+      watch(aEditar, () => { if (r.value && ifr.value) { aEscrever = null; ifr.value.srcdoc = r.value.html; } });
+
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
-      return { fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+      return { aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
-    template: `<div class="ed" :class="{'sem-paleta': ro || !cat, 'sem-painel': ro}">
-      <aside class="ed-paleta" v-if="!ro && cat">
+    template: `<div :class="{'ed-ecra': aEditar}">
+      <div v-if="aEditar" class="ed-topo">
+        <b>A editar a mensagem</b><span class="sub">{{ doc.titulo || doc.name }}</span>
+        <span class="ed-topo-esp"></span>
+        <span class="sub" v-if="porGuardar">Alterações por guardar</span>
+        <button class="btn" @click="fechar">Fechar</button>
+        <button class="btn prim" :disabled="aGuardar" @click="guardar">{{ aGuardar ? 'A guardar…' : 'Guardar' }}</button>
+      </div>
+      <div class="ed" :class="{'sem-paleta': ver || !cat, 'sem-painel': ver}">
+      <aside class="ed-paleta" v-if="!ver && cat">
         <h6>Secções prontas</h6>
         <template v-for="(s,i) in cat.seccoes" :key="s.nome">
           <div v-if="visiveis(s)" class="ed-peca ed-seccao" draggable="true" @dragstart="arrastar($event,'S:'+i)" @click="noFim(daSeccao(s))" :title="'Arrastar para a tela, ou clicar para pôr depois do bloco escolhido'">
@@ -354,19 +399,20 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         <div v-for="g in cat.grupos" :key="g[0]" class="ed-grupo">
           <button class="ed-grupo-t" @click="grupoAberto = grupoAberto===g[0] ? '' : g[0]">{{ g[0] }}<span>{{ grupoAberto===g[0] ? '▾' : '▸' }}</span></button>
           <div v-show="grupoAberto===g[0]" class="ed-grupo-l">
-            <div v-for="t in g[1].filter(x => cat.tipos.includes(x))" :key="t" class="ed-peca" draggable="true" @dragstart="arrastar($event,'T:'+t)" @click="noFim([novo(t)])">{{ t }}</div>
+            <div v-for="t in g[1].filter(x => cat.tipos.includes(x) && (x !== 'Código HTML' || cat.equipa))" :key="t" class="ed-peca" draggable="true" @dragstart="arrastar($event,'T:'+t)" @click="noFim([novo(t)])">{{ t }}</div>
           </div>
         </div>
       </aside>
       <div class="ed-centro">
         <div class="ed-barra">
           <div class="ed-vistas"><button :class="{ativo: vista==='computador'}" @click="vista='computador'">Computador</button><button :class="{ativo: vista==='movel'}" @click="vista='movel'">Telemóvel</button></div>
-          <template v-if="!ro"><button class="btn sm" :disabled="!passos.atras" title="⌘Z" @click="desfazer">Desfazer</button><button class="btn sm" :disabled="!passos.frente" title="⇧⌘Z" @click="refazer">Refazer</button></template>
+          <template v-if="!ver"><button class="btn sm" :disabled="!passos.atras" title="⌘Z" @click="desfazer">Desfazer</button><button class="btn sm" :disabled="!passos.frente" title="⇧⌘Z" @click="refazer">Refazer</button></template>
           <span class="sub" v-if="r">{{ r.kb }} KB</span>
           <span class="sub" v-if="aDesenhar">A desenhar…</span>
           <span class="sub ed-ro" v-if="ro">Só leitura — a campanha já não está em rascunho.</span>
+          <button v-if="!ro && !aEditar" class="btn prim ed-editar" :disabled="aAbrir" @click="editar">{{ aAbrir ? 'A abrir…' : '✎ Editar a mensagem' }}</button>
         </div>
-        <div v-if="!ro && r && r.escondidos && r.escondidos.length" class="ed-escondidos"><span class="sub">Não aparecem no email (falta preencher):</span>
+        <div v-if="!ver && r && r.escondidos && r.escondidos.length" class="ed-escondidos"><span class="sub">Não aparecem no email (falta preencher):</span>
           <button v-for="i in r.escondidos.filter(i => blocos()[i])" :key="i" class="reg-chip" :class="{ativo: sel===i}" @click="sel = i">{{ blocos()[i].tipo }} · bloco {{ i + 1 }}</button></div>
         <div v-if="r && r.avisos && r.avisos.length" class="ed-avisos"><div v-for="a in r.avisos" :key="a" class="aviso">{{ a }}</div></div>
         <div class="ed-tela" :class="vista">
@@ -374,7 +420,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <div v-if="!r" class="carregar">A desenhar o email…</div>
         </div>
       </div>
-      <aside class="ed-painel" v-if="!ro">
+      <aside class="ed-painel" v-if="!ver">
         <template v-if="bloco">
           <header><b>{{ bloco.tipo }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
           <div class="ed-accoes" v-if="!fixo(bloco)"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button></div>
@@ -422,8 +468,9 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <p v-if="daLoja" class="sub ed-nota">Os produtos vêm da loja na hora: só os publicados e em stock ou sob encomenda, com as imagens e os preços da loja. O preço confirma-se ao aprovar e outra vez antes de sair.</p>
           <p v-if="['Vantagens em colunas','Números','Lista de artigos','Evento'].includes(bloco.tipo)" class="sub ed-nota">O conteúdo deste bloco vem dos campos da campanha («A mensagem»).</p>
         </template>
-        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Em cada bloco, «Estilo» muda o fundo (só as cores da marca), os espaços e onde aparece.</p><p>Grave a campanha no fim (⌘S).</p></div>
+        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Em cada bloco, «Estilo» muda o fundo (só as cores da marca), os espaços e onde aparece.</p><p>No fim, «Guardar» (em cima, à direita).</p></div>
       </aside>
+      </div>
     </div>`,
   };
 }

@@ -893,6 +893,36 @@ class TestEditorF3(IntegrationTestCase):
         self.assertEqual(_pessoal("Olá {{nome}}!", {}), "Olá !")
 
 
+class TestEditorF4(IntegrationTestCase):
+    """F4 do editor (04-12-2026): bloco de código só da equipa, texto alternativo e «Editar» que desfaz o modelo."""
+
+    def setUp(self):
+        frappe.set_user("Administrator")
+
+    def test_codigo_limpo(self):
+        from orbit.marketing import rico
+        h = rico.codigo('<table><tr><td onclick="x" style="color:red">ok</td></tr></table><script>a()</script>'
+                        '<a href="javascript:x">l</a><iframe src="https://x"></iframe>')
+        self.assertIn('<td style="color:red">ok</td>', h)
+        for mau in ("onclick", "script", "javascript", "iframe"):
+            self.assertNotIn(mau, h)
+
+    def test_codigo_e_alt_no_email(self):
+        b = [{"tipo": "Código HTML", "codigo": "<p>Olá <u>código</u></p>"},
+             {"tipo": "Imagem", "imagem": "https://x.pt/a.jpg", "alt": "Uma cozinha"}]
+        h = modelos.gerar({"modelo": "relacao", "blocos": b}, {}, ir=lambda u: u or "#", remover="#", motivo="m", legal_texto="L")
+        self.assertIn("<u>código</u>", h)
+        self.assertIn('alt="Uma cozinha"', h)
+
+    def test_montar_ao_editar(self):
+        from orbit.marketing import editor
+        doc = {"titulo": "x", "modelo": "Novidades", "titulo_email": "Chegou", "texto": "Um\n\nDois",
+               "cta_texto": "Ver", "cta_url": "https://m.pt"}
+        blocos = editor.montar(frappe.as_json(doc))
+        self.assertEqual(blocos[0]["tipo"], "Título")
+        self.assertIn("Chegou", [b.get("titulo") for b in blocos])
+
+
 class TestPropostasEmPreparacao(IntegrationTestCase):
     """F1c (03-12-2026): a proposta da IA nasce no Orbit «Em preparação», invisível ao cliente, e é promovida pela
     entrega do portal sem perder o que a Stratechna paginou."""

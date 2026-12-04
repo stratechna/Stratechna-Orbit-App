@@ -9,7 +9,7 @@
    "fieldname": "tipo",
    "fieldtype": "Select",
    "label": "Bloco",
-   "options": "Título\nTexto\nBotão\nImagem\nImagem com título\nImagem e texto\nFaixa de destaque\nFaixa de chamada\nProdutos\nProduto em destaque\nVantagens em colunas\nNúmeros\nLista de artigos\nEvento\nTestemunho\nGaleria\nCupão\nAssinatura\nSeparador\nEspaço\nDois botões\nDuas colunas\nVídeo\nRedes sociais\nCabeçalho\nRodapé",
+   "options": "Título\nTexto\nBotão\nImagem\nImagem com título\nImagem e texto\nFaixa de destaque\nFaixa de chamada\nProdutos\nProduto em destaque\nVantagens em colunas\nNúmeros\nLista de artigos\nEvento\nTestemunho\nGaleria\nCupão\nAssinatura\nSeparador\nEspaço\nDois botões\nDuas colunas\nVídeo\nRedes sociais\nCabeçalho\nRodapé\nCódigo HTML",
    "reqd": 1,
    "in_list_view": 1,
    "columns": 2,
@@ -90,6 +90,13 @@
    "idx": 10
   },
   {
+   "fieldname": "alt",
+   "fieldtype": "Data",
+   "label": "Texto alternativo da imagem",
+   "depends_on": "eval:[\"Imagem\", \"Imagem e texto\", \"Galeria\", \"Duas colunas\", \"Vídeo\", \"Testemunho\"].includes(doc.tipo)",
+   "description": "O que a imagem mostra, para quem não vê imagens (e para os leitores de ecrã)."
+  },
+  {
    "fieldname": "titulo_2",
    "fieldtype": "Data",
    "label": "Título (2.ª coluna)",
@@ -120,6 +127,14 @@
    "label": "Ligações do cabeçalho",
    "depends_on": "eval:doc.tipo === \"Cabeçalho\" && doc.variante === \"Logótipo e ligações\"",
    "description": "Até três, uma por linha: «Texto | https://endereço»"
+  },
+  {
+   "fieldname": "codigo",
+   "fieldtype": "Code",
+   "options": "HTML",
+   "label": "Código HTML",
+   "depends_on": "eval:[\"Código HTML\"].includes(doc.tipo)",
+   "description": "Só a equipa Stratechna (D7). Limpo ao desenhar: sem script, iframe, formulários, objectos nem eventos."
   },
   {
    "fieldname": "cb_aspecto",
@@ -184,21 +199,21 @@
    "fieldtype": "Select",
    "label": "Espaço por cima",
    "options": "\nPequeno\nMédio\nGrande",
-   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\"].includes(doc.tipo)"
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\", \"Código HTML\"].includes(doc.tipo)"
   },
   {
    "fieldname": "espaco_baixo",
    "fieldtype": "Select",
    "label": "Espaço por baixo",
    "options": "\nPequeno\nMédio\nGrande",
-   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\"].includes(doc.tipo)"
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\", \"Código HTML\"].includes(doc.tipo)"
   },
   {
    "fieldname": "esconder_em",
    "fieldtype": "Select",
    "label": "Esconder",
    "options": "\nNo telemóvel\nNo computador",
-   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\"].includes(doc.tipo)",
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\", \"Código HTML\"].includes(doc.tipo)",
    "description": "No Outlook do Windows «No computador» não funciona: o bloco aparece."
   },
   {
@@ -274,7 +289,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-12-04 08:38:43.142322",
+ "modified": "2026-12-04 09:20:30.996981",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,

@@ -79,7 +79,7 @@ GRUPOS = [
     ("Imagem", ["Imagem", "Imagem com título", "Imagem e texto", "Galeria", "Vídeo"]),
     ("Prova e chamada", ["Números", "Vantagens em colunas", "Testemunho", "Faixa de chamada"]),
     ("Da campanha", ["Lista de artigos", "Evento"]),
-    ("Arrumação", ["Separador", "Espaço", "Redes sociais"]),
+    ("Arrumação", ["Separador", "Espaço", "Redes sociais", "Código HTML"]),
 ]
 
 
@@ -118,9 +118,9 @@ def catalogo() -> dict:
                        "descricao": f.description})
     tipos = (meta.get_field("tipo").options or "").split("\n")
     from orbit.marketing import loja_produtos
-    from orbit.marketing import modelos
+    from orbit.marketing import modelos, preparacao
     return {"tipos": tipos, "grupos": GRUPOS, "campos": campos, "por_omissao": POR_OMISSAO, "seccoes": SECCOES,
-            "variantes": modelos.VARIANTES, "so_fundos_claros": modelos.SO_FUNDOS_CLAROS, "fixos": modelos.FIXOS,
+            "equipa": preparacao.da_casa(), "variantes": modelos.VARIANTES, "so_fundos_claros": modelos.SO_FUNDOS_CLAROS, "fixos": modelos.FIXOS,
             "lojas": loja_produtos.lojas(), "maximo_produtos": loja_produtos.MAXIMO}
 
 
@@ -150,3 +150,16 @@ def desenhar(doc) -> dict:
     # blocos que o desenhador deixou de fora (ex.: botão sem endereço): o editor lista-os para se poderem escolher
     escondidos = [i for i in range(len(dados.get("blocos") or [])) if f'ob-{i}"' not in html and f"ob-{i} " not in html]
     return {"assunto": r["assunto"], "html": html, "kb": kb, "avisos": avisos, "escondidos": escondidos}
+
+
+@frappe.whitelist(methods=["POST"])
+def montar(doc) -> list:
+    """Os blocos de uma campanha que ainda segue o modelo (04-12-2026): ao entrar no editor a campanha é desfeita em
+    blocos, para cada parte do email ter as suas propriedades. Não grava — fica na ficha até «Guardar»."""
+    frappe.has_permission("Campanha de Marketing", "write", throw=True)
+    from orbit.marketing import modelos
+    dados = json.loads(doc) if isinstance(doc, str) else dict(doc)
+    dados["doctype"] = "Campanha de Marketing"
+    c = frappe.get_doc(dados)
+    k = mensagem.conteudo(c)
+    return modelos.blocos_do_modelo(k["modelo"], k)

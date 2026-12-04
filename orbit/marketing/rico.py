@@ -99,3 +99,70 @@ def ligacoes(texto) -> list:
 def simples(texto) -> str:
     """Sem formatação nenhuma (para o texto simples do email e para os assuntos)."""
     return html.unescape(re.sub(r"<[^>]+>", "", limpar(texto)))
+
+
+# ── Bloco «Código HTML» (F4, 04-12-2026; D7: só a equipa) ────────────────────────────────────────────────────────
+_PROIBIDAS = {"script", "iframe", "frame", "frameset", "object", "embed", "applet", "form", "input", "textarea",
+              "select", "button", "base", "link", "meta", "style", "svg", "math", "template", "noscript"}
+_VAZIAS = {"br", "hr", "img", "col", "wbr", "area", "source"}
+
+
+class _Codigo(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.saida, self.saltar = [], 0
+
+    def _attrs(self, attrs) -> str:
+        out = []
+        for k, v in attrs:
+            k = (k or "").lower()
+            if k.startswith("on") or k in ("srcdoc", "formaction"):
+                continue
+            v = v or ""
+            if k in ("href", "src", "background", "action") and not re.match(r"^\s*(https?:|mailto:|tel:|#)", v, re.I):
+                continue
+            if k == "style" and re.search(r"expression\s*\(|javascript:|url\s*\(\s*['\"]?\s*javascript", v, re.I):
+                continue
+            out.append(f' {k}="{html.escape(v, quote=True)}"')
+        return "".join(out)
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _PROIBIDAS:
+            if tag not in _VAZIAS and tag not in ("input", "base", "link", "meta"):
+                self.saltar += 1
+            return
+        if not self.saltar:
+            self.saida.append(f"<{tag}{self._attrs(attrs)}>")
+
+    def handle_startendtag(self, tag, attrs):
+        if tag not in _PROIBIDAS and not self.saltar:
+            self.saida.append(f"<{tag}{self._attrs(attrs)} />")
+
+    def handle_endtag(self, tag):
+        if tag in _PROIBIDAS:
+            if tag not in _VAZIAS and tag not in ("input", "base", "link", "meta"):
+                self.saltar = max(0, self.saltar - 1)
+            return
+        if not self.saltar and tag not in _VAZIAS:
+            self.saida.append(f"</{tag}>")
+
+    def handle_data(self, data):
+        if not self.saltar:
+            self.saida.append(html.escape(data, quote=False))
+
+    def handle_entityref(self, name):
+        if not self.saltar:
+            self.saida.append(f"&{name};")
+
+    def handle_charref(self, name):
+        if not self.saltar:
+            self.saida.append(f"&#{name};")
+
+
+def codigo(texto) -> str:
+    """HTML livre da equipa, sem o que é perigoso num email: scripts, iframes, formulários, objectos, estilos
+    globais, eventos (on…) e endereços que não sejam http(s)/mailto/tel."""
+    p = _Codigo()
+    p.feed(str(texto or ""))
+    p.close()
+    return "".join(p.saida)

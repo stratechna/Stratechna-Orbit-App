@@ -340,7 +340,7 @@ def _botao(t: _Tema, c: dict, ir, cor=None, alinhar="left", fundo="#ffffff") -> 
     return _sec(_col(b), fundo, f"20px {LATERAL}px 40px") if b else ""
 
 
-def _imagem(t: _Tema, url, ir, ligar=None, margens=False, altura=None) -> str:
+def _imagem(t: _Tema, url, ir, ligar=None, margens=False, altura=None, alt="") -> str:
     """Uma fotografia a toda a largura, ou com margens e cantos redondos —
     recortada a 16:9 por omissão, para uma fotografia ao alto não ocupar o ecrã."""
     largura = LARGURA - (2 * LATERAL if margens else 0)
@@ -350,7 +350,7 @@ def _imagem(t: _Tema, url, ir, ligar=None, margens=False, altura=None) -> str:
         return ""
     href = f' href="{_e(ir(ligar))}"' if _url(ligar) else ""
     raio = ' border-radius="12px"' if margens else ""
-    return _sec(_col(f'<mj-image src="{_e(src)}" alt=""{href}{raio} padding="0" fluid-on-mobile="true" />'),
+    return _sec(_col(f'<mj-image src="{_e(src)}" alt="{_e(alt)}"{href}{raio} padding="0" fluid-on-mobile="true" />'),
                 "#ffffff", f"{'24px ' + str(LATERAL) + 'px 0' if margens else '0'}")
 
 
@@ -472,7 +472,7 @@ def _imagem_texto(t: _Tema, b: dict, ir, fundo="#ffffff") -> str:
     src = t.img(b.get("imagem"), 540, 440)
     if not (src or b.get("titulo") or b.get("texto")):
         return ""
-    img = (f'<mj-column width="50%" padding="0 12px" vertical-align="middle"><mj-image src="{_e(src)}" alt="" '
+    img = (f'<mj-column width="50%" padding="0 12px" vertical-align="middle"><mj-image src="{_e(src)}" alt="{_e(b.get("alt"))}" '
            + (f'href="{_e(ir(b["url"]))}" ' if _url(b.get("url")) else "")
            + 'border-radius="12px" padding="0 0 18px" /></mj-column>') if src else ""
     texto = (_rotulo(t, b.get("rotulo"))
@@ -570,7 +570,7 @@ def _testemunho(t: _Tema, b: dict) -> str:
     if not b.get("texto"):
         return ""
     src = t.img(b.get("imagem"), 128, 128)
-    foto = (f'<mj-image src="{_e(src)}" width="64px" alt="" border-radius="32px" padding="20px 0 10px" />' if src else "")
+    foto = (f'<mj-image src="{_e(src)}" width="64px" alt="{_e(b.get("alt"))}" border-radius="32px" padding="20px 0 10px" />' if src else "")
     quem = (f'<mj-text align="center" font-size="15px" font-weight="800" color="{t.titulos}" padding="{"0" if src else "18px 0 0"}">'
             f'{_e(b.get("titulo"))}</mj-text>' if b.get("titulo") else "")
     cargo = (f'<mj-text align="center" font-size="13px" color="{CINZA_SUAVE}" padding="2px 0 0">{_e(b["subtitulo"])}</mj-text>'
@@ -584,7 +584,7 @@ def _testemunho(t: _Tema, b: dict) -> str:
             + '</mj-section>')
 
 
-def _galeria(t: _Tema, imagens: list, ir, ligar=None) -> str:
+def _galeria(t: _Tema, imagens: list, ir, ligar=None, alt="") -> str:
     srcs = [u for u in imagens if _url(u)][:3]
     if not srcs:
         return ""
@@ -592,7 +592,7 @@ def _galeria(t: _Tema, imagens: list, ir, ligar=None) -> str:
     lado = int((LARGURA - 2 * 28) / n) - 12
     href = f' href="{_e(ir(ligar))}"' if _url(ligar) else ""
     cols = "".join(f'<mj-column width="{100 / n:.3f}%" padding="0 6px"><mj-image src="{_e(t.img(u, lado * 2, int(lado * 2 * (0.75 if n > 1 else 0.56))))}" '
-                   f'alt=""{href} border-radius="10px" padding="0" /></mj-column>' for u in srcs)
+                   f'alt="{_e(alt)}"{href} border-radius="10px" padding="0" /></mj-column>' for u in srcs)
     return f'<mj-section background-color="#ffffff" padding="16px 28px">{cols}</mj-section>'
 
 
@@ -698,9 +698,9 @@ def _redes_sociais(t: _Tema, ident: dict, b: dict, ir, fundo="#ffffff") -> str:
     return _sec(_col(corpo), fundo, f"24px {LATERAL}px")
 
 
-def _coluna(t: _Tema, titulo, texto, botao, url, imagem, ir, alinhar="left") -> str:
+def _coluna(t: _Tema, titulo, texto, botao, url, imagem, ir, alinhar="left", alt="") -> str:
     src = t.img(imagem, 520, 340) if imagem else ""
-    partes = ((f'<mj-image src="{_e(src)}" alt="" border-radius="10px" padding="0 0 16px"'
+    partes = ((f'<mj-image src="{_e(src)}" alt="{_e(alt)}" border-radius="10px" padding="0 0 16px"'
                + (f' href="{_e(ir(url))}"' if _url(url) else "") + ' />') if src else "")
     if titulo:
         partes += (f'<mj-text align="{alinhar}" font-size="20px" font-weight="800" line-height="1.25" color="{t.titulos}" '
@@ -720,9 +720,9 @@ def _duas_colunas(t: _Tema, b: dict, ir, fundo="#ffffff") -> str:
     com_imagens = b.get("variante") == "Imagem e texto em cada coluna"
     alinhar = {"Centro": "center", "Direita": "right"}.get(b.get("alinhar"), "left")
     a = _coluna(t, b.get("titulo"), b.get("texto"), b.get("botao_texto"), b.get("url"),
-                b.get("imagem") if com_imagens else None, ir, alinhar)
+                b.get("imagem") if com_imagens else None, ir, alinhar, b.get("alt"))
     d = _coluna(t, b.get("titulo_2"), b.get("texto_2"), b.get("botao_texto_2"), b.get("url_2"),
-                b.get("imagem_2") if com_imagens else None, ir, alinhar)
+                b.get("imagem_2") if com_imagens else None, ir, alinhar, b.get("alt"))
     if not (a or d):
         return ""
     return (f'<mj-section background-color="{fundo}" padding="28px 28px 12px">'
@@ -937,7 +937,7 @@ def _bloco_corpo(t: _Tema, b: dict, c: dict, ir, fundo: str = "#ffffff") -> str:
     if tipo == "Redes sociais":
         return _redes_sociais(t, t.ident or {}, b, ir, fundo)
     if tipo == "Imagem":
-        return _imagem(t, b.get("imagem"), ir, b.get("url"), margens=b.get("margens") == "Com margens")
+        return _imagem(t, b.get("imagem"), ir, b.get("url"), margens=b.get("margens") == "Com margens", alt=b.get("alt") or "")
     if tipo == "Imagem com título":
         d = {"rotulo": b.get("rotulo"), "imagem_topo": b.get("imagem"), "titulo": b.get("titulo"),
              "subtitulo": b.get("subtitulo"), "cta_texto": b.get("botao_texto"), "cta_url": b.get("url")}
@@ -966,7 +966,12 @@ def _bloco_corpo(t: _Tema, b: dict, c: dict, ir, fundo: str = "#ffffff") -> str:
     if tipo == "Testemunho":
         return _testemunho(t, b)
     if tipo == "Galeria":
-        return _galeria(t, [b.get("imagem"), b.get("imagem_2"), b.get("imagem_3")], ir, b.get("url"))
+        return _galeria(t, [b.get("imagem"), b.get("imagem_2"), b.get("imagem_3")], ir, b.get("url"), b.get("alt") or "")
+    if tipo == "Código HTML":
+        # F4 (04-12-2026, D7): só a equipa Stratechna o escreve (a campanha recusa a outros); limpo à mesma
+        from orbit.marketing import rico
+        h = rico.codigo(b.get("codigo"))
+        return _sec(_col(f'<mj-text padding="0">{h}</mj-text>'), fundo, f"16px {LATERAL}px") if h.strip() else ""
     if tipo == "Cupão":
         return _cupao(t, b)
     if tipo == "Assinatura":

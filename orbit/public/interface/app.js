@@ -1,7 +1,7 @@
 // Stratechna Orbit — interface única (20-11-2026). Vue 3 sem compilação (vendor/vue.esm-browser.prod.js, MIT):
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
-import { criarMktEditor } from "./editor-email.js?v=137";
+import { criarMktEditor } from "./editor-email.js?v=138";
 import { criarMktResultados, criarMktPainel } from "./resultados.js?v=2";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -5753,7 +5753,7 @@ const ErpFicha = {
     </div>
     <div class="erp-corpo" v-if="doctype==='Campanha de Marketing'">
       <MktResultados v-if="!novo && ['Enviada','A enviar','Pausada'].includes(doc.estado)" :doc="doc" :key="'mr'+doc.name"/>
-      <section v-if="editorEmail()" class="cartao erp-sec ed-sec"><header><b>A mensagem, bloco a bloco</b><span class="sub">Arraste, escolha e edite; grave a campanha no fim.</span></header><MktEditor :doc="doc" :ro="soLeitura"/></section>
+      <section v-if="editorEmail()" class="cartao erp-sec ed-sec"><header><b>A mensagem</b><span class="sub">Como sai o email. «Editar a mensagem» abre o editor de blocos.</span></header><MktEditor :doc="doc" :ro="soLeitura" :gravar="gravar"/></section>
       <MktComoFica v-else :doc="doc"/></div>
     <div class="erp-corpo" v-if="doctype==='Definicoes de Marketing'"><MktBaseLegal/></div>
     <div v-if="ext && !novo && !meta.single" class="erp-registo">

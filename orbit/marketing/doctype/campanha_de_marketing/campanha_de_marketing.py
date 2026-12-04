@@ -35,8 +35,21 @@ def _linhas(tabela) -> list:
              if k not in fora and not k.startswith("_")} for r in (tabela or [])]
 
 
+def _guarda_codigo(doc):
+    """F4 (04-12-2026, D7): o bloco «Código HTML» só o escreve a equipa Stratechna; o cliente vê-o e pode movê-lo,
+    mas não o cria nem lhe muda o código."""
+    from orbit.marketing import preparacao
+    if preparacao.da_casa():
+        return
+    antes = {r.name: (r.codigo or "") for r in ((doc.get_doc_before_save() or frappe._dict()).get("blocos") or [])}
+    for r in doc.get("blocos") or []:
+        if r.tipo == "Código HTML" and (r.name not in antes or antes[r.name] != (r.codigo or "")):
+            frappe.throw(_("O bloco «Código HTML» só pode ser escrito pela equipa Stratechna."))
+
+
 class CampanhadeMarketing(Document):
     def validate(self):
+        _guarda_codigo(self)
         if self.is_new():
             # Uma campanha do portal já foi escrita pela IA e revista pela
             # Stratechna: chega à espera do cliente. Tudo o resto nasce em
