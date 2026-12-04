@@ -144,7 +144,7 @@ def periodico():
     if not frappe.db.sql("select 1 from tabItem where image like 'http%%' limit 1"):
         return
     frappe.enqueue("orbit.inventario.imagens.passagem", queue="long", timeout=ORCAMENTO_S + 600,
-                   job_id=f"orbit-imagens-{frappe.local.site}", deduplicate=True)
+                   job_id=f"orbit-imagens-{frappe.conf.db_name}", deduplicate=True)
 
 
 def depois_de_gravar(doc, method=None):
