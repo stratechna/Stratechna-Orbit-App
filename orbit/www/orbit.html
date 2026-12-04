@@ -25,5 +25,6 @@
 <script src="/assets/orbit/interface/paineis.js?v={{ versao }}-1"></script>
 <!-- 22-11-2026: o corrector («Rever texto» e sublinhado) também na interface /orbit — todo o universo Orbit -->
 <script src="/assets/orbit/js/orbit-corrector.js?v=3"></script>
+{% if ensaio_js %}<script>{{ ensaio_js | safe }}</script>{% endif %}
 </body>
 </html>

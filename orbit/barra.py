@@ -77,7 +77,9 @@ def apps_do_tenant() -> list[dict]:
 @frappe.whitelist(allow_guest=True)
 def barra_js(app: str = "", sitio: str = ""):
     dados = {"apps": apps_do_tenant(), "base": _base()}
-    js = "window.__orbitBarraDados = " + json.dumps(dados, ensure_ascii=False) + ";\n" + _GUIAO
+    from orbit.ensaio import faixa_js
+    # 04-12-2026: numa cópia de ensaio (orbit_ensaio) a etiqueta vermelha vem à frente, também no ecrã de entrada
+    js = faixa_js() + "window.__orbitBarraDados = " + json.dumps(dados, ensure_ascii=False) + ";\n" + _GUIAO
     return Response(js, mimetype="application/javascript",
                     headers={"Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"})
 
