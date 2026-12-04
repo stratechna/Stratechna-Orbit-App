@@ -53,10 +53,13 @@
   .op-preco .q { font-size: 9px; color: #4a535c; }
   .op-preco .t { font-size: 13px; font-weight: bold; }
   .op-preco .i { font-size: 8px; color: #4a535c; }
-  .op-specs { margin-top: 5px; table-layout: fixed; }
-  .op-specs td { padding: 2px 6px; font-size: 9px; vertical-align: top; border: 0; }
-  .op-specs td.k { color: #4a535c; width: 25%; }
-  .op-specs tr.z td { background: #f6f7f8; }
+  /* 04-12-2026 (Vítor): características como no editor — a partir da esquerda, etiqueta por cima e valor por baixo,
+     só um espaço entre elas (nunca espalhadas pela linha) */
+  .op-specs { margin-top: 5px; padding-left: 8px; font-size: 0; line-height: 0; }
+  .op-spec { display: inline-block; vertical-align: top; max-width: 100%; margin: 0 5px 5px 0; padding: 3px 7px 4px;
+             background: #f6f7f8; border-radius: 4px; line-height: 1.3; }
+  .op-spec .k { display: block; font-size: 7.6px; color: #6b747d; }
+  .op-spec .v { display: block; font-size: 9px; color: #1f262d; }
   .op-extras { margin-top: 5px; }
   .op-extras td { padding: 0 6px 0 0; border: 0; }
   .op-chip { display: inline-block; white-space: nowrap; padding: 3px 8px; border-radius: 4px; background: #f6f7f8; font-size: 9.5px; margin: 0 5px 3px 0; }
@@ -370,12 +373,9 @@
           </td>
           <td class="op-preco" style="vertical-align:top"><div><span class="q">{{ l.qtd }} × {{ l.preco }}</span><br><span class="t">{{ l.total }}</span>{% if l.motivo %}<br><span class="i">{{ l.iva_rotulo }}</span>{% elif p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
         </tr></table>
-        {% if l.caracteristicas %}<table class="op-specs">
-          {% for par in l.caracteristicas | batch(2) %}<tr class="{{ 'z' if loop.index is odd else '' }}">
-            {% for k, v in par %}<td class="k">{{ k }}</td><td>{{ v }}</td>{% endfor %}
-            {% if par | length == 1 %}<td class="k"></td><td></td>{% endif %}
-          </tr>{% endfor %}
-        </table>{% endif %}
+        {% if l.caracteristicas %}<div class="op-specs">
+          {%- for k, v in l.caracteristicas %}<span class="op-spec"><span class="k">{{ k }}</span><span class="v">{{ v }}</span></span>{% endfor -%}
+        </div>{% endif %}
         {% if l.extras or l.observacoes %}<div class="op-extras">
           {% for e in l.extras %}<span class="op-chip">{{ e.rotulo }} {{ e.valor }}</span>{% endfor %}
           {% if l.observacoes %}<span class="op-nota">Nota: {{ l.observacoes }}</span>{% endif %}
