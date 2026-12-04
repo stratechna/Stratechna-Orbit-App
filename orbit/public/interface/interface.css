@@ -632,6 +632,8 @@ div.desk-prop{flex-direction:row;justify-content:space-between;color:var(--ink)}
 .prop-specs div{background:var(--surface-2);border-radius:8px;padding:6px 9px}.prop-specs small{display:block;font-size:11px;color:var(--ink-3)}.prop-specs b{font-weight:500;font-size:13px}
 .prop .link{border:0;background:none;color:var(--acao);padding:8px 0;cursor:pointer;font:inherit;font-size:13px}
 .prop-caract textarea{font-family:inherit;min-height:140px}
+.prop-desc{display:block;margin:2px 0 8px}.prop-desc textarea{width:100%;font-family:inherit;font-size:13px;color:var(--ink-2);resize:vertical;min-height:44px}
+.prop-img-falha{display:grid;gap:4px;text-align:center;padding:8px;color:#8a5a00;font-size:12px}.prop-img-falha small{font-size:10.5px;color:var(--ink-3);word-break:break-all}
 .prop-valores{flex:0 1 220px;display:flex;flex-direction:column;gap:10px}
 .prop-qp{display:flex;gap:8px}.prop-qp label{flex:1}.prop-qp input{width:100%;box-sizing:border-box;text-align:right}
 .prop-total{text-align:right}.prop-total b{font-size:20px;display:block}.prop-total small{color:var(--ink-3)}

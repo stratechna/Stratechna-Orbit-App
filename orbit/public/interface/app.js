@@ -5047,9 +5047,17 @@ const ErpProposta = {
     const NA_PROPOSTA = ["quotation_to", "party_name", "contact_person", "valid_till", "orbit_negocio", "orbit_marca", "orbit_texto_intro", "orbit_garantia",
       "orbit_pagamento", "orbit_prazo", "orbit_anexar_condicoes", "orbit_imprimir_total", "orbit_mostrar_iva", "orbit_proposta_base", "orbit_transporte_modo",
       "orbit_transporte_total", "orbit_montagem_total", "items"];
-    const NA_LINHA = ["item_code", "item_name", "qty", "rate", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de"];
+    // 04-12-2026: descrição breve editável na linha (texto simples; grava-se em parágrafos) e imagem que não carrega avisada
+    const imgFalha = ref({});
+    const origemImg = (u) => { try { return new URL(u, location.href).host; } catch (e) { return "O site da imagem"; } };
+    const textoDesc = (h) => { if (!h) return ""; const d = document.createElement("div");
+      d.innerHTML = String(h).replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d)>/gi, "\n");
+      return (d.textContent || "").split("\n").map((x) => x.trim()).filter(Boolean).join("\n"); };
+    const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const htmlDesc = (t) => (t || "").split("\n").map((x) => x.trim()).filter(Boolean).map((x) => "<p>" + esc(x) + "</p>").join("\n");
+    const NA_LINHA = ["item_code", "item_name", "description", "qty", "rate", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de"];
     return { NA_PROPOSTA, NA_LINHA, linhaMais, aSugerir, sugDe, fab, rever, eUrl, lerPagina, lerComIa, depoisDeCriar, statusPt, link, doc, novo, sujo, a, aviso, marcas, versoes, ro, linhas, docstatus, moeda, totais, marcaSel, corMarca, q, sug, procurando, acrescentar, internet, remover,
-      gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC };
+      gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC, imgFalha, origemImg, textoDesc, htmlDesc };
   },
   template: `<div v-if="doc" class="pad prop">
     <div class="sub"><a :href="irErp('Quotation')">← Orçamentos</a> · <a v-if="!novo" :href="irErp('Quotation', doc.name) + '/completa'">ficha completa</a></div>
@@ -5113,10 +5121,11 @@ const ErpProposta = {
         <article v-for="(l, i) in linhas" :key="l.name || i" class="cartao prop-linha" :aria-label="'Linha ' + (i+1)">
           <div class="prop-linha-corpo">
             <div class="prop-n">{{ i + 1 }}</div>
-            <div class="prop-img"><img v-if="l.image" :src="l.image" :alt="l.item_name"><span v-else>Sem imagem</span></div>
+            <div class="prop-img"><img v-if="l.image && !imgFalha[l.image]" :src="l.image" :alt="l.item_name" @error="imgFalha[l.image] = true"><span v-else-if="l.image" class="prop-img-falha">Imagem indisponível<small>{{ origemImg(l.image) }} não responde</small></span><span v-else>Sem imagem</span></div>
             <div class="prop-info">
               <div class="prop-ref" :style="{color: corMarca(marcaSel)}">Ref. {{ l.item_code }}<span v-if="l.is_alternative" class="etq ambar" style="margin-left:6px">alternativa antiga</span></div>
               <input class="prop-nome" v-model="l.item_name" :disabled="ro" aria-label="Designação">
+              <label class="prop-desc"><span class="so-leitor">Descrição breve</span><textarea rows="2" :value="textoDesc(l.description)" @input="l.description = htmlDesc($event.target.value)" :disabled="ro" placeholder="Descrição breve — sai no orçamento por baixo do nome"></textarea></label>
               <div v-if="curtas(l).length" class="prop-specs"><div v-for="c in curtas(l)" :key="c.k"><small>{{ c.k }}</small><b>{{ c.v }}</b></div></div>
               <button v-if="nCaract(l) || !ro" type="button" class="link" @click="abertas[i] = !abertas[i]">{{ abertas[i] ? 'Fechar as características' : (nCaract(l) ? 'Ver e editar as ' + nCaract(l) + ' características' : 'Acrescentar características') }}</button>
               <label v-if="abertas[i]" class="prop-caract">Uma por linha, «Nome: valor»<textarea rows="8" v-model="l.orbit_caracteristicas" :disabled="ro"></textarea></label>
