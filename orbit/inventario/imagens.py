@@ -190,11 +190,19 @@ def passagem(limite=3000, segundos=ORCAMENTO_S):
     tranca = f"orbit:img-a-correr:{frappe.conf.db_name}"
     if frappe.cache().get_value(tranca):
         return {"saltada": "já há uma passagem a correr"}
-    frappe.cache().set_value(tranca, 1, expires_in_sec=int(segundos) + 900)
+    # curta e renovada durante a passagem: um processo morto (contentores recriados) não a deixa presa horas
+    frappe.cache().set_value(tranca, 1, expires_in_sec=900)
+    frappe.local.orbit_img_tranca = tranca
     try:
         return _passagem(limite, segundos)
     finally:
         frappe.cache().delete_value(tranca)
+
+
+def _renovar():
+    t = getattr(frappe.local, "orbit_img_tranca", None)
+    if t:
+        frappe.cache().set_value(t, 1, expires_in_sec=900)
 
 
 def _passagem(limite, segundos):
@@ -218,6 +226,7 @@ def _passagem(limite, segundos):
             continue
         if (ok + falhas) % 50 == 0:
             frappe.db.commit()
+            _renovar()
     frappe.db.commit()
     # depois a galeria: artigos com menos cópias do que imagens (primeiro os que estão em orçamentos)
     gal = 0
@@ -232,6 +241,7 @@ def _passagem(limite, segundos):
             frappe.log_error(frappe.get_traceback(), f"Galeria do artigo {nome}")
             continue
         frappe.db.commit()
+        _renovar()
     falta = frappe.db.sql("select count(*) from tabItem where image like 'http%%'")[0][0]
     return {"copiadas": ok, "falhadas": falhas, "galeria": gal, "ainda_externas": falta}
 
