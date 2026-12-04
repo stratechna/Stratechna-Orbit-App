@@ -20,6 +20,7 @@ import requests
 MAX_LADO = 1600            # px; maiores são reduzidas
 MAX_BYTES = 15 * 1024 * 1024
 ESPERA_FALHA = 6 * 3600    # s até tentar outra vez um artigo cuja imagem falhou
+ESPERA_SITE = 3600         # s em que um site que não responde fica de lado (todos os artigos dele)
 ORCAMENTO_S = 20 * 60      # tempo máximo de cada passagem horária por site
 _UA = "Mozilla/5.0 (Orbit; imagens dos artigos)"
 
@@ -78,11 +79,16 @@ def localizar_artigo(codigo, url=None):
     if not _externa(url):
         return None
     chave = f"orbit:img-falha:{codigo}"
-    if frappe.cache().get_value(chave):
+    host = urlparse(url).netloc
+    if frappe.cache().get_value(chave) or frappe.cache().get_value(f"orbit:img-site-falha:{host}"):
         return None
     try:
         dados, tipo = _descarregar(url)
         dados, ext = _preparar(dados, tipo)
+    except (requests.ConnectionError, requests.Timeout) as e:
+        # o site não responde (a 04-12 o da Arnox): não se esperam 8 s por cada artigo dele
+        frappe.cache().set_value(f"orbit:img-site-falha:{host}", str(e)[:200], expires_in_sec=ESPERA_SITE)
+        return None
     except Exception as e:
         frappe.cache().set_value(chave, str(e)[:200], expires_in_sec=ESPERA_FALHA)
         return None
@@ -120,7 +126,8 @@ def passagem(limite=3000, segundos=ORCAMENTO_S):
     for nome, img in _pendentes(limite):
         if time.time() - ini > segundos:
             break
-        if not _externa(img) or frappe.cache().get_value(f"orbit:img-falha:{nome}"):
+        if not _externa(img) or frappe.cache().get_value(f"orbit:img-falha:{nome}") \
+                or frappe.cache().get_value(f"orbit:img-site-falha:{urlparse(img).netloc}"):
             continue
         try:
             if localizar_artigo(nome, img):
