@@ -292,7 +292,7 @@ class TestMarketing(IntegrationTestCase):
             if itens:
                 self.assertIn(alvo, itens)
         g = galeria()
-        self.assertEqual(len(g), 12)
+        self.assertEqual(len(g), len(modelos.MODELOS))
         self.assertTrue(all("<mj-" not in m["html"] for m in g))
 
     def test_aprovada_no_portal_entra_aprovada(self):
