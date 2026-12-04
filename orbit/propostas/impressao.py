@@ -331,6 +331,8 @@ def proposta(doc):
         "outras": _outras_versoes(doc),
         "valido_ate": formatdate(doc.valid_till, "dd-MM-yyyy") if doc.valid_till else "",
         "telefone_comercial": frappe.db.get_value("User", doc.owner, "mobile_no") if doc.owner else "",
+        # 04-12-2026 (Vítor): também os contactos do cliente com ligação (telemóvel; o fixo só se não houver telemóvel)
+        "cliente_tels": _um_tel(doc.get("contact_mobile") or doc.get("contact_phone") or ""),
         "tels_comercial": _um_tel(frappe.db.get_value("User", doc.owner, "mobile_no") if doc.owner else ""),
         "email_comercial": doc.owner if doc.owner and "@" in doc.owner and doc.owner != "Administrator" else "",
         # 30-11-2026: disposição «Resumo e fichas em anexo» (maqueta v2)

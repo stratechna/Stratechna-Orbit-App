@@ -194,7 +194,7 @@
       <div class="op-quem">{{ doc.customer_name or doc.party_name or "" }}</div>
       <div class="op-mais">
         {%- if p.ao_cuidado %}Ao cuidado de {{ p.ao_cuidado }}<br>{% endif -%}
-        {%- if doc.contact_email %}{{ doc.contact_email }}{% endif %}{% if doc.contact_mobile %} · {{ doc.contact_mobile }}{% endif -%}
+        {{- contactos(m.ligacoes, m.ligacoes.ic, tels=p.cliente_tels, email=doc.contact_email, site=False, wa=False, sep="&nbsp;&nbsp;") -}}
         {%- if doc.address_display %}<br>{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}{% endif %}
       </div>
     </td>
@@ -324,7 +324,7 @@
       <div class="op-quem">{{ doc.customer_name or doc.party_name or "" }}</div>
       <div class="op-mais">
         {%- if doc.contact_display and doc.contact_display != (doc.customer_name or doc.party_name) %}Ao cuidado de {{ doc.contact_display }}<br>{% endif -%}
-        {%- if doc.contact_email %}{{ doc.contact_email }}{% endif %}{% if doc.contact_mobile %} · {{ doc.contact_mobile }}{% endif -%}
+        {{- contactos(m.ligacoes, m.ligacoes.ic, tels=p.cliente_tels, email=doc.contact_email, site=False, wa=False, sep="&nbsp;&nbsp;") -}}
         {%- if doc.address_display %}<br>{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}{% endif %}
       </div>
     </td>
