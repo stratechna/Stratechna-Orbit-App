@@ -101,6 +101,7 @@
   .op-rodape td.lin { width: 88%; }
   .op-rodape a { color: {{ m.cor_texto }}; text-decoration: none; }
   .op-ct { color: inherit; text-decoration: none; white-space: nowrap; }
+  .op-ct-morada { white-space: normal; }
   img.op-ic { width: 1.15em; height: 1.15em; vertical-align: -0.22em; margin-right: 0.3em; border: 0; }
   .op-rodape .pag { text-align: right; white-space: nowrap; vertical-align: middle; font-weight: bold; padding-right: 0; font-size: 11px; }   /* 04-12-2026: +30 % */
   /* 27-11-2026 (Vítor): margem em cima em todas as páginas (a 2.ª começava encostada ao topo) e a barra da marca
@@ -195,7 +196,7 @@
       <div class="op-mais">
         {%- if p.ao_cuidado %}Ao cuidado de {{ p.ao_cuidado }}<br>{% endif -%}
         {{- contactos(m.ligacoes, m.ligacoes.ic, tels=p.cliente_tels, email=doc.contact_email, site=False, wa=False, sep="&nbsp;&nbsp;") -}}
-        {%- if doc.address_display %}<br>{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}{% endif %}
+        {%- if doc.address_display %}<br><a class="op-ct op-ct-morada" href="{{ p.cliente_morada_href }}"><img class="op-ic" src="{{ m.ligacoes.ic.morada }}">{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}</a>{% endif %}
       </div>
     </td>
     <td class="s"></td>
@@ -325,7 +326,7 @@
       <div class="op-mais">
         {%- if doc.contact_display and doc.contact_display != (doc.customer_name or doc.party_name) %}Ao cuidado de {{ doc.contact_display }}<br>{% endif -%}
         {{- contactos(m.ligacoes, m.ligacoes.ic, tels=p.cliente_tels, email=doc.contact_email, site=False, wa=False, sep="&nbsp;&nbsp;") -}}
-        {%- if doc.address_display %}<br>{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}{% endif %}
+        {%- if doc.address_display %}<br><a class="op-ct op-ct-morada" href="{{ p.cliente_morada_href }}"><img class="op-ic" src="{{ m.ligacoes.ic.morada }}">{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}</a>{% endif %}
       </div>
     </td>
     <td class="s"></td>
