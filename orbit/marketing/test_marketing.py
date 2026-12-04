@@ -60,8 +60,8 @@ class TestMarketing(IntegrationTestCase):
     def test_ab_do_assunto(self):
         """E8 (04-12-2026): parte da lista recebe A ou B, o resto espera; o vencedor solta-os."""
         from orbit.marketing import ab
-        for i in range(4):
-            _contacto(f"ab{i}@exemplo.invalid", assuntos="Novidades", nome=f"AB{i}")
+        extra = [_contacto(f"ab{i}@exemplo.invalid", assuntos="Novidades", nome=f"AB{i}").name for i in range(4)]
+        self.addCleanup(lambda: [frappe.delete_doc("Contact", n, force=True, ignore_permissions=True) for n in extra])
         with self.assertRaises(frappe.ValidationError):
             self._campanha(ab_activo=1, ab_assunto_b="Outro", melhor_hora=1)
         c = self._campanha(ab_activo=1, ab_assunto_b="Assunto B {{nome}}", ab_percentagem=50, ab_horas=2)
@@ -421,8 +421,8 @@ class TestMarketing(IntegrationTestCase):
         c.aprovar()
         self.assertEqual(c.estado, "Aprovada")
         c.agendar(_passado())
-        envio.processar()
-        envio.processar()
+        for _ in range(6):                               # 4 por minuto com o limite por omissão
+            envio.processar()
         c.reload()
         self.assertEqual(c.estado, "Enviada")
         self.assertTrue(c.simulada)
