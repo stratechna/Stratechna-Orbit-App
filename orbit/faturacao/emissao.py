@@ -18,6 +18,7 @@ import frappe
 from frappe.utils import add_to_date, flt, now_datetime
 
 from orbit.faturacao.base import Cliente, ErroFaturacao, Linha, Pedido, codigo_motivo, opcao_motivo
+from orbit.faturacao.isencao_artigo import motivo_da_linha
 from orbit.faturacao.ligacao import adaptador_de, da_empresa
 
 DC = "Documento Certificado"
@@ -81,7 +82,7 @@ def validar_fatura(doc, method=None):
     motivo = codigo_motivo(doc.get("orbit_motivo_isencao") or lig.motivo_isencao)
     if not motivo:
         for it in doc.items:
-            if _taxa(doc, it) == 0:
+            if _taxa(doc, it) == 0 and not motivo_da_linha(it):
                 frappe.throw(f"A linha «{it.item_name}» está sem IVA: indique o motivo de isenção (M01…M99) no "
                              f"campo «Motivo de isenção» — o programa certificado não emite sem ele.")
 
@@ -324,7 +325,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
         taxa = _taxa(si, it)
         linhas.append(Linha(codigo=it.item_code, nome=it.item_name, quantidade=abs(flt(it.qty)),
                             preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=taxa,
-                            motivo_isencao=motivo if taxa == 0 else "", resumo=(it.get("description") or "")[:200],
+                            motivo_isencao=(motivo_da_linha(it) or motivo) if taxa == 0 else "", resumo=(it.get("description") or "")[:200],
                             servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                             id_externo=_id_de("Item", it.item_code, lig.programa)))
     tipo = "nota_credito" if si.is_return else ("fatura_recibo" if si.get("is_pos") else "fatura")
@@ -385,7 +386,7 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
                       id_externo=_id_de("Customer", dn.customer, lig.programa))
     linhas = [Linha(codigo=it.item_code, nome=it.item_name, quantidade=abs(flt(it.qty)),
                     preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=_taxa(dn, it),
-                    motivo_isencao=codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
+                    motivo_isencao=motivo_da_linha(it) or codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
                     servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                     id_externo=_id_de("Item", it.item_code, lig.programa)) for it in dn.items]
     return Pedido(tipo="guia", referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),

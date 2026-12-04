@@ -8,6 +8,7 @@ import re
 import frappe
 from frappe.utils import cint, flt, formatdate
 
+from orbit.faturacao.isencao_artigo import motivo_da_linha, texto_motivo
 from orbit.propostas.regras import taxa_iva
 
 _COR = "#22303d"
@@ -267,6 +268,7 @@ def proposta(doc):
     marca = _marca(doc)
     modo = doc.get("orbit_transporte_modo") or "Por produto"
     linhas, n, letra = [], 0, 0
+    motivos_linhas = {}   # 04-12-2026: motivos das linhas isentas pelo modelo de IVA do artigo
     for l in doc.items or []:
         if l.get("orbit_de"):
             continue
@@ -284,6 +286,9 @@ def proposta(doc):
                 if flt(v) > 0:
                     extras.append(frappe._dict(rotulo=rotulo, valor=_eur(v)))
         taxa = taxa_iva(doc, l)
+        motivo_l = motivo_da_linha(l) if not flt(taxa) else ""
+        if motivo_l:
+            motivos_linhas.setdefault(motivo_l, texto_motivo(motivo_l))
         linhas.append(frappe._dict({
             "numero": numero, "alternativa": bool(l.is_alternative), "de": str(n),
             "imagem": _imagem(l.image), "referencia": l.item_code, "nome": l.item_name,
@@ -291,6 +296,9 @@ def proposta(doc):
             "caracteristicas": _caracteristicas(l.get("orbit_caracteristicas")),
             "qtd": (f"{flt(l.qty):g}".replace(".", ",")), "unidade": l.uom,
             "preco": _eur(l.rate), "total": _eur(l.amount), "iva": _taxa(taxa),
+            # 04-12-2026: linha isenta pelo modelo de IVA do artigo (ex.: usado no regime da margem, M13)
+            "motivo": motivo_l, "iva_rotulo": ("Regime da margem" if motivo_l == "M13" else "Isento") if motivo_l
+            else "IVA " + _taxa(taxa),
             "observacoes": l.get("orbit_observacoes") or "", "extras": extras,
             "resumo": (l.get("orbit_resumo") or "").strip() or _resumo(l.description, l.item_name, 110),
             "servico": not l.image and not (l.get("orbit_caracteristicas") or "").strip(),
@@ -327,7 +335,9 @@ def proposta(doc):
         "equipamentos": _eur(equipamentos), "transporte": _eur(transporte), "montagem": _eur(montagem),
         "tem_transporte": modo != "Não incluir" and (transporte or montagem),
         "desconto": _eur(doc.discount_amount) if flt(doc.discount_amount) else None,
-        "sem_iva": _eur(doc.net_total), "ivas": ivas, "com_iva": _eur(total_com),
+        "sem_iva": _eur(doc.net_total), "ivas": ivas,
+        "notas_iva": [f"{c} — {t}" + (": preço final, sem IVA discriminado (bens em segunda mão)." if c == "M13" else ".")
+                      for c, t in motivos_linhas.items()], "com_iva": _eur(total_com),
         "mostrar_iva": cint(doc.get("orbit_mostrar_iva")) == 1,
         "data": formatdate(doc.transaction_date, "dd-MM-yyyy"), "validade": validade,
         "comercial": frappe.db.get_value("User", doc.owner, "full_name") if doc.owner else "",

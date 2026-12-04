@@ -253,6 +253,7 @@
     {% if p.modo == "Não incluir" %}<tr><td colspan="2" style="font-size:8.5px;color:#4a535c">Transporte{% if not m.sem_montagem %} e montagem{% endif %} não incluídos.</td></tr>{% endif %}
   </table>
   {% endif %}
+  {% if p.notas_iva %}<div style="font-size:8.5px;color:#4a535c;margin:4px 0 6px">{% for t in p.notas_iva %}Artigos em «{{ "Regime da margem" if t.startswith("M13") else "Isento" }}»: {{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 
   <table class="rz-cond">
     <tr>
@@ -355,7 +356,7 @@
         {% if l.descricao %}<div class="op-texto">{{ l.descricao }}</div>{% endif %}
         {% if l.observacoes %}<div style="margin-top:5px"><span class="op-nota">Nota: {{ l.observacoes }}</span></div>{% endif %}
       </td>
-      <td class="op-preco"><div><span class="q">{{ l.qtd }} × {{ l.preco }}</span><br><span class="t">{{ l.total }}</span>{% if p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
+      <td class="op-preco"><div><span class="q">{{ l.qtd }} × {{ l.preco }}</span><br><span class="t">{{ l.total }}</span>{% if l.motivo %}<br><span class="i">{{ l.iva_rotulo }}</span>{% elif p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
     </tr></table>
     {% else %}
     <table class="op-prod{% if loop.last %} ultimo{% endif %}"><tr>
@@ -368,7 +369,7 @@
             <div class="op-desig">{{ l.nome }}</div>
             {% if l.descricao %}<div class="op-texto">{{ l.descricao }}</div>{% endif %}
           </td>
-          <td class="op-preco" style="vertical-align:top"><div><span class="q">{{ l.qtd }} × {{ l.preco }}</span><br><span class="t">{{ l.total }}</span>{% if p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
+          <td class="op-preco" style="vertical-align:top"><div><span class="q">{{ l.qtd }} × {{ l.preco }}</span><br><span class="t">{{ l.total }}</span>{% if l.motivo %}<br><span class="i">{{ l.iva_rotulo }}</span>{% elif p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
         </tr></table>
         {% if l.caracteristicas %}<table class="op-specs">
           {% for par in l.caracteristicas | batch(2) %}<tr class="{{ 'z' if loop.index is odd else '' }}">
@@ -402,6 +403,7 @@
     {% if p.modo == "Não incluir" %}<tr class="sub"><td colspan="2" style="font-size:9px">Transporte e montagem não incluídos.</td></tr>{% endif %}
   </table>
   {% endif %}
+  {% if p.notas_iva %}<div style="font-size:8.5px;color:#4a535c;margin:4px 0 6px">{% for t in p.notas_iva %}Artigos em «{{ "Regime da margem" if t.startswith("M13") else "Isento" }}»: {{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 
   <table class="op-cond">
     <tr>
