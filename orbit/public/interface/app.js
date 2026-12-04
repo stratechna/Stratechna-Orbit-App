@@ -4985,6 +4985,18 @@ const ErpProposta = {
       } finally { procurando.value = false; }
     };
     const remover = (l) => { doc.value.items = doc.value.items.filter((x) => x !== l); };
+    // 04-12-2026 (Vítor): no editor o último acrescentado fica em cima; o orçamento sai pela ordem de inserção (números).
+    // A posição muda-se arrastando pela pega ou com ↑ ↓ (no telemóvel o arrastar do navegador não funciona).
+    const linhasVista = computed(() => linhas.value.slice().reverse());
+    const pos = (l) => linhas.value.indexOf(l) + 1;
+    const renumerar = () => { (doc.value.items || []).forEach((x, k) => { x.idx = k + 1; }); };
+    const colocar = (l, alvoL) => { const it = doc.value.items; const de = it.indexOf(l); const para = it.indexOf(alvoL);
+      if (de < 0 || para < 0 || de === para) return; it.splice(de, 1); it.splice(para, 0, l); renumerar(); };
+    const mover = (l, d) => { const vizinho = linhas.value[linhas.value.indexOf(l) + d]; if (vizinho) colocar(l, vizinho); };
+    const pega = ref(null); const arrastada = ref(null); const alvo = ref(null);
+    const inicioArrastar = (e, l) => { if (pega.value !== l) { e.preventDefault(); return; } arrastada.value = l; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", l.item_code || ""); } catch (x) {} };
+    const fimArrastar = () => { arrastada.value = null; alvo.value = null; pega.value = null; };
+    const largar = (l) => { if (arrastada.value && arrastada.value !== l) colocar(arrastada.value, l); fimArrastar(); };
     const gravar = async () => {
       // 27-11-2026 (Vítor): sem marca não se grava — a marca dá o logótipo, a série, as condições e o rodapé
       if (marcas.value.length && !doc.value.orbit_marca) { toast("Escolha a marca que envia o orçamento"); aviso.value = "Escolha a marca que envia o orçamento (em cima, «Marca que envia»)."; window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -5057,7 +5069,8 @@ const ErpProposta = {
     const htmlDesc = (t) => (t || "").split("\n").map((x) => x.trim()).filter(Boolean).map((x) => "<p>" + esc(x) + "</p>").join("\n");
     const NA_LINHA = ["item_code", "item_name", "description", "qty", "rate", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de"];
     return { NA_PROPOSTA, NA_LINHA, linhaMais, aSugerir, sugDe, fab, rever, eUrl, lerPagina, lerComIa, depoisDeCriar, statusPt, link, doc, novo, sujo, a, aviso, marcas, versoes, ro, linhas, docstatus, moeda, totais, marcaSel, corMarca, q, sug, procurando, acrescentar, internet, remover,
-      gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC, imgFalha, origemImg, textoDesc, htmlDesc };
+      gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC, imgFalha, origemImg, textoDesc, htmlDesc,
+      linhasVista, pos, mover, pega, arrastada, alvo, inicioArrastar, fimArrastar, largar };
   },
   template: `<div v-if="doc" class="pad prop">
     <div class="sub"><a :href="irErp('Quotation')">← Orçamentos</a> · <a v-if="!novo" :href="irErp('Quotation', doc.name) + '/completa'">ficha completa</a></div>
@@ -5118,17 +5131,22 @@ const ErpProposta = {
           <div v-else-if="q.trim().length>=2" class="sub">Nada nos artigos do ERP com «{{ q }}». Pode procurar na internet ou colar o endereço da página do produto.</div>
           <div v-else class="sub">Procura nos artigos do ERP pela referência (nossa ou do fornecedor), EAN ou nome — com a imagem e as características.</div>
         </section>
-        <article v-for="(l, i) in linhas" :key="l.name || i" class="cartao prop-linha" :aria-label="'Linha ' + (i+1)">
+        <div v-if="linhas.length > 1" class="sub prop-ordem-nota">O último produto acrescentado aparece em cima; no orçamento saem pela ordem dos números. Arraste pela pega ⠿ (ou use ↑ ↓) para mudar a posição.</div>
+        <article v-for="(l, i) in linhasVista" :key="l.name || i" class="cartao prop-linha" :class="{'a-arrastar': arrastada === l, 'alvo-arrastar': alvo === l && arrastada !== l}" :aria-label="'Linha ' + pos(l)"
+          :draggable="!ro && pega === l" @dragstart="inicioArrastar($event, l)" @dragend="fimArrastar" @dragover.prevent="alvo = l" @drop.prevent="largar(l)">
           <div class="prop-linha-corpo">
-            <div class="prop-n">{{ i + 1 }}</div>
+            <div class="prop-n">{{ pos(l) }}<template v-if="!ro && linhas.length > 1">
+              <button type="button" class="prop-pega" title="Arrastar para mudar a posição" aria-label="Arrastar para mudar a posição" @mousedown="pega = l" @mouseup="pega = null" @touchstart.passive="pega = l">⠿</button>
+              <button type="button" class="prop-mover" :disabled="pos(l) === linhas.length" title="Subir (mais para o fim do orçamento)" aria-label="Subir" @click="mover(l, 1)">↑</button>
+              <button type="button" class="prop-mover" :disabled="pos(l) === 1" title="Descer (mais para o início do orçamento)" aria-label="Descer" @click="mover(l, -1)">↓</button></template></div>
             <div class="prop-img"><img v-if="l.image && !imgFalha[l.image]" :src="l.image" :alt="l.item_name" @error="imgFalha[l.image] = true"><span v-else-if="l.image" class="prop-img-falha">Imagem indisponível<small>{{ origemImg(l.image) }} não responde</small></span><span v-else>Sem imagem</span></div>
             <div class="prop-info">
               <div class="prop-ref" :style="{color: corMarca(marcaSel)}">Ref. {{ l.item_code }}<span v-if="l.is_alternative" class="etq ambar" style="margin-left:6px">alternativa antiga</span></div>
               <input class="prop-nome" v-model="l.item_name" :disabled="ro" aria-label="Designação">
               <label class="prop-desc"><span class="so-leitor">Descrição breve</span><textarea rows="2" :value="textoDesc(l.description)" @input="l.description = htmlDesc($event.target.value)" :disabled="ro" placeholder="Descrição breve — sai no orçamento por baixo do nome"></textarea></label>
               <div v-if="curtas(l).length" class="prop-specs"><div v-for="c in curtas(l)" :key="c.k"><small>{{ c.k }}</small><b>{{ c.v }}</b></div></div>
-              <button v-if="nCaract(l) || !ro" type="button" class="link" @click="abertas[i] = !abertas[i]">{{ abertas[i] ? 'Fechar as características' : (nCaract(l) ? 'Ver e editar as ' + nCaract(l) + ' características' : 'Acrescentar características') }}</button>
-              <label v-if="abertas[i]" class="prop-caract">Uma por linha, «Nome: valor»<textarea rows="8" v-model="l.orbit_caracteristicas" :disabled="ro"></textarea></label>
+              <button v-if="nCaract(l) || !ro" type="button" class="link" @click="abertas[l.name] = !abertas[l.name]">{{ abertas[l.name] ? 'Fechar as características' : (nCaract(l) ? 'Ver e editar as ' + nCaract(l) + ' características' : 'Acrescentar características') }}</button>
+              <label v-if="abertas[l.name]" class="prop-caract">Uma por linha, «Nome: valor»<textarea rows="8" v-model="l.orbit_caracteristicas" :disabled="ro"></textarea></label>
             </div>
             <div class="prop-valores">
               <div class="prop-qp"><label>Qtd.<input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro"></label><label>Preço unitário<input type="number" min="0" step="0.01" v-model.number="l.rate" :disabled="ro"></label></div>
@@ -5141,11 +5159,11 @@ const ErpProposta = {
               <label>Montagem<input type="number" min="0" step="0.01" v-model.number="l.orbit_montagem" :disabled="ro"></label>
             </template>
             <label class="cresce">Observações<input v-model="l.orbit_observacoes" :disabled="ro" placeholder="Ex.: precisa de tomada 230 V a menos de 1,5 m"></label>
-            <button type="button" class="btn sm" @click="linhaMais[i] = !linhaMais[i]">{{ linhaMais[i] ? 'Menos campos' : 'Todos os campos da linha' }}</button>
-            <button v-if="!novo && i===0 && !ro" type="button" class="btn sm" @click="alternativa">Criar orçamento alternativo com outro produto</button>
+            <button type="button" class="btn sm" @click="linhaMais[l.name] = !linhaMais[l.name]">{{ linhaMais[l.name] ? 'Menos campos' : 'Todos os campos da linha' }}</button>
+            <button v-if="!novo && pos(l)===1 && !ro" type="button" class="btn sm" @click="alternativa">Criar orçamento alternativo com outro produto</button>
             <button v-if="!ro" type="button" class="btn sm" @click="remover(l)">Remover</button>
           </div>
-          <ErpLinhaCampos v-if="linhaMais[i]" doctype="Quotation Item" :linha="l" :parent="doc" :ro="ro" :excluir="NA_LINHA"/>
+          <ErpLinhaCampos v-if="linhaMais[l.name]" doctype="Quotation Item" :linha="l" :parent="doc" :ro="ro" :excluir="NA_LINHA"/>
         </article>
         <div v-if="!linhas.length" class="cartao vazio">Ainda sem produtos — procure acima pela referência ou pelo nome.</div>
       </div>
