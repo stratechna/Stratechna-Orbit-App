@@ -1045,6 +1045,21 @@ class TestEditorF4(IntegrationTestCase):
         for esperado in ("texto alternativo", "contraste", "maiúsculas", "exclamação", "«grátis»", "pré-cabeçalho", "não tem endereço"):
             self.assertIn(esperado, textos)
 
+    def test_spam_so_no_texto_visivel(self):
+        # 04-12-2026: o «100%» do CSS dos emails (text-size-adjust, larguras) dava sempre aviso
+        from orbit.marketing import verificar
+        c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "S", "modelo": "Novidades", "linha_assunto": "Olá",
+                            "pre_cabecalho": "Novidades", "blocos": [{"tipo": "Texto", "texto": "Uma mensagem simples."}]})
+        r = verificar.avaliar(c, ligacoes=False)
+        self.assertFalse(any("spam castigam" in x["texto"] for x in r), r)
+        c.blocos[0].texto = "A entrega é urgente."
+        c.linha_assunto = "Grátis"
+        aviso = [x for x in verificar.avaliar(c, ligacoes=False) if x["texto"].startswith("Palavras")][0]
+        self.assertIn("«grátis» (no assunto)", aviso["texto"])
+        self.assertEqual(aviso["palavras"], ["urgente"])
+        self.assertEqual(verificar.palavras_spam("x", "Grátis", '<div style="display:none">Grátis</div><p>Olá</p>'),
+                         {"grátis": ["no pré-cabeçalho"]})
+
     def test_versoes(self):
         from orbit.marketing import editor
         c = frappe.get_doc({"doctype": "Campanha de Marketing", "titulo": "Versões", "modelo": "Novidades", "linha_assunto": "x",

@@ -277,7 +277,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           });
           d.addEventListener("keydown", teclas);
         }
-        marcarSel(); altura();
+        marcarSel(); altura(); sublinhar();
       };
       watch(() => r.value && r.value.html, async (h) => { if (!h) return; await nextTick(); if (ifr.value) { aEscrever = null; ifr.value.srcdoc = h; } });
       watch(vista, altura);
@@ -434,6 +434,31 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         try { verif.value = await api("orbit.marketing.verificar.verificar", { doc: JSON.stringify(props.doc) }, true) || []; }
         finally { aVerificar.value = false; }
       };
+      // As palavras de spam do texto ficam sublinhadas na tela (04-12-2026): CSS Custom Highlight, sem mexer no
+      // HTML do email — o duplo clique para escrever e o que se grava ficam iguais.
+      const sublinhar = () => {
+        const w = ifr.value && ifr.value.contentWindow, d = doc();
+        if (!w || !d || !d.body || !w.CSS || !w.CSS.highlights || !w.Highlight) return;
+        w.CSS.highlights.delete("orbit-spam");
+        const palavras = [...new Set((verif.value || []).flatMap((v) => v.palavras || []))].map((p) => p.toLowerCase());
+        if (!palavras.length) return;
+        if (!d.getElementById("orbit-spam-css")) {
+          const st = d.createElement("style"); st.id = "orbit-spam-css";
+          st.textContent = "::highlight(orbit-spam){background:#ffe08a;color:#111;text-decoration:underline wavy #c62828}";
+          d.head.appendChild(st);
+        }
+        const faixas = [], it = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT, {
+          acceptNode: (n) => n.parentElement && !n.parentElement.closest(".ob-barra,.trava,style,script") && n.parentElement.offsetParent !== null
+            ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+        for (let n = it.nextNode(); n; n = it.nextNode()) {
+          const t = n.data.toLowerCase();
+          for (const p of palavras) for (let i = t.indexOf(p); i >= 0; i = t.indexOf(p, i + p.length)) {
+            const r = d.createRange(); r.setStart(n, i); r.setEnd(n, i + p.length); faixas.push(r);
+          }
+        }
+        if (faixas.length) w.CSS.highlights.set("orbit-spam", new w.Highlight(...faixas));
+      };
+      watch(verif, sublinhar);
       const aReescrever = ref(false);
       const reescrever = async () => {
         const b = bloco.value; if (!b || ver.value) return;

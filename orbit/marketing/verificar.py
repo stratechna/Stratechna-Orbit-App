@@ -32,6 +32,25 @@ def _abre(url: str) -> tuple[str, str | None]:
         return url, "não abre (" + type(e).__name__ + ")"
 
 
+def texto_visivel(html: str) -> str:
+    """O texto que a pessoa lê: sem cabeça, estilos, scripts, comentários nem etiquetas."""
+    from html import unescape
+    t = re.sub(r"<!--.*?-->|<head\b.*?</head>|<style\b.*?</style>|<script\b.*?</script>", " ", html or "", flags=re.S | re.I)
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", t)))
+
+
+def palavras_spam(assunto: str, pre_cabecalho: str, html: str) -> dict:
+    """{palavra: [onde]} com onde em «no assunto», «no pré-cabeçalho», «no email» (o texto visível)."""
+    assunto, pre, corpo = (assunto or "").lower(), (pre_cabecalho or "").lower(), texto_visivel(html).lower()
+    out = {}
+    for p in _SPAM:
+        onde = (["no assunto"] if p in assunto else []) + (["no pré-cabeçalho"] if p in pre else []) \
+            + (["no email"] if corpo.count(p) > pre.count(p) else [])   # o pré-cabeçalho vai escondido no corpo
+        if onde:
+            out[p] = onde
+    return out
+
+
 def avaliar(c, html: str | None = None, ligacoes: bool = True) -> list:
     """Lista de {nivel: «erro»|«aviso», texto} — vazia quando está tudo bem."""
     k = mensagem.conteudo(c)
@@ -75,11 +94,16 @@ def avaliar(c, html: str | None = None, ligacoes: bool = True) -> list:
         out.append({"nivel": "aviso", "texto": "O assunto está quase todo em maiúsculas — os filtros de spam castigam."})
     if "!!" in assunto or assunto.count("!") > 1:
         out.append({"nivel": "aviso", "texto": "O assunto tem vários pontos de exclamação — os filtros de spam castigam."})
-    texto = (assunto + " " + re.sub(r"<[^>]+>", " ", html)).lower()
-    achadas = [p for p in _SPAM if p in texto]
+    # Só o que se lê (04-12-2026): antes procurava no HTML inteiro e o «100%» do CSS (`text-size-adjust: 100%`,
+    # larguras) dava sempre aviso. O editor sublinha no email as palavras de `palavras`.
+    achadas = palavras_spam(assunto, c.get("pre_cabecalho") or "", html)
     if achadas:
-        out.append({"nivel": "aviso", "texto": "Palavras que alguns filtros de spam castigam: " + ", ".join(f"«{p}»" for p in achadas)
-                    + ". Não é proibido, mas use-as com moderação, sobretudo no assunto."})
+        out.append({"nivel": "aviso", "texto": "Palavras que alguns filtros de spam castigam: " + ", ".join(
+            f"«{p}»" + (f" ({onde})" if (onde := ", ".join(x for x in w if x != "no email")) else "")
+            for p, w in achadas.items())
+            + (". As do texto estão sublinhadas no email." if any("no email" in w for w in achadas.values()) else ".")
+            + " Não é proibido, mas use-as com moderação, sobretudo no assunto.",
+            "palavras": [p for p, w in achadas.items() if "no email" in w]})
     # 6. o texto de partida dos modelos tem [ ] para completar (04-12-2026)
     visivel = re.sub(r"<!--.*?-->|<style.*?</style>|<[^>]+>", " ", html, flags=re.S)
     falta = list(dict.fromkeys(re.findall(r"\[[^\[\]<>{}]{1,60}\]", " ".join(
