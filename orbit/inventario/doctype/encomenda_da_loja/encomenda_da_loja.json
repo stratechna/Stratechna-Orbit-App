@@ -8,7 +8,7 @@
  "sort_field": "criada",
  "sort_order": "DESC",
  "creation": "2026-12-02 10:00:00.000000",
- "modified": "2026-12-02 10:00:00.000000",
+ "modified": "2026-12-04 10:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "autoname": "field:referencia",
@@ -258,6 +258,77 @@
    "fieldtype": "Long Text",
    "label": "Artigos (JSON)",
    "read_only": 1
+  },
+  {
+   "fieldname": "sec_origem",
+   "fieldtype": "Section Break",
+   "label": "Origem e email marketing",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "utm_source",
+   "fieldtype": "Data",
+   "label": "Origem (utm_source)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "utm_medium",
+   "fieldtype": "Data",
+   "label": "Meio (utm_medium)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "utm_campaign",
+   "fieldtype": "Data",
+   "label": "Campanha (utm_campaign)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "utm_content",
+   "fieldtype": "Data",
+   "label": "Conteúdo (utm_content)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "origem_tipo",
+   "fieldtype": "Data",
+   "label": "Tipo de origem (loja)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_origem",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mkt_campanha",
+   "fieldtype": "Link",
+   "label": "Campanha de marketing",
+   "options": "Campanha de Marketing",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "mkt_automacao",
+   "fieldtype": "Link",
+   "label": "Automação de marketing",
+   "options": "Automacao de Marketing",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "mkt_atribuicao",
+   "fieldtype": "Select",
+   "label": "Atribuída por",
+   "options": "\nLigação da campanha\nClique nos 7 dias",
+   "read_only": 1,
+   "description": "Ligação da campanha: a encomenda veio de uma ligação do email (utm_source=orbit), e ganha sempre. Clique nos 7 dias: a pessoa clicou num email de marketing nos 7 dias antes da compra."
+  },
+  {
+   "fieldname": "mkt_valor",
+   "fieldtype": "Currency",
+   "label": "Receita atribuída (sem IVA)",
+   "read_only": 1,
+   "description": "Total sem IVA menos o que foi reembolsado; zero nas encomendas anuladas ou por pagar."
   },
   {
    "fieldname": "sec_orbit",

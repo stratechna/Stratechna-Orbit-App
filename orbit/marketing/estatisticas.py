@@ -132,7 +132,16 @@ def resultados(campanha: str) -> dict:
         html = None
     return {"resumo": r, "horas": primeiras_horas(campanha, r["primeiro"]), "ligacoes": cliques,
             "dispositivos": _grupo(campanha, "dispositivo"), "programas": _grupo(campanha, "programa"),
-            "mapa": html, "estado": c.estado}
+            "mapa": html, "estado": c.estado, "receita": _receita_campanha(campanha)}
+
+
+def _receita_campanha(campanha: str) -> dict:
+    try:
+        from orbit.marketing import receita
+        return receita.da_campanha(campanha)
+    except Exception:  # noqa: BLE001
+        frappe.log_error(title=f"Marketing: receita de {campanha}")
+        return {"encomendas": 0, "valor": 0.0, "lista": [], "ligada": False}
 
 
 @frappe.whitelist()
@@ -262,6 +271,22 @@ def painel(dias: int = 30, marca: str | None = None) -> dict:
         LEFT JOIN `tabCampanha de Marketing` c ON c.name = e.campanha
         WHERE e.enviado_em >= %s{filtro} GROUP BY a.name ORDER BY enviada_em DESC LIMIT 100""",
                                                    (add_days(agora, -dias),) + args, as_dict=True)]
+    try:  # E6: receita atribuída pelas encomendas das lojas (data da encomenda, não do envio)
+        from orbit.marketing import receita
+        actual["receita"] = receita.periodo(add_days(agora, -dias), marca=marca)
+        anterior["receita"] = receita.periodo(add_days(agora, -2 * dias), add_days(agora, -dias), marca)
+        rm = receita.por_mes(desde12, marca)
+        for m in meses:
+            m["receita"] = rm.get(m["mes"], {"encomendas": 0, "valor": 0.0})
+        actual["receita_meses"] = [{"mes": k, **v} for k, v in sorted(rm.items())]
+        rc, ra = receita.por_origem("mkt_campanha"), receita.por_origem("mkt_automacao")
+        for x in campanhas:
+            x["receita"] = rc.get(x["name"], {"encomendas": 0, "valor": 0.0})
+        for x in automacoes:
+            x["receita"] = ra.get(x["name"], {"encomendas": 0, "valor": 0.0})
+        actual["lojas_ligadas"] = receita._lojas_ligadas()
+    except Exception:  # noqa: BLE001
+        frappe.log_error(title="Marketing: receita no painel")
     return {"dias": dias, "marca": marca, "actual": actual, "anterior": anterior, "meses": meses,
             "campanhas": campanhas, "automacoes": automacoes, "listas": _listas(marca, add_days(agora, -90)),
             "saidas": _saidas_por_mes(desde12), "marcas": frappe.get_all("Brand", pluck="name", order_by="name")

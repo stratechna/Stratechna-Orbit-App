@@ -105,6 +105,7 @@ scheduler_events = {
         "20 5 * * *": ["orbit.interface.marcas.por_omissao_diaria"],
         # 03-12-2026 (E5 das estatísticas do email marketing): envolvimento de cada pessoa, pelos últimos 90 dias
         "40 3 * * *": ["orbit.marketing.envolvimento.actualizar"],
+        "50 3 * * *": ["orbit.marketing.receita.de_noite"],
         # 05-11-2026 (DP8): faturação certificada — repetir o que ficou por emitir e ler anulações do programa
         "*/15 * * * *": ["orbit.faturacao.emissao.periodico", "orbit.faturacao.sincronizacao.periodico", "orbit.interface.trabalho.lembretes",
                          "orbit.interface.desk.enviar_inqueritos"],

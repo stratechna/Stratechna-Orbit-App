@@ -128,6 +128,19 @@ def guardar(canal, e: dict, origem: str = "Espelho") -> str:
     }
     venda = frappe.db.get_value("Sales Order", {"orbit_referencia_loja": ref}, "name") if frappe.db.has_column("Sales Order", "orbit_referencia_loja") else None
     valores["venda"] = venda
+    if frappe.db.has_column(DT, "mkt_campanha"):
+        # E6 do email marketing: a origem do Order Attribution do WooCommerce (Suite ≥ 1.0.188) e a campanha.
+        o = e.get("origem") or {}
+        if o:
+            valores.update({k: _l(o.get(k), 140) for k in ("utm_source", "utm_medium", "utm_campaign", "utm_content")})
+            valores["origem_tipo"] = _l(o.get("tipo"), 40)
+        elif frappe.db.exists(DT, ref):
+            valores.update(frappe.db.get_value(DT, ref, ["utm_source", "utm_campaign"], as_dict=True) or {})
+        try:
+            from orbit.marketing import receita
+            valores.update(receita.atribuir(valores))
+        except Exception:  # noqa: BLE001
+            frappe.log_error(title=f"Marketing: receita da encomenda {ref}")
     if frappe.db.exists(DT, ref):
         d = frappe.get_doc(DT, ref)
         if origem == "Histórico" and d.origem == "Espelho":
