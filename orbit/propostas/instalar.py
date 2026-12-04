@@ -39,6 +39,10 @@ CAMPOS = {
          "insert_after": "orbit_iban",
          "description": "Tem de ser uma conta de email do Orbit com envio ligado. Vazio = a conta de envio por omissão do Orbit."},
         # 03-12-2026 (Vítor: «nas newsletters construídas no Orbit, o Orbit determina a caixa em função da marca»)
+        # 04-12-2026 (Vítor: «o azul da Arnox mais escuro nos emails»): a cor principal dos emails desta marca, por cima
+        # da identidade do site (a do site fica para o site)
+        {"fieldname": "orbit_cor_email", "fieldtype": "Color", "label": "Cor principal nos emails", "insert_after": "orbit_email_marketing",
+         "description": "Fundo do cabeçalho e das faixas, títulos e botões das newsletters desta marca. Vazio = a cor da identidade do site."},
         {"fieldname": "orbit_email_marketing", "fieldtype": "Data", "label": "Enviar o email marketing a partir de",
          "options": "Email", "insert_after": "orbit_email_envio",
          "description": "Vazio = a conta de envio do domínio do site da marca (ex.: marketing@arnox.pt) ou, sem ela, "

@@ -168,6 +168,13 @@
    "idx": 13
   },
   {
+   "fieldname": "cor_fundo",
+   "fieldtype": "Color",
+   "label": "Cor de fundo",
+   "depends_on": "eval:[\"Título\", \"Texto\", \"Botão\", \"Imagem\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de destaque\", \"Faixa de chamada\", \"Produtos\", \"Produto em destaque\", \"Vantagens em colunas\", \"Números\", \"Lista de artigos\", \"Evento\", \"Testemunho\", \"Galeria\", \"Cupão\", \"Assinatura\", \"Separador\", \"Espaço\", \"Dois botões\", \"Duas colunas\", \"Vídeo\", \"Redes sociais\", \"Código HTML\", \"Cabeçalho\", \"Rodapé\"].includes(doc.tipo)",
+   "description": "Qualquer cor, por cima do «Fundo». Num fundo escuro os textos passam a claros. Nos blocos com cartões (produtos, vantagens, cupão…) só valem cores claras."
+  },
+  {
    "fieldname": "cor_botao",
    "fieldtype": "Select",
    "label": "Cor do botão",
@@ -305,7 +312,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-12-04 13:00:00.000000",
+ "modified": "2026-12-04 15:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,

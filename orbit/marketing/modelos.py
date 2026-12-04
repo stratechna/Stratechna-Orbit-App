@@ -266,8 +266,9 @@ def _cabecalho(t: _Tema, ident: dict, b: Optional[dict] = None, ir=None) -> str:
                  f'<mj-text align="center" font-size="24px" font-weight="800" color="{_sobre(fundo)}" padding="0" '
                  f'font-family="{t.familia(True)}">{_e(t.nome)}</mj-text>')
         return _sec(_col(marca), fundo, f"34px {LATERAL}px")
-    escuro = bool(t.logo_escuro)
-    fundo = t.escuro if escuro else "#ffffff"
+    livre = _cor_livre(b)   # 04-12-2026: cor de fundo escolhida no bloco
+    escuro = bool(t.logo_escuro) and (not livre or _lum(livre) < 0.35)
+    fundo = livre or (t.escuro if escuro else "#ffffff")
     logo = t.logo_escuro if escuro else t.logo
     cor_lig = "#c5cad1" if escuro else CINZA_SUAVE
     marca = (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="150px" align="left" padding="0" />'
@@ -892,12 +893,37 @@ def _cor_do_fundo(t: _Tema, b: dict) -> str:
     return {"Suave": t.suave, "Marca": t.primaria, "Escuro": t.escuro}.get(f, "#ffffff")
 
 
+def _cor_livre(b: dict | None) -> str | None:
+    """04-12-2026: a «Cor de fundo» livre do bloco (hex), ou None. Nos blocos com cartões só as claras."""
+    cor = ((b or {}).get("cor_fundo") or "").strip()
+    if not re.match(r"^#[0-9a-fA-F]{6}$", cor):
+        return None
+    if (b or {}).get("tipo") in SO_FUNDOS_CLAROS and _lum(cor) < 0.35:
+        return None
+    return cor
+
+
+def _com_cor(t: _Tema, cor: str | None, tipo: str | None = None) -> _Tema:
+    """O tema com a cor de fundo escolhida nos blocos que pintam o próprio fundo (herói sem fotografia, faixas,
+    cabeçalho e rodapé escuros)."""
+    if not cor:
+        return t
+    n = copy.copy(t)
+    n.escuro = cor
+    if tipo == "Faixa de destaque":
+        n.acento, n.sobre_acento = cor, _sobre(cor)
+    if tipo == "Cabeçalho":
+        n.primaria, n.sobre_primaria = cor, _sobre(cor)
+    return n
+
+
 def _bloco(t: _Tema, b: dict, c: dict, ir) -> str:
     """Um bloco com o estilo da F2 (04-12-2026) por cima: fundo da paleta da marca (os textos passam a claros num
     fundo escuro), espaço por cima e por baixo em degraus fixos, e esconder no telemóvel ou no computador. Campos
     vazios = o desenho de sempre, por isso as campanhas antigas não mudam."""
-    fundo = _cor_do_fundo(t, b)
-    tb = t.no_fundo(fundo)
+    livre = _cor_livre(b)
+    fundo = livre or _cor_do_fundo(t, b)
+    tb = _com_cor(t, livre, b.get("tipo")).no_fundo(fundo)
     h = _bloco_corpo(tb, b, c, ir, fundo)
     if not h:
         return ""
@@ -1042,8 +1068,10 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
     blocos = conteudo.get("blocos") or []
     i_cab = next((i for i, b in enumerate(blocos) if b.get("tipo") == "Cabeçalho"), None)
     i_rod = next((i for i, b in enumerate(blocos) if b.get("tipo") == "Rodapé"), None)
-    cab = _cabecalho(t, ident, blocos[i_cab] if i_cab is not None else None, ir)
-    rod = _rodape(t, ident, motivo, remover, legal_texto, blocos[i_rod] if i_rod is not None else None)
+    b_cab = blocos[i_cab] if i_cab is not None else None
+    b_rod = blocos[i_rod] if i_rod is not None else None
+    cab = _cabecalho(_com_cor(t, _cor_livre(b_cab), "Cabeçalho"), ident, b_cab, ir)
+    rod = _rodape(_com_cor(t, _cor_livre(b_rod), "Rodapé"), ident, motivo, remover, legal_texto, b_rod)
     if edicao:
         cab = _marcar(cab, "ob-cab" + (f" ob ob-{i_cab}" if i_cab is not None else ""))
         rod = _marcar(rod, "ob-rod" + (f" ob ob-{i_rod}" if i_rod is not None else ""))

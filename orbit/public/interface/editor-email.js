@@ -543,6 +543,12 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
               <label>{{ c.rotulo }}</label>
               <select :value="bloco[c.campo] || opcoes(c)[0]" @change="bloco[c.campo] = $event.target.value; mudou()"><option v-for="o in opcoes(c)" :key="o" :value="o">{{ o || (['espaco_cima','espaco_baixo'].includes(c.campo) ? 'Como está' : c.campo==='esconder_em' ? 'Nunca' : '—') }}</option></select>
             </div>
+            <div class="erp-campo" v-else-if="c.tipo==='Color'">
+              <label>{{ c.rotulo }}</label>
+              <div class="ed-cor"><input type="color" :value="bloco[c.campo] || '#ffffff'" @input="bloco[c.campo] = $event.target.value; mexeu()">
+                <input v-model="bloco[c.campo]" @input="mexeu" placeholder="Como está (ex.: #012270)">
+                <button v-if="bloco[c.campo]" class="btn sm" title="Tirar a cor" @click="bloco[c.campo] = ''; mudou()">✕</button></div>
+            </div>
             <div class="erp-campo" v-else-if="c.tipo==='Attach Image'">
               <label>{{ c.rotulo }}</label>
               <div class="ed-imagem"><img v-if="bloco[c.campo]" :src="bloco[c.campo]" alt=""><input v-model="bloco[c.campo]" @input="mexeu" placeholder="Endereço da imagem">

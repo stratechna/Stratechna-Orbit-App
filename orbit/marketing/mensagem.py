@@ -41,7 +41,17 @@ def identidade(d=None, marca: str | None = None, dominio: str | None = None) -> 
              "cores": {k: v for k, v in (("primaria", d.cor_primaria), ("acento", d.cor_acento)) if v},
              "fontes": {k: v for k, v in (("titulos", d.fonte_titulos), ("texto", d.fonte_texto)) if v},
              "redes": _json(d.redes), "contactos": _json(d.contactos)}
-    return _da_marca(ident, marca, d, (dominio or "").strip().lower().removeprefix("https://").removeprefix("www.").strip("/") or None)
+    out = _da_marca(ident, marca, d, (dominio or "").strip().lower().removeprefix("https://").removeprefix("www.").strip("/") or None)
+    return _cor_dos_emails(out, marca)
+
+
+def _cor_dos_emails(ident: dict, marca: str | None) -> dict:
+    """04-12-2026: a «Cor principal nos emails» da Marca, quando preenchida, manda nas newsletters dessa marca."""
+    if marca and frappe.db.exists("Brand", marca) and frappe.get_meta("Brand").has_field("orbit_cor_email"):
+        cor = frappe.db.get_value("Brand", marca, "orbit_cor_email")
+        if cor and re.match(r"^#[0-9a-fA-F]{6}$", cor.strip()):
+            ident = {**ident, "cores": {**(ident.get("cores") or {}), "primaria": cor.strip()}}
+    return ident
 
 
 def _norm(t: str | None) -> str:
@@ -101,7 +111,7 @@ def identidade_do_site(dominio: str, d=None) -> dict:
     marca = marca_do_dominio(dominio, (e or {}).get("nome"))
     ident = identidade(d)
     if marca and frappe.db.exists("Brand", marca):
-        return _da_marca(ident, marca, d, dominio, forcar=True)
+        return _cor_dos_emails(_da_marca(ident, marca, d, dominio, forcar=True), marca)
     return _com_entrada(ident, e, e.get("nome") or ident.get("nome")) if e else ident
 
 
@@ -170,7 +180,9 @@ CAMPOS_DO_BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_text
                    # F4 (04-12-2026): texto alternativo das imagens e o bloco «Código HTML» (só a equipa o escreve)
                    "alt", "codigo",
                    # F5 (04-12-2026): conteúdo por público (decidido por pessoa ao sair, envio.preparar)
-                   "mostrar_a", "mostrar_modo")
+                   "mostrar_a", "mostrar_modo",
+                   # 04-12-2026: cor de fundo livre por bloco
+                   "cor_fundo")
 
 
 def conteudo(c, dados: dict | None = None) -> dict:
