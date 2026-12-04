@@ -1053,6 +1053,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ed-versao small{color:var(--sub,#888);font-size:11px}
 .ed-verif{margin:8px 0;padding:10px 12px;border:1px solid var(--linha,#ddd);border-radius:10px;font-size:13px;display:flex;flex-direction:column;gap:4px}
 .ed-verif-l.erro{color:#b20009}
+/* 04-12-2026: verde quando está tudo bem, âmbar só com avisos, vermelho com erros */
+.ed-verif.ok{border-color:#1f8a4c;background:rgba(31,138,76,.12);color:#1f8a4c}
+.ed-verif.aviso{border-color:#b7791f;background:rgba(183,121,31,.10)}
+.ed-verif.erro{border-color:#b20009;background:rgba(178,0,9,.07)}
+.ed-verif-l.aviso{color:#9a6200}
+[data-theme="dark"] .ed-verif.ok{color:#4ade80;border-color:#2f9e5e}
+[data-theme="dark"] .ed-verif-l.aviso{color:#f0b450}
+[data-theme="dark"] .ed-verif-l.erro{color:#ff6b6b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ed-verif.ok{color:#4ade80;border-color:#2f9e5e}
+:root:not([data-theme="light"]) .ed-verif-l.aviso{color:#f0b450}:root:not([data-theme="light"]) .ed-verif-l.erro{color:#ff6b6b}}
 .ed-ver-como{font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--linha,#d5dae0);border-radius:6px;background:var(--bg,#fff);color:var(--ink)}
 
 /* 04-12-2026: galeria do artigo (orbit_imagens + cópias em orbit_imagens_locais) */

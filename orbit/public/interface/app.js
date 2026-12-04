@@ -1,7 +1,7 @@
 // Stratechna Orbit — interface única (20-11-2026). Vue 3 sem compilação (vendor/vue.esm-browser.prod.js, MIT):
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
-import { criarMktEditor } from "./editor-email.js?v=147";
+import { criarMktEditor } from "./editor-email.js?v=148";
 import { criarMktResultados, criarMktPainel } from "./resultados.js?v=2";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────

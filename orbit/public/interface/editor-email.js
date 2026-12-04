@@ -527,7 +527,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         </div>
         <div v-if="!ver && r && r.escondidos && r.escondidos.length" class="ed-escondidos"><span class="sub">Não aparecem no email (falta preencher):</span>
           <button v-for="i in r.escondidos.filter(i => blocos()[i])" :key="i" class="reg-chip" :class="{ativo: sel===i}" @click="sel = i">{{ blocos()[i].tipo }} · bloco {{ i + 1 }}</button></div>
-        <div v-if="verif" class="ed-verif"><b v-if="!verif.length">✓ Nada a apontar: ligações a abrir, imagens descritas, tamanho e assunto bem.</b>
+        <div v-if="verif" :class="['ed-verif', !verif.length ? 'ok' : verif.some((v) => v.nivel === 'erro') ? 'erro' : 'aviso']"><b v-if="!verif.length">✓ Está tudo bem: ligações a abrir, imagens descritas, contraste, tamanho, assunto e sem palavras de spam.</b>
           <div v-for="(v,i) in verif" :key="i" :class="['ed-verif-l', v.nivel]">{{ v.nivel === 'erro' ? '✕' : '•' }} {{ v.texto }}</div></div>
         <div v-if="r && r.avisos && r.avisos.length" class="ed-avisos"><div v-for="a in r.avisos" :key="a" class="aviso">{{ a }}</div></div>
         <div class="ed-tela" :class="vista">
