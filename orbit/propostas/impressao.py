@@ -336,7 +336,7 @@ def proposta(doc):
         "tem_transporte": modo != "Não incluir" and (transporte or montagem),
         "desconto": _eur(doc.discount_amount) if flt(doc.discount_amount) else None,
         "sem_iva": _eur(doc.net_total), "ivas": ivas,
-        "notas_iva": [f"{c} — {t}" + (": preço final, sem IVA discriminado (bens em segunda mão)." if c == "M13" else ".")
+        "notas_iva": [f"{c} — {t}" + (": preço final, sem IVA discriminado." if c == "M13" else ".")
                       for c, t in motivos_linhas.items()], "com_iva": _eur(total_com),
         "mostrar_iva": cint(doc.get("orbit_mostrar_iva")) == 1,
         "data": formatdate(doc.transaction_date, "dd-MM-yyyy"), "validade": validade,
