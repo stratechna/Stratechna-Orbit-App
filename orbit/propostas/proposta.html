@@ -335,11 +335,13 @@
     <td class="s"></td>
     <td class="b">
       <div class="op-rot">DE</div>
-      {#- 04-12-2026 (Vítor): só a empresa e os telefones/WhatsApp da marca — sem quem preparou, sem email e sem o
+      {#- 04-12-2026 (Vítor): só a empresa e os telefones/WhatsApp da marca — sem quem preparou e sem o
           prazo (o prazo continua nas condições do fim) -#}
       <div class="op-quem">{{ m.nome }}</div>
       <div class="op-mais">
         {{ contactos(m.ligacoes, m.ligacoes.ic, site=False, sep="&nbsp;&nbsp;") }}
+        {#- 04-12-2026 (Vítor): o email geral da marca por baixo dos telefones -#}
+        {%- if m.email %}{% if m.ligacoes.tels or m.ligacoes.whatsapp %}<br>{% endif %}{{ contactos(m.ligacoes, m.ligacoes.ic, tels=[], email=m.email, site=False, wa=False) }}{% endif %}
       </div>
     </td>
   </tr></table>
