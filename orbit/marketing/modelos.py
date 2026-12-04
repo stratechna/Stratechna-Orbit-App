@@ -67,7 +67,7 @@ MODELOS = {
                        "usa": ["produtos", "titulo", "paragrafos", "cta"]},
     "catalogo":       {"nome": "Catálogo", "para": "uma montra de até seis produtos",
                        "usa": ["titulo", "subtitulo", "produtos", "cta"]},
-    "sazonal":        {"nome": "Campanha sazonal", "para": "Natal, verão, regresso às aulas…",
+    "sazonal":        {"nome": "Campanha sazonal", "para": "verão, regresso às aulas, saldos…",
                        "usa": ["imagem_topo", "titulo", "subtitulo", "paragrafos", "produtos", "cta"]},
     "evento":         {"nome": "Convite ou evento", "para": "feira, apresentação, webinar",
                        "usa": ["imagem_topo", "titulo", "evento", "paragrafos", "cta"]},
@@ -81,6 +81,32 @@ MODELOS = {
                        "usa": ["imagem_topo", "titulo", "paragrafos", "itens", "cta"]},
     "relacao":        {"nome": "Relação com o cliente", "para": "pós-compra, lembretes, reactivação",
                        "usa": ["titulo", "paragrafos", "produtos", "cta"]},
+    # 04-12-2026: datas do ano e estruturas das melhores newsletters (só a ordem das secções — o desenho é o nosso).
+    # Trazem um texto de partida (INICIOS) que entra na campanha ao escolher o modelo; o que está entre [ ] completa-se.
+    "boas_festas":    {"nome": "Boas Festas", "para": "votos de fim de ano, horário e prazos",
+                       "usa": ["imagem_topo", "titulo", "paragrafos", "produtos", "assinatura"]},
+    "natal":          {"nome": "Natal", "para": "sugestões de oferta e prazos de entrega",
+                       "usa": ["imagem_topo", "titulo", "paragrafos", "produtos", "cta"]},
+    "ano_novo":       {"nome": "Ano Novo", "para": "o ano em números e o que vem aí",
+                       "usa": ["imagem_topo", "titulo", "paragrafos", "itens", "cta", "assinatura"]},
+    "pascoa":         {"nome": "Páscoa", "para": "votos, sugestões e horário da Páscoa",
+                       "usa": ["imagem_topo", "titulo", "paragrafos", "produtos", "assinatura"]},
+    "black_friday":   {"nome": "Black Friday", "para": "desconto forte com prazo curto",
+                       "usa": ["destaque", "imagem_topo", "titulo", "produtos", "itens", "cta"]},
+    "lancamento":     {"nome": "Lançamento", "para": "um produto ou serviço novo",
+                       "usa": ["imagem_topo", "titulo", "itens", "produtos", "cta"]},
+    "o_que_ha_de_novo": {"nome": "O que há de novo", "para": "melhorias de um produto ou serviço",
+                       "usa": ["imagem_topo", "titulo", "paragrafos", "cta"]},
+    "caso":           {"nome": "Caso de cliente", "para": "um resultado contado por quem o viveu",
+                       "usa": ["imagem_topo", "titulo", "itens", "cta"]},
+    "dicas":          {"nome": "Dicas e guias", "para": "ensinar algo útil em poucos minutos",
+                       "usa": ["titulo", "paragrafos", "destaque", "cta"]},
+    "evento_resumo":  {"nome": "Depois do evento", "para": "agradecer e partilhar o que se passou",
+                       "usa": ["titulo", "paragrafos", "itens", "evento", "cta"]},
+    "reativacao":     {"nome": "Reativação", "para": "quem não compra nem abre há algum tempo",
+                       "usa": ["titulo", "paragrafos", "itens", "produtos", "cta"]},
+    "avaliacao":      {"nome": "Pedido de avaliação", "para": "pedir uma opinião depois da compra",
+                       "usa": ["titulo", "paragrafos", "cta", "assinatura"]},
 }
 
 LARGURA = 640
@@ -1044,8 +1070,54 @@ def blocos_do_modelo(chave: str, c: dict) -> list:
         "artigos": [tit, txt, {"tipo": "Lista de artigos"}],
         "boas_vindas": [heroi if tem_foto else {**tit, **centro}, {**txt, **centro},
                         {"tipo": "Vantagens em colunas", **suave}, {**bot, **centro}],
-    }.get(chave) or [tit, txt] + ([{"tipo": "Produtos", "maximo": 3}] if ps else []) + [bot]
+    }.get(chave) or _blocos_novos(chave, c, locals()) or [tit, txt] + ([{"tipo": "Produtos", "maximo": 3}] if ps else []) + [bot]
     return [{k: v for k, v in b.items() if v not in (None, "")} for b in seq]
+
+
+def _blocos_novos(chave: str, c: dict, v: dict) -> list:
+    """As sequências dos modelos de 04-12-2026. `c["_extra"]` traz o que é só do bloco (o segundo texto, o testemunho,
+    o cupão…): vem do texto de partida do modelo e, numa campanha, já está nos blocos — sem ele o bloco não aparece."""
+    x = c.get("_extra") or {}
+    tit, txt, bot, heroi, faixa = v["tit"], v["txt"], v["bot"], v["heroi"], v["faixa"]
+    centro, suave = v["centro"], v["suave"]
+    heroi = heroi if v["tem_foto"] else {**tit, **centro}
+    # os produtos vêm depois (montra da campanha ou loja): o bloco fica sempre, e sem produtos não aparece no email
+    prods = lambda n, **k: [{"tipo": "Produtos", "maximo": n, **k}]   # noqa: E731
+    um = [{"tipo": "Produto em destaque", "botao_texto": c.get("cta_texto")}]
+    texto2 = [{"tipo": "Texto", "texto": x["texto_2"], **suave, **centro}] if x.get("texto_2") else []
+    assin = [{"tipo": "Assinatura", "texto": c.get("assinatura")}] if c.get("assinatura") else []
+    redes = [{"tipo": "Redes sociais"}]
+    test = x.get("testemunho") or {}
+    testemunho = [{"tipo": "Testemunho", "texto": test.get("texto"), "titulo": test.get("titulo"),
+                   "subtitulo": test.get("subtitulo")}] if test.get("texto") else []
+    cup = x.get("cupao") or {}
+    cupao = [{"tipo": "Cupão", "titulo": cup.get("titulo"), "texto": cup.get("texto"),
+              "subtitulo": cup.get("subtitulo")}] if cup.get("titulo") else []
+    ch = x.get("chamada") or {}
+    chamada = [{"tipo": "Faixa de chamada", "titulo": ch.get("titulo"), "texto": ch.get("texto"),
+                "botao_texto": ch.get("botao_texto") or c.get("cta_texto"), "url": c.get("cta_url")}] if ch.get("titulo") else []
+    lados = [{"tipo": "Imagem e texto", "rotulo": it.get("rotulo"), "titulo": it.get("titulo"), "texto": it.get("texto"),
+              "imagem": it.get("imagem"), "posicao": "Imagem à direita" if n % 2 else None}
+             for n, it in enumerate(x.get("lados") or [])]
+    return {
+        "boas_festas": [heroi, {**txt, **centro}] + prods(3) + texto2 + assin + redes,
+        "natal": [heroi, {**txt, **centro}] + prods(4, colunas="2") + cupao + chamada + assin,
+        "ano_novo": [heroi, txt, {"tipo": "Números"}] + texto2 + [{**bot, **centro}] + assin + redes,
+        "pascoa": [heroi, {**txt, **centro}] + prods(3) + texto2 + assin,
+        "black_friday": [faixa, heroi] + um + prods(6) + cupao + [{"tipo": "Vantagens em colunas", **suave}] + chamada,
+        "lancamento": [heroi, {"tipo": "Vantagens em colunas"}] + um + chamada,
+        "o_que_ha_de_novo": [heroi, txt] + lados + texto2 + [{**bot, **centro}],
+        "caso": [heroi, {"tipo": "Números"}] + lados + testemunho + chamada,
+        "dicas": [tit, txt] + ([faixa] if faixa.get("titulo") else []) + lados + chamada,
+        "evento_resumo": [{**tit, **centro}, {**txt, **centro}]
+                         + ([{"tipo": "Galeria", "imagem": x["galeria"][0], "imagem_2": x["galeria"][1],
+                              "imagem_3": x["galeria"][2]}] if len(x.get("galeria") or []) >= 3 else [])
+                         + [{"tipo": "Números"}] + testemunho
+                         + ([{"tipo": "Evento"}] if (c.get("evento") or {}).get("data") else []) + [{**bot, **centro}],
+        "reativacao": [{**tit, **centro}, {**txt, **centro}, {"tipo": "Vantagens em colunas", **suave}] + prods(3)
+                      + cupao + [{**bot, **centro}],
+        "avaliacao": [{**tit, **centro}, {**txt, **centro}, {**bot, **centro}] + testemunho + assin,
+    }.get(chave) or []
 
 
 def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str, motivo: str,
@@ -1141,6 +1213,168 @@ FOTOS_EXEMPLO = {
 }
 
 
+FOTOS_EXEMPLO.update({
+    "boas_festas": _PX.format(35163663), "natal": _PX.format(10347587), "ano_novo": _PX.format(5716525),
+    "pascoa": _PX.format(4022593), "black_friday": _PX.format(7987586), "lancamento": _PX.format(3394653),
+    "o_que_ha_de_novo": _PX.format(4238498), "caso": _PX.format(7495291), "evento_resumo": _PX.format(26202153),
+    "reativacao": _PX.format(30727752), "avaliacao": _PX.format(7190924), "dicas": _PX.format(34601),
+})
+
+# O texto de partida dos modelos de 04-12-2026: entra na campanha ao escolher o modelo, para se editar. O que está entre
+# [ ] é para completar (a verificação antes da aprovação avisa se ficar). Sem endereços: cada um põe os seus.
+INICIOS = {
+    "boas_festas": {
+        "assunto": "Boas Festas da nossa equipa", "pre": "Um obrigado por este ano e o nosso horário nas festas.",
+        "rotulo": "Boas Festas", "titulo": "Obrigado por este ano", "subtitulo": "Votos de um Natal feliz e de um bom Ano Novo",
+        "paragrafos": ["{{nome|Olá}}, foi um ano cheio, e foi bom fazê-lo consigo.",
+                       "Desejamos-lhe umas festas tranquilas, perto de quem mais gosta."],
+        "texto_2": "Nas festas: [dias e horário]. Encomendas feitas até [data] chegam antes do Natal.",
+        "assinatura": "Com os melhores votos,\nA equipa"},
+    "natal": {
+        "assunto": "Ideias de oferta para este Natal", "pre": "Escolhas da nossa equipa e os prazos para chegar a tempo.",
+        "rotulo": "Natal", "titulo": "Ofertas que ficam na memória", "subtitulo": "As escolhas da nossa equipa para este Natal",
+        "paragrafos": ["{{nome|Olá}}, juntámos algumas ideias para quem ainda procura a oferta certa.",
+                       "Todas seguem embrulhadas, prontas a oferecer."],
+        "cta_texto": "Ver as sugestões",
+        "cupao": {"titulo": "[CÓDIGO]", "texto": "[desconto] em toda a loja", "subtitulo": "Válido até [data]"},
+        "chamada": {"titulo": "Chega a tempo do Natal", "texto": "Encomendas feitas até [data] são entregues antes de dia 24.",
+                    "botao_texto": "Encomendar"},
+        "assinatura": "Boas Festas,\nA equipa"},
+    "ano_novo": {
+        "assunto": "O nosso ano em números (e o que vem aí)", "pre": "Obrigado por fazer parte dele.",
+        "rotulo": "Feliz Ano Novo", "titulo": "Um ano para recordar", "subtitulo": "Obrigado por fazer parte dele",
+        "paragrafos": ["{{nome|Olá}}, antes de começar o ano novo, olhamos para trás com gratidão.",
+                       "Foi um ano de trabalho, de aprendizagem e de muitas pessoas novas à nossa volta."],
+        "itens": [{"titulo": "[número]", "texto": "clientes acompanhados"}, {"titulo": "[número]", "texto": "projetos entregues"},
+                  {"titulo": "[número]", "texto": "novidades lançadas"}],
+        "texto_2": "Para o ano que vem: [o que vem aí — um serviço, uma loja, uma mudança].",
+        "cta_texto": "Saber mais",
+        "assinatura": "Feliz Ano Novo,\nA equipa"},
+    "pascoa": {
+        "assunto": "Votos de uma Páscoa feliz", "pre": "Algumas sugestões e o nosso horário nesta semana.",
+        "rotulo": "Páscoa", "titulo": "Uma Páscoa feliz", "subtitulo": "Com votos de dias de descanso e boa companhia",
+        "paragrafos": ["{{nome|Olá}}, a primavera chegou e com ela a Páscoa.",
+                       "Desejamos-lhe uns dias tranquilos, em família."],
+        "texto_2": "Na semana da Páscoa: [dias e horário].",
+        "assinatura": "Boa Páscoa,\nA equipa"},
+    "black_friday": {
+        "assunto": "Black Friday: [desconto] até [dia]", "pre": "Os preços mais baixos do ano, só por poucos dias.",
+        "destaque": {"texto": "[−30%]", "subtexto": "Em toda a loja, até [dia]"},
+        "rotulo": "Black Friday", "titulo": "Os preços mais baixos do ano", "subtitulo": "Só até [dia], enquanto houver stock",
+        "paragrafos": ["{{nome|Olá}}, chegou a semana que muitos esperam."],
+        "cta_texto": "Ver as ofertas",
+        "itens": [{"titulo": "Envio rápido", "texto": "Expedimos em [prazo]."},
+                  {"titulo": "Garantia", "texto": "Todos os artigos com garantia."},
+                  {"titulo": "Apoio próximo", "texto": "Respondemos a todas as dúvidas."}],
+        "cupao": {"titulo": "[CÓDIGO]", "texto": "Mais [desconto] na primeira compra", "subtitulo": "Válido até [dia]"},
+        "chamada": {"titulo": "Acaba [dia]", "texto": "Depois disso os preços voltam ao normal.", "botao_texto": "Aproveitar"}},
+    "lancamento": {
+        "assunto": "Apresentamos [nome do produto]", "pre": "Uma novidade pensada para [para quem].",
+        "rotulo": "Novidade", "titulo": "[Nome do produto ou serviço]", "subtitulo": "[O que resolve, numa frase]",
+        "cta_texto": "Conhecer",
+        "itens": [{"titulo": "[Vantagem 1]", "texto": "Uma frase que explica a vantagem."},
+                  {"titulo": "[Vantagem 2]", "texto": "Uma frase que explica a vantagem."},
+                  {"titulo": "[Vantagem 3]", "texto": "Uma frase que explica a vantagem."}],
+        "chamada": {"titulo": "Seja dos primeiros", "texto": "[Condição de lançamento, se houver].", "botao_texto": "Conhecer"}},
+    "o_que_ha_de_novo": {
+        "assunto": "O que há de novo em [produto ou serviço]", "pre": "As melhorias deste mês, em poucas linhas.",
+        "rotulo": "O que há de novo", "titulo": "Melhorámos [o quê]", "subtitulo": "O que muda para si",
+        "paragrafos": ["{{nome|Olá}}, ouvimos o que nos disse e pusemos mãos à obra."],
+        "lados": [{"titulo": "[Novidade principal]", "texto": "O que é, para que serve e como se usa."},
+                  {"titulo": "[Segunda novidade]", "texto": "O que é, para que serve e como se usa."}],
+        "texto_2": "E ainda: [pequenas melhorias, uma por linha].",
+        "cta_texto": "Experimentar"},
+    "caso": {
+        "assunto": "Como a [cliente] conseguiu [resultado]", "pre": "Um caso real, contado por quem o viveu.",
+        "rotulo": "Caso de cliente", "titulo": "Como a [cliente] conseguiu [resultado]", "subtitulo": "[Setor] · [onde]",
+        "itens": [{"titulo": "[+00%]", "texto": "[o que subiu]"}, {"titulo": "[00]", "texto": "[o que se poupou]"},
+                  {"titulo": "[0 meses]", "texto": "até ao resultado"}],
+        "lados": [{"rotulo": "O desafio", "titulo": "[O problema que tinham]", "texto": "Duas ou três frases sobre o ponto de partida."},
+                  {"rotulo": "A solução", "titulo": "[O que fizemos]", "texto": "Duas ou três frases sobre o caminho."}],
+        "testemunho": {"texto": "[A frase da cliente, com autorização.]", "titulo": "[Nome]", "subtitulo": "[Cargo, empresa]"},
+        "cta_texto": "Pedir proposta",
+        "chamada": {"titulo": "Quer um resultado assim?", "texto": "Falamos sobre o seu caso, sem compromisso.",
+                    "botao_texto": "Pedir proposta"}},
+    "dicas": {
+        "assunto": "[Número] dicas para [objetivo]", "pre": "Cinco minutos de leitura que poupam horas.",
+        "rotulo": "Dicas e guias", "titulo": "[Número] dicas para [objetivo]", "subtitulo": "Cinco minutos de leitura",
+        "paragrafos": ["{{nome|Olá}}, hoje partilhamos o que aprendemos com [experiência].",
+                       "1. [Primeira dica]\n2. [Segunda dica]\n3. [Terceira dica]"],
+        "destaque": {"texto": "[A ideia principal]", "subtexto": "Se guardar só uma coisa, guarde esta."},
+        "lados": [{"rotulo": "Na prática", "titulo": "[Um exemplo]", "texto": "Como ficou num caso real."}],
+        "cta_texto": "Ler o guia completo",
+        "chamada": {"titulo": "Precisa de ajuda com isto?", "texto": "Fazemos por si, do princípio ao fim.",
+                    "botao_texto": "Falar connosco"}},
+    "evento_resumo": {
+        "assunto": "Obrigado por ter estado connosco", "pre": "As fotografias, os números e o que vem a seguir.",
+        "rotulo": "Depois do evento", "titulo": "Obrigado por ter vindo", "subtitulo": "[Nome do evento] · [data]",
+        "paragrafos": ["{{nome|Olá}}, foi bom vê-lo. Aqui fica um resumo do que se passou."],
+        "itens": [{"titulo": "[000]", "texto": "participantes"}, {"titulo": "[00]", "texto": "oradores"},
+                  {"titulo": "[0 h]", "texto": "de conversa"}],
+        "testemunho": {"texto": "[O que disse um participante.]", "titulo": "[Nome]", "subtitulo": "[Empresa]"},
+        "cta_texto": "Ver as fotografias"},
+    "reativacao": {
+        "assunto": "{{nome|Olá}}, temos saudades suas", "pre": "Muita coisa mudou desde a última vez.",
+        "rotulo": "Há quanto tempo", "titulo": "Temos saudades suas", "subtitulo": "Muita coisa mudou desde a última visita",
+        "paragrafos": ["{{nome|Olá}}, já há algum tempo que não nos vemos.",
+                       "Entretanto mudámos algumas coisas, e achamos que vai gostar."],
+        "itens": [{"titulo": "[Novidade 1]", "texto": "Uma frase sobre o que mudou."},
+                  {"titulo": "[Novidade 2]", "texto": "Uma frase sobre o que mudou."},
+                  {"titulo": "[Novidade 3]", "texto": "Uma frase sobre o que mudou."}],
+        "cupao": {"titulo": "[CÓDIGO]", "texto": "[Desconto] para voltar", "subtitulo": "Válido até [data]"},
+        "cta_texto": "Ver as novidades"},
+    "avaliacao": {
+        "assunto": "Como correu, {{nome|}}?", "pre": "Um minuto da sua opinião ajuda quem vem a seguir.",
+        "rotulo": "A sua opinião", "titulo": "Como correu?", "subtitulo": "Um minuto da sua opinião",
+        "paragrafos": ["{{nome|Olá}}, esperamos que esteja a gostar.",
+                       "A sua opinião ajuda outras pessoas a escolher, e ajuda-nos a fazer melhor."],
+        "cta_texto": "Deixar a minha opinião",
+        "testemunho": {"texto": "[Uma opinião de outro cliente, com autorização.]", "titulo": "[Nome]"},
+        "assinatura": "Obrigado,\nA equipa"},
+}
+_EXTRA = ("texto_2", "cupao", "chamada", "testemunho", "lados", "galeria")
+_EXEMPLOS_PREENCHIDOS = {"[desconto]": "20%", "[CÓDIGO]": "FESTAS20", "[data]": "18 de Dezembro", "[dia]": "domingo",
+                         "[−30%]": "−30%", "[número]": "1 240", "[prazo]": "24 horas", "[dias e horário]":
+                         "de 24 a 26 de Dezembro estamos fechados; nos restantes dias, das 9h às 18h"}
+
+
+def _preencher_exemplo(v):
+    """Para a galeria: os [ ] com um valor de exemplo (ou sem os parênteses)."""
+    if isinstance(v, str):
+        for a, b in _EXEMPLOS_PREENCHIDOS.items():
+            v = v.replace(a, b)
+        return re.sub(r"\[([^\]]{1,60})\]", r"\1", v)
+    if isinstance(v, list):
+        return [_preencher_exemplo(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _preencher_exemplo(x) for k, x in v.items()}
+    return v
+
+
+def _conteudo_inicio(chave: str) -> dict:
+    i = INICIOS[chave]
+    return {"modelo": chave, "rotulo": i.get("rotulo"), "titulo": i.get("titulo"), "subtitulo": i.get("subtitulo"),
+            "paragrafos": list(i.get("paragrafos") or []), "cta_texto": i.get("cta_texto"), "cta_url": None,
+            "imagem_topo": FOTOS_EXEMPLO.get(chave), "destaque": dict(i.get("destaque") or {}),
+            "evento": {}, "assinatura": i.get("assinatura"), "produtos": [],
+            "itens": [dict(x) for x in i.get("itens") or []], "_extra": {k: i[k] for k in _EXTRA if k in i}}
+
+
+def inicio(chave: str) -> dict | None:
+    """Os campos da campanha com o texto de partida de um modelo (só os de 04-12-2026; os outros começam vazios) —
+    a galeria «Usar numa campanha» e a ponte põem-nos na campanha nova, com os blocos já montados."""
+    if chave not in INICIOS:
+        return None
+    i, c = INICIOS[chave], _conteudo_inicio(chave)
+    d = c.get("destaque") or {}
+    return {"modelo": MODELOS[chave]["nome"], "titulo": MODELOS[chave]["nome"], "linha_assunto": i.get("assunto"),
+            "pre_cabecalho": i.get("pre"), "rotulo": c["rotulo"], "titulo_email": c["titulo"], "subtitulo": c["subtitulo"],
+            "texto": "\n\n".join(c["paragrafos"]), "cta_texto": c["cta_texto"], "imagem_topo": c["imagem_topo"],
+            "destaque_texto": d.get("texto"), "destaque_subtexto": d.get("subtexto"), "assinatura": c["assinatura"],
+            "itens": [{"titulo": x.get("titulo"), "texto": x.get("texto")} for x in c["itens"]],
+            "blocos": blocos_do_modelo(chave, c)}
+
+
 def exemplo(chave: str) -> dict:
     """Conteúdo de exemplo para mostrar um modelo antes de haver texto — com
     fotografias reais, para se ver o desenho como vai ficar."""
@@ -1162,6 +1396,17 @@ def exemplo(chave: str) -> dict:
     rotulo = {"newsletter": "Newsletter de Outubro", "novidades": "Acabou de chegar", "promocao": "Só esta semana",
               "sazonal": "Especial de Natal", "evento": "Convite", "servicos": "O que fazemos",
               "boas_vindas": "Bem-vindo", "catalogo": "Catálogo", "artigos": "Do nosso blog"}.get(chave)
+    if chave in INICIOS:
+        c = _preencher_exemplo(_conteudo_inicio(chave))
+        x = c["_extra"]
+        for n, lado in enumerate(x.get("lados") or []):
+            lado.setdefault("imagem", (FOTOS_EXEMPLO["artigos"] + [FOTOS_EXEMPLO["equipa"]])[n % 4])
+        if chave == "evento_resumo":
+            x["galeria"] = FOTOS_EXEMPLO["artigos"]
+            c["evento"] = {"data": "15 de Março", "hora": "18h30", "local": "Lisboa"}
+        if chave in ("boas_festas", "natal", "pascoa", "black_friday", "lancamento", "reativacao"):
+            c["produtos"] = produtos
+        return {**c, "cta_url": "https://exemplo.pt"}
     return {"modelo": chave, "rotulo": rotulo, "titulo": MODELOS[chave]["nome"] if chave != "boas_vindas" else "Que bom tê-lo connosco",
             "subtitulo": MODELOS[chave]["para"].capitalize(), "imagem_topo": foto,
             "paragrafos": ["{{nome}}, este é um texto de exemplo para mostrar como fica o modelo com a sua marca.",

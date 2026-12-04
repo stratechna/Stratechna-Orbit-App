@@ -3705,7 +3705,11 @@ const MktModelos = {
     const carregar = async () => { l.value = null; l.value = await api(G + "galeria", sel.value ? { dominio: sel.value.dominio } : {}); };
     onMounted(async () => { vs.value = await api(G + "variantes").catch(() => []); sel.value = vs.value[0] || null; carregar(); });
     const escolher = (v) => { sel.value = v; carregar(); };
-    const usar = (m) => { const p = { doctype: "Campanha de Marketing", modelo: m.chave }; if (sel.value && sel.value.marca) { p.marca = sel.value.marca; p.dominio = sel.value.dominio; }
+    // 04-12-2026: o campo «Modelo» guarda o nome (a chave dava erro ao gravar); os modelos novos trazem o texto de partida e os blocos
+    const usar = (m) => { const p = Object.assign({ doctype: "Campanha de Marketing", modelo: m.nome }, JSON.parse(JSON.stringify(m.inicio || {})));
+      (p.blocos || []).forEach((b, i) => { b.name = "novo-b" + i; b.doctype = "Bloco de Campanha"; });
+      (p.itens || []).forEach((b, i) => { b.name = "novo-i" + i; b.doctype = "Item de Campanha"; });
+      if (sel.value && sel.value.marca) { p.marca = sel.value.marca; p.dominio = sel.value.dominio; }
       try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(p)); } catch (e) {} location.hash = irErp("Campanha de Marketing", "novo"); };
     return { l, ver, usar, vs, sel, escolher }; },
   template: `<div><div class="pad" style="padding-bottom:12px"><h1>Modelos de email</h1><div class="sub">Os modelos, já com a marca escolhida. Escolha a ver.</div>

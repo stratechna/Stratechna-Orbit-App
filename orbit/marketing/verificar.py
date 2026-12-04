@@ -80,6 +80,13 @@ def avaliar(c, html: str | None = None, ligacoes: bool = True) -> list:
     if achadas:
         out.append({"nivel": "aviso", "texto": "Palavras que alguns filtros de spam castigam: " + ", ".join(f"«{p}»" for p in achadas)
                     + ". Não é proibido, mas use-as com moderação, sobretudo no assunto."})
+    # 6. o texto de partida dos modelos tem [ ] para completar (04-12-2026)
+    visivel = re.sub(r"<!--.*?-->|<style.*?</style>|<[^>]+>", " ", html, flags=re.S)
+    falta = list(dict.fromkeys(re.findall(r"\[[^\[\]<>{}]{1,60}\]", " ".join(
+        [assunto, c.get("pre_cabecalho") or "", visivel]))))
+    if falta:
+        out.append({"nivel": "erro", "texto": "Falta completar o texto do modelo: " + ", ".join(f"«{x}»" for x in falta[:8])
+                    + (" e outros." if len(falta) > 8 else ".")})
     if not (c.get("pre_cabecalho") or "").strip():
         out.append({"nivel": "aviso", "texto": "Falta o pré-cabeçalho (o texto que aparece ao lado do assunto na caixa de entrada)."})
     return out

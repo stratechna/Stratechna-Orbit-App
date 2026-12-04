@@ -1,6 +1,8 @@
 """Testes do módulo Marketing. Correm no GitHub (workflow «Testes do Orbit»),
 num site novo, sem tocar em nenhum tenant."""
 
+import re
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
@@ -404,6 +406,27 @@ class TestMarketing(IntegrationTestCase):
                              motivo="m", legal_texto="L")
         self.assertIn("escuro.png", html)
         self.assertIn("#cc0000", html.lower())
+
+    def test_modelos_com_texto_de_partida(self):
+        # 04-12-2026: datas do ano e estruturas novas — texto de partida com [ ] para completar, blocos já montados
+        opcoes = frappe.get_meta("Campanha de Marketing").get_field("modelo").options.split("\n")
+        for chave in modelos.INICIOS:
+            self.assertIn(modelos.MODELOS[chave]["nome"], opcoes, chave)
+            i = modelos.inicio(chave)
+            self.assertTrue(i["blocos"] and i["linha_assunto"], chave)
+            self.assertEqual(modelos.POR_NOME[i["modelo"]], chave)
+            ex = modelos.exemplo(chave)
+            html = modelos.gerar({**ex, "blocos": modelos.blocos_do_modelo(chave, ex)}, {}, ir=lambda u: u or "#",
+                                 remover="#", motivo="m", legal_texto="L")
+            self.assertNotIn("<mj-", html, chave)
+            self.assertNotRegex(re.sub(r"<!--.*?-->", "", html, flags=re.S), r"\[[^\[\]<>{}]{1,60}\]", chave)
+        self.assertIsNone(modelos.inicio("newsletter"))
+        c = self._campanha(**{k: v for k, v in modelos.inicio("natal").items() if k not in ("blocos", "itens")})
+        for b in modelos.inicio("natal")["blocos"]:
+            c.append("blocos", b)
+        from orbit.marketing import verificar
+        r = verificar.avaliar(c, ligacoes=False)
+        self.assertTrue(any("Falta completar" in x["texto"] and "[data]" in x["texto"] for x in r), r)
 
     def test_doze_modelos(self):
         for chave in modelos.MODELOS:
