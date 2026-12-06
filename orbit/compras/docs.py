@@ -287,6 +287,10 @@ def _data(v):
 
 # ── o trabalho ───────────────────────────────────────────────────────────────
 def processar(docs_id: int, forcar: int = 0):
+    # 06-12-2026: o trabalho vem do webhook (segredo já verificado) e corria como Guest — a F2 falhava sempre com
+    # «Erro ao preparar: Não permitido». Corre como o sistema; quem pede à mão (`ler`) mantém o seu utilizador.
+    if frappe.session.user == "Guest":
+        frappe.set_user("Administrator")
     nome = frappe.db.get_value("Fatura do Docs", {"docs_id": docs_id})
     if nome and not forcar and frappe.db.get_value("Fatura do Docs", nome, "estado") not in ("Por ler", "Erro", "Sem créditos", "Devolvida"):
         return   # já lida: só a pedido (a devolvida ao Docs volta a ler-se quando o documento muda lá — F3)
