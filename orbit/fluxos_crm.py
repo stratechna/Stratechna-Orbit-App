@@ -16,9 +16,24 @@ docs/PLANO-FLUXOS-ORBIT.md §5):
 * lead qualificada: só atribui (o original mandava também um email de seguimento à lead);
 * novos: «Lead nova — contactar em 24 h», «Negócio ganho — arranque», «Negócio perdido — voltar aos 90 dias».
 
-`instalar()` só cria os que faltam (pelo título): nunca muda um fluxo que alguém já editou.
+Revisão de 06-12-2026 (docs/PLANO-FLUXOS-ORBIT.md §6) — corrigir em vez de deixar desligado:
+
+* ninguém fixo: avisos ao **responsável** do registo (`@assignees`) e só sem responsável ao gestor; tarefas ao dono
+  do registo e, sem dono, ao gestor;
+* «Lead contactada por email»: quem escreveu fica responsável, só se a lead ainda não tiver (e só se for utilizador);
+* «Lead quente»: avisa quando a temperatura PASSA a quente, uma vez, sem tirar a lead a ninguém;
+* «Lead nova — contactar em 24 h»: só para leads que vieram ter connosco (não as da caixa de correio);
+* «Negócio mudou de fase»: só em fases em curso; «Negócio de valor alto»: só quando muda a probabilidade;
+* novo «Negócio parado 14 dias» (por data, sem alterações há 14 dias, fases em curso).
+
+`instalar()` cria os que faltam (desligados) e **actualiza os que ninguém mexeu**: guarda a assinatura do que
+instalou e só reescreve um fluxo cuja definição ainda é essa (ligar/desligar não conta como edição). Um fluxo
+afinado à mão num tenant nunca é tocado.
 """
 from __future__ import annotations
+
+import hashlib
+import json
 
 import frappe
 
@@ -48,9 +63,19 @@ CARGOS = ["diretor", "director", "gerente", "administrador", "sócio", "socio", 
 GRANDES = ["201-500", "501-1000", "1000+"]
 ENTRADA = ["Website", "Formulário do site", "Reunião marcada no site", "Marcação de reunião", "Loja Online",
            "Proposta Online", "Pesquisa na Internet", "Referência externa", "Reference", "Existing Customer",
-           "Email", "Chat", "Caixa de correio", "Telefone", "Web Form", "WebSite Visit"]
+           "Email", "Chat", "Caixa de correio", "Telefone", "Web Form", "WebSite Visit",
+           # 06-12: as origens que os Orbit usam de facto
+           "Site", "WhatsApp", "Publicidade", "Visita ao site", "Facebook", "Cliente existente", "Visita presencial",
+           "Endereço de email de vendas"]
+# Leads que vieram ter connosco e esperam resposta (as da caixa de correio já estão na caixa: sem tarefa)
+PEDIDOS = ["Site", "Website", "Formulário do site", "Web Form", "Reunião marcada no site", "Marcação de reunião",
+           "Loja Online", "Proposta Online", "WhatsApp", "Telefone", "Publicidade", "Chat", "Visita ao site",
+           "Pesquisa na Internet", "Referência externa", "Facebook", "Visita presencial"]
 QUENTE, MORNA, QUENTE_TOTAL = 45, 25, 50
-VALOR_ALTO, CONFIANCA, SILENCIO = 5000, 70, 3
+VALOR_ALTO, CONFIANCA, SILENCIO, PARADO = 5000, 70, 3, 14
+EM_CURSO = ["Open", "Ongoing"]
+RENOMEADOS = {PREFIXO + "Lead quente — avisar o responsável": [PREFIXO + "Lead quente vai para o gestor"]}
+TEM_RESPONSAVEL = '(doc.get("_assign") or "[]") not in ("[]", "")'
 
 
 def gestor() -> str:
@@ -77,6 +102,29 @@ def _tarefa(R, idx, key, titulo, dias, doctype, dono, target="trigger", **extra)
 
 def _pontos(key):
     return f"{key}_pontos"
+
+
+def _dono(campo, G):
+    """Dono do registo para as tarefas; sem dono, o gestor."""
+    return f"{{{{ {campo} or '{G}' }}}}"
+
+
+def _avisar(R, idx, key, G, assunto, mensagem, parent=0, branch=""):
+    """Aviso no sino ao responsável do registo; sem responsável, ao gestor. Ocupa 3 passos (idx…idx+2)."""
+    return [R.step(idx, key, "If", condition=TEM_RESPONSAVEL, parent=parent, branch=branch),
+            R.notify_step(idx + 1, key + "_responsavel", "System", ["@assignees"], assunto, mensagem, parent=idx, branch="If"),
+            R.notify_step(idx + 2, key + "_gestor", "System", [G], assunto, mensagem, parent=idx, branch="Else")]
+
+
+def _tipo_fase() -> str:
+    """Tipo da fase do negócio (vários funis, 27-11); sem o campo, conta como em curso."""
+    return '(doc.get("orbit_tipo_fase") or "Ongoing")'
+
+
+def _utilizadores() -> list:
+    """Utilizadores do sistema activos (a condição do motor não pode consultar a base de dados)."""
+    return sorted(frappe.get_all("User", filters={"enabled": 1, "user_type": "System User",
+                                                  "name": ["not in", ["Administrator", "Guest"]]}, pluck="name"))
 
 
 def fluxos() -> list:
@@ -135,18 +183,25 @@ def fluxos() -> list:
                R.temperature(b + 4, "marcar_fria", "Cold", target="trigger", parent=b + 2, branch="Else")]
     out.append({**R.flow(PREFIXO + "Pontuação da lead pelo perfil", "CRM Lead", "Doc Created"), "actions": linhas})
 
-    # 4. Lead contactada por email → fica com o gestor comercial
+    # 4. Lead contactada por email → quem escreveu fica responsável, se a lead ainda não tiver (06-12)
+    utilizadores = _utilizadores()
     out.append({**R.flow(PREFIXO + "Lead contactada por email — responsável", "Communication", "Doc Created"),
                 "filters": frappe.as_json([["communication_type", "=", "Communication"], ["sent_or_received", "=", "Sent"],
                                            ["reference_doctype", "=", "CRM Lead"]]),
                 "relationships": frappe.as_json([{"alias": "lead", "source": "trigger", "relationship": "reference",
                                                   "target_doctype": "CRM Lead"}]),
-                "actions": [R.assign_step(1, "atribuir", G, "Enviámos um email a esta lead", target="lead")]})
+                "actions": [
+                    R.step(1, "sem_responsavel", "If", target="lead",
+                           condition=f"not target.lead_owner and (doc.sender or '').lower() in {utilizadores}"),
+                    R.action(2, "quem_escreveu", "SetFieldValue", {"field": "lead_owner", "value": "{{ trigger.sender }}"},
+                             target="lead", parent=1, branch="If")]})
 
-    # 5. Lead quente → gestor
-    out.append({**R.flow(PREFIXO + "Lead quente vai para o gestor", "CRM Lead", "Doc Updated"), "actions": [
-        R.step(1, "e_quente", "If", condition=f"(doc.lead_score or 0) >= {QUENTE_TOTAL}"),
-        R.assign_step(2, "atribuir_quente", G, "Pontuação chegou a {{ doc.lead_score }}", parent=1, branch="If")]})
+    # 5. Lead passa a quente → avisa o responsável (uma vez, na passagem; não tira a lead a ninguém)
+    out.append({**R.flow(PREFIXO + "Lead quente — avisar o responsável", "CRM Lead", "Field Value Changed"),
+                "trigger_field": "lead_temperature", "to_value": "Hot",
+                "actions": _avisar(R, 1, "aviso_quente", G, "Lead quente: {{ doc.lead_name or doc.email }}",
+                                   "<p>{{ doc.lead_name or doc.email }} chegou a {{ doc.lead_score }} pontos. "
+                                   "Vale contactar agora.</p>")})
 
     # 6. Lead qualificada → responsável (sem email à lead)
     out.append({**R.flow(PREFIXO + "Lead qualificada — responsável", "CRM Lead", "Field Value Changed"),
@@ -177,54 +232,66 @@ def fluxos() -> list:
                 "trigger_field": "status", "to_value": "Qualified", "condition": "doc.converted == 0",
                 "actions": [conv,
                             _tarefa(R, 2, "primeira_reuniao", "Primeira reunião — {{ doc.organization or doc.lead_name }}", 2,
-                                    "CRM Deal", "{{ trigger.lead_owner or '' }}", target="deal"),
+                                    "CRM Deal", _dono("trigger.lead_owner", G), target="deal"),
                             R.score(3, "bonus_qualificada", 25, "Passou a negócio")]})
 
     # 9. Negócio muda de fase → seguimento; 3 dias sem resposta baixa a pontuação
-    seguir = _tarefa(R, 1, "seguimento", "Seguimento — {{ doc.organization or doc.name }}", 3, "CRM Deal", "{{ doc.deal_owner or '' }}")
+    seguir = _tarefa(R, 1, "seguimento", "Seguimento — {{ doc.organization or doc.name }}", 3, "CRM Deal",
+                     _dono("doc.deal_owner", G))
     seguir["related_condition"] = frappe.as_json({"type": "RelatedNotExists", "source": "trigger", "relationship": "tasks",
                                                   "filters": [["status", "not in", ["Done", "Canceled"]]]})
     out.append({**R.flow(PREFIXO + "Negócio mudou de fase — seguimento", "CRM Deal", "Field Value Changed"),
-                "trigger_field": "status",
-                "relationships": frappe.as_json([{"alias": "lead", "source": "trigger", "relationship": "lead"}]),
-                "actions": [seguir, R.step(2, "esperar_3_dias", "Wait", params={"value": 3, "unit": "Days"}),
-                            R.quiet_check_step(3, "sem_resposta"),
-                            R.score(4, "ficou_calado", -5, "Sem resposta depois da mudança de fase", target="lead", parent=3, branch="If"),
-                            R.score(5, "respondeu", 5, "Respondeu depois da mudança de fase", target="lead", parent=3, branch="Else")]})
+                "trigger_field": "status", "condition": f"{_tipo_fase()} in {EM_CURSO}",   # 06-12: nunca em ganho/perdido
+                # 06-12: sem a ligação à lead nem a pontuação dela — os negócios das propostas do portal não têm
+                # lead de origem e a ligação por resolver fazia falhar o fluxo antes do 1.º passo
+                "actions": [seguir]})
 
     # 10. Negócio de valor alto
-    out.append({**R.flow(PREFIXO + "Negócio de valor alto", "CRM Deal", "Doc Updated"),
-                "condition": f"(doc.expected_deal_value or doc.deal_value or 0) >= {VALOR_ALTO}",
+    # 06-12: dispara quando muda a probabilidade (antes: a cada gravação do negócio); avisa o responsável
+    dono = _dono("doc.deal_owner", G)
+    out.append({**R.flow(PREFIXO + "Negócio de valor alto", "CRM Deal", "Field Value Changed"),
+                "trigger_field": "probability",
+                "condition": f"(doc.expected_deal_value or doc.deal_value or 0) >= {VALOR_ALTO} and {_tipo_fase()} in {EM_CURSO}",
                 "actions": [
                     R.step(1, "vai_fechar", "If", condition=f"(doc.probability or 0) >= {CONFIANCA}"),
                     _tarefa(R, 2, "plano_fecho", "Plano de fecho — {{ doc.organization or doc.name }}", 2, "CRM Deal",
-                            "{{ doc.deal_owner or '' }}", parent=1, branch="If"),
-                    R.assign_step(3, "revisao", G, "Negócio de valor alto com {{ doc.probability }} % — precisa de revisão",
-                                  parent=1, branch="Else"),
-                    R.notify_step(4, "aviso_gestor", "System", [G], "Negócio de valor alto mexeu: {{ doc.organization or doc.name }}",
-                                  "<p>{{ doc.organization or doc.name }}: {{ doc.expected_deal_value or doc.deal_value }} €, "
-                                  "{{ doc.probability }} % de confiança, fecho previsto {{ doc.expected_closure_date }}.</p>"),
-                    R.step(5, "esperar", "Wait", params={"value": SILENCIO, "unit": "Days"}),
-                    R.quiet_check_step(6, "ninguem_respondeu"),
-                    R.notify_step(7, "escalar", "System", [G], f"Sem contacto há {SILENCIO} dias: {{{{ doc.organization or doc.name }}}}",
-                                  "<p>Nada voltou num negócio de valor alto. Vale um telefonema antes da data de fecho.</p>",
-                                  parent=6, branch="If"),
-                    _tarefa(R, 8, "telefonar", "Telefonar — {{ doc.organization or doc.name }}", 0, "CRM Deal",
-                            "{{ doc.deal_owner or '' }}", parent=6, branch="If"),
+                            dono, parent=1, branch="If"),
+                    _tarefa(R, 3, "revisao", "Rever o negócio — {{ doc.organization or doc.name }} ({{ doc.probability }} %)",
+                            1, "CRM Deal", dono, parent=1, branch="Else"),
+                    *_avisar(R, 4, "aviso_valor", G, "Negócio de valor alto mexeu: {{ doc.organization or doc.name }}",
+                             "<p>{{ doc.organization or doc.name }}: {{ doc.expected_deal_value or doc.deal_value }} €, "
+                             "{{ doc.probability }} % de confiança, fecho previsto {{ doc.expected_closure_date }}.</p>"),
+                    R.step(7, "esperar", "Wait", params={"value": SILENCIO, "unit": "Days"}),
+                    R.quiet_check_step(8, "ninguem_respondeu"),
+                    *_avisar(R, 9, "escalar", G, f"Sem contacto há {SILENCIO} dias: {{{{ doc.organization or doc.name }}}}",
+                             "<p>Nada voltou num negócio de valor alto. Vale um telefonema antes da data de fecho.</p>",
+                             parent=8, branch="If"),
+                    _tarefa(R, 12, "telefonar", "Telefonar — {{ doc.organization or doc.name }}", 0, "CRM Deal",
+                            dono, parent=8, branch="If"),
                 ]})
 
-    # 11–13 (não existem nos de referência)
+    # 11–14 (não existem nos de referência)
     out.append({**R.flow(PREFIXO + "Lead nova — contactar em 24 h", "CRM Lead", "Doc Created"),
+                "condition": f"doc.source in {PEDIDOS}",   # 06-12: só quem veio ter connosco
                 "actions": [_tarefa(R, 1, "contactar", "Contactar {{ doc.lead_name or doc.email }}", 1, "CRM Lead",
-                                    "{{ doc.lead_owner or '' }}")]})
+                                    _dono("doc.lead_owner", G))]})
     out.append({**R.flow(PREFIXO + "Negócio ganho — arranque com o cliente", "CRM Deal", "Field Value Changed"),
                 "trigger_field": "orbit_tipo_fase", "to_value": "Won",   # 27-11: qualquer funil (tipo da fase)
                 "actions": [_tarefa(R, 1, "arranque", "Arranque com o cliente — {{ doc.organization or doc.name }}", 2,
-                                    "CRM Deal", "{{ doc.deal_owner or '' }}")]})
+                                    "CRM Deal", dono)]})
     out.append({**R.flow(PREFIXO + "Negócio perdido — voltar a contactar aos 90 dias", "CRM Deal", "Field Value Changed"),
                 "trigger_field": "orbit_tipo_fase", "to_value": "Lost",
                 "actions": [_tarefa(R, 1, "voltar", "Voltar a contactar — {{ doc.organization or doc.name }}", 90,
-                                    "CRM Deal", "{{ doc.deal_owner or '' }}")]})
+                                    "CRM Deal", dono)]})
+    # 06-12: negócio em curso sem nenhuma alteração há 14 dias (dispara uma vez por paragem)
+    out.append({**R.flow(PREFIXO + f"Negócio parado {PARADO} dias", "CRM Deal", "Date Based"),
+                "date_field": "modified", "date_offset": PARADO, "date_direction": "After",
+                "condition": f"{_tipo_fase()} in {EM_CURSO}",
+                "actions": [_tarefa(R, 1, "retomar", "Retomar — {{ doc.organization or doc.name }} (parado há "
+                                    f"{PARADO} dias)", 0, "CRM Deal", dono),
+                            *_avisar(R, 2, "aviso_parado", G, f"Negócio parado há {PARADO} dias: {{{{ doc.organization or doc.name }}}}",
+                                     "<p>{{ doc.organization or doc.name }} está na fase {{ doc.status }} sem nenhuma "
+                                     "alteração há " + str(PARADO) + " dias.</p>")]})
     for f in out:
         f["automation_user"] = "Administrator"
     return out
@@ -237,8 +304,70 @@ def _modelos_email():
                             "use_html": 1, "response_html": corpo, "reference_doctype": "CRM Lead"}).insert(ignore_permissions=True)
 
 
+CAMPOS_FLUXO = ("title", "document_type", "trigger_type", "trigger_field", "from_value", "to_value", "custom_event",
+                "date_field", "date_offset", "date_direction", "cron_expression", "filters", "condition", "relationships",
+                "run_as", "automation_user", "stop_on_error")
+CAMPOS_PASSO = ("step_key", "step_type", "action_type", "target", "params", "step_condition", "related_condition",
+                "parent_step", "branch", "output_alias")
+
+
+def _json(v):
+    if isinstance(v, str) and v[:1] in "[{":
+        try:
+            return frappe.parse_json(v)
+        except Exception:
+            return v
+    return v
+
+
+def assinatura(doc) -> str:
+    """Impressão digital da definição (sem o ligado/desligado): diz se alguém mexeu no fluxo."""
+    d = doc if isinstance(doc, dict) else doc.as_dict()
+    base = {k: _json(d.get(k)) or None for k in CAMPOS_FLUXO}
+    passos = [{k: _json(p.get(k)) or None for k in CAMPOS_PASSO} for p in (d.get("actions") or [])]
+    return hashlib.sha1(json.dumps([base, passos], sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _chave(titulo):
+    return "orbit_fluxo_assinatura:" + titulo
+
+
+def _existente(titulo):
+    for t in [titulo, *RENOMEADOS.get(titulo, [])]:
+        n = frappe.db.get_value("Automation Flow", {"title": t}, "name")
+        if n:
+            return n, t
+    return None, None
+
+
+def _actualizar(nome, antigo, f):
+    """Reescreve um fluxo que ninguém editou, mantendo o ligado/desligado."""
+    doc = frappe.get_doc("Automation Flow", nome)
+    instalado = frappe.db.get_default(_chave(antigo))
+    actual = assinatura(doc)
+    if instalado is None:
+        # instalado antes de 06-12 sem assinatura: só se ninguém humano lhe mexeu
+        if doc.modified_by not in ("Administrator", "Guest"):
+            return
+    elif instalado != actual:
+        return   # afinado à mão no tenant: não se toca
+    novo = frappe.get_doc(f)
+    if assinatura(novo) == actual:
+        frappe.db.set_default(_chave(f["title"]), actual)
+        return
+    for k in CAMPOS_FLUXO:
+        doc.set(k, novo.get(k))
+    doc.set("actions", [])
+    for p in f["actions"]:
+        doc.append("actions", {k: v for k, v in p.items() if k not in ("doctype", "idx")})
+    doc.save(ignore_permissions=True)
+    frappe.db.set_default(_chave(f["title"]), assinatura(doc))
+    if antigo != f["title"]:
+        frappe.db.set_default(_chave(antigo), None)
+
+
 def instalar():
-    """after_migrate: cria os que faltam, desligados. Nunca toca num fluxo que já exista com o mesmo título."""
+    """after_migrate: cria os que faltam (desligados) e actualiza os que ninguém editou (§6 do plano, 06-12)."""
     if not (frappe.db.exists("DocType", "Automation Flow") and frappe.db.exists("DocType", "CRM Lead")):
         return
     try:
@@ -252,10 +381,13 @@ def instalar():
                                                               "to_value": ["in", ["Won", "Lost"]]}, pluck="name"):
             frappe.db.set_value("Automation Flow", fl, "trigger_field", "orbit_tipo_fase", update_modified=False)
     for f in fluxos():
-        if frappe.db.exists("Automation Flow", {"title": f["title"]}):
-            continue
-        f["enabled"] = 0
+        nome, antigo = _existente(f["title"])
         try:
-            frappe.get_doc(f).insert(ignore_permissions=True)
+            if nome:
+                _actualizar(nome, antigo, f)
+                continue
+            f["enabled"] = 0
+            doc = frappe.get_doc(f).insert(ignore_permissions=True)
+            frappe.db.set_default(_chave(f["title"]), assinatura(doc))
         except Exception:
             frappe.log_error(title=f"Orbit: fluxo {f['title']}")
