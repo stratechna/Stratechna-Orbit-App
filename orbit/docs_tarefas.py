@@ -5,7 +5,7 @@ fazer», «Tarefa: até» e «Tarefa: responsável»). O fluxo «Tarefa no Orbit
 documento e o mesmo segredo das faturas de compra (`orbit_docs_webhook`). Aqui, em fila:
 
 1. lê o documento pela API do Docs (`orbit_docs_url`, `orbit_docs_token`);
-2. cria uma CRM Task — aparece nas Tarefas, no Início e no «O meu dia» do /orbit — com a ligação ao documento na
+2. cria uma CRM Task (responsável por omissão: `orbit_docs_responsavel` do site_config) — aparece nas Tarefas, no Início e no «O meu dia» do /orbit — com a ligação ao documento na
    descrição; responsável = o indicado no campo, senão quem pôs a etiqueta (histórico do Docs), senão o dono do
    documento; se a entidade do documento for uma organização do CRM, a tarefa fica ligada a ela;
 3. devolve ao Docs: tira a etiqueta, grava a ligação da tarefa no campo «Tarefa no Orbit» e deixa uma nota.
@@ -139,7 +139,8 @@ def criar(docs_id: int):
     else:
         responsavel = (_utilizador(valores.get(CAMPO_QUEM)) or
                        _utilizador(_quem_pos_a_etiqueta(docs_id, criar_id)) or
-                       _utilizador((doc.get("owner") and _dono(doc["owner"])) or "") or "Administrator")
+                       _utilizador((doc.get("owner") and _dono(doc["owner"])) or "") or
+                       _utilizador(frappe.conf.get("orbit_docs_responsavel")) or "Administrator")
         o_que = (valores.get(CAMPO_O_QUE) or "").strip() or f"Tratar o documento «{titulo_doc}»"
         ate = valores.get(CAMPO_ATE) or None
         detalhes = "".join(f"<li>{escape_html(r)}: {escape_html(v)}</li>" for r, v in (
