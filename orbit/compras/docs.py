@@ -359,6 +359,6 @@ def processar(docs_id: int, forcar: int = 0):
         doc.estado, doc.motivo = "Sem créditos", "A conta não tem créditos de IA. Volta a ler quando houver créditos."
     except Exception as e:  # noqa: BLE001
         doc.estado, doc.motivo = "Erro", str(e)[:500]
-        frappe.log_error(f"Fatura do Docs {docs_id}: {e}", "orbit compras F1")
+        frappe.log_error(title="orbit compras F1", message=f"Fatura do Docs {docs_id}: {e}")
     doc.save(ignore_permissions=True)
     frappe.db.commit()

@@ -52,7 +52,7 @@ def _docs_nota(docs_id, texto):
         _docs_pedir("POST", f"/api/documents/{int(docs_id)}/notes/", {"note": texto[:2000]})
         return True
     except Exception as e:  # noqa: BLE001
-        frappe.log_error(f"Docs {docs_id}: nota não gravada: {e}", "orbit compras F3")
+        frappe.log_error(title="orbit compras F3", message=f"Docs {docs_id}: nota não gravada: {e}")
         return False
 
 
@@ -409,7 +409,7 @@ def confirmar(nome):
     except Exception as e:  # noqa: BLE001
         f.docs_actualizado = 0
         notas.append(f"Docs por actualizar: {str(e)[:160]}")
-        frappe.log_error(f"Fatura do Docs {f.docs_id}: devolver ao Docs: {e}", "orbit compras F3")
+        frappe.log_error(title="orbit compras F3", message=f"Fatura do Docs {f.docs_id}: devolver ao Docs: {e}")
     f.motivo = "\n".join(x for x in [(f.motivo or "").strip(), *notas] if x)
     f.save(ignore_permissions=True)
     frappe.db.commit()

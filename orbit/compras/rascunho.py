@@ -318,6 +318,11 @@ def criar(f, etiquetas=None, dados=None, ignorar=False) -> dict:
         total = flt(l.get("total_sem_iva"))
         rate = total / qty if total else flt(l.get("preco_unitario")) * (1 - flt(l.get("desconto_percentagem")) / 100)
         desc = (l.get("descricao") or l.get("referencia") or "Linha da fatura").strip()
+        if abs(qty - round(qty)) > 1e-9:
+            # 06-12: quantidades fracionárias (horas de servidor da Hetzner, kWh…) — a unidade «Nos» só aceita inteiros;
+            # a linha passa a 1 × total e a quantidade lida fica na descrição
+            desc = f"{desc} ({qty:g} {l.get('unidade') or 'un.'})"
+            rate, qty = (total or rate * qty), 1
         ref = (l.get("referencia") or "").strip()[:140]
         cat = l.get("categoria") or ""
         if custo or (not tem_02 and cat and cat != "Mercadoria" and cat in F0.CONTAS):
@@ -424,7 +429,7 @@ def para_registo(f, etiquetas=None, dados=None, ignorar=False):
         r = criar(f, etiquetas, dados, ignorar)
     except Exception as e:  # noqa: BLE001
         frappe.db.rollback()
-        frappe.log_error(f"Fatura do Docs {f.docs_id} (rascunho): {e}", "orbit compras F2")
+        frappe.log_error(title="orbit compras F2", message=f"Fatura do Docs {f.docs_id} (rascunho): {e}")
         r = {"ok": False, "motivo": f"Erro ao preparar: {str(e)[:300]}"}
     if r.get("ok"):
         f.fatura_compra = r["fatura_compra"]

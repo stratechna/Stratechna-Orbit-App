@@ -285,7 +285,7 @@ def tudo() -> dict:
             frappe.db.commit()
         except Exception as e:  # noqa: BLE001
             frappe.db.rollback()
-            frappe.log_error(f"compras.preparar {company}: {e}", "orbit compras F0")
+            frappe.log_error(title="orbit compras F0", message=f"compras.preparar {company}: {e}")
             out[company] = {"erro": str(e)[:200]}
     try:
         if frappe.get_all("Company", limit=1):
@@ -294,6 +294,6 @@ def tudo() -> dict:
         out["referencias"] = ligar_referencias()
     except Exception as e:  # noqa: BLE001
         frappe.db.rollback()
-        frappe.log_error(f"compras.preparar referências: {e}", "orbit compras F0")
+        frappe.log_error(title="orbit compras F0", message=f"compras.preparar referências: {e}")
         out["referencias"] = {"erro": str(e)[:200]}
     return out
