@@ -96,7 +96,8 @@ after_install = _POR_DE_PE + _MARKETING + _MARCACAO + _ORGANIZACAO + ["orbit.rem
 # hora. Quem envia de facto é a fila do Frappe.
 scheduler_events = {
     "cron": {
-        "* * * * *": ["orbit.marketing.envio.processar"],
+        # 06-12-2026: respostas escritas no canal «WhatsApp» do Chat seguem pelo WhatsApp (orbit/whatsapp.py)
+        "* * * * *": ["orbit.marketing.envio.processar", "orbit.whatsapp.periodico"],
         # 27-11-2026: o Stratechna Chat no CRM — tópicos ligados e reacções :crm: (orbit/chat_crm.py)
         "*/2 * * * *": ["orbit.chat_crm.periodico"],
         # 02-12-2026: encomendas das lojas lidas da Suite para o ecrã Encomendas (docs/PLANO-ENCOMENDAS-LOJAS-ORBIT.md)

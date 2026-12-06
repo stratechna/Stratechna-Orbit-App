@@ -20,8 +20,11 @@ Os sites sem o `frappe_whatsapp` instalado respondem 404, como antes.
 
 import hashlib
 import hmac
+import re
+from urllib.parse import unquote
 
 import frappe
+from frappe.utils import cint
 
 
 def _segredo() -> str:
@@ -130,8 +133,17 @@ def _criar_lead(doc) -> str:
 
 
 def mensagem_nova(doc, method=None):
-    """after_insert — corre antes do on_update do CRM, que avisa os responsáveis da ficha: por isso a lead nasce aqui."""
-    if doc.type != "Incoming" or doc.get("content_type") == "reaction":
+    """after_insert — corre antes do on_update do CRM, que avisa os responsáveis da ficha: por isso a lead nasce aqui.
+    As enviadas (pelo CRM ou por automações) vão para o mesmo tópico do Chat, para a conversa se ler inteira nos dois
+    sítios; as que nasceram no próprio Chat não (já lá estão)."""
+    if doc.get("content_type") == "reaction":
+        return
+    if doc.type == "Outgoing":
+        if (doc.reference_doctype and doc.reference_name and not frappe.flags.orbit_whatsapp_do_chat
+                and (frappe.conf.get("orbit_whatsapp_chat") or {}).get("chave")):
+            frappe.enqueue("orbit.whatsapp.eco_chat", queue="short", nome=doc.name, enqueue_after_commit=True)
+        return
+    if doc.type != "Incoming":
         return
     if not (doc.reference_doctype and doc.reference_name):
         try:
@@ -150,19 +162,193 @@ def _titulo(dt, dn) -> str:
 
 
 def avisar_chat(nome: str):
-    """D6: no canal «WhatsApp» do Chat da organização, só nome, primeira linha e a ligação — nunca a conversa."""
+    """No canal «WhatsApp» do Chat da organização: quem, a mensagem e a ligação à ficha (desde 06-12 a mensagem inteira,
+    porque se responde ali)."""
+    doc = frappe.get_doc("WhatsApp Message", nome)
+    quem = (doc.get("profile_name") or "").strip() or "+" + _digitos(doc)
+    texto = f"**{quem}** escreveu no WhatsApp:\n{_citacao(doc)}\n\n[Abrir a ficha]({_url_ficha(doc)})\n" \
+            f"*Responda aqui para enviar pelo WhatsApp (comece por {NOTA} para uma nota só da equipa).*"
+    titulo = _titulo(doc.reference_doctype, doc.reference_name) if doc.reference_name else quem
+    _publicar(titulo, texto)
+
+
+# ── 06-12-2026: responder por ambos — Chat → WhatsApp e CRM → tópico do Chat ──────────────────────────────────
+# O que uma pessoa escreve no tópico de um contacto do canal «WhatsApp» segue para o número dele, registado na ficha
+# como as respostas do CRM (WhatsApp Message «Outgoing», com a pessoa como dona); o que se responde no CRM aparece no
+# tópico. A ficha do tópico lê-se da ligação «Abrir a ficha» da última mensagem do robô no tópico. Notas só da equipa:
+# começar por «//». Passadas 24 h da última mensagem do cliente a Meta só aceita modelos: o robô avisa e não envia.
+NOTA = "//"
+CHAVE_ULTIMO = "orbit_whatsapp_chat_ultimo"
+JANELA_HORAS = 24
+_RE_FICHA = re.compile(r"/crm/(leads|deals|contacts)/([A-Za-z0-9._@%+-]+)")
+_DT_URL = {"leads": "CRM Lead", "deals": "CRM Deal", "contacts": "Contact"}
+
+
+def _url_ficha(doc) -> str:
+    return frappe.utils.get_url(FICHA_URL.get(doc.reference_doctype, "/app/whatsapp-message/{}").format(
+        doc.reference_name if doc.reference_doctype in FICHA_URL else doc.name)).replace("http://", "https://", 1)
+
+
+def _citacao(doc) -> str:
+    t = (doc.message or "").strip()
+    if not t:
+        return f"> ({doc.content_type})"
+    t = t[:1500] + ("…" if len(t) > 1500 else "")
+    return "\n".join("> " + linha for linha in t.splitlines())
+
+
+def _publicar(topico: str, texto: str):
+    """Mensagem do robô «WhatsApp» (só envia) no canal."""
     import requests
     from orbit import marca
     cfg = frappe.conf.get("orbit_whatsapp_chat") or {}
-    doc = frappe.get_doc("WhatsApp Message", nome)
-    quem = (doc.get("profile_name") or "").strip() or "+" + _digitos(doc)
-    linha = (doc.message or "").strip().splitlines()[0][:160] if (doc.message or "").strip() else f"({doc.content_type})"
-    url = frappe.utils.get_url(FICHA_URL.get(doc.reference_doctype, "/app/whatsapp-message/{}").format(
-        doc.reference_name if doc.reference_doctype in FICHA_URL else doc.name)).replace("http://", "https://", 1)
-    titulo = _titulo(doc.reference_doctype, doc.reference_name) if doc.reference_name else quem
-    texto = f"**{quem}** escreveu no WhatsApp:\n> {linha}\n\n[Abrir a ficha]({url})"
     r = requests.post(f"https://{marca._chat_do_tenant()}/api/v1/messages", auth=(cfg["email"], cfg["chave"]),
-                      data={"type": "stream", "to": cfg.get("canal") or "WhatsApp", "topic": titulo[:60],
+                      data={"type": "stream", "to": cfg.get("canal") or "WhatsApp", "topic": (topico or "WhatsApp")[:60],
                             "content": texto}, timeout=20)
     if r.status_code >= 400:
-        frappe.log_error(title="WhatsApp: aviso no Chat falhou", message=f"{r.status_code} {r.text[:300]}")
+        frappe.log_error(title="WhatsApp: mensagem no Chat falhou", message=f"{r.status_code} {r.text[:300]}")
+
+
+def eco_chat(nome: str):
+    """CRM → Chat: a resposta enviada pelo CRM (ou por uma automação) no tópico do contacto."""
+    doc = frappe.get_doc("WhatsApp Message", nome)
+    if doc.get("status") == "Failed":
+        return
+    quem = frappe.utils.get_fullname(doc.owner) if doc.owner not in ("Administrator", "Guest") else "Orbit"
+    texto = f"**{quem}** respondeu pelo CRM:\n{_citacao(doc)}\n\n[Abrir a ficha]({_url_ficha(doc)})"
+    _publicar(_titulo(doc.reference_doctype, doc.reference_name), texto)
+
+
+def _reagir(mid: int, emoji: str = "check"):
+    import requests
+    from orbit import chat_crm
+    email, chave = chat_crm._robo()
+    try:
+        requests.post(f"{chat_crm._base()}/api/v1/messages/{cint(mid)}/reactions", auth=(email, chave),
+                      data={"emoji_name": emoji}, timeout=20)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _ficha_do_topico(canal: str, topico: str):
+    """A ficha da última ligação «/crm/…» que os robôs deixaram no tópico."""
+    from orbit import chat_crm
+    narrow = [{"operator": "channel", "operand": canal}, {"operator": "topic", "operand": topico}]
+    robos = chat_crm._robos()
+    for m in reversed(chat_crm._mensagens(narrow, anchor="newest", antes=200)):
+        if m.get("sender_id") not in robos:
+            continue
+        for tipo, nome in reversed(_RE_FICHA.findall(m.get("content") or "")):
+            dt, dn = _DT_URL[tipo], unquote(nome)
+            if frappe.db.exists(dt, dn):
+                return dt, dn
+    return None
+
+
+def _ultima_recebida(dt: str, dn: str):
+    """A última mensagem recebida do cliente desta ficha (também da lead de onde o negócio nasceu, e vice-versa)."""
+    refs = [(dt, dn)]
+    if dt == "CRM Lead":
+        refs += [("CRM Deal", d) for d in frappe.get_all("CRM Deal", {"lead": dn}, pluck="name")]
+    elif dt == "CRM Deal":
+        lead = frappe.db.get_value("CRM Deal", dn, "lead")
+        if lead:
+            refs.append(("CRM Lead", lead))
+    melhor = None
+    for rdt, rdn in refs:
+        m = frappe.get_all("WhatsApp Message", {"type": "Incoming", "reference_doctype": rdt, "reference_name": rdn},
+                           ["name", "from", "creation"], order_by="creation desc", limit=1)
+        if m and (not melhor or m[0].creation > melhor.creation):
+            melhor = m[0]
+    return melhor
+
+
+def _para_whatsapp(texto: str) -> str:
+    """Markdown do Chat → formatação do WhatsApp (*negrito*, menções em texto)."""
+    t = re.sub(r"@_?\*\*([^*|]+)(\|\d+)?\*\*", r"\1", texto)
+    t = re.sub(r"\*\*(.+?)\*\*", r"*\1*", t)
+    return t.strip()
+
+
+def _da_chat(m: dict, canal: str, robos: set):
+    if m.get("sender_id") in robos:
+        return
+    texto = (m.get("content") or "").strip()
+    if not texto or texto.startswith(NOTA):
+        return
+    topico = m.get("subject") or ""
+    ficha = _ficha_do_topico(canal, topico)
+    if not ficha:
+        _publicar(topico, "⚠️ Não enviado: este tópico não tem ficha do CRM. Responda pelo tópico do aviso do contacto.")
+        return
+    dt, dn = ficha
+    ultima = _ultima_recebida(dt, dn)
+    if not ultima or not ultima.get("from"):
+        _publicar(topico, "⚠️ Não enviado: esta ficha ainda não tem nenhuma mensagem recebida pelo WhatsApp.")
+        return
+    if frappe.utils.time_diff_in_hours(frappe.utils.now_datetime(), ultima.creation) > JANELA_HORAS:
+        _publicar(topico, f"⚠️ Não enviado: passaram mais de {JANELA_HORAS} h desde a última mensagem do cliente e a "
+                          "Meta só deixa enviar um modelo aprovado. Use o separador WhatsApp da ficha no CRM.")
+        return
+    if "/user_uploads/" in texto:
+        _publicar(topico, "⚠️ Não enviado: pelo Chat só segue texto. Os anexos enviam-se pelo separador WhatsApp da ficha.")
+        return
+    email = (m.get("sender_email") or "").strip().lower()
+    dono = email if email and frappe.db.exists("User", {"name": email, "enabled": 1}) else None
+    if not dono and m.get("sender_full_name"):  # o Chat pode esconder os emails reais: procura-se pelo nome
+        nomes = frappe.get_all("User", {"full_name": m["sender_full_name"], "enabled": 1, "user_type": "System User"},
+                               pluck="name", limit=2)
+        dono = nomes[0] if len(nomes) == 1 else None
+    frappe.flags.orbit_whatsapp_do_chat = True
+    try:
+        if dono:
+            frappe.set_user(dono)
+        frappe.get_doc({
+            "doctype": "WhatsApp Message", "type": "Outgoing", "to": ultima.get("from"),
+            "message": _para_whatsapp(texto), "content_type": "text",
+            "reference_doctype": dt, "reference_name": dn,
+        }).insert(ignore_permissions=True)
+        frappe.db.commit()
+    except Exception as e:  # noqa: BLE001
+        frappe.db.rollback()
+        frappe.log_error(title="WhatsApp: resposta do Chat não enviada", message=frappe.get_traceback())
+        _publicar(topico, f"⚠️ Não enviado pelo WhatsApp: {str(e)[:200]}")
+        return
+    finally:
+        frappe.flags.orbit_whatsapp_do_chat = False
+        frappe.set_user("Administrator")
+    _reagir(m["id"])
+
+
+def periodico():
+    """Cada minuto: mensagens novas das pessoas no canal «WhatsApp» → WhatsApp. Marca-se antes de enviar: na dúvida
+    perde-se uma resposta (o robô não confirma com ✓), nunca se manda duas vezes ao cliente."""
+    if "frappe_whatsapp" not in frappe.get_installed_apps():
+        return
+    cfg = frappe.conf.get("orbit_whatsapp_chat") or {}
+    from orbit import chat_crm
+    if not cfg.get("chave") or not chat_crm._robo()[1]:
+        return
+    if frappe.cache.get_value(f"orbit:whatsapp:chat:a-correr:{frappe.local.site}"):
+        return
+    frappe.cache.set_value(f"orbit:whatsapp:chat:a-correr:{frappe.local.site}", 1, expires_in_sec=300)
+    try:
+        canal = cfg.get("canal") or "WhatsApp"
+        narrow = [{"operator": "channel", "operand": canal}]
+        ultimo = cint(frappe.db.get_default(CHAVE_ULTIMO))
+        if not ultimo:  # primeira vez: começa no que existe agora, nada do passado segue para clientes
+            ms = chat_crm._mensagens(narrow, anchor="newest", antes=1)
+            frappe.db.set_default(CHAVE_ULTIMO, str(ms[-1]["id"] if ms else 1))
+            frappe.db.commit()
+            return
+        msgs = [m for m in chat_crm._mensagens(narrow, anchor=str(ultimo), depois=100) if m["id"] > ultimo]
+        robos = chat_crm._robos()
+        for m in msgs:
+            frappe.db.set_default(CHAVE_ULTIMO, str(m["id"]))
+            frappe.db.commit()
+            try:
+                _da_chat(m, canal, robos)
+            except Exception:  # noqa: BLE001
+                frappe.log_error(title="WhatsApp: resposta do Chat", message=frappe.get_traceback())
+    finally:
+        frappe.cache.delete_value(f"orbit:whatsapp:chat:a-correr:{frappe.local.site}")
