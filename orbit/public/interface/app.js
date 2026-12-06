@@ -3280,7 +3280,19 @@ const DefUtilizadores = {
     const eur = (v) => (Number(v || 0)).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
     const lic = (m) => api("licencas." + m);
     const post = (m, a) => api("licencas." + m, a, true);
-    async function carregar() { d.value = await lic("estado"); }
+    async function carregar() { d.value = await lic("estado"); try { q.value = await lic("quotas"); } catch (e) { q.value = null; } }
+    // Quotas do Docs (06-12-2026): documentos lidos pela IA e espaço do mês; «Acrescentar pacote» com o custo à vista
+    const q = ref(null), pac = ref(null), aPedir = ref(false);
+    const num = (v) => Number(v || 0).toLocaleString("pt-PT");
+    async function pedirPacote(codigo, aceito) {
+      aPedir.value = true;
+      try {
+        const r = await post("pacote", { codigo, aceito_custo: aceito ? 1 : 0 });
+        if (r.precisa_aceitar) { pac.value = r; return; }
+        if (!r.ok) { toast(r.erro || "Não foi possível acrescentar o pacote."); return; }
+        toast("Pacote acrescentado. Os documentos à espera voltam à IA."); pac.value = null; q.value = await lic("quotas");
+      } finally { aPedir.value = false; }
+    }
     async function abrirNovo() {
       form.value = { email: "", nome: "", perfil: "operacoes" }; custo.value = null;
       if (!cand.value) { const c = await lic("candidatas"); cand.value = ((c && c.caixas) || []).filter((x) => x.tipo === "caixa"); }
@@ -3304,13 +3316,32 @@ const DefUtilizadores = {
       toast(reactivar ? "Utilizador reactivado." : "Utilizador desactivado. A licença ficou livre."); await carregar();
     }
     onMounted(carregar);
-    return { d, cand, form, custo, aGravar, eur, abrirNovo, escolher, gravar, desactivar, PERFIS_ORBIT };
+    return { d, cand, form, custo, aGravar, eur, abrirNovo, escolher, gravar, desactivar, PERFIS_ORBIT, q, pac, aPedir, num, pedirPacote };
   },
   template: `
   <div class="pad">
     <div class="ola"><div><div style="font-size:13px"><a href="#/definicoes">← Definições</a></div><h1>Utilizadores do Orbit</h1>
       <div class="sub" v-if="d && d.disponivel !== false && d.permitido !== false">Licenças: <b>{{ d.escolhidos }} de {{ d.contratados }}</b> usadas<template v-if="d.preco"> · {{ eur(d.preco) }}/utilizador/{{ d.ciclo || 'mês' }} (sem IVA)</template></div></div>
       <button class="btn prim" v-if="d && d.permitido" @click="abrirNovo">+ Novo utilizador</button></div>
+    <div v-if="q && q.quotas && q.quotas.unidades" class="cartao" style="padding:14px 16px;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+        <div><b>Docs este mês</b>
+          <div class="sub">Documentos lidos pela IA: <b>{{ num(q.quotas.usadas) }} de {{ num(q.quotas.unidades) }}</b> ({{ q.quotas.percentagem }} %)<span v-if="q.quotas.a_espera"> · {{ num(q.quotas.a_espera) }} à espera de quota</span></div>
+          <div class="sub" v-if="q.quotas.gb_usados !== null && q.quotas.gb_usados !== undefined">Espaço: <b>{{ String(q.quotas.gb_usados).replace('.', ',') }} GB de {{ q.quotas.gb }} GB</b></div>
+          <div class="sub" style="font-size:12px;margin-top:4px">Uma fatura de compra lida para o ERP conta 4. A quota recomeça no dia 1; acima dela a IA usa os créditos de IA da empresa, se os houver.</div></div>
+        <div v-if="q.pode_acrescentar" style="display:flex;gap:6px;flex-wrap:wrap">
+          <button v-for="p in q.pacotes" :key="p.codigo" class="btn sm" :disabled="aPedir" @click="pedirPacote(p.codigo, false)">+ {{ p.nome }}</button></div>
+      </div>
+      <div v-if="q.quotas.percentagem !== null" style="height:6px;border-radius:3px;background:var(--line);margin-top:10px;overflow:hidden"><div :style="{width: Math.min(100, q.quotas.percentagem) + '%', height:'100%', background: q.quotas.percentagem >= 100 ? '#b20009' : q.quotas.percentagem >= 80 ? '#b26a00' : '#3b7a57'}"></div></div>
+    </div>
+    <div class="modal-fundo" v-if="pac" @click.self="pac=null">
+      <div class="modal" style="max-width:520px"><header><b>Acrescentar pacote</b><button class="btn sm" @click="pac=null">Fechar</button></header>
+        <div class="corpo-email">
+          <p><b>{{ pac.nome }}</b>: <b>+{{ eur(pac.mensal) }}/mês</b> (sem IVA), somado à subscrição do Orbit a partir de agora.</p>
+          <p v-if="pac.acerto">Este período paga só a parte proporcional até {{ pac.renovacao ? new Date(pac.renovacao).toLocaleDateString('pt-PT') : 'à renovação' }}: <b>{{ eur(pac.acerto) }}</b> + IVA. A fatura segue para o email de faturação da empresa.</p>
+          <p class="sub" style="font-size:12.5px">A alteração fica registada no portal Stratechna. Para deixar de pagar o pacote, peça à Stratechna.</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" @click="pac=null">Voltar</button><button class="btn prim" :disabled="aPedir" @click="pedirPacote(pac.codigo, true)">{{ aPedir ? 'A acrescentar…' : 'Acrescentar e continuar' }}</button></div>
+        </div></div></div>
     <div v-if="!d" class="carregar">A carregar…</div>
     <div v-else-if="d.disponivel === false || d.permitido === false" class="cartao" style="padding:18px">{{ d.mensagem }}</div>
     <div v-else class="tabela-wrap" style="margin:0"><table>
@@ -6578,6 +6609,15 @@ const App = {
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
     const gaveta = ref(false);   // 25-11-2026: menu ☰ abaixo de 1100 px (no telemóvel só se navegava no CRM)
     window.addEventListener("hashchange", () => { gaveta.value = false; rota.value = location.hash || "#/inicio"; estado.erroEcra = ""; document.querySelector(".ecra")?.scrollTo(0, 0); });
+    const quotaDocs = ref(null);   // 06-12-2026: faixa do Docs a partir dos 80 % (orbit.interface.licencas.quotas, 10 min em cache)
+    const avisoDocs = computed(() => {
+      const x = quotaDocs.value && quotaDocs.value.quotas; if (!x) return "";
+      if ((x.percentagem || 0) >= 100) return `O Docs chegou ao limite deste mês (${x.usadas} de ${x.unidades} documentos lidos pela IA). Os documentos continuam a entrar; a leitura pela IA fica à espera de quota.`;
+      if ((x.percentagem || 0) >= 80) return `O Docs já usou ${x.percentagem} % dos documentos lidos pela IA deste mês (${x.usadas} de ${x.unidades}).`;
+      if ((x.gb_percentagem || 0) >= 80) return `O Docs ocupa ${String(x.gb_usados).replace(".", ",")} GB de ${x.gb} GB.`;
+      return "";
+    });
+    onMounted(async () => { api("licencas.quotas").then((v) => { quotaDocs.value = v; }).catch(() => {}); });
     onMounted(async () => { ctx.value = await api("contexto"); window.__ctx = ctx.value; CTX_EDITOR.ligado = !!ctx.value.editor_email; contarChat(); setInterval(() => { if (!document.hidden) contarChat(); }, 60000); });
     // 23-11-2026: as não lidas do Chat no menu (mensagens diretas e tópicos dos canais)
     const contarChat = async () => {
@@ -6648,7 +6688,7 @@ const App = {
       if (l.length < 4) l = l.concat(modulosApp.value.filter((m) => m.barra).map((m) => ({ n: ["erp-m/" + encodeURIComponent(m.barra)], rota: "erp-m/" + encodeURIComponent(m.barra), ic: "grelha", r: m.nome })));
       return l.slice(0, 4);
     });
-    return { irNav, gaveta, MOVEL, ctx, ecra, partes, q, res, selRes, irRes, teclaPesq, tema, NAV, estado, ROTAS_DT, EMBUTIDAS, rotaCal, APP, APP_ATUAL, modulosApp, seletor, LISTA_APPS, irApp, ativoNav, srcApp, menuConta, sair };
+    return { quotaDocs, avisoDocs, irNav, gaveta, MOVEL, ctx, ecra, partes, q, res, selRes, irRes, teclaPesq, tema, NAV, estado, ROTAS_DT, EMBUTIDAS, rotaCal, APP, APP_ATUAL, modulosApp, seletor, LISTA_APPS, irApp, ativoNav, srcApp, menuConta, sair };
   },
   template: `
   <div class="app" v-if="ctx">
@@ -6701,6 +6741,8 @@ const App = {
         </div>
       </header>
       <main class="ecra">
+        <div v-if="avisoDocs" class="cartao" style="margin:10px 16px 0;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-left:4px solid #b26a00">
+          <span style="font-size:13.5px">{{ avisoDocs }}</span><a class="btn sm" href="#/definicoes/utilizadores">{{ quotaDocs.pode_acrescentar ? 'Acrescentar pacote' : 'Ver' }}</a></div>
         <div v-if="APP_ATUAL==='admin' && ctx.admin === false" class="vazio">A Administração é só para os administradores do Orbit da sua empresa.<br><a href="/">Voltar ao início</a></div>
         <div v-else-if="estado.erroEcra" class="vazio">{{ estado.erroEcra }}<br><a href="javascript:history.back()">Voltar</a></div>
         <template v-else>

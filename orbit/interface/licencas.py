@@ -59,3 +59,27 @@ def novo(pessoa, aceito_custo=0):
 @frappe.whitelist(methods=["POST"])
 def desactivar(email, reactivar=0):
     return _pedir("desactivar", email=email, reactivar=bool(int(reactivar or 0)))
+
+
+# ── Quotas do Docs (06-12-2026, docs/PLANO-PRECOS-APPS-ORBIT.md §5–7): documentos lidos pela IA e espaço do mês,
+# e «Acrescentar pacote» (+250 documentos ou +50 GB) — o portal conta, fatura o acerto e devolve a fila à IA.
+@frappe.whitelist()
+def quotas():
+    k = f"orbit_quotas::{frappe.local.site}::{frappe.session.user}"
+    v = frappe.cache().get_value(k)
+    if v:
+        return v
+    try:
+        v = _pedir("quotas")
+    except Exception:  # noqa: BLE001 — portal em baixo: a faixa simplesmente não aparece
+        return {"disponivel": False}
+    frappe.cache().set_value(k, v, expires_in_sec=600)
+    return v
+
+
+@frappe.whitelist(methods=["POST"])
+def pacote(codigo, aceito_custo=0):
+    r = _pedir("pacote", codigo=codigo, aceito_custo=bool(int(aceito_custo or 0)))
+    if r.get("ok"):
+        frappe.cache().delete_keys(f"orbit_quotas::{frappe.local.site}::")
+    return r
