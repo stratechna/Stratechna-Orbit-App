@@ -104,7 +104,7 @@ MAPA_CONTA = {  # chave Zoho → campo da CRM Organization
     "E_mail_Contabilidade": "email_contabilidade", "ID_Cliente_Moloni": "id_cliente_moloni",
     "Mbontime_CC": "mbontime_cc", "Webgate_CC": "webgate_cc", "SaasSlug": "saas_slug",
     "Rating": "estado_conta", "Account_Type": "tipo_conta", "Description": "company_description",
-    "Faturar_Moloni": "faturar_moloni",
+    "Faturar_Moloni": "faturar_moloni", "Morada_Notificacoes": "morada_notificacoes",
 }
 MAPA_MORADA = {"Billing_Street": "address_line1", "Billing_City": "city", "Billing_Code": "pincode",
                "Billing_State": "state", "Billing_Country": "country"}
@@ -300,6 +300,8 @@ def _contacto_zoho(nome: str) -> dict:
          "Full_Name": " ".join(filter(None, [c.first_name, c.last_name])), "Email": c.email_id,
          "Secondary_Email": secundario, "Phone": c.phone, "Mobile": c.mobile_no, "Title": c.designation,
          "Department": c.department, "Salutation": c.salutation, "NIF": c.get("nif"),
+         "Documento_Tipo": c.get("documento_tipo"), "Documento_Numero": c.get("documento_numero"),
+         "Documento_Validade": str(c.get("documento_validade") or "") or None,
          "Lead_Source": c.get("origem"),
          "Aprova_Redes_Sociais": bool(c.get("aprova_redes_sociais")),
          "Aprova_Publicidade_Digital": bool(c.get("aprova_publicidade_digital")),
@@ -348,7 +350,8 @@ def contactos(id_conta: str):
 
 def _aplicar_contacto(c, dados: dict) -> None:
     mapa = {"First_Name": "first_name", "Last_Name": "last_name", "Title": "designation", "Department": "department",
-            "NIF": "nif"}
+            "NIF": "nif", "Documento_Tipo": "documento_tipo", "Documento_Numero": "documento_numero",
+            "Documento_Validade": "documento_validade"}
     for k, f in mapa.items():
         if k in dados:
             c.set(f, _limpo(dados[k]))

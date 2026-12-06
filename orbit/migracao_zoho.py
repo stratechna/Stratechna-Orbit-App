@@ -23,6 +23,8 @@ CAMPOS = {
         dict(fieldname="crm_account_id", label="Conta no portal", fieldtype="Data", unique=1, no_copy=1, in_standard_filter=1),
         dict(fieldname="customer", label="Cliente (ERP)", fieldtype="Link", options="Customer"),
         dict(fieldname="nipc", label="NIPC", fieldtype="Data"),
+        # 06-12-2026: morada para notificações do contrato (vazia = a da sede), vinda da aceitação da proposta.
+        dict(fieldname="morada_notificacoes", label="Morada para notificações", fieldtype="Small Text"),
         dict(fieldname="telefone", label="Telefone", fieldtype="Data", options="Phone"),
         dict(fieldname="email_geral", label="Email geral", fieldtype="Data", options="Email"),
         dict(fieldname="email_contabilidade", label="Email da contabilidade", fieldtype="Data", options="Email"),
@@ -48,6 +50,11 @@ CAMPOS = {
         dict(fieldname="zoho_id", label="ID Zoho", fieldtype="Data", **UNICO),
         dict(fieldname="zoho_desk_id", label="ID Zoho Desk", fieldtype="Data", read_only=1, no_copy=1),
         dict(fieldname="nif", label="NIF", fieldtype="Data"),
+        # 06-12-2026: documento de identificação de quem assina os contratos (aceitação da proposta no portal).
+        dict(fieldname="documento_tipo", label="Documento de identificação", fieldtype="Select",
+             options="\nCartão de Cidadão\nBilhete de Identidade\nPassaporte\nTítulo de Residência"),
+        dict(fieldname="documento_numero", label="N.º do documento", fieldtype="Data"),
+        dict(fieldname="documento_validade", label="Documento válido até", fieldtype="Date"),
         dict(fieldname="aprova_redes_sociais", label="Aprova redes sociais", fieldtype="Check"),
         dict(fieldname="aprova_publicidade_digital", label="Aprova publicidade digital", fieldtype="Check"),
         dict(fieldname="origem", label="Origem", fieldtype="Link", options="CRM Lead Source"),
