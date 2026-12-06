@@ -140,7 +140,9 @@ def ligar_caixa(email: str, senha: str = None, nivel: str = "equipa", dono: str 
     if servidor:
         acc.update({"email_server": servidor, "incoming_port": str(int(porta or 993)), "use_ssl": 1})
     acc.update({"email_account_name": nome, "email_id": email, "domain": dominio, "use_imap": 1,
-                "enable_incoming": 1, "enable_outgoing": 0, "default_incoming": 0, "default_outgoing": 0,
+                # 06-12: a saída ligada (preparar_saida, propostas da marca) mantém-se quando a caixa é registada de novo
+                "enable_incoming": 1, "enable_outgoing": 1 if (existe and acc.enable_outgoing and acc.smtp_server) else 0,
+                "default_incoming": 0, "default_outgoing": 0,
                 "create_contact": 0, "enable_automatic_linking": 0, "awaiting_password": 0,
                 "orbit_registo_crm": nivel, "orbit_dono": dono if nivel == "so_eu" else None,
                 "orbit_exclusoes": "\n".join(excl)})

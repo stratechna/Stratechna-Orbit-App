@@ -238,8 +238,10 @@ class CampanhadeMarketing(Document):
     def previsualizar(self) -> dict:
         exemplo = {"nome": "Maria", "mkt_base_legal": "consentimento"}
         m = mensagem.compor(self, exemplo)
+        falta = envio.falta_para_enviar()
+        aviso = envio.sem_conta_da_marca(self)
         return {"assunto": m["assunto"], "html": m["html"], "simula": envio.simula(),
-                "falta": envio.falta_para_enviar()}
+                "falta": falta + ([aviso] if aviso else [])}
 
     @frappe.whitelist()
     def enviar_teste(self, para: str):
@@ -253,7 +255,9 @@ class CampanhadeMarketing(Document):
         m = mensagem.compor(self, {"nome": "Teste", "mkt_base_legal": "consentimento"})
         # o teste sai como a campanha: o mesmo «De» com o nome da marca e o mesmo «Responder a» (04-12-2026)
         de, responder = envio.de_e_responder(self, d)
-        frappe.sendmail(recipients=[para], sender=de or frappe.db.get_value("Email Account", d.email_account, "email_id"),
+        if not de:   # 06-12: nunca pela conta de outra marca
+            frappe.throw(_("Não é possível enviar: {0}.").format(envio.sem_conta_da_marca(self, d) or _("não há conta de envio")))
+        frappe.sendmail(recipients=[para], sender=de,
                         reply_to=responder,
                         subject="[TESTE] " + m["assunto"], message=m["html"], add_unsubscribe_link=0,
                         with_container=False, raw_html=True, add_css=False, now=True)

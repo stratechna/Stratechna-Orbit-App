@@ -5048,7 +5048,7 @@ const ErpProposta = {
           : `Bom dia,\n\nEnviamos em anexo a nossa proposta ${doc.value.name}.\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,` };
       // 30-11-2026: de que caixa sai, resposta ao email do cliente e a mensagem já revista
       apiP("versoes.envio_sugerido", { name: doc.value.name }).then((s) => { if (!envio.value || !s) return;
-        envio.value.de = s.de || ""; envio.value.resposta = s.resposta || null; envio.value.responder = !!s.resposta;
+        envio.value.de = s.de || ""; envio.value.aviso = s.aviso_remetente || ""; envio.value.resposta = s.resposta || null; envio.value.responder = !!s.resposta;
         if (s.assunto) envio.value.assunto = s.assunto; if (s.mensagem) envio.value.mensagem = s.mensagem; }).catch(() => {}); };
     const enviar = async () => { a.value = true; try { const e = envio.value;
       await apiP("versoes.enviar", { name: doc.value.name, para: e.para, assunto: e.assunto, mensagem: e.mensagem,
@@ -5224,6 +5224,7 @@ const ErpProposta = {
       <header><b>Enviar o orçamento {{ doc.name }}</b><button class="btn sm" @click="envio=null">Fechar</button></header>
       <div class="prop-envio">
         <div v-if="envio.de" class="sub">De: {{ envio.de }}</div>
+        <div v-if="envio.aviso" class="sub" style="color:var(--vermelho,#b20009)">{{ envio.aviso }}</div>
         <label>Para<input v-model="envio.para" placeholder="email do cliente"></label>
         <label v-if="envio.resposta" style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" v-model="envio.responder" style="width:auto">Em resposta a «{{ envio.resposta.assunto }}» ({{ envio.resposta.de }}, {{ envio.resposta.data }})</label>
         <label>Assunto<input v-model="envio.assunto"></label>

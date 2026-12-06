@@ -171,6 +171,21 @@ def _remetente(d):
     return f"{nome} <{email}>" if nome else email
 
 
+def _sem_remetente_da_marca(d) -> str | None:
+    """06-12-2026 (regra do Vítor): a proposta de uma marca nunca sai pela caixa de outra. Sem «Enviar as propostas
+    a partir de» na Marca, só serve a conta por omissão se for do domínio do site da marca; senão, o aviso."""
+    marca = d.get("orbit_marca")
+    if not marca or _remetente(d):
+        return None
+    site = (frappe.db.get_value("Brand", marca, "orbit_site") if frappe.get_meta("Brand").has_field("orbit_site") else "") or ""
+    dominio = site.lower().strip().removeprefix("https://").removeprefix("http://").split("/")[0].removeprefix("www.")
+    omissao = (frappe.db.get_value("Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "email_id") or "").lower()
+    if dominio and omissao.endswith("@" + dominio):
+        return None
+    return (f"A marca {marca} não tem caixa de envio para as propostas. Na Marca, indique «Enviar as propostas a partir "
+            "de» com uma caixa da marca ligada ao Orbit com envio.")
+
+
 def _email_do_cliente(d):
     """30-11-2026: o último email recebido do cliente sobre este orçamento (do lead ou do negócio), para a proposta
     seguir como resposta a ele (In-Reply-To) e não como conversa nova."""
@@ -208,7 +223,8 @@ def envio_sugerido(name: str):
     assunto = None
     if orig and orig.subject:
         assunto = orig.subject if orig.subject.lower().startswith(("re:", "re :")) else f"Re: {orig.subject}"
-    return {"de": _remetente(d) or "", "mensagem": d.get("orbit_mensagem_envio") or "",
+    return {"de": _remetente(d) or "", "aviso_remetente": _sem_remetente_da_marca(d),
+            "mensagem": d.get("orbit_mensagem_envio") or "",
             "resposta": {"name": orig.name, "assunto": orig.subject, "de": orig.sender,
                          "data": str(orig.communication_date)[:16]} if orig else None,
             "assunto": assunto}
@@ -227,6 +243,9 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
     # 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do portal aceitam-se pela proposta do portal
     from orbit.propostas.servicos import recusar_envio_com_servicos
     recusar_envio_com_servicos(d)
+    aviso = _sem_remetente_da_marca(d)   # 06-12: nunca pela caixa de outra marca
+    if aviso:
+        frappe.throw(aviso)
     linhas_msg = (mensagem or "").splitlines()
     marca_carrinho = next((i for i, l in enumerate(linhas_msg) if l.strip().lower() == "[carrinho]"), None)
     if marca_carrinho is not None:

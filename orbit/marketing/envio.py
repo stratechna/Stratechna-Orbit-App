@@ -66,18 +66,22 @@ def remetente(campanha, d=None) -> str | None:
       2. o da marca da campanha — «Enviar o email marketing a partir de» na Marca ou, vazio, a conta de envio
          do domínio do site da marca (marketing@arnox.pt para a Arnox);
       3. a conta das Definições de Marketing."""
+    # 06-12-2026 (regra do Vítor): uma marca nunca envia pela conta de outra. Uma conta serve à marca se for do
+    # domínio do site dela ou se for a escolhida à mão na Marca («Enviar o email marketing a partir de»); sem
+    # nenhuma, devolve None e a campanha fica parada com o aviso (antes caía na conta das Definições, que na JF é
+    # a marketing@arnox.pt — uma campanha da JFusados sairia da Arnox).
     d = d or mensagem.definicoes()
-    escolhido = _conta_de_envio(campanha.get("remetente"))
-    if escolhido:
-        return escolhido
     marca = campanha.get("marca")
-    if marca and frappe.db.exists("Brand", marca):
-        b = frappe.db.get_value("Brand", marca, ["orbit_email_marketing", "orbit_site"], as_dict=True) or {}
+    b = (frappe.db.get_value("Brand", marca, ["orbit_email_marketing", "orbit_site"], as_dict=True) or {}) \
+        if marca and frappe.db.exists("Brand", marca) else {}
+    escolhido = _conta_de_envio(campanha.get("remetente"))
+    if escolhido and (not b or serve_a_marca(escolhido, b)):
+        return escolhido
+    if b:
         escolhido = _conta_de_envio(b.get("orbit_email_marketing"))
         if escolhido:
             return escolhido
-        dominio = (b.get("orbit_site") or "").lower().strip().removeprefix("https://").removeprefix("http://")
-        dominio = dominio.split("/")[0].removeprefix("www.")
+        dominio = dominio_da_marca(b)
         if dominio:
             # Só as contas do relay: as caixas do CRM do mesmo domínio (info@…) também enviam, mas pelo
             # servidor de correio e sem as devoluções do relay — nunca servem para campanhas.
@@ -87,7 +91,32 @@ def remetente(campanha, d=None) -> str | None:
                                     pluck="email_id", order_by="email_account_name")
             if contas:
                 return contas[0]
-    return frappe.db.get_value("Email Account", d.email_account, "email_id") if d.email_account else None
+    geral = frappe.db.get_value("Email Account", d.email_account, "email_id") if d.email_account else None
+    if geral and b and not serve_a_marca(geral, b):
+        return None
+    return geral
+
+
+def dominio_da_marca(b) -> str:
+    dominio = (b.get("orbit_site") or "").lower().strip().removeprefix("https://").removeprefix("http://")
+    return dominio.split("/")[0].removeprefix("www.")
+
+
+def serve_a_marca(email: str, b) -> bool:
+    """A conta é desta marca: do domínio do site dela, ou a escolhida à mão na Marca. Marca sem site: qualquer."""
+    email = (email or "").strip().lower()
+    dominio = dominio_da_marca(b)
+    if not dominio:
+        return True
+    return email.endswith("@" + dominio) or email == (b.get("orbit_email_marketing") or "").strip().lower()
+
+
+def sem_conta_da_marca(campanha, d=None) -> str | None:
+    """O aviso quando a marca da campanha não tem conta de envio sua (e por isso a campanha não pode sair)."""
+    if not campanha.get("marca") or remetente(campanha, d):
+        return None
+    return (f"a marca {campanha.get('marca')} não tem conta de envio própria — indique «Enviar o email marketing "
+            "a partir de» na Marca (uma conta do Orbit com envio ligado, do domínio da marca)")
 
 
 def simula(d=None) -> bool:
@@ -242,6 +271,10 @@ def despachar(campanha, lote: int | None = None) -> None:
         return
     simulada = cint(campanha.simulada) if chave == "campanha" else int(simula(d))
     de, responder = de_e_responder(campanha, d)
+    if not de and not simulada:
+        # 06-12: sem conta da marca não sai — o Frappe mandaria pela conta por omissão, de outra marca
+        pausar(campanha, sem_conta_da_marca(campanha, d) or "não há conta de envio")
+        return
     for linha in fila:
         e = frappe.get_doc("Envio de Marketing", linha.name)
         r = _registo(e)
