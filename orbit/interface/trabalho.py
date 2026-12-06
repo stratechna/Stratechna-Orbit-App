@@ -47,23 +47,28 @@ def tarefas(vista: str = "minhas", projeto: str = "", q: str = ""):
         if vista == "minhas":
             f["assigned_to"] = u
         for t in frappe.get_list("CRM Task", filters=f, fields=["name", "title", "status", "priority", "due_date", "assigned_to",
-                                 "reference_doctype", "reference_docname"], or_filters=[["title", "like", f"%{q}%"]] if q else None,
+                                 "reference_doctype", "reference_docname", "creation"], or_filters=[["title", "like", f"%{q}%"]] if q else None,
                                  order_by="due_date asc", limit=300):
             from orbit.interface.api import _titulo
             out.append({"tipo": "crm", "id": t.name, "titulo": t.title, "estado": t.status, "prioridade": PRIOR.get(t.priority, t.priority),
                         "data": str(getdate(t.due_date)) if t.due_date else None, "dono": _nome(t.assigned_to),
                         "ref": [t.reference_doctype, t.reference_docname] if t.reference_docname else None,
-                        "ref_titulo": _titulo(t.reference_doctype, t.reference_docname) if t.reference_docname else ""})
+                        "ref_titulo": _titulo(t.reference_doctype, t.reference_docname) if t.reference_docname else "",
+                        "criada": str(t.creation)})
     f = {"status": ["not in", FEITAS_PROJ], "is_group": 0}
     if projeto:
         f["project"] = projeto
     elif vista == "minhas":
         f["_assign"] = ["like", f'%"{u}"%']
-    for t in frappe.get_list("Task", filters=f, fields=["name", "subject", "status", "priority", "exp_end_date", "project", "_assign"],
+    for t in frappe.get_list("Task", filters=f, fields=["name", "subject", "status", "priority", "exp_end_date", "project", "_assign", "creation"],
                              or_filters=[["subject", "like", f"%{q}%"]] if q else None, order_by="exp_end_date asc", limit=500):
         out.append({"tipo": "projeto", "id": t.name, "titulo": t.subject, "estado": t.status, "prioridade": PRIOR.get(t.priority, t.priority),
                     "data": str(getdate(t.exp_end_date)) if t.exp_end_date else None, "dono": _nome(_dono(t._assign)),
-                    "projeto": t.project, "projeto_nome": frappe.db.get_value("Project", t.project, "project_name") if t.project else ""})
+                    "projeto": t.project, "projeto_nome": frappe.db.get_value("Project", t.project, "project_name") if t.project else "", "criada": str(t.creation)})
+    # 06-12-2026: também as tarefas criadas no calendário do Orbit Mail (VTODO) — só as da própria pessoa, nas duas
+    # vistas (são da agenda dela; ninguém vê as dos outros).
+    if not projeto:
+        out += _do_calendario(u, q)
     hoje = getdate(nowdate())
     fim_semana = add_days(hoje, 6 - hoje.weekday())
     for t in out:
@@ -73,9 +78,100 @@ def tarefas(vista: str = "minhas", projeto: str = "", q: str = ""):
     return out
 
 
+# ── Tarefas do calendário do Orbit Mail (VTODO), 06-12-2026 ─────────────────────────────────────────────────
+# Lêem-se pela base só de leitura do SOGo (`orbit.agenda.tarefas`); o id é «<pasta>/<ficheiro .ics>». Concluir e
+# adiar escrevem por CalDAV com a credencial da própria pessoa (a palavra-passe da caixa guardada pelo calendário
+# da interface), e só dentro de /SOGo/dav/<a pessoa>/Calendar/.
+def _url_mail(user):
+    from orbit import marca
+    return f"https://{marca._mail_do_tenant()}/SOGo/so/{user}/Calendar/view"
+
+
+def _do_calendario(user, q=""):
+    from orbit import agenda
+    q = (q or "").strip().lower()
+    out = []
+    for t in agenda.tarefas(user):
+        if q and q not in t["titulo"].lower():
+            continue
+        out.append({"tipo": "calendario", "id": f'{t["pasta"]}/{t["nome"]}', "titulo": t["titulo"], "estado": "",
+                    "prioridade": t["prioridade"], "data": str(t["data"]) if t["data"] else None, "dono": "",
+                    "calendario": t["calendario"], "descricao": t["descricao"], "abrir": _url_mail(user), "criada": t["criada"]})
+    return out
+
+
+def _vtodo_url(user, nome):
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}/[A-Za-z0-9._@-]{1,200}\.ics", nome or "") or ".." in nome:
+        frappe.throw("Tarefa desconhecida.")
+    from orbit.interface import calendario as C
+    return C._abs(f"/SOGo/dav/{user}/Calendar/{nome}")
+
+
+def _vtodo_alterar(nome, alterar):
+    """Lê a VTODO da pessoa por CalDAV, aplica `alterar(vtodo)` e grava (If-Match: não pisa uma alteração feita
+    entretanto no Orbit Mail ou no telemóvel)."""
+    import icalendar
+    from orbit.interface import calendario as C
+    user = frappe.session.user
+    url = _vtodo_url(user, nome)
+    fonte = C._fonte(user)
+    if fonte["tipo"] != "orbit" or not fonte["pwd"]:
+        frappe.throw("Para concluir ou adiar aqui as tarefas do calendário, ligue primeiro o calendário em "
+                     "«Calendário» (pede a palavra-passe da caixa uma vez). Também se faz no Orbit Mail.")
+    r = C._pedido("GET", url, user, fonte["pwd"])
+    if r.status_code in (401, 403):
+        C._esquecer_fonte(user, fonte)
+        frappe.throw("O Orbit Mail não aceitou a palavra-passe guardada. Ligue de novo o calendário em «Calendário».")
+    if r.status_code == 404:
+        frappe.throw("Esta tarefa já não existe no calendário.")
+    r.raise_for_status()
+    cal = icalendar.Calendar.from_ical(r.content)
+    todos = [c for c in cal.walk("VTODO")]
+    if not todos:
+        frappe.throw("Isto não é uma tarefa do calendário.")
+    from datetime import datetime, timezone
+    for v in todos:
+        alterar(v)
+        agora = datetime.now(timezone.utc)
+        for k in ("DTSTAMP", "LAST-MODIFIED"):
+            if k in v:
+                del v[k]
+            v.add(k, agora)
+    cab = {"Content-Type": "text/calendar; charset=utf-8"}
+    if r.headers.get("ETag"):
+        cab["If-Match"] = r.headers["ETag"]
+    w = C._pedido("PUT", url, user, fonte["pwd"], cal.to_ical().decode(), cab)
+    if w.status_code == 412:
+        frappe.throw("A tarefa foi alterada entretanto no Orbit Mail. Atualize e tente de novo.")
+    if w.status_code not in (200, 201, 204):
+        frappe.throw(f"O calendário não gravou ({w.status_code}).")
+
+
+def _vtodo_concluir(v):
+    from datetime import datetime, timezone
+    for k in ("STATUS", "PERCENT-COMPLETE", "COMPLETED"):
+        if k in v:
+            del v[k]
+    v.add("STATUS", "COMPLETED")
+    v.add("PERCENT-COMPLETE", 100)
+    v.add("COMPLETED", datetime.now(timezone.utc))
+
+
+def ordenar_do_dia(lista):
+    """Ordem dos blocos «As minhas tarefas»: primeiro as com data (a mais antiga à frente), depois as sem data, a mais
+    recente à frente — senão uma tarefa acabada de criar sem data ficava atrás das dezenas antigas e não se via."""
+    com = sorted((t for t in lista if t["data"]), key=lambda t: t["data"])
+    sem = sorted((t for t in lista if not t["data"]), key=lambda t: t.get("criada") or "", reverse=True)
+    return com + sem
+
+
 @frappe.whitelist(methods=["POST"])
 def concluir(tipo: str, nome: str):
     _guarda()
+    if tipo == "calendario":
+        _vtodo_alterar(nome, _vtodo_concluir)
+        return {"ok": True}
     if tipo == "crm":
         d = frappe.get_doc("CRM Task", nome)
         d.status = "Done"
@@ -187,6 +283,11 @@ def fila():
                                               "exp_end_date": ["<", fim], "is_group": 0},
                              fields=["name", "exp_end_date", "priority"], limit=200):
         out.append({"tipo": "projeto", "id": t.name, "d": str(t.exp_end_date), "p": pr.get(t.priority, 2)})
+    hoje = getdate(nowdate())
+    prc = {"Urgente": 0, "Alta": 1, "Média": 2, "Baixa": 3}
+    for t in _do_calendario(u):
+        if t["data"] and getdate(t["data"]) <= hoje:
+            out.append({"tipo": "calendario", "id": t["id"], "d": t["data"], "p": prc.get(t["prioridade"], 2)})
     out.sort(key=lambda x: (x["d"][:10], x["p"]))
     return out
 
@@ -196,6 +297,12 @@ def detalhe(tipo: str, nome: str):
     """A tarefa e o resumo do registo a que pertence (para trabalhar sem sair da fila)."""
     _guarda()
     from orbit.interface.api import cronologia, ficha, _titulo
+    if tipo == "calendario":
+        t = next((x for x in _do_calendario(frappe.session.user) if x["id"] == nome), None)
+        if not t:
+            frappe.throw("Esta tarefa já não existe no calendário.")
+        return {"tipo": tipo, "id": nome, "titulo": t["titulo"], "descricao": frappe.utils.escape_html(t["descricao"]).replace("\n", "<br>"),
+                "data": t["data"] or "", "prioridade": t["prioridade"], "calendario": t["calendario"], "abrir": t["abrir"], "ref": None}
     if tipo == "crm":
         t = frappe.get_doc("CRM Task", nome)
         t.check_permission("read")
@@ -222,6 +329,20 @@ def detalhe(tipo: str, nome: str):
 def adiar(tipo: str, nome: str, dias: int = 1):
     _guarda()
     from frappe.utils import add_days, get_datetime
+    if tipo == "calendario":
+        def _mudar(v):
+            base = v.decoded("DUE") if "DUE" in v else None
+            hoje = getdate(nowdate())
+            if hasattr(base, "date"):
+                base = base.date()
+            nova = add_days(max(base or hoje, hoje), cint(dias))
+            if "DUE" in v:
+                del v["DUE"]
+            if "DTSTART" in v and getdate(v.decoded("DTSTART")) > getdate(nova):
+                del v["DTSTART"]
+            v.add("DUE", getdate(nova))
+        _vtodo_alterar(nome, _mudar)
+        return {"ok": True}
     if tipo == "crm":
         d = frappe.get_doc("CRM Task", nome)
         base = get_datetime(d.due_date) if d.due_date else get_datetime(nowdate() + " 09:00:00")

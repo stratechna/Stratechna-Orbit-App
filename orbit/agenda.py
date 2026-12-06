@@ -249,3 +249,75 @@ def resumo(ano: int = None, mes: int = None) -> dict:
         "mes": mes,
         "ligado": ligado,
     }
+
+
+# ── Tarefas do calendário (VTODO) — 06-12-2026 ──────────────────────────────────────────────────────────────
+# No calendário do Orbit Mail também se criam tarefas (VTODO), mas nenhum ecrã do /orbit as mostrava: o bloco de
+# tarefas do Início e o ecrã Tarefas só liam as do CRM (`CRM Task`) e as dos projetos (`Task`). Caso: a Margot criou
+# «CONTABILISTA» no Orbit Mail a 06-12 e não a via em lado nenhum. Lêem-se aqui pela mesma via só de leitura das
+# reuniões, de TODOS os calendários da própria pessoa (`c_path2` = a caixa dela — é a fronteira, como em `_tabela`).
+# Concluir e adiar fazem-se por CalDAV com a credencial da pessoa (`orbit.interface.trabalho`), nunca por aqui.
+# `c_status` das VTODO no SOGo: 0 por fazer, 1 concluída, 2 em curso, 3 cancelada.
+_PRIOR_ICAL = {1: "Urgente", 2: "Alta", 3: "Alta", 4: "Alta", 5: "Média", 6: "Baixa", 7: "Baixa", 8: "Baixa", 9: "Baixa"}
+
+
+def _data_vtodo(t):
+    """DUE/DTSTART guardados em segundos UTC. Uma data sem hora fica à meia-noite UTC: devolve-se a data dela."""
+    if not t:
+        return None
+    from orbit.marcacao import hora_local
+    u = datetime.datetime.fromtimestamp(t, datetime.timezone.utc)
+    if u.hour == 0 and u.minute == 0 and u.second == 0:
+        return u.date()
+    return hora_local(t).date()
+
+
+def tarefas(email: str) -> list:
+    """As tarefas por fazer (VTODO não concluídas nem canceladas) dos calendários desta pessoa no Orbit Mail.
+
+    Cada uma: {pasta, nome, titulo, descricao, data (date|None), prioridade, calendario, criada}. Lista vazia se não houver
+    ligação ou calendário — nunca um erro no ecrã por causa disto.
+    """
+    email = (email or "").strip().lower()
+    if not email or "@" not in email:
+        return []
+    try:
+        lig = _ligar()
+    except Exception:  # noqa: BLE001
+        frappe.log_error(title="orbit.agenda.tarefas: ligação ao SOGo")
+        return []
+    if not lig:
+        return []
+    out = []
+    try:
+        with lig, lig.cursor() as cur:
+            cur.execute(
+                "SELECT c_path4, c_foldername, c_location FROM sogo_folder_info "
+                "WHERE c_path2 = %s AND c_folder_type = 'Appointment'",
+                (email,),
+            )
+            for pasta, nome_cal, loc in cur.fetchall():
+                tabela = (loc or "").rstrip("/").rsplit("/", 1)[-1]
+                if not tabela or not tabela.replace("_", "").isalnum():
+                    continue
+                cur.execute(
+                    f'SELECT q.c_name, q.c_title, q.c_enddate, q.c_startdate, q.c_priority, q.c_description, f.c_creationdate '  # noqa: S608
+                    f'FROM "{tabela}_quick" q JOIN "{tabela}" f ON f.c_name = q.c_name '
+                    f"WHERE q.c_component = 'vtodo' AND COALESCE(q.c_status, 0) NOT IN (1, 3) "
+                    f"AND f.c_deleted IS DISTINCT FROM 1",
+                )
+                for c_name, titulo, fim, ini, prior, desc, criada in cur.fetchall():
+                    out.append({"pasta": pasta, "nome": c_name, "titulo": titulo or "(sem título)",
+                                "descricao": desc or "", "data": _data_vtodo(fim) or _data_vtodo(ini),
+                                "prioridade": _PRIOR_ICAL.get(prior or 0, ""),
+                                "calendario": "Calendário pessoal" if pasta == "personal" else (nome_cal or pasta),
+                                "criada": datetime.datetime.fromtimestamp(criada or 0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")})
+    except Exception:  # noqa: BLE001
+        frappe.log_error(title="orbit.agenda.tarefas")
+        return []
+    finally:
+        try:
+            lig.close()
+        except Exception:  # noqa: BLE001
+            pass
+    return out

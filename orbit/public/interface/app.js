@@ -360,13 +360,13 @@ const Tarefas = {
     };
     // lote 2 (25-11): a tarefa abre — do CRM numa janela com todos os campos, do projeto na ficha completa
     const aberta = ref(null);
-    const abrir = (t) => { if (t.tipo === "crm") aberta.value = { id: t.id }; else location.hash = irErp("Task", t.id); };
+    const abrir = (t) => { if (t.tipo === "crm") aberta.value = { id: t.id }; else if (t.tipo === "calendario") window.open(t.abrir, "_blank"); else location.hash = irErp("Task", t.id); };
     return { vista, itens, q, grupos, feita, nova, criar, projs, link, data, aberta, abrir, carregar };
   },
   template: `
   <div>
     <div class="pad" style="padding-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <div><h1>Tarefas</h1><div class="sub">Do CRM e dos projetos, num só sítio<template v-if="itens"> · {{ itens.length }} por fazer</template></div></div>
+      <div><h1>Tarefas</h1><div class="sub">Do CRM, dos projetos e do calendário do Orbit Mail, num só sítio<template v-if="itens"> · {{ itens.length }} por fazer</template></div></div>
       <div style="display:flex;gap:8px"><a class="btn prim" href="#/fila">▶ Começar as minhas tarefas</a><a class="btn" href="#/projetos">Projetos</a></div>
     </div>
     <div class="vistas"><button :class="{ativo:vista==='minhas'}" @click="vista='minhas'">As minhas</button><button :class="{ativo:vista==='equipa'}" @click="vista='equipa'">Equipa</button></div>
@@ -385,6 +385,7 @@ const Tarefas = {
         <div class="cresce"><a href="javascript:void 0" class="tarefa-tit" @click="abrir(t)">{{ t.titulo }}</a><small>
           <a v-if="t.projeto" :href="'#/projeto/'+encodeURIComponent(t.projeto)">{{ t.projeto_nome || t.projeto }}</a>
           <a v-else-if="t.ref" :href="link(t.ref[0],t.ref[1])">{{ t.ref_titulo }}</a>
+          <a v-else-if="t.tipo==='calendario'" :href="t.abrir" target="_blank" title="Abrir no calendário do Orbit Mail">📅 {{ t.calendario }}</a>
           <span v-if="t.dono"> · {{ t.dono }}</span></small></div>
         <span class="etq" :class="t.prioridade==='Alta'||t.prioridade==='Urgente'?'ambar':''" v-if="t.prioridade && t.prioridade!=='Média'">{{ t.prioridade }}</span>
         <span class="sub" v-if="t.data">{{ data(t.data,false) }}</span>
@@ -1137,7 +1138,7 @@ const Fila = {
     <div v-else-if="!d" class="carregar">A carregar…</div>
     <div v-else class="fila">
       <div class="cartao" style="padding:18px">
-        <div class="sub" style="font-size:12px">{{ d.tipo==='crm' ? 'Tarefa do CRM' : 'Tarefa do projeto ' + (d.projeto_nome||'') }} · {{ d.data ? data(d.data) : 'sem data' }}<template v-if="d.prioridade"> · {{ d.prioridade }}</template></div>
+        <div class="sub" style="font-size:12px">{{ d.tipo==='crm' ? 'Tarefa do CRM' : d.tipo==='calendario' ? 'Tarefa do calendário · ' + (d.calendario||'') : 'Tarefa do projeto ' + (d.projeto_nome||'') }} · {{ d.data ? data(d.data) : 'sem data' }}<template v-if="d.prioridade"> · {{ d.prioridade }}</template></div>
         <h2 style="font-size:20px;margin:6px 0 10px">{{ d.titulo }}</h2>
         <div v-if="d.descricao" class="chat-txt sub" v-html="d.descricao"></div>
         <div class="fila-acoes">
@@ -1217,7 +1218,8 @@ const Inicio = {
     const d = ref(null);
     const carregar = async () => (d.value = await api("inicio"));
     onMounted(carregar);
-    const feita = async (t) => { await api("tarefa_feita", { nome: t.name }, true); carregar(); };
+    // 06-12-2026: tarefas do CRM, dos projetos e do calendário do Orbit Mail — concluem-se pelo mesmo «concluir» do ecrã Tarefas
+    const feita = async (t) => { await apiT("concluir", { tipo: t.tipo, nome: t.id }, true); toast("Concluída"); carregar(); };
     const hora = (x) => new Date(String(x).replace(" ", "T")).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
     const hoje = new Date().toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" });
     const saud = new Date().getHours() < 13 ? "Bom dia" : new Date().getHours() < 20 ? "Boa tarde" : "Boa noite";
@@ -1228,7 +1230,7 @@ const Inicio = {
   template: `
   <div class="pad" v-if="d">
     <div class="ola"><div><h1>{{ saud }}, {{ (ctx.nome||'').split(' ')[0] }}</h1>
-      <div class="sub">{{ hoje }} · {{ d.tarefas.length }} tarefas por fazer, {{ d.eventos.length }} reuniões hoje e amanhã</div></div></div>
+      <div class="sub">{{ hoje }} · {{ d.kpis.tarefas_total ?? d.tarefas.length }} tarefas por fazer, {{ d.eventos.length }} reuniões hoje e amanhã</div></div></div>
     <div class="kpis">
       <div class="cartao kpi"><span class="sub">Negócios abertos</span><b>{{ d.kpis.abertos }} · {{ eur(d.kpis.abertos_valor) }}</b></div>
       <div class="cartao kpi"><span class="sub">Ganhos este mês</span><b>{{ eur(d.kpis.ganhos_valor) }}</b><span class="var">{{ d.kpis.ganhos }} negócios</span></div>
@@ -1236,11 +1238,13 @@ const Inicio = {
       <div class="cartao kpi"><span class="sub">Tarefas atrasadas</span><b>{{ d.kpis.tarefas_atrasadas }}</b></div>
     </div>
     <div class="grelha2">
-      <div class="cartao"><header><h2>As minhas tarefas</h2></header>
+      <div class="cartao"><header><h2>As minhas tarefas</h2><a class="sub" href="#/tarefas">Ver todas</a></header>
         <div v-if="!d.tarefas.length" class="vazio">Sem tarefas por fazer.</div>
         <div class="linha" v-for="t in d.tarefas" :key="t.name">
           <span class="chk" @click="feita(t)" title="Marcar como feita" style="cursor:pointer"></span>
-          <div class="cresce">{{ t.title }}<small><a v-if="t.reference_docname" :href="link(t.reference_doctype,t.reference_docname)">{{ t.titulo_ref }}</a></small></div>
+          <div class="cresce">{{ t.title }}<small><a v-if="t.reference_docname" :href="link(t.reference_doctype,t.reference_docname)">{{ t.titulo_ref }}</a>
+            <a v-else-if="t.projeto" :href="'#/projeto/'+encodeURIComponent(t.projeto)">{{ t.titulo_ref }}</a>
+            <a v-else-if="t.abrir" :href="t.abrir" target="_blank" title="Abrir no calendário do Orbit Mail">📅 {{ t.titulo_ref }}</a></small></div>
           <span class="etq ambar" v-if="t.atrasada">Atrasada</span><span class="etq" v-else-if="t.hoje">Hoje</span>
           <span class="sub" v-else-if="t.due_date">{{ data(t.due_date,false) }}</span>
         </div>

@@ -283,13 +283,16 @@ def inicio():
     _guarda()
     u = frappe.session.user
     hoje = getdate(nowdate())
-    tarefas = frappe.get_list("CRM Task", filters={"assigned_to": u, "status": ["not in", ["Done", "Canceled"]]},
-                              fields=["name", "title", "status", "priority", "due_date", "reference_doctype", "reference_docname"],
-                              order_by="due_date asc", limit=12)
-    for t in tarefas:
-        t.atrasada = bool(t.due_date and getdate(t.due_date) < hoje)
-        t.hoje = bool(t.due_date and getdate(t.due_date) == hoje)
-        t.titulo_ref = _titulo(t.reference_doctype, t.reference_docname) if t.reference_docname else ""
+    # 06-12-2026: «As minhas tarefas» mostra as mesmas do ecrã Tarefas — CRM, projetos e as criadas no calendário do
+    # Orbit Mail (VTODO). Antes só lia as `CRM Task`: a tarefa que a Margot criou no calendário não aparecia.
+    from orbit.interface.trabalho import ordenar_do_dia, tarefas as _minhas
+    lista = ordenar_do_dia(_minhas("minhas"))
+    tarefas = [frappe._dict({"name": f'{t["tipo"]}:{t["id"]}', "id": t["id"], "tipo": t["tipo"], "title": t["titulo"],
+                             "due_date": t["data"], "atrasada": t["grupo"] == "atrasadas", "hoje": t["grupo"] == "hoje",
+                             "reference_doctype": (t.get("ref") or [None, None])[0], "reference_docname": (t.get("ref") or [None, None])[1],
+                             "titulo_ref": t.get("ref_titulo") or t.get("projeto_nome") or t.get("calendario") or "",
+                             "projeto": t.get("projeto"), "abrir": t.get("abrir")}) for t in lista[:12]]
+    atrasadas = sum(1 for t in lista if t["grupo"] == "atrasadas")
     eventos = frappe.get_list("Event", filters={"starts_on": ["between", [f"{hoje} 00:00:00", f"{add_days(hoje, 1)} 23:59:59"]]},
                               fields=["name", "subject", "starts_on", "ends_on", "location", "reference_doctype",
                                       "reference_docname", "google_meet_link"], order_by="starts_on asc", limit=10)
@@ -309,7 +312,7 @@ def inicio():
                      "dias": (now_datetime() - d.modified).days} for d in parados],
         "kpis": {"abertos": len(abertos), "abertos_valor": sum(flt(d.deal_value) for d in abertos),
                  "ganhos_valor": sum(flt(d.deal_value) for d in ganhos), "ganhos": len(ganhos),
-                 "tarefas_atrasadas": sum(1 for t in tarefas if t.atrasada), "tickets": len(tickets)},
+                 "tarefas_atrasadas": atrasadas, "tarefas_total": len(lista), "tickets": len(tickets)},
     }
 
 
