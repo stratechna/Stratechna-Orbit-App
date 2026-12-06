@@ -98,6 +98,15 @@ CONTA_DA_ETIQUETA.update({
     "11 Obras e Instalações": "Subcontratos de obras",
     "12 Assistência Técnica": "Subcontratos de assistência técnica",
     "Recondicionamento": "Recondicionamento de usados",
+    # subclasses do plano de arquivo (06-12-2026), quando não há etiqueta de tema mais específica
+    "01.08 Notas de Despesa": "Notas de despesa e ajudas de custo",
+    "08.02 Manutenção de Viaturas": "Viaturas — manutenção e pneus",
+    "08.03 Seguros de Viaturas": "Viaturas — seguros",
+    "08.04 Alugueres e Leasing": "Viaturas — aquisição, leasing e renting",
+    "06.01 Arrendamento e Condomínio": "Renda e condomínio",
+    "06.03 Manutenção das Instalações": "Limpeza e manutenção das instalações",
+    "09.03 Software e Licenças": "Software e licenças",
+    "00.04 Seguros": "Seguros gerais",
     "Cotações e contratação de transporte": "Transportes de vendas",
     "Guias e transporte": "Portes de compras",
 })

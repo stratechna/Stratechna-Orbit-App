@@ -24,6 +24,29 @@ from frappe.utils import flt, getdate, now_datetime
 
 FISCAIS = {"Fatura", "Fatura-recibo", "Fatura simplificada", "Nota de crédito"}
 AREAS_COMPRA = ("02 ", "03 ", "04 ")
+# 06-12-2026: o Docs da Stratechna passou das «Áreas» (01 Vendas, 02 Compras…) às classes do plano de arquivo
+# (docs/PLANO-ARQUIVO-CLASSIFICACAO-STRATECHNA.md): subclasses «NN.MM Nome», onde 01.01 = faturas emitidas (vendas) e
+# 01.02 = faturas recebidas (compras). Os números das classes já não querem dizer o mesmo que os das Áreas, por isso
+# decide-se primeiro qual dos dois esquemas o Docs usa.
+_SUBCLASSE = re.compile(r"^\d\d\.\d\d ")
+
+
+def esquema_classes(etiquetas) -> bool:
+    """O Docs usa as classes do plano de arquivo (há etiquetas «NN.MM …»)?"""
+    return any(_SUBCLASSE.match(e or "") for e in etiquetas or [])
+
+
+def e_venda(etiquetas) -> bool:
+    """O documento está arquivado como venda (faturas emitidas pela própria empresa)."""
+    if esquema_classes(etiquetas):
+        return any((e or "").startswith("01.01 ") for e in etiquetas)
+    return any((e or "").startswith("01 ") for e in etiquetas)
+
+
+def area_mostrada(etiquetas) -> str:
+    if esquema_classes(etiquetas):
+        return ", ".join(e for e in etiquetas if _SUBCLASSE.match(e or ""))[:140]
+    return ", ".join(e for e in etiquetas if e[:3] in AREAS_COMPRA or e[:3] in ("01 ",))[:140]
 MAX_BYTES = 12 * 1024 * 1024
 
 def _categorias():
@@ -277,9 +300,10 @@ def processar(docs_id: int, forcar: int = 0):
             return   # o fluxo do Docs só chama para estes tipos; mudou entretanto
         doc.titulo = (meta.get("title") or "")[:140]
         doc.tipo_documento = tipo
-        doc.area = ", ".join(e for e in etiquetas if e[:3] in AREAS_COMPRA or e[:3] in ("01 ",))[:140]
-        if any(e.startswith("01 ") for e in etiquetas) and not forcar:
-            doc.estado, doc.motivo = "Não é compra", "No Docs está na Área 01 (vendas)."
+        doc.area = area_mostrada(etiquetas)
+        if e_venda(etiquetas) and not forcar:
+            doc.estado, doc.motivo = "Não é compra", ("No Docs está em 01.01 Faturas Emitidas (vendas)."
+                                                      if esquema_classes(etiquetas) else "No Docs está na Área 01 (vendas).")
             doc.save(ignore_permissions=True)
             frappe.db.commit()
             return

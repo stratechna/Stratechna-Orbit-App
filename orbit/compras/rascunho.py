@@ -294,8 +294,14 @@ def criar(f, etiquetas=None, dados=None, ignorar=False) -> dict:
     abbr = F0._abbr(company)
     lido = json.loads(f.resposta or "{}")
     etiquetas = etiquetas if etiquetas is not None else _etiquetas(f.docs_id)
-    tem_02 = any(e.startswith("02 ") for e in etiquetas)
-    custo = (not tem_02 and any(e[:3] in ("03 ", "04 ") for e in etiquetas)) or so_custos()
+    from orbit.compras.docs import esquema_classes
+    if esquema_classes(etiquetas):
+        # classes do plano de arquivo (06-12): as faturas vivem todas em 01.02; mercadoria ou gasto decide-o a categoria
+        # lida pela IA linha a linha (ou a empresa sem stock), nunca o número da classe
+        tem_02, custo = False, so_custos()
+    else:
+        tem_02 = any(e.startswith("02 ") for e in etiquetas)
+        custo = (not tem_02 and any(e[:3] in ("03 ", "04 ") for e in etiquetas)) or so_custos()
     devolucao = f.tipo_documento == "Nota de crédito"
     supplier, como = fornecedor(f)
     if not supplier:
