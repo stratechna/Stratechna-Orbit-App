@@ -1868,6 +1868,7 @@ const DeskPreVista = {
       <footer><a class="btn prim" :href="'#/ticket/'+t.name">Abrir o ticket</a></footer>
     </template></aside>`,
 };
+DeskTickets.components = Object.assign(DeskTickets.components || {}, { DeskPreVista });
 
 // ── Tipos de pedido (07-12-2026, Z5): como no Jira — cada tipo com descrição, departamento, prioridade e pontos ──────
 const DeskTipos = {
