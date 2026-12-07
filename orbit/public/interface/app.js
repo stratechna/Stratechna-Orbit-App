@@ -6137,7 +6137,7 @@ const ErpProduto = {
       <div class="pf-tit">
         <img v-if="ed.imagens[0]" class="pf-mini" :src="ed.imagens[0].ver" alt="">
         <div class="cresce"><h1>{{ ed.item_name || f.name }}</h1>
-          <div class="sub">{{ f.item_code }} · {{ f.tipo==='servico' ? 'Serviço do catálogo do portal' : f.tipo==='loja' ? 'Produto do importador · ' + (f.resumo.fornecedor_feed || '') : 'Artigo de compra' }}<span v-if="f.disabled"> · desactivado</span></div></div>
+          <div class="sub">{{ f.item_code }} · {{ f.tipo==='servico' ? 'Serviço do catálogo do portal' : f.tipo==='loja' ? 'Produto do importador · ' + (f.resumo.fornecedor_feed || '') : (f.resumo.is_sales_item ? 'Artigo sem loja online' : 'Artigo de compra') }}<span v-if="f.disabled"> · desactivado</span></div></div>
         <div class="erp-accoes">
           <span v-if="sujo" class="etq ambar">Por gravar</span>
           <button v-if="sujo" class="btn" @click="descartar">Descartar</button>
@@ -6202,7 +6202,7 @@ const ErpProduto = {
         <span><small>SEO (título, descrição, palavra-chave)</small>Fica com o serviço de SEO<template v-if="f.loja.seo"> · <a :href="f.loja.seo" target="_blank">Abrir no SEO ↗</a></template></span></div>
     </section>
 
-    <section id="pf-preco" class="cartao pf-sec"><header><b>Preço e stock</b><button v-if="f.tipo!=='servico' && f.resumo.is_stock_item" class="btn sm" @click="acertar">Acertar stock…</button></header>
+    <section id="pf-preco" class="cartao pf-sec"><header><b>Preço e stock</b><button v-if="f.tipo!=='servico' && f.resumo.is_stock_item && f.pode_acertar" class="btn sm" @click="acertar">Acertar stock…</button></header>
       <div class="pf-numeros">
         <div><small>Custo</small><b>{{ f.preco.custo ? moedaEUR(f.preco.custo) : '—' }}</b></div>
         <div><small>Preço de venda (s/ IVA)</small><b>{{ f.preco.venda ? moedaEUR(f.preco.venda) : '—' }}</b></div>
