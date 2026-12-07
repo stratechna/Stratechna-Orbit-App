@@ -152,8 +152,36 @@ def devolver_ao_importador(item: str, campos: str | list | None = None):
     doc.check_permission("write")
     if isinstance(campos, str):
         campos = json.loads(campos) if campos.strip().startswith("[") else [campos]
-    ficam = lista(doc) - set(campos or list(MAPA) + ["orbit_categorias_loja", "orbit_tags_loja"])
+    sairam = lista(doc) & set(campos or list(MAPA) + ["orbit_categorias_loja", "orbit_tags_loja"])
+    ficam = lista(doc) - sairam
     doc.set(CAMPO, "\n".join(c for c in lista(doc) if c in ficam))
+    # repõe já na ficha o valor do feed que o Orbit guarda (se a edição nunca chegou ao importador, o espelho não
+    # voltaria a escrever o campo: a assinatura do produto não mudou)
+    feed = _do_feed(doc)
+    if feed:
+        from frappe.utils import flt
+        for c in sairam:
+            if c == "orbit_categorias_loja":
+                v = "\n".join(feed.get("categorias_loja") or [])
+            elif c == "orbit_tags_loja":
+                v = "\n".join(feed.get("tags_loja") or [])
+            else:
+                v = _do_feed_valor(c, feed)
+            if c in ("weight_per_unit", "orbit_comprimento", "orbit_largura", "orbit_altura"):
+                v = flt(v)
+            elif c == "orbit_fabricante":
+                from orbit.inventario.espelho import _fabricante
+                v = _fabricante(v or "", {}) or None
+            elif c == "description":
+                from orbit.inventario.espelho import sem_ref_inicial
+                v = sem_ref_inicial(v) or feed.get("titulo") or ""
+            elif c == "orbit_imagens" and v:
+                prim = v.splitlines()[0]
+                local = {l.split("\t")[0]: l.split("\t")[1] for l in (doc.get("orbit_imagens_locais") or "").splitlines()
+                         if "\t" in l and l.split("\t")[1] not in ("", "-")}
+                doc.image = local.get(prim) or prim
+            doc.set(c, v)
+        doc.flags.orbit_devolvidos = sairam
     doc.save()   # on_update manda o «devolver» ao portal
     return {"ok": True, "manuais": sorted(ficam)}
 

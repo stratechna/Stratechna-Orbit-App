@@ -6072,7 +6072,17 @@ const ErpProduto = {
     const sujo = computed(() => ed.value && foto() !== base);
     const pode = computed(() => f.value && f.value.pode_gravar);
     const secoes = computed(() => !f.value ? [] : PF_SECOES.filter(([k]) => !(k === "loja" && f.value.tipo !== "loja") && !(f.value.tipo === "servico" && ["envio", "fornecedor"].includes(k))));
-    const ir = (k) => { ativa.value = k; const el = document.getElementById("pf-" + k); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    let aIr = 0;
+    const ir = (k) => { ativa.value = k; aIr = Date.now(); const el = document.getElementById("pf-" + k); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    // o separador activo segue a secção que está à vista (não só o último clique)
+    let obs = null;
+    const seguir = () => { if (obs) obs.disconnect(); if (!("IntersectionObserver" in window)) return;
+      obs = new IntersectionObserver((es) => { if (Date.now() - aIr < 900) return;
+        const vis = es.filter((e) => e.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top)[0];
+        if (vis) ativa.value = vis.target.id.slice(3); }, { rootMargin: "-170px 0px -55% 0px" });
+      document.querySelectorAll(".pf .pf-sec[id]").forEach((el) => obs.observe(el)); };
+    watch(f, () => nextTick(seguir));
+    onUnmounted(() => obs && obs.disconnect());
     const manual = (c) => f.value && f.value.manuais.includes(c);
     const gravar = async () => {
       const antes = JSON.parse(base); const dados = {};
@@ -6131,7 +6141,7 @@ const ErpProduto = {
         <div class="erp-accoes">
           <span v-if="sujo" class="etq ambar">Por gravar</span>
           <button v-if="sujo" class="btn" @click="descartar">Descartar</button>
-          <button v-if="pode" class="btn prim" :disabled="a || !sujo" @click="gravar">Gravar</button>
+          <button v-if="pode && sujo" class="btn prim" :disabled="a" @click="gravar">Gravar</button>
           <a v-if="f.tipo==='servico'" class="btn prim" :href="f.servico.abrir" target="_blank">Abrir no portal</a>
         </div>
       </div>
@@ -6139,7 +6149,7 @@ const ErpProduto = {
         <span class="etq" :class="(ESTADO_LOJA[l.estado]||['',''])[1]">{{ (ESTADO_LOJA[l.estado]||[l.estado])[0] }}</span>
         <a v-if="l.ver" :href="l.ver" target="_blank" rel="noopener">Ver na loja ↗</a></span></div>
       <nav class="pf-nav"><button v-for="s in secoes" :key="s[0]" :class="{ativo: ativa===s[0]}" @click="ir(s[0])">{{ s[1] }}</button>
-        <button v-if="f.admin" :class="{ativo: avancado}" @click="avancado=!avancado; $nextTick(()=>ir('avancado'))">Avançado</button></nav>
+        <button v-if="f.admin" :class="{ativo: ativa==='avancado'}" @click="avancado=true; $nextTick(()=>ir('avancado'))">Avançado</button></nav>
     </div>
 
     <div v-if="f.tipo==='servico'" class="aviso pf-aviso">Este serviço vive no catálogo do portal: o nome, o texto e o preço mudam-se lá. Aqui serve para ver e para entrar nos orçamentos; a proposta e a subscrição são do portal.</div>
@@ -6189,7 +6199,7 @@ const ErpProduto = {
         <div class="tabela-wrap pf-tab"><table><thead><tr><th>Código</th><th>Nome</th></tr></thead><tbody>
           <tr v-for="v in f.loja.variantes" :key="v.name" @click="abrirDoc('Item', v.name)"><td>{{ v.item_code }}</td><td>{{ v.item_name }}</td></tr></tbody></table></div></template>
       <div class="pf-pares"><span><small>Complementares</small>{{ f.loja.cross_sell.length || 0 }}</span><span><small>Alternativos</small>{{ f.loja.upsell.length || 0 }}</span>
-        <span><small>SEO (título, descrição, palavra-chave)</small>Fica com o serviço de SEO · <a :href="f.loja.seo" target="_blank">Abrir no SEO ↗</a></span></div>
+        <span><small>SEO (título, descrição, palavra-chave)</small>Fica com o serviço de SEO<template v-if="f.loja.seo"> · <a :href="f.loja.seo" target="_blank">Abrir no SEO ↗</a></template></span></div>
     </section>
 
     <section id="pf-preco" class="cartao pf-sec"><header><b>Preço e stock</b><button v-if="f.tipo!=='servico' && f.resumo.is_stock_item" class="btn sm" @click="acertar">Acertar stock…</button></header>

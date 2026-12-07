@@ -35,6 +35,7 @@ DO_FEED = {"item_name": "titulo", "description": "descricao", "orbit_descricao_c
            "orbit_categorias_loja": "categorias_loja", "orbit_tags_loja": "tags_loja", "orbit_fabricante": "marca",
            "weight_per_unit": "peso", "orbit_comprimento": "comprimento", "orbit_largura": "largura",
            "orbit_altura": "altura", "orbit_imagens": "imagens"}
+CASA = ("stratechna.orbit.stratechna.com", "orbit.stratechna.com")
 ESTADOS_STOCK = {"instock": "Em stock", "em_stock": "Em stock", "outofstock": "Esgotado", "esgotado": "Esgotado",
                  "onbackorder": "Sob encomenda", "sob_encomenda": "Sob encomenda", "brevemente": "Brevemente"}
 
@@ -109,6 +110,18 @@ def _portal(doc) -> dict:
         return {}
 
 
+# campos que mudam em cada volta do espelho e nada dizem a quem lê o histórico
+TECNICOS = {"orbit_dados_loja", "orbit_hash_espelho", "orbit_actualizado_feed", "orbit_imagens_locais", "modified",
+            "orbit_pendente_ia", "orbit_campos_manuais"}
+
+
+def _rotulo(meta, campo: str) -> str:
+    if campo in ROTULOS:
+        return ROTULOS[campo]
+    f = meta.get_field(campo)
+    return frappe._(f.label) if f and f.label else campo
+
+
 def _vendas(item: str) -> dict:
     desde = add_days(nowdate(), -90)
     q = lambda sql, *a: frappe.db.sql(sql, a, as_dict=True)
@@ -132,15 +145,17 @@ def _vendas(item: str) -> dict:
     nq = q("""select count(distinct qu.name) n from `tabQuotation Item` i join `tabQuotation` qu on qu.name=i.parent
               where i.item_code=%s and qu.docstatus<2 and qu.transaction_date>=%s""", item, desde)[0]
     alteracoes = []
+    meta = frappe.get_meta("Item")
     for v in frappe.get_all("Version", filters={"ref_doctype": "Item", "docname": item},
                             fields=["owner", "creation", "data"], order_by="creation desc", limit=10):
         try:
             mud = [c[0] for c in (json.loads(v.data or "{}").get("changed") or [])]
         except ValueError:
             mud = []
+        mud = [c for c in mud if c not in TECNICOS]
         if mud:
             alteracoes.append({"quem": frappe.utils.get_fullname(v.owner) if v.owner != "Administrator" else "Sistema",
-                               "em": str(v.creation), "campos": [ROTULOS.get(c, c) for c in mud][:8]})
+                               "em": str(v.creation), "campos": list(dict.fromkeys(_rotulo(meta, c) for c in mud))[:8]})
     return {"encomendas_90": n.n, "unidades_90": flt(n.qtd), "valor_90": flt(n.valor), "orcamentos_90": nq.n,
             **listas, "alteracoes": alteracoes}
 
@@ -186,7 +201,7 @@ def ficha(name: str) -> dict:
     servico = {}
     if tipo == "servico":
         portal_url = (frappe.conf.get("orbit_portal_url") or "https://portal.stratechna.com").rstrip("/")
-        servico = {"familia": doc.item_group, "ciclo": doc.get("orbit_ciclo"), "abrir": f"{portal_url}/admin/catalogo",
+        servico = {"familia": doc.item_group, "ciclo": doc.get("orbit_ciclo"), "abrir": f"{portal_url}/admin/catalogo-subscricoes",
                    "orcamentos": frappe.db.sql("""select count(distinct parent) from `tabQuotation Item` where item_code=%s""", name)[0][0]}
     portal_url = (frappe.conf.get("orbit_portal_url") or "https://portal.stratechna.com").rstrip("/")
     return {
@@ -207,7 +222,8 @@ def ficha(name: str) -> dict:
                  "variantes": frappe.get_all("Item", filters={"orbit_pai_ref": feed.get("ref")}, fields=["name", "item_name", "item_code"], limit=50)
                  if feed.get("ref") and frappe.db.has_column("Item", "orbit_pai_ref") else [],
                  "cross_sell": feed.get("cross_sell_refs") or [], "upsell": feed.get("upsell_refs") or [],
-                 "seo": f"{portal_url}/admin/seo"},
+                 # o SEO é um serviço do portal; a ligação ao ecrã do serviço só serve na casa (os clientes não entram no admin)
+                 "seo": f"{portal_url}/admin/seo" if frappe.local.site in CASA else ""},
         "preco": {"custo": custo, "venda": venda, "margem": round((venda - custo) / venda * 100, 1) if venda and custo else None,
                   "pvp": flt(feed.get("preco_pvp")) or None, "promocional": flt(feed.get("preco_promocional")) or None,
                   "congelado": bool(feed.get("preco_congelado")), "sob_consulta": bool(feed.get("preco_sob_consulta")),

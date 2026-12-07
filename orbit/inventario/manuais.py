@@ -63,7 +63,10 @@ def antes_de_validar(doc, method=None):
     if not antes:
         return
     marcados = lista(doc)
+    devolvidos = doc.flags.get("orbit_devolvidos") or set()   # «Devolver ao importador» repõe o feed: não é edição
     for campo in CAMPOS:
+        if campo in devolvidos:
+            continue
         if _norm(campo, doc.get(campo)) != _norm(campo, antes.get(campo)):
             marcados.add(campo)
     doc.set(CAMPO, "\n".join(c for c in CAMPOS if c in marcados))
