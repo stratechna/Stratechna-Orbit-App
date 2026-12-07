@@ -769,8 +769,17 @@ def criar_bilhete(dados):
     if email:
         cont = frappe.db.get_value("Contact", {"email_id": email.lower()})
     equipa = SLUG_EQUIPA.get(d.get("equipa") or "", d.get("equipa"))
-    t = frappe.get_doc({"doctype": "HD Ticket", "subject": d["assunto"][:140],
-                        "description": frappe.utils.escape_html(d.get("descricao") or "").replace("\n", "<br>"),
+    # 07-12-2026 (Z7): tipo de pedido do Desk e origem («Pedir suporte» nos sites)
+    tipo = _limpo(d.get("tipo"))
+    tipo = tipo if tipo and frappe.db.exists("HD Ticket Type", tipo) else None
+    corpo = frappe.utils.escape_html(d.get("descricao") or "").replace("\n", "<br>")
+    extra = [f"{frappe.utils.escape_html(k)}: {frappe.utils.escape_html(str(v))}" for k, v in (d.get("contexto") or {}).items() if v]
+    if extra:
+        corpo += "<hr><p style='color:#6b6b70;font-size:12px'>" + "<br>".join(extra) + "</p>"
+    if not equipa and tipo and frappe.get_meta("HD Ticket Type").has_field("orbit_equipa"):
+        equipa = frappe.db.get_value("HD Ticket Type", tipo, "orbit_equipa")
+    t = frappe.get_doc({"doctype": "HD Ticket", "subject": d["assunto"][:140], "ticket_type": tipo,
+                        "description": corpo,
                         "raised_by": email, "contact": cont, "customer": cust, "crm_account_id": id_conta,
                         "priority": d.get("prioridade") if d.get("prioridade") in ("Low", "Medium", "High", "Urgent") else "Medium",
                         "canal": d.get("canal") or "Web", "tarefa_mbontime": _limpo(d.get("tarefa")),
@@ -780,6 +789,14 @@ def criar_bilhete(dados):
     t.insert()
     frappe.db.commit()
     return {"ok": True, "ticket_id": t.name, "numero": t.name}
+
+
+@frappe.whitelist()
+def tipos_pedido_publico():
+    """Z7: os tipos de pedido activos, para o formulário «Pedir suporte» dos sites."""
+    _so_portal()
+    from orbit.interface.desk import _tipos
+    return [{"v": t["v"], "r": t["r"], "descricao": t["descricao"]} for t in _tipos(False) if t["v"] != "Unspecified"]
 
 
 @frappe.whitelist()
