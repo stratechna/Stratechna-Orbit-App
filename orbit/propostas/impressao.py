@@ -37,8 +37,7 @@ def _caract_ok(k: str, v: str):
     v = re.sub(r"\s*\(\s*\)", "", v or "").strip()
     if not v or k.lower() in _INTERNAS:
         return None
-    if len(v) > 160:
-        v = v[:157].rsplit(" ", 1)[0] + "…"
+    # 07-12-2026 (Vítor): nada se corta na proposta — o valor vai até ao fim
     return k, v
 
 
@@ -61,16 +60,36 @@ def _caracteristicas(texto):
 
 
 def _resumo(html, nome, maximo=350):
-    """A descrição da loja é longa (e repete as características): na proposta só o princípio, até ao fim de uma
-    frase perto dos 350 caracteres."""
+    """A descrição da loja é longa (e repete as características): na proposta só as primeiras frases que cabem em
+    ~350 caracteres. 07-12-2026 (Vítor: «na proposta deve escrever até ao fim»): nunca se corta a meio de uma frase
+    nem se põe «…» — se a primeira frase for mais longa, vai inteira."""
     t = " ".join(frappe.utils.strip_html(html or "").split())
     if not t or t == (nome or "").strip():
         return ""
     if len(t) <= maximo:
         return t
-    corte = t[:maximo]
-    fim = max(corte.rfind(". "), corte.rfind("; "))
-    return (corte[:fim + 1] if fim > 120 else corte.rsplit(" ", 1)[0] + "…")
+    frases = re.split(r"(?<=[.!?;])\s+", t)
+    out = frases[0]
+    for f in frases[1:]:
+        if len(out) + 1 + len(f) > maximo:
+            break
+        out += " " + f
+    return out
+
+
+def _nome_completo(l):
+    """07-12-2026: o ERP guarda o nome do artigo até 140 caracteres; o nome inteiro está nos dados da loja
+    (`orbit_dados_loja.titulo`). Na proposta vai sempre inteiro, se a linha ainda tiver o nome do artigo."""
+    nome = l.item_name or ""
+    if len(nome) < 135 or not l.item_code or not frappe.get_meta("Item").has_field("orbit_dados_loja"):
+        return nome
+    try:
+        import json
+        titulo = (json.loads(frappe.db.get_value("Item", l.item_code, "orbit_dados_loja") or "{}") or {}).get("titulo") or ""
+    except (ValueError, TypeError, AttributeError):
+        return nome
+    titulo = " ".join(str(titulo).split())
+    return titulo if len(titulo) > len(nome) and titulo.startswith(" ".join(nome.split())[:120]) else nome
 
 
 def _imagem(url):
@@ -291,7 +310,7 @@ def proposta(doc):
             motivos_linhas.setdefault(motivo_l, texto_motivo(motivo_l))
         linhas.append(frappe._dict({
             "numero": numero, "alternativa": bool(l.is_alternative), "de": str(n),
-            "imagem": _imagem(l.image), "referencia": l.item_code, "nome": l.item_name,
+            "imagem": _imagem(l.image), "referencia": l.item_code, "nome": _nome_completo(l),
             "descricao": _resumo(l.description, l.item_name),
             "caracteristicas": _caracteristicas(l.get("orbit_caracteristicas")),
             "qtd": (f"{flt(l.qty):g}".replace(".", ",")), "unidade": l.uom,
