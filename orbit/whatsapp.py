@@ -286,10 +286,13 @@ def _da_chat(m: dict, canal: str, robos: set):
     if not ultima or not ultima.get("from"):
         _publicar(topico, "⚠️ Não enviado: esta ficha ainda não tem nenhuma mensagem recebida pelo WhatsApp.")
         return
+    modelo = None
     if frappe.utils.time_diff_in_hours(frappe.utils.now_datetime(), ultima.creation) > JANELA_HORAS:
-        _publicar(topico, f"⚠️ Não enviado: passaram mais de {JANELA_HORAS} h desde a última mensagem do cliente e a "
-                          "Meta só deixa enviar um modelo aprovado. Use o separador WhatsApp da ficha no CRM.")
-        return
+        modelo = _modelo_retomar()
+        if not modelo:
+            _publicar(topico, f"⚠️ Não enviado: passaram mais de {JANELA_HORAS} h desde a última mensagem do cliente e a "
+                              "Meta só deixa enviar um modelo aprovado. Use o separador WhatsApp da ficha no CRM.")
+            return
     if "/user_uploads/" in texto:
         _publicar(topico, "⚠️ Não enviado: pelo Chat só segue texto. Os anexos enviam-se pelo separador WhatsApp da ficha.")
         return
@@ -303,11 +306,17 @@ def _da_chat(m: dict, canal: str, robos: set):
     try:
         if dono:
             frappe.set_user(dono)
-        frappe.get_doc({
+        dados = {
             "doctype": "WhatsApp Message", "type": "Outgoing", "to": ultima.get("from"),
             "message": _para_whatsapp(texto), "content_type": "text",
             "reference_doctype": dt, "reference_name": dn,
-        }).insert(ignore_permissions=True)
+        }
+        if modelo:  # fora das 24 h: o mesmo texto dentro do modelo aprovado «retomar_conversa»
+            nome, resposta = _primeiro_nome(dt, dn, ultima), _param_modelo(_para_whatsapp(texto))
+            dados.update({"template": modelo, "message_type": "Template",
+                          "body_param": frappe.as_json({"1": nome, "2": resposta}),
+                          "message": f"Olá {nome}, obrigado pela sua mensagem à Stratechna. Em resposta: {resposta}"})
+        frappe.get_doc(dados).insert(ignore_permissions=True)
         frappe.db.commit()
     except Exception as e:  # noqa: BLE001
         frappe.db.rollback()
@@ -318,6 +327,49 @@ def _da_chat(m: dict, canal: str, robos: set):
         frappe.flags.orbit_whatsapp_do_chat = False
         frappe.set_user("Administrator")
     _reagir(m["id"])
+
+
+# 07-12-2026: fora das 24 h a resposta do Chat segue dentro do modelo de utilidade «retomar_conversa» (pt_PT):
+# «Olá {{1}}, obrigado pela sua mensagem à Stratechna. Em resposta: {{2}} …». Sem o modelo aprovado, avisa e não envia.
+MODELO_RETOMAR = "retomar_conversa"
+
+
+def _modelo_retomar():
+    nome = frappe.db.get_value("WhatsApp Templates", {"actual_name": MODELO_RETOMAR, "status": "APPROVED"}, "name")
+    if nome:
+        return nome
+    nome = frappe.db.get_value("WhatsApp Templates", {"actual_name": MODELO_RETOMAR}, "name")
+    if not nome:
+        return None
+    try:  # o estado pode não ter chegado pelo webhook: pergunta-se à Meta
+        import requests
+        t = frappe.get_doc("WhatsApp Templates", nome)
+        conta = frappe.get_doc("WhatsApp Account", t.whatsapp_account or "Stratechna")
+        r = requests.get(f"https://graph.facebook.com/{conta.version}/{t.id}", params={"fields": "status"},
+                         headers={"Authorization": "Bearer " + conta.get_password("token")}, timeout=15)
+        estado = (r.json() or {}).get("status")
+        if estado and estado != t.status:
+            frappe.db.set_value("WhatsApp Templates", nome, "status", estado)
+        return nome if estado == "APPROVED" else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _param_modelo(t: str) -> str:
+    """A Meta recusa parâmetros com mudanças de linha, tabulações ou mais de 4 espaços seguidos (erro 132018)."""
+    return re.sub(r"\s+", " ", t).strip()[:900]
+
+
+def _primeiro_nome(dt, dn, ultima) -> str:
+    nome = ""
+    if dt in ("CRM Lead", "Contact"):
+        nome = frappe.db.get_value(dt, dn, "first_name") or ""
+    elif dt == "CRM Deal":
+        lead = frappe.db.get_value("CRM Deal", dn, "lead")
+        nome = (frappe.db.get_value("CRM Lead", lead, "first_name") if lead else "") or ""
+    if not nome and ultima.get("from"):
+        nome = (frappe.db.get_value("WhatsApp Profiles", {"number": ultima.get("from")}, "profile_name") or "").split(" ")[0]
+    return _param_modelo(nome) or "caro cliente"
 
 
 def periodico():
