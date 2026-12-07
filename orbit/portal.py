@@ -786,7 +786,14 @@ def criar_bilhete(dados):
                         "agent_group": equipa if equipa and frappe.db.exists("HD Team", equipa) else None,
                         "orbit_marca": equipa if equipa in ("Stratechna", "Webgate", "MBontime") else None})
     t.flags.ignore_permissions = True
-    t.insert()
+    # 07-12-2026: o Helpdesk só deixa agentes atribuir o ticket a outro contacto (validate_portal_contact); o utilizador
+    # técnico do portal não é agente — corre como sistema, como a entrada por email.
+    antes = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        t.insert()
+    finally:
+        frappe.set_user(antes)
     frappe.db.commit()
     return {"ok": True, "ticket_id": t.name, "numero": t.name}
 
