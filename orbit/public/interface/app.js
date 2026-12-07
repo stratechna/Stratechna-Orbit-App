@@ -44,7 +44,13 @@ const PAISES_PT = { Portugal: "Portugal", Spain: "Espanha", France: "França", I
   Netherlands: "Países Baixos", Luxembourg: "Luxemburgo", "United Kingdom": "Reino Unido", Switzerland: "Suíça", Brazil: "Brasil",
   Angola: "Angola", Mozambique: "Moçambique", "Cape Verde": "Cabo Verde" };
 // ── Utilitários ──────────────────────────────────────────────────────────────────────────────────────
-const estado = reactive({ toast: "", erroEcra: "" });
+const estado = reactive({ toast: "", erroEcra: "", filasDesk: {}, cron: null });
+// ── Cronómetro único (07-12-2026, Z3): o registo «Orbit Cronometro» no servidor; o mesmo no Desk, na barra de topo e no
+// Stratechna Timer. `estado.cron` = {cronometros:[…], base: Date.now() quando foi lido}.
+async function lerCron() { try { const r = await api("cronometro.estado"); estado.cron = { ...r, base: Date.now() }; } catch (e) {} return estado.cron; }
+function segCron(c, agora) { return c.segundos + (c.a_correr && estado.cron ? Math.floor((agora - estado.cron.base) / 1000) : 0); }
+function fmtSeg(s) { s = Math.max(0, s | 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0"); }
+async function accaoCron(accao, args) { const r = await api("cronometro." + accao, args, true); estado.cron = { ...r, base: Date.now() }; window.dispatchEvent(new Event("orbit-cron")); return r; }
 let _t;
 function toast(m) { estado.toast = m; clearTimeout(_t); _t = setTimeout(() => (estado.toast = ""), 3500); }
 const CORES = ["#8a5a44", "#4b7a5a", "#5b6f7a", "#7a4b6e", "#46607e", "#8a7340", "#4f6b6b", "#7a5048"];
@@ -1501,13 +1507,26 @@ const AvFoto = {
   template: `<span class="av av-foto" :style="estilo">{{ ini(nome || email || '?') }}<img v-if="src" :src="src" alt="" :class="{pronta}" @load="pronta=true" @error="erro"></span>`,
 };
 // ── Desk na interface nova (23-11-2026): tickets e ficha do ticket, sobre o Helpdesk (orbit/interface/desk.py) ──
+const FILAS_DESK = { meus: "Os meus abertos", espera_mim: "À espera de mim", prazo_curto: "Prazo a terminar", mencionado: "Mencionado em nota",
+  sem_responsavel: "Sem responsável", fora_prazo: "Prazo falhado", abertos: "Todos os abertos", sem_resposta: "Sem 1.ª resposta",
+  resolvidos7: "Resolvidos (7 dias)", resolvidos: "Todos os resolvidos", todos: "Todos os tickets" };
 const DeskTickets = {
-  setup() {
-    let v0 = "abertos"; try { v0 = localStorage.getItem("orbit.desk.vista") || v0; } catch (e) {}
+  props: ["fila"],
+  setup(props) {
+    let v0 = "meus"; try { v0 = localStorage.getItem("orbit.desk.vista") || v0; } catch (e) {}
+    if (props.fila && FILAS_DESK[props.fila]) { v0 = props.fila; try { localStorage.setItem("orbit.desk.vista", v0); } catch (e) {} }
     const vista = ref(v0); const q = ref(""); const f = ref({ equipa: "", estado: "", prioridade: "", marca: "", responsavel: "", tipo: "", desde: "", ate: "", ordem: "atividade" });
     // lote 3 (25-11): selecção e acções em massa, colunas, «Novo ticket», actualização automática, prazos em contagem
     const sel = ref([]); const massa = ref({ acao: "", valor: "" }); const novoT = ref(null); const maisF = ref(false); const verCols = ref(false);
-    const COLS = [["cliente", "Cliente"], ["estado", "Estado"], ["prioridade", "Prioridade"], ["equipa", "Equipa"], ["responsavel", "Responsável"], ["prazo", "Prazo"], ["atividade", "Última atividade"]];
+    const COLS = [["cliente", "Cliente"], ["estado", "Estado"], ["prazo", "Prazo"], ["prioridade", "Prioridade"], ["tipo", "Tipo"], ["equipa", "Equipa"], ["responsavel", "Responsável"], ["tempo", "Tempo"], ["atividade", "Última atividade"]];
+    // 07-12-2026 (Z1): ao clicar, o ticket abre num painel ao lado (computador); duplo clique ou telemóvel abre a ficha
+    const pre = ref(null);
+    const clicar = (t) => { if (window.innerWidth < 1100) abrir(t); else pre.value = pre.value === t.name ? null : t.name; };
+    const tecPre = (e) => { if (e.key === "Escape") pre.value = null; };
+    onMounted(() => window.addEventListener("keydown", tecPre)); onUnmounted(() => window.removeEventListener("keydown", tecPre));
+    const fmtH = (h) => { if (!h) return "—"; const m = Math.round(h * 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+    const tipoNome = (v) => ((meta.value?.tipos || []).find((x) => x.v === v) || {}).r || v || "—";
+    const escolherTipo = (t) => { const n = novoT.value; n.tipo = t.v; if (t.equipa) n.equipa = t.equipa; if (t.prioridade) n.prioridade = t.prioridade; };
     let esc0 = []; try { esc0 = JSON.parse(localStorage.getItem("orbit.desk.cols.escondidas") || "[]"); } catch (e) {}
     const escondidas = ref(esc0); const ver = (c) => !escondidas.value.includes(c);
     const alternarCol = (c) => { escondidas.value = ver(c) ? escondidas.value.concat([c]) : escondidas.value.filter((x) => x !== c); try { localStorage.setItem("orbit.desk.cols.escondidas", JSON.stringify(escondidas.value)); } catch (e) {} };
@@ -1527,15 +1546,19 @@ const DeskTickets = {
       const b = new Blob(["\ufeff" + t], { type: "text/csv;charset=utf-8" }); const u = URL.createObjectURL(b); const el = document.createElement("a"); el.href = u; el.download = "tickets.csv"; el.click(); URL.revokeObjectURL(u); };
     const procurarC = ref([]); let tqc;
     const procurarContacto = () => { clearTimeout(tqc); tqc = setTimeout(async () => { procurarC.value = await api("desk_mais.clientes_e_contactos", { q: novoT.value.email }).catch(() => []); }, 250); };
-    const criarTicket = async () => { const r = await api("desk_mais.criar", { dados: JSON.stringify(novoT.value) }, true); novoT.value = null; toast("Ticket #" + r.name + " criado"); location.hash = "#/ticket/" + r.name; };
+    const criarTicket = async () => { const cron = novoT.value.cron; const dados = { ...novoT.value }; delete dados.cron;
+      const r = await api("desk_mais.criar", { dados: JSON.stringify(dados) }, true); novoT.value = null; toast("Ticket #" + r.name + " criado");
+      if (cron) { try { await accaoCron("iniciar", { ref_name: r.name }); } catch (e) {} }
+      location.hash = "#/ticket/" + r.name; };
     let modoRef = null;
     const d = ref(null); const meta = ref(null); const pagina = ref(0); let tq;
     const carregar = async (junta = false) => {
       const r = await api("desk.tickets", { vista: vista.value, q: q.value, pagina: pagina.value, ...f.value });
       d.value = junta && d.value ? { ...r, linhas: d.value.linhas.concat(r.linhas) } : r;
+      estado.filasDesk = r.contagens || {};
     };
     onMounted(async () => { meta.value = await api("desk.metadados"); carregar(); });
-    const escolher = (v) => { vista.value = v; pagina.value = 0; try { localStorage.setItem("orbit.desk.vista", v); } catch (e) {} carregar(); };
+    const escolher = (v) => { location.hash = "#/tickets/" + v; };
     watch(q, () => { clearTimeout(tq); tq = setTimeout(() => { pagina.value = 0; carregar(); }, 300); });
     watch(f, () => { pagina.value = 0; carregar(); }, { deep: true });
     const VISTAS_D = [["abertos", "Abertos"], ["meus", "Os meus"], ["sem_resposta", "Sem resposta"], ["fora_prazo", "Fora do prazo"], ["resolvidos", "Resolvidos"], ["todos", "Todos"]];
@@ -1557,20 +1580,18 @@ const DeskTickets = {
       await api("desk.mudar_estado", { nome: resolver.value.t.name, estado: resolver.value.estado, nota: resolver.value.nota }, true);
       toast("#" + resolver.value.t.name + " → " + resolver.value.r); resolver.value = null; carregarFunil();
     };
-    return { vista, q, f, d, meta, pagina, carregar, escolher, VISTAS_D, data, abrir, modo, mudarModo, fn, arr, largar, resolver, confirmar,
+    return { vista, q, f, d, meta, pagina, carregar, escolher, VISTAS_D, data, abrir, modo, mudarModo, fn, arr, largar, resolver, confirmar, FILAS_DESK, pre, clicar, fmtH, tipoNome, escolherTipo,
       sel, massa, novoT, maisF, verCols, COLS, ver, alternarCol, falta, todosSel, OPS_MASSA, opcoesMassa, aplicarMassa, exportar, procurarC, procurarContacto, criarTicket };
   },
   template: `
   <div>
-    <div class="pad" style="padding-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1>Tickets</h1><div class="sub">Pedidos de atendimento do Desk.</div></div>
-      <div class="acoes-lista"><button class="btn prim" @click="novoT={email:'',assunto:'',descricao:'',prioridade:'',tipo:'',equipa:'',responsavel:''}">+ Novo ticket</button><button class="btn" @click="exportar">Exportar</button></div>
+    <div class="pad" style="padding-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1>{{ modo==='funil' ? 'Funil dos tickets' : (FILAS_DESK[vista] || 'Tickets') }}</h1><div class="sub">{{ modo==='funil' ? 'Arraste um cartão para mudar o estado.' : (d && d.contagens[vista] != null ? d.contagens[vista] + ' ticket(s)' : 'Pedidos de atendimento do Desk.') }}</div></div>
+      <div class="acoes-lista"><button class="btn prim" @click="novoT={email:'',assunto:'',descricao:'',prioridade:'',tipo:'',equipa:'',responsavel:'',cron:false}">+ Novo ticket</button><button class="btn" @click="exportar">Exportar</button></div>
       <div class="vistas" style="padding:0;margin:0"><button :class="{ativo: modo==='lista'}" @click="mudarModo('lista')">Lista</button><button :class="{ativo: modo==='funil'}" @click="mudarModo('funil')">Funil</button></div></div>
-    <div class="vistas" v-if="modo==='lista'">
-      <button v-for="v in VISTAS_D" :key="v[0]" :class="{ativo: vista===v[0]}" @click="escolher(v[0])">{{ v[1] }}<span v-if="d && d.contagens[v[0]] != null" class="sub"> {{ d.contagens[v[0]] }}</span></button>
-    </div>
+    <div class="filtros so-movel" v-if="modo==='lista'"><select class="filtro" :value="vista" @change="escolher($event.target.value)"><option v-for="(r, k) in FILAS_DESK" :key="k" :value="k">{{ r }}<template v-if="d && d.contagens[k] != null"> ({{ d.contagens[k] }})</template></option></select></div>
     <div class="filtros" v-if="meta">
       <input class="filtro" style="border-style:solid;min-width:220px" v-model="q" placeholder="Procurar por assunto, email ou n.º…">
-      <select class="filtro" v-model="f.equipa"><option value="">Todas as equipas</option><option v-for="e in meta.equipas" :key="e" :value="e">{{ e }}</option></select>
+      <select class="filtro" v-model="f.equipa"><option value="">Todos os departamentos</option><option v-for="e in meta.equipas" :key="e" :value="e">{{ e }}<template v-if="d && d.por_equipa && d.por_equipa[e] != null"> · {{ d.por_equipa[e] }} abertos</template></option></select>
       <select v-if="meta.marcas.length" class="filtro" v-model="f.marca"><option value="">Todas as marcas</option><option v-for="m in meta.marcas" :key="m" :value="m">{{ m }}</option></select>
       <select class="filtro" v-model="f.estado"><option value="">Todos os estados</option><option v-for="e in meta.estados" :key="e.v" :value="e.v">{{ e.r }}</option></select>
       <select class="filtro" v-model="f.prioridade"><option value="">Todas as prioridades</option><option v-for="e in meta.prioridades" :key="e.v" :value="e.v">{{ e.r }}</option></select>
@@ -1611,23 +1632,28 @@ const DeskTickets = {
           <textarea class="ed-campo" v-model="resolver.nota" rows="4" style="width:100%;box-sizing:border-box"></textarea>
           <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn prim" :disabled="!resolver.nota.trim()" @click="confirmar">Confirmar</button></div></div></div></div>
     </div>
-    <div class="tabela-wrap cartoes-movel" v-else><table>
-      <thead><tr><th style="width:34px"><input type="checkbox" v-model="todosSel"></th><th style="width:70px">N.º</th><th>Assunto</th><th v-if="ver('cliente')">Cliente</th><th v-if="ver('estado')">Estado</th><th v-if="ver('prioridade')">Prioridade</th><th v-if="ver('equipa')">Equipa</th><th v-if="ver('responsavel')">Responsável</th><th v-if="ver('prazo')">Prazo</th><th v-if="ver('atividade')">Última atividade</th></tr></thead>
-      <tbody><tr v-for="t in d?.linhas||[]" :key="t.name" @click="abrir(t)" style="cursor:pointer" :class="{'por-ler': t.por_ler}">
+    <div v-else class="desk-lista-pre" :class="{com: pre}"><div class="tabela-wrap cartoes-movel"><table>
+      <thead><tr><th style="width:34px"><input type="checkbox" v-model="todosSel"></th><th style="width:70px">N.º</th><th>Assunto</th><th v-if="ver('cliente')">Cliente</th><th v-if="ver('estado')">Estado</th><th v-if="ver('prazo')">Prazo</th><th v-if="ver('prioridade') && !pre">Prioridade</th><th v-if="ver('tipo') && !pre">Tipo</th><th v-if="ver('equipa') && !pre">Equipa</th><th v-if="ver('responsavel') && !pre">Responsável</th><th v-if="ver('tempo')">Tempo</th><th v-if="ver('atividade') && !pre">Última atividade</th></tr></thead>
+      <tbody><tr v-for="t in d?.linhas||[]" :key="t.name" @click="clicar(t)" @dblclick="abrir(t)" style="cursor:pointer" :class="{'por-ler': t.por_ler, 'sel-pre': pre===t.name}">
         <td @click.stop class="cel-sel"><input type="checkbox" :value="t.name" v-model="sel"></td>
         <td class="sub">#{{ t.name }}</td><td class="cel-tit"><b>{{ t.assunto }}</b><div class="sub" style="font-size:12px" v-if="t.marca">{{ t.marca }}</div></td>
-        <td v-if="ver('cliente')"><span class="pessoa"><AvFoto :email="t.email" :nome="t.cliente" :tam="24"/>{{ t.cliente }}</span></td>
+        <td v-if="ver('cliente')"><span class="pessoa"><AvFoto :email="t.email" :nome="t.cliente" :tam="24"/><span>{{ t.cliente }}<small v-if="t.empresa" class="sub" style="display:block;font-size:11.5px">{{ t.empresa }}</small><small v-else class="sub sem-cliente" style="display:block;font-size:11.5px">sem cliente</small></span></span></td>
         <td v-if="ver('estado')"><span class="etq" :class="{Open:'azul',Replied:'roxo',Paused:'ambar',Resolved:'verde',Closed:''}[t.estado]">{{ t.estado_pt }}</span></td>
-        <td v-if="ver('prioridade')"><span class="etq" :class="{Urgent:'ambar',High:'ambar'}[t.prioridade]">{{ t.prioridade_pt }}</span></td>
-        <td v-if="ver('equipa')">{{ t.equipa || '—' }}</td><td v-if="ver('responsavel')">{{ t.responsavel_nome || '—' }}</td>
-        <td v-if="ver('prazo')"><span v-if="t.pausa" class="etq">Em pausa</span><span v-else-if="t.prazo && !['Resolved','Closed'].includes(t.estado)" :class="t.atrasado || falta(t).startsWith('atrasado') ? 'etq ambar' : 'sub'" :title="data(t.prazo)">{{ falta(t) }}</span><span v-else class="sub">{{ t.sla || '—' }}</span></td>
-        <td v-if="ver('atividade')" class="sub">{{ data(t.atividade) }}</td></tr></tbody></table>
+        <td v-if="ver('prazo')"><span v-if="t.pausa" class="etq">Em pausa</span><span v-else-if="t.prazo && !['Resolved','Closed'].includes(t.estado)" :class="t.atrasado || falta(t).startsWith('atrasado') ? 'prazo-sla mau' : (new Date(String(t.prazo).replace(' ','T')) - Date.now() < 4*36e5 ? 'prazo-sla perto' : 'prazo-sla bom')" :title="data(t.prazo)">{{ falta(t) }}</span><span v-else class="sub">{{ t.sla || '—' }}</span></td>
+        <td v-if="ver('prioridade') && !pre"><span class="prio-pt" :class="t.prioridade">{{ t.prioridade_pt }}</span></td>
+        <td v-if="ver('tipo') && !pre" class="sub">{{ tipoNome(t.tipo) }}</td>
+        <td v-if="ver('equipa') && !pre">{{ t.equipa || '—' }}</td><td v-if="ver('responsavel') && !pre">{{ t.responsavel_nome || '—' }}</td>
+        <td v-if="ver('tempo')" class="tempo-t" :class="{vivo: t.cron==='a_correr'}"><template v-if="t.cron==='a_correr'">⏱ </template>{{ fmtH(t.horas) }}</td>
+        <td v-if="ver('atividade') && !pre" class="sub">{{ data(t.atividade) }}</td></tr></tbody></table>
       <div v-if="d && !d.linhas.length" class="vazio">Nenhum ticket nesta vista.</div>
       <div v-if="!d" class="carregar">A carregar…</div>
       <div class="mais-linhas" v-if="d && d.mais"><button class="btn sm" @click="pagina++; carregar(true)">Mostrar mais</button></div>
     </div>
-    <div v-if="novoT" class="modal-fundo" @click.self="novoT=null"><div class="modal" style="max-width:600px"><header><b>Novo ticket</b><button class="btn sm" @click="novoT=null">Fechar</button></header>
+    <DeskPreVista v-if="pre" :nome="pre" :key="'pv'+pre" @fechar="pre=null" @mudou="carregar()"/></div>
+    <div v-if="novoT" class="modal-fundo" @click.self="novoT=null"><div class="modal" style="max-width:720px"><header><b>Novo ticket</b><button class="btn sm" @click="novoT=null">Fechar</button></header>
       <form class="reg-form" @submit.prevent="criarTicket">
+        <div v-if="meta.tipos.length" class="erp-campo"><span>Tipo de pedido</span>
+          <div class="tipos-pedido"><button type="button" v-for="tp in meta.tipos" :key="tp.v" :class="{on: novoT.tipo===tp.v}" @click="escolherTipo(tp)"><b>{{ tp.r }}</b><small>{{ tp.descricao || ' ' }}</small><small v-if="tp.equipa || tp.pontos" class="tp-info">{{ [tp.equipa, tp.pontos ? tp.pontos + ' pontos a resolver' : ''].filter(Boolean).join(' · ') }}</small></button></div></div>
         <div class="erp-campo" style="position:relative"><span>Email do cliente<span class="obrig">*</span></span><input v-model="novoT.email" type="email" required placeholder="Procurar contacto ou escrever o email" @input="procurarContacto">
           <div v-if="procurarC.length" class="cartao reg-sug"><div v-for="c in procurarC" :key="c.email" @mousedown.prevent="novoT.email=c.email; procurarC=[]">{{ c.nome }} · <span class="sub">{{ c.email }}</span></div></div></div>
         <label class="erp-campo"><span>Assunto<span class="obrig">*</span></span><input v-model="novoT.assunto" required></label>
@@ -1636,7 +1662,7 @@ const DeskTickets = {
           <label class="erp-campo"><span>Tipo</span><select v-model="novoT.tipo"><option value="">—</option><option v-for="e in meta.tipos" :key="e.v" :value="e.v">{{ e.r }}</option></select></label>
           <label class="erp-campo"><span>Equipa</span><select v-model="novoT.equipa"><option value="">—</option><option v-for="e in meta.equipas" :key="e" :value="e">{{ e }}</option></select></label></div>
         <label class="erp-campo"><span>Responsável</span><select v-model="novoT.responsavel"><option value="">— ninguém —</option><option v-for="a in meta.agentes" :key="a.v" :value="a.v">{{ a.r }}</option></select></label>
-        <div class="reg-botoes"><button type="button" class="btn" @click="novoT=null">Cancelar</button><button class="btn prim">Criar ticket</button></div>
+        <div class="reg-botoes"><label style="margin-right:auto;display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" v-model="novoT.cron"> Começar o cronómetro ao criar</label><button type="button" class="btn" @click="novoT=null">Cancelar</button><button class="btn prim">Criar ticket</button></div>
       </form></div></div>
   </div>`,
 };
@@ -1751,10 +1777,130 @@ const DeskModelos = {
       <div style="display:flex;gap:8px"><button class="btn" @click="novo">+ Novo modelo</button><button class="btn prim" @click="gravar" :disabled="aGravar">{{ aGravar ? 'A gravar…' : 'Gravar' }}</button></div>
     </template></div>`,
 };
+
+// ── Cronómetro na barra de topo (07-12-2026, Z3): o que está a contar, em todas as apps do /orbit ──────────────────
+const CronTopo = {
+  setup() {
+    const agora = ref(Date.now()); const aberto = ref(false);
+    let rel = null, ler = null;
+    const recarregar = () => lerCron();
+    onMounted(() => { lerCron(); rel = setInterval(() => (agora.value = Date.now()), 1000); ler = setInterval(() => { if (!document.hidden) lerCron(); }, 60000);
+      window.addEventListener("focus", recarregar); });
+    onUnmounted(() => { clearInterval(rel); clearInterval(ler); window.removeEventListener("focus", recarregar); });
+    const lista = computed(() => (estado.cron && estado.cron.cronometros) || []);
+    const vivo = computed(() => lista.value.find((c) => c.a_correr));
+    const mostrar = computed(() => vivo.value || lista.value[0]);
+    const ir = (c) => { aberto.value = false; if (c.ref_doctype === "HD Ticket") { if (APP_ATUAL === "desk") location.hash = "#/ticket/" + c.ref_name; else location.href = c.ligacao; } };
+    const alternar = async (c) => { await accaoCron(c.a_correr ? "pausar" : "retomar", { nome: c.nome }); };
+    return { agora, aberto, lista, vivo, mostrar, ir, alternar, segCron, fmtSeg };
+  },
+  template: `<div v-if="mostrar" class="cron-topo-w" @click.stop>
+    <button class="cron-topo" :class="{parado: !vivo}" @click="aberto=!aberto" :title="mostrar.titulo">
+      <span class="pt"></span><span class="ct-tit">{{ mostrar.ref_doctype==='HD Ticket' ? '#' + mostrar.ref_name : mostrar.titulo }}</span><b>{{ fmtSeg(segCron(mostrar, agora)) }}</b><span v-if="lista.length>1" class="sub">+{{ lista.length-1 }}</span></button>
+    <div v-if="aberto" class="cartao cron-pop">
+      <div v-for="c in lista" :key="c.nome" class="cron-pop-l">
+        <button class="cron-bt" @click="alternar(c)" :title="c.a_correr ? 'Pausa' : 'Continuar'">{{ c.a_correr ? '❚❚' : '▶' }}</button>
+        <a href="javascript:void 0" @click="ir(c)" class="cresce"><b>{{ c.titulo }}</b><small class="sub">{{ c.cliente || 'sem cliente' }} · {{ c.a_correr ? 'a contar' : 'em pausa' }}</small></a>
+        <span class="t">{{ fmtSeg(segCron(c, agora)) }}</span></div>
+      <div class="sub" style="font-size:12px;margin-top:6px">Para parar e registar, abra o ticket. O mesmo cronómetro aparece no Stratechna Timer.</div>
+    </div></div>`,
+};
+
+// ── Bloco do cronómetro num ticket (07-12-2026, Z3) ─────────────────────────────────────────────────────────────────
+const CronTicket = {
+  props: ["ticket", "cliente", "podeEditar", "total"], emits: ["registado"],
+  setup(props, { emit }) {
+    const agora = ref(Date.now()); let rel = null; const parar = ref(null);
+    onMounted(() => { if (!estado.cron) lerCron(); rel = setInterval(() => (agora.value = Date.now()), 1000); });
+    onUnmounted(() => clearInterval(rel));
+    const c = computed(() => ((estado.cron && estado.cron.cronometros) || []).find((x) => x.ref_doctype === "HD Ticket" && x.ref_name === props.ticket));
+    const iniciar = async () => { await accaoCron("iniciar", { ref_name: props.ticket }); toast("Cronómetro a contar — os outros ficaram em pausa"); };
+    const pausar = async () => { await accaoCron(c.value.a_correr ? "pausar" : "retomar", { nome: c.value.nome }); };
+    const abrirParar = () => { const s = segCron(c.value, Date.now()); parar.value = { horas: Math.max(0.25, Math.round(s / 900) / 4), descricao: c.value.descricao || "", faturavel: 1, seg: s }; };
+    const abrirManual = () => { parar.value = { horas: 0.25, descricao: "", faturavel: 1, manual: true }; };
+    const registar = async () => {
+      const p = parar.value; if (!p.descricao.trim()) { toast("Descreva o que foi feito"); return; }
+      if (p.manual) await api("desk.registar_tempo", { nome: props.ticket, horas: p.horas, descricao: p.descricao, faturavel: p.faturavel }, true);
+      else await accaoCron("parar", { nome: c.value.nome, horas: p.horas, descricao: p.descricao, faturavel: p.faturavel });
+      parar.value = null; toast("Tempo registado no ticket"); emit("registado");
+    };
+    const descartar = async () => { if (!confirm("Descartar este cronómetro sem registar o tempo?")) return; await accaoCron("descartar", { nome: c.value.nome }); parar.value = null; };
+    const fmtH = (h) => { const m = Math.round(Number(h || 0) * 60); return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min"; };
+    return { agora, c, parar, iniciar, pausar, abrirParar, abrirManual, registar, descartar, segCron, fmtSeg, fmtH };
+  },
+  template: `<div class="cron-bloco">
+    <div v-if="!cliente" class="aviso" style="margin:0 0 8px;font-size:12.5px">Este ticket ainda não tem cliente. Escolha-o em «Cliente» para o tempo contar no livro de horas.</div>
+    <div class="cron-linha"><span class="cron-grande" :class="{vivo: c && c.a_correr}">{{ c ? fmtSeg(segCron(c, agora)) : '00:00:00' }}</span>
+      <span v-if="c" class="etq" :class="c.a_correr ? 'azul' : 'ambar'">{{ c.a_correr ? 'a contar' : 'em pausa' }}</span></div>
+    <div class="sub" style="font-size:12px">Já registado: <b style="color:var(--ink)">{{ fmtH(total) }}</b></div>
+    <div v-if="podeEditar" class="cron-ops">
+      <button v-if="!c" class="btn prim sm" @click="iniciar">▶ Iniciar cronómetro</button>
+      <template v-else><button class="btn prim sm" @click="abrirParar">■ Parar e registar</button><button class="btn sm" @click="pausar">{{ c.a_correr ? 'Pausa' : 'Continuar' }}</button></template>
+      <button class="btn sm" @click="abrirManual">+ Registar à mão</button></div>
+  </div>`,
+};
+
+// ── Pré-visualização do ticket ao lado da lista (07-12-2026, Z1) ────────────────────────────────────────────────────
+const DeskPreVista = {
+  components: { EmailCorpo, CronTicket },
+  props: ["nome"], emits: ["fechar", "mudou"],
+  setup(props) {
+    const t = ref(null); const tm = ref({ total: 0 });
+    const carregar = async () => { t.value = await api("desk.ticket", { nome: props.nome }); tm.value = await api("desk.tempo", { nome: props.nome }).catch(() => ({ total: 0 })); };
+    onMounted(carregar);
+    const ultimas = computed(() => (t.value?.linha || []).slice(-3));
+    return { t, tm, ultimas, data, carregar };
+  },
+  template: `<aside class="desk-pre cartao">
+    <div v-if="!t" class="carregar">A carregar…</div>
+    <template v-else>
+      <header><div class="sub" style="font-size:12px;display:flex;gap:6px;align-items:center">#{{ t.name }} · {{ t.cliente || t.email }}<button class="btn sm" style="margin-left:auto" @click="$emit('fechar')" title="Fechar (Esc)">×</button></div>
+        <h3>{{ t.assunto }}</h3>
+        <div class="desk-chips"><span class="etq" :class="{Open:'azul',Replied:'roxo',Paused:'ambar',Resolved:'verde',Closed:''}[t.estado]">{{ {Open:'Aberto',Replied:'Respondido',Paused:'Em pausa',Resolved:'Resolvido',Closed:'Fechado'}[t.estado] || t.estado }}</span><span :class="t.atrasado ? 'etq ambar' : 'etq'">{{ t.sla || 'Sem SLA' }}</span></div></header>
+      <div class="desk-pre-corpo">
+        <div v-for="m in ultimas" :key="m.tipo+m.id" class="cartao msg" :class="{nossa: m.enviado, interno: m.tipo==='comentario'}">
+          <header><b>{{ m.tipo==='comentario' ? '🔒 ' + m.quem + ' (interno)' : (m.enviado ? 'Respondemos' : (m.quem || m.de)) }}</b><span>{{ data(m.quando) }}</span></header>
+          <EmailCorpo :html="m.html"/></div>
+        <div v-if="!ultimas.length" class="vazio">Ainda sem mensagens.</div>
+        <div class="bloco-tit">Tempo</div>
+        <CronTicket :ticket="t.name" :cliente="t.cliente" :pode-editar="t.pode_editar" :total="tm.total" @registado="carregar(); $emit('mudou')"/>
+      </div>
+      <footer><a class="btn prim" :href="'#/ticket/'+t.name">Abrir o ticket</a></footer>
+    </template></aside>`,
+};
+
+// ── Tipos de pedido (07-12-2026, Z5): como no Jira — cada tipo com descrição, departamento, prioridade e pontos ──────
+const DeskTipos = {
+  setup() {
+    const d = ref(null); const novo = ref(null);
+    const carregar = async () => { d.value = await api("desk.tipos_pedido"); };
+    onMounted(carregar);
+    const gravar = async (t) => { d.value = await api("desk.gravar_tipo_pedido", { nome: t.v, descricao: t.descricao, prioridade: t.prioridade, equipa: t.equipa, desligado: t.desligado ? 1 : 0 }, true); toast("Gravado"); };
+    const criar = async () => { if (!novo.value.v.trim()) return; await gravar(novo.value); novo.value = null; };
+    return { d, novo, gravar, criar };
+  },
+  template: `<div class="pad" style="max-width:900px"><h1>Tipos de pedido</h1>
+    <div class="sub" style="margin-bottom:14px">O primeiro passo de um ticket novo: o tipo traz o departamento, a prioridade e os pontos a resolver (em «Modelos de checklist», com o mesmo tipo). Os prazos vêm dos «Prazos (SLA)».</div>
+    <div v-if="!d" class="carregar">A carregar…</div>
+    <template v-else>
+      <div v-for="t in d.tipos" :key="t.v" class="cartao tipo-linha" :class="{desligado: t.desligado}">
+        <div class="cresce"><b>{{ t.r }}</b><input class="ed-campo" v-model="t.descricao" placeholder="Descrição curta, vista ao escolher" style="width:100%;margin-top:6px"></div>
+        <label class="desk-prop">Departamento<select class="ed-campo" v-model="t.equipa"><option value="">—</option><option v-for="e in d.equipas" :key="e" :value="e">{{ e }}</option></select></label>
+        <label class="desk-prop">Prioridade<select class="ed-campo" v-model="t.prioridade"><option value="">—</option><option v-for="p in d.prioridades" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+        <label class="desk-prop" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" v-model="t.desligado"> Escondido</label>
+        <button class="btn sm" @click="gravar(t)">Gravar</button></div>
+      <div v-if="novo" class="cartao tipo-linha"><div class="cresce"><input class="ed-campo" v-model="novo.v" placeholder="Nome do tipo (ex.: Problema no site)" style="width:100%"><input class="ed-campo" v-model="novo.descricao" placeholder="Descrição curta" style="width:100%;margin-top:6px"></div>
+        <label class="desk-prop">Departamento<select class="ed-campo" v-model="novo.equipa"><option value="">—</option><option v-for="e in d.equipas" :key="e" :value="e">{{ e }}</option></select></label>
+        <label class="desk-prop">Prioridade<select class="ed-campo" v-model="novo.prioridade"><option value="">—</option><option v-for="p in d.prioridades" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+        <button class="btn prim sm" @click="criar">Criar</button></div>
+      <button v-else class="btn" @click="novo={v:'',descricao:'',equipa:'',prioridade:'',desligado:false}">+ Novo tipo de pedido</button>
+    </template></div>`,
+};
+
 const DeskTicket = {
   // 23-11-2026 (plano do Desk D1–D4): ecrã arrumado como as fichas do CRM — cabeçalho com estado e ações, conversa ao
   // centro, barra direita com propriedades, checklist, tempo, prazos, cliente e avaliação.
-  components: { EmailCorpo, ConversaRegisto, Icone },
+  components: { EmailCorpo, ConversaRegisto, Icone, CronTicket },
   props: ["nome"],
   setup(props) {
     const t = ref(null); const meta = ref(null); const modo = ref("responder"); const texto = ref(""); const cc = ref(""); const aEnviar = ref(false);
@@ -1842,11 +1988,16 @@ const DeskTicket = {
       parar.value = null; toast("Tempo registado"); carregarTm();
     };
     const fmtH = (h) => { const m = Math.round(Number(h || 0) * 60); return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); };
+    // 07-12-2026 (Z3): o cronómetro é o do servidor (o mesmo da barra de topo e do Stratechna Timer)
+    const cronDeste = computed(() => ((estado.cron && estado.cron.cronometros) || []).find((x) => x.ref_doctype === "HD Ticket" && x.ref_name === props.nome));
+    const cronCab = async () => { if (!cronDeste.value) { await accaoCron("iniciar", { ref_name: props.nome }); toast("Cronómetro a contar"); } else await accaoCron(cronDeste.value.a_correr ? "pausar" : "retomar", { nome: cronDeste.value.nome }); };
+    const ordemEstado = (v) => (meta.value?.estados || []).findIndex((e) => e.v === v);
     const corEstado = (e) => ({ Open: "azul", Replied: "roxo", Paused: "ambar", Resolved: "verde", Closed: "" })[e] || "";
     const estrelas = (r) => r == null ? "" : r >= 0.9 ? "Bom" : r >= 0.5 ? "Razoável" : "Mau";
     return { r3, contas, ext3, extR, separ, edAssunto, fundir, anexoIn3, enviar3, juntarAnexos3, responderA, dividir, fazerFundir, apagarTicket, gravarAssunto, mudar3, linhaVis, menu3, copiar3, carregarExt3,
       t, meta, modo, texto, cc, aEnviar, enviar, mudar, mudarEstado, resolver, confirmarResolver, atribuir, modelo, data, link,
-      ck, novoPonto, marcarPonto, juntarPonto, tirarPonto, aplicarModelo, feitos, inicio, decorrido, iniciar, pararCron, parar, registar, tm, fmtH, corEstado, estrelas, catDe };
+      ck, novoPonto, marcarPonto, juntarPonto, tirarPonto, aplicarModelo, feitos, inicio, decorrido, iniciar, pararCron, parar, registar, tm, fmtH, corEstado, estrelas, catDe,
+      cronDeste, cronCab, ordemEstado, segCron, fmtSeg, agora, carregarTm };
   },
   template: `
   <div class="pad desk-ticket" v-if="t && meta">
@@ -1861,15 +2012,39 @@ const DeskTicket = {
           <span :class="t.atrasado ? 'etq ambar' : 'etq'">{{ t.sla || 'Sem SLA' }}</span>
           <span v-if="t.inquerito === 'respondido' && t.avaliacao" class="etq" :class="t.avaliacao >= .9 ? 'verde' : t.avaliacao >= .5 ? '' : 'ambar'">Avaliação: {{ estrelas(t.avaliacao) }}</span></div></div>
       <div class="desk-acoes" v-if="t.pode_editar">
-        <button v-if="!inicio" class="btn" @click="iniciar"><Icone n="relogio"/> Iniciar cronómetro</button>
-        <button v-else class="btn cron-a-correr" @click="pararCron">⏹ {{ decorrido }} · Parar</button>
+        <button v-if="!cronDeste" class="btn" @click="cronCab"><Icone n="relogio"/> Iniciar cronómetro</button>
+        <button v-else class="btn" :class="{'cron-a-correr': cronDeste.a_correr}" @click="cronCab" :title="cronDeste.a_correr ? 'Pôr em pausa' : 'Continuar'">{{ cronDeste.a_correr ? '❚❚' : '▶' }} {{ fmtSeg(segCron(cronDeste, agora)) }}</button>
         <button v-if="t.categoria !== 'Resolved'" class="btn prim" @click="mudarEstado('Resolved')">Resolver</button>
         <button v-else class="btn" @click="mudarEstado('Open')">Reabrir</button>
         <span class="reg-menu" @click.stop><button class="btn" @click="menu3=!menu3" aria-label="Mais ações">⋯</button>
           <div v-if="menu3" class="cartao reg-menu-lista" @click="menu3=false"><button @click="fundir={destino:''}">Fundir noutro ticket…</button><button @click="copiar3">Copiar a ligação</button><button class="perigo" @click="apagarTicket">Apagar o ticket…</button></div></span>
       </div>
     </div>
-    <div class="desk-grelha">
+    <div class="desk-fases" v-if="meta.estados.length">
+      <button v-for="e in meta.estados" :key="e.v" :class="{agora: e.v===t.estado, feito: ordemEstado(e.v) < ordemEstado(t.estado)}" :disabled="!t.pode_editar || e.v===t.estado" @click="mudarEstado(e.v)" :title="e.cat==='Resolved' ? 'Pede a descrição da resolução' : 'Passar a ' + e.r">{{ e.r }}</button></div>
+    <div class="desk-grelha desk-grelha3">
+      <aside class="desk-lado desk-esq">
+        <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0">Ticket</div>
+          <label class="desk-prop">Estado<select class="ed-campo" :value="t.estado" :disabled="!t.pode_editar" @change="mudarEstado($event.target.value, $event)"><option v-for="e in meta.estados" :key="e.v" :value="e.v">{{ e.r }}</option></select></label>
+          <label class="desk-prop">Prioridade<select class="ed-campo" :value="t.prioridade" :disabled="!t.pode_editar" @change="mudar('priority',$event.target.value)"><option v-for="e in meta.prioridades" :key="e.v" :value="e.v">{{ e.r }}</option></select></label>
+          <label class="desk-prop">Tipo<select class="ed-campo" :value="t.tipo" :disabled="!t.pode_editar" @change="mudar('ticket_type',$event.target.value)"><option value="">—</option><option v-for="e in meta.tipos" :key="e.v" :value="e.v">{{ e.r }}</option></select></label>
+          <label class="desk-prop">Equipa<select class="ed-campo" :value="t.equipa" :disabled="!t.pode_editar" @change="mudar('agent_group',$event.target.value)"><option value="">—</option><option v-for="e in meta.equipas" :key="e" :value="e">{{ e }}</option></select></label>
+          <label class="desk-prop" v-if="meta.marcas.length">Marca<select class="ed-campo" :value="t.marca" :disabled="!t.pode_editar" @change="mudar('orbit_marca',$event.target.value)"><option value="">—</option><option v-for="m in meta.marcas" :key="m" :value="m">{{ m }}</option></select></label>
+          <label class="desk-prop" v-if="false">Responsável<select class="ed-campo" :value="(t.responsaveis[0]||{}).v || ''" :disabled="!t.pode_editar" @change="atribuir($event.target.value)"><option value="">— ninguém —</option><option v-for="a in meta.agentes" :key="a.v" :value="a.v">{{ a.r }}</option></select></label>
+        </div>
+        <div class="cartao desk-bloco" v-if="extR"><RegistoLateral doctype="HD Ticket" :name="t.name" :ext="extR" :partes="['atribuir','etiquetas','anexos']" @mudou="carregar"/></div>
+        <div class="cartao desk-bloco" v-if="ext3 && ext3.campos.length"><div class="bloco-tit" style="margin-top:0">Campos do ticket</div>
+          <label v-for="c in ext3.campos" :key="c.campo" class="desk-prop">{{ c.rotulo }}<span v-if="c.obrigatorio" class="obrig">*</span>
+            <select v-if="c.opcoes" class="ed-campo" :value="c.valor||''" :disabled="!t.pode_editar" @change="mudar3(c.campo,$event.target.value)"><option value="">—</option><option v-for="o in c.opcoes" :key="o" :value="o">{{ o }}</option></select>
+            <input v-else class="ed-campo" :type="c.tipo==='Date'?'date':['Int','Float','Currency'].includes(c.tipo)?'number':'text'" :value="c.valor||''" :disabled="!t.pode_editar" @change="mudar3(c.campo,$event.target.value)"></label>
+        </div>
+        <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0">Prazos</div>
+          <div class="desk-prop"><span class="sub">1.ª resposta</span><span>{{ t.primeira_resposta ? 'feita ' + data(t.primeira_resposta) : (t.resposta_ate ? 'até ' + data(t.resposta_ate) : '—') }}</span></div>
+          <div class="desk-prop"><span class="sub">Resolução</span><span>{{ t.resolucao_ate ? 'até ' + data(t.resolucao_ate) : '—' }}</span></div>
+          <div class="desk-prop" v-if="t.inquerito"><span class="sub">Inquérito</span><span>{{ {pendente:'por enviar (dia útil)', enviado:'enviado', respondido:'respondido', 'sem-destino':'sem destinatário'}[t.inquerito] || t.inquerito }}</span></div>
+          <div v-if="t.avaliacao_texto" class="sub" style="font-size:12px;margin-top:4px">«{{ t.avaliacao_texto }}»</div>
+        </div>
+      </aside>
       <div class="cartao desk-conversa">
         <div class="vistas" style="padding:0 14px"><button :class="{ativo:separ==='tudo'}" @click="separ='tudo'">Tudo</button><button :class="{ativo:separ==='emails'}" @click="separ='emails'">Emails</button><button :class="{ativo:separ==='comentarios'}" @click="separ='comentarios'">Comentários</button><button :class="{ativo:separ==='historico'}" @click="separ='historico'">Histórico</button></div>
         <div v-if="separ==='historico'" style="padding:14px"><RegistoHistorico doctype="HD Ticket" :name="t.name" :key="'h'+t.name"/></div>
@@ -1906,38 +2081,7 @@ const DeskTicket = {
           <ConversaRegisto v-else doctype="HD Ticket" :nome="t.name" :key="'cv'+t.name" :compacto="true"/>
         </div>
       </div>
-      <aside class="desk-lado">
-        <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0">Ticket</div>
-          <label class="desk-prop">Estado<select class="ed-campo" :value="t.estado" :disabled="!t.pode_editar" @change="mudarEstado($event.target.value, $event)"><option v-for="e in meta.estados" :key="e.v" :value="e.v">{{ e.r }}</option></select></label>
-          <label class="desk-prop">Prioridade<select class="ed-campo" :value="t.prioridade" :disabled="!t.pode_editar" @change="mudar('priority',$event.target.value)"><option v-for="e in meta.prioridades" :key="e.v" :value="e.v">{{ e.r }}</option></select></label>
-          <label class="desk-prop">Tipo<select class="ed-campo" :value="t.tipo" :disabled="!t.pode_editar" @change="mudar('ticket_type',$event.target.value)"><option value="">—</option><option v-for="e in meta.tipos" :key="e.v" :value="e.v">{{ e.r }}</option></select></label>
-          <label class="desk-prop">Equipa<select class="ed-campo" :value="t.equipa" :disabled="!t.pode_editar" @change="mudar('agent_group',$event.target.value)"><option value="">—</option><option v-for="e in meta.equipas" :key="e" :value="e">{{ e }}</option></select></label>
-          <label class="desk-prop" v-if="meta.marcas.length">Marca<select class="ed-campo" :value="t.marca" :disabled="!t.pode_editar" @change="mudar('orbit_marca',$event.target.value)"><option value="">—</option><option v-for="m in meta.marcas" :key="m" :value="m">{{ m }}</option></select></label>
-          <label class="desk-prop" v-if="false">Responsável<select class="ed-campo" :value="(t.responsaveis[0]||{}).v || ''" :disabled="!t.pode_editar" @change="atribuir($event.target.value)"><option value="">— ninguém —</option><option v-for="a in meta.agentes" :key="a.v" :value="a.v">{{ a.r }}</option></select></label>
-        </div>
-        <div class="cartao desk-bloco" v-if="extR"><RegistoLateral doctype="HD Ticket" :name="t.name" :ext="extR" :partes="['atribuir','etiquetas','anexos']" @mudou="carregar"/></div>
-        <div class="cartao desk-bloco" v-if="ext3 && ext3.campos.length"><div class="bloco-tit" style="margin-top:0">Campos do ticket</div>
-          <label v-for="c in ext3.campos" :key="c.campo" class="desk-prop">{{ c.rotulo }}<span v-if="c.obrigatorio" class="obrig">*</span>
-            <select v-if="c.opcoes" class="ed-campo" :value="c.valor||''" :disabled="!t.pode_editar" @change="mudar3(c.campo,$event.target.value)"><option value="">—</option><option v-for="o in c.opcoes" :key="o" :value="o">{{ o }}</option></select>
-            <input v-else class="ed-campo" :type="c.tipo==='Date'?'date':['Int','Float','Currency'].includes(c.tipo)?'number':'text'" :value="c.valor||''" :disabled="!t.pode_editar" @change="mudar3(c.campo,$event.target.value)"></label>
-        </div>
-        <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0;display:flex;justify-content:space-between">Pontos a resolver <span class="sub" v-if="ck.itens.length">{{ feitos }}/{{ ck.itens.length }}</span></div>
-          <div v-if="ck.itens.length" class="ck-barra"><i :style="{width: (100*feitos/ck.itens.length)+'%'}"></i></div>
-          <div v-for="(i, k) in ck.itens" :key="k" class="ck-linha" :class="{feito:i.feito}"><label><input type="checkbox" :checked="i.feito" :disabled="!t.pode_editar" @change="marcarPonto(i)"> <span>{{ i.t }}</span></label>
-            <button v-if="t.pode_editar" class="ck-x" title="Tirar" @click="tirarPonto(k)">×</button></div>
-          <div v-if="t.pode_editar" style="display:flex;gap:6px;margin-top:6px"><input class="ed-campo" v-model="novoPonto" placeholder="Novo ponto…" @keyup.enter="juntarPonto" style="flex:1"><button class="btn sm" @click="juntarPonto" :disabled="!novoPonto.trim()">Juntar</button></div>
-          <select v-if="t.pode_editar && ck.modelos.length" class="ed-campo" style="margin-top:6px;width:100%" @change="aplicarModelo($event.target.value); $event.target.value=''"><option value="">Inserir modelo…</option><option v-for="m in ck.modelos" :key="m.nome" :value="m.nome">{{ m.nome }} ({{ m.n }})</option></select>
-        </div>
-        <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0;display:flex;justify-content:space-between">Tempo <span class="sub">{{ fmtH(tm.total) }}</span></div>
-          <div v-for="l in tm.linhas.slice(0,4)" :key="l.ts" class="desk-prop" style="font-size:12px"><span class="sub">{{ data(l.from_time,false) }} · {{ l.quem }}</span><span>{{ fmtH(l.hours) }}</span></div>
-          <button v-if="t.pode_editar" class="btn sm" style="margin-top:6px" @click="parar = { horas: 0.25, descricao: '', manual: true }">Registar tempo à mão</button>
-        </div>
-        <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0">Prazos</div>
-          <div class="desk-prop"><span class="sub">1.ª resposta</span><span>{{ t.primeira_resposta ? 'feita ' + data(t.primeira_resposta) : (t.resposta_ate ? 'até ' + data(t.resposta_ate) : '—') }}</span></div>
-          <div class="desk-prop"><span class="sub">Resolução</span><span>{{ t.resolucao_ate ? 'até ' + data(t.resolucao_ate) : '—' }}</span></div>
-          <div class="desk-prop" v-if="t.inquerito"><span class="sub">Inquérito</span><span>{{ {pendente:'por enviar (dia útil)', enviado:'enviado', respondido:'respondido', 'sem-destino':'sem destinatário'}[t.inquerito] || t.inquerito }}</span></div>
-          <div v-if="t.avaliacao_texto" class="sub" style="font-size:12px;margin-top:4px">«{{ t.avaliacao_texto }}»</div>
-        </div>
+      <aside class="desk-lado desk-dir">
         <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0">Cliente</div>
           <template v-if="t.contacto"><a :href="link('Contact', t.contacto.name)" class="pessoa"><AvFoto :email="t.contacto.email_id || t.email" :nome="t.contacto.full_name" :tam="28"/><b>{{ t.contacto.full_name }}</b></a>
             <div class="sub" style="font-size:12px;margin-top:4px">{{ [t.contacto.email_id, t.contacto.mobile_no || t.contacto.phone, t.contacto.company_name].filter(Boolean).join(' · ') }}</div></template>
@@ -1945,6 +2089,17 @@ const DeskTicket = {
           <label class="desk-prop" style="margin-top:6px">Cliente<select class="ed-campo" :value="t.cliente||''" :disabled="!t.pode_editar" @change="mudar3('customer',$event.target.value)"><option value="">—</option><option v-for="c in (ext3&&ext3.clientes)||[]" :key="c" :value="c">{{ c }}</option></select></label>
           <template v-if="ext3 && ext3.recentes.length"><div class="bloco-tit">Outros tickets deste cliente</div>
             <a v-for="r in ext3.recentes" :key="r.name" :href="'#/ticket/'+r.name" class="reg-anexo"><span><b>#{{ r.name }} {{ r.assunto }}</b><small class="sub">{{ data(r.quando,false) }}</small></span></a></template>
+        </div>
+        <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0">Tempo neste ticket</div>
+          <CronTicket :ticket="t.name" :cliente="t.cliente" :pode-editar="t.pode_editar" :total="tm.total" @registado="carregarTm"/>
+          <div v-for="l in tm.linhas.slice(0,4)" :key="l.ts" class="desk-prop" style="font-size:12px;margin-top:6px"><span class="sub">{{ data(l.from_time,false) }} · {{ l.quem }}</span><span>{{ fmtH(l.hours) }}</span></div>
+        </div>
+        <div class="cartao desk-bloco"><div class="bloco-tit" style="margin-top:0;display:flex;justify-content:space-between">Pontos a resolver <span class="sub" v-if="ck.itens.length">{{ feitos }}/{{ ck.itens.length }}</span></div>
+          <div v-if="ck.itens.length" class="ck-barra"><i :style="{width: (100*feitos/ck.itens.length)+'%'}"></i></div>
+          <div v-for="(i, k) in ck.itens" :key="k" class="ck-linha" :class="{feito:i.feito}"><label><input type="checkbox" :checked="i.feito" :disabled="!t.pode_editar" @change="marcarPonto(i)"> <span>{{ i.t }}</span></label>
+            <button v-if="t.pode_editar" class="ck-x" title="Tirar" @click="tirarPonto(k)">×</button></div>
+          <div v-if="t.pode_editar" style="display:flex;gap:6px;margin-top:6px"><input class="ed-campo" v-model="novoPonto" placeholder="Novo ponto…" @keyup.enter="juntarPonto" style="flex:1"><button class="btn sm" @click="juntarPonto" :disabled="!novoPonto.trim()">Juntar</button></div>
+          <select v-if="t.pode_editar && ck.modelos.length" class="ed-campo" style="margin-top:6px;width:100%" @change="aplicarModelo($event.target.value); $event.target.value=''"><option value="">Inserir modelo…</option><option v-for="m in ck.modelos" :key="m.nome" :value="m.nome">{{ m.nome }} ({{ m.n }})</option></select>
         </div>
       </aside>
     </div>
@@ -6543,10 +6698,16 @@ const APPS = {
     modulos: [], defs: ["CRM", "Correio"] },
   // 22-11-2026 (Vítor): o Desk separado do CRM — quem só faz atendimento tem a sua app.
   desk: { nome: "Desk", sub: "Atendimento", ic: "ticket", inicio: "tickets",
-    nav: [["sec", "Atendimento"], ["tickets", "ticket", "Tickets"], ["desk-painel", "grelha", "Painel"], ["caixa", "caixa", "Caixa de entrada"],
+    // 07-12-2026 (Z1): filas à esquerda como no Jira Service Management; o número vem da última leitura da lista
+    nav: [["sec", "As minhas filas"], ["tickets/meus", "ticket", "Os meus abertos"], ["tickets/espera_mim", "caixa", "À espera de mim"],
+      ["tickets/prazo_curto", "relogio", "Prazo a terminar"], ["tickets/mencionado", "pessoa", "Mencionado em nota"],
+      ["sec", "Equipa"], ["tickets/sem_responsavel", "pessoas", "Sem responsável"], ["tickets/fora_prazo", "relogio", "Prazo falhado"],
+      ["tickets/sem_resposta", "caixa", "Sem 1.ª resposta"], ["tickets/abertos", "ticket", "Todos os abertos"],
+      ["tickets/resolvidos7", "tarefa", "Resolvidos (7 dias)"], ["tickets/todos", "ticket", "Todos os tickets"],
+      ["sec", "Atendimento"], ["desk-painel", "grelha", "Painel"], ["caixa", "caixa", "Caixa de entrada"],
       ["sec", "Clientes"], ["contactos", "pessoa", "Contactos"], ["erp/HD%20Customer", "empresa", "Clientes do Desk"],
       ["sec", "Conhecimento"], ["desk-kb", "livro", "Base de conhecimento"], ["erp/HD%20Saved%20Reply", "template", "Respostas-modelo"],
-      ["desk-checklists", "tarefa", "Modelos de checklist"],
+      ["desk-checklists", "tarefa", "Modelos de checklist"], ["desk-tipos", "template", "Tipos de pedido"],
       ["sec", "Configuração"], ["erp/HD%20Team", "pessoas", "Equipas"], ["erp/HD%20Service%20Level%20Agreement", "relogio", "Prazos (SLA)"],
       ["erp/HD%20Service%20Holiday%20List", "cal", "Feriados"], ["erp/Assignment%20Rule", "tarefa", "Regras de atribuição"], ["erp/HD%20Settings", "roda", "Definições do Desk"]],
     modulos: [], defs: ["Atendimento (Desk)", "Correio"] },
@@ -6605,7 +6766,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -6699,7 +6860,7 @@ const App = {
       <div class="marca"><div class="logo logo-app"><img :src="srcApp(APP_ATUAL)" alt=""></div><div>{{ APP.nome }}<small>{{ APP.sub }}</small></div></div>
       <template v-for="(n,i) in NAV" :key="i">
         <h6 v-if="n[0]==='sec'">{{ n[1] }}</h6>
-        <a v-else :href="'#/'+n[0]" style="text-decoration:none" @click="irNav(n)"><button :class="{ativo: ativoNav(n)}" tabindex="-1"><Icone :n="n[1]"/>{{ n[2] }}<span class="conta" v-if="n[0]==='caixa' && ctx.contadores.tickets">{{ ctx.contadores.tickets }}</span><span class="conta" v-if="n[0]==='compras' && ctx.contadores.compras" title="Faturas de compra por rever">{{ ctx.contadores.compras }}</span><span class="conta" v-if="n[0]==='encomendas' && ctx.contadores.encomendas" title="Encomendas por tratar">{{ ctx.contadores.encomendas }}</span><span class="conta" v-if="n[0]==='chat' && estado.chat" title="Mensagens por ler no Chat">{{ estado.chat }}</span></button></a>
+        <a v-else :href="'#/'+n[0]" style="text-decoration:none" @click="irNav(n)"><button :class="{ativo: ativoNav(n)}" tabindex="-1"><Icone :n="n[1]"/>{{ n[2] }}<span class="conta" v-if="n[0]==='caixa' && ctx.contadores.tickets">{{ ctx.contadores.tickets }}</span><span class="conta" v-if="n[0]==='compras' && ctx.contadores.compras" title="Faturas de compra por rever">{{ ctx.contadores.compras }}</span><span class="conta" v-if="n[0]==='encomendas' && ctx.contadores.encomendas" title="Encomendas por tratar">{{ ctx.contadores.encomendas }}</span><span class="conta" v-if="n[0]==='chat' && estado.chat" title="Mensagens por ler no Chat">{{ estado.chat }}</span><span class="conta" :class="['prazo_curto','sem_responsavel','fora_prazo'].includes(n[0].slice(8)) ? 'alerta' : 'fila'" v-if="n[0].startsWith('tickets/') && estado.filasDesk[n[0].slice(8)]">{{ estado.filasDesk[n[0].slice(8)] }}</span></button></a>
       </template>
       <template v-if="modulosApp.length"><h6>{{ APP_ATUAL==='admin' ? 'Sistema' : 'Módulos' }}</h6>
       <a v-for="m in modulosApp" :key="m.url" :href="m.barra ? '#/erp-m/'+encodeURIComponent(m.barra) : m.url" :target="m.barra ? null : '_blank'" style="text-decoration:none"><button tabindex="-1" :class="{ativo: ecra==='erp-m' && partes[1]===m.barra}"><Icone n="grelha"/>{{ m.nome }}<span class="fora" v-if="!m.barra">↗</span></button></a></template>
@@ -6737,6 +6898,7 @@ const App = {
           </div>
         </div>
         <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
+          <CronTopo/>
           <Sino/>
           <button class="icone-btn fora-gaveta" @click="tema" title="Claro / escuro"><Icone n="lua"/></button>
           <a class="icone-btn fora-gaveta" :href="'#/definicoes'" :title="'Definições — ' + APP.nome" :class="{ativo: ecra==='definicoes'}"><Icone n="roda"/></a>
@@ -6755,9 +6917,10 @@ const App = {
         <Caixa v-else-if="ecra==='caixa'" :abrir-id="partes[1]"/>
         <Definicoes v-else-if="ecra==='definicoes' && !partes[1]" :grupos-app="APP.defs" :nome-app="APP.nome"/>
         <DefCampos v-else-if="ecra==='definicoes' && partes[1]==='campos'" key="campos"/>
-        <DeskTickets v-else-if="ecra==='tickets'" key="tickets"/>
+        <DeskTickets v-else-if="ecra==='tickets'" :fila="partes[1]" :key="'tickets'+(partes[1]||'')"/>
         <DeskTicket v-else-if="ecra==='ticket'" :nome="partes[1]" :key="'t'+partes[1]"/>
         <DeskModelos v-else-if="ecra==='desk-checklists'"/>
+        <DeskTipos v-else-if="ecra==='desk-tipos'"/>
         <DefFluxos v-else-if="ecra==='definicoes' && partes[1]==='fluxos'" key="fluxos"/>
         <DefFunis v-else-if="ecra==='definicoes' && partes[1]==='funis'" key="funis"/>
         <DefFormularios v-else-if="ecra==='definicoes' && partes[1]==='formularios'" key="formularios"/>

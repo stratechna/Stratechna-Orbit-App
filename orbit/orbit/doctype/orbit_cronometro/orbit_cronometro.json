@@ -1,0 +1,31 @@
+{
+ "doctype": "DocType",
+ "name": "Orbit Cronometro",
+ "module": "Orbit",
+ "custom": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "creation": "2026-12-07 19:00:00.000000",
+ "modified": "2026-12-07 19:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "autoname": "hash",
+ "title_field": "titulo",
+ "description": "O cronómetro único do Orbit (docs/PLANO-DESK-TICKETS.md §4, Z3): preso a um ticket, projeto ou tarefa, guardado no servidor. O Desk, o Tempo e o Stratechna Timer mostram e param o mesmo. Ao parar vira uma linha da Folha de horas.",
+ "fields": [
+  {"fieldname": "utilizador", "fieldtype": "Link", "label": "Pessoa", "options": "User", "reqd": 1, "in_list_view": 1, "in_standard_filter": 1},
+  {"fieldname": "ref_doctype", "fieldtype": "Link", "label": "Tipo", "options": "DocType", "reqd": 1},
+  {"fieldname": "ref_name", "fieldtype": "Dynamic Link", "label": "Registo", "options": "ref_doctype", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "titulo", "fieldtype": "Data", "label": "Título", "length": 200, "in_list_view": 1},
+  {"fieldname": "col1", "fieldtype": "Column Break"},
+  {"fieldname": "inicio", "fieldtype": "Datetime", "label": "Início", "reqd": 1},
+  {"fieldname": "pausado_em", "fieldtype": "Datetime", "label": "Em pausa desde"},
+  {"fieldname": "segundos_pausa", "fieldtype": "Int", "label": "Segundos em pausa", "default": "0"},
+  {"fieldname": "descricao", "fieldtype": "Small Text", "label": "Descrição"}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1}
+ ]
+}

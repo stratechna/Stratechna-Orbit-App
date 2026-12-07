@@ -34,10 +34,32 @@ def _resolvidos():
     return ["Resolved", "Closed"]
 
 
+def _nomes(sql: str, args=()) -> list:
+    return [r[0] for r in frappe.db.sql(sql, args)] or ["-"]
+
+
 def _filtros(vista: str):
     u = frappe.session.user
     fechados = _resolvidos()
     f = []
+    # 07-12-2026 (Z1, plano §4): filas à esquerda como no Jira Service Management
+    if vista == "espera_mim":
+        abertos = [e for e in (frappe.get_all("HD Ticket Status", filters={"category": "Open"}, pluck="name")
+                               if frappe.db.exists("DocType", "HD Ticket Status") else []) or ["Open"]]
+        return [["status", "in", abertos], ["_assign", "like", f'%"{u}"%']]
+    if vista == "prazo_curto":
+        return [["name", "in", _nomes("""select name from `tabHD Ticket` where status not in %(f)s and _assign like %(u)s
+            and ifnull(agreement_status,'') != 'Failed'
+            and (case when first_responded_on is null then response_by else resolution_by end) between now() and now() + interval 4 hour""",
+                                     {"f": fechados, "u": f'%"{u}"%'})]]
+    if vista == "sem_responsavel":
+        return [["name", "in", _nomes("select name from `tabHD Ticket` where status not in %(f)s and ifnull(_assign,'') in ('','[]')",
+                                     {"f": fechados})]]
+    if vista == "mencionado":
+        return [["name", "in", _nomes("""select distinct document_name from `tabNotification Log` where for_user=%s
+            and document_type='HD Ticket' and type='Mention' and ifnull(`read`,0)=0""", (u,))]]
+    if vista == "resolvidos7":
+        return [["status", "in", fechados], ["modified", ">=", frappe.utils.add_days(frappe.utils.nowdate(), -7)]]
     if vista == "abertos":
         f.append(["status", "not in", fechados])
     elif vista == "meus":
@@ -51,6 +73,9 @@ def _filtros(vista: str):
     return f
 
 
+FILAS = ("meus", "espera_mim", "prazo_curto", "mencionado", "sem_responsavel", "fora_prazo", "abertos", "sem_resposta", "resolvidos7")
+
+
 def _linha(t, nomes_user):
     try:
         resp = (json.loads(t.get("_assign") or "[]") or [None])[0]
@@ -59,7 +84,7 @@ def _linha(t, nomes_user):
     return {"name": t.name, "assunto": t.subject or "(sem assunto)", "estado": t.status, "estado_pt": ESTADOS_PT.get(t.status, t.status),
             "prioridade": t.priority, "prioridade_pt": PRIORIDADES_PT.get(t.priority, t.priority), "equipa": t.agent_group,
             "marca": t.get("orbit_marca"), "responsavel": resp, "responsavel_nome": nomes_user(resp) if resp else "",
-            "cliente": t.contact or t.raised_by, "email": t.raised_by, "aberto": t.opening_date, "atividade": t.modified,
+            "cliente": t.contact or t.raised_by, "empresa": t.get("customer") or "", "email": t.raised_by, "aberto": t.opening_date, "atividade": t.modified,
             "prazo": t.resolution_by if t.first_responded_on else t.response_by, "sla": SLA_PT.get(t.agreement_status, t.agreement_status),
             "atrasado": bool(t.agreement_status == "Failed"),
             # lote 3 (25-11): «por ler» a negrito, como no Helpdesk (quem já abriu fica em _seen)
@@ -102,9 +127,27 @@ def tickets(vista: str = "abertos", q: str = "", equipa: str = "", estado: str =
     pg = max(cint(pagina), 0)
     linhas = frappe.get_list("HD Ticket", filters=f, or_filters=ou, fields=campos, order_by=ordem_sql,
                              limit_start=pg * 50, limit_page_length=51)
-    contagens = {v: len(frappe.get_list("HD Ticket", filters=_filtros(v), pluck="name", limit=2000))
-                 for v in ("abertos", "meus", "sem_resposta", "fora_prazo")}
-    return {"linhas": [_linha(t, _nome_user) for t in linhas[:50]], "mais": len(linhas) > 50, "contagens": contagens}
+    contagens = {v: len(frappe.get_list("HD Ticket", filters=_filtros(v), pluck="name", limit=2000)) for v in FILAS}
+    # por equipa (departamento), só os abertos
+    por_equipa = {}
+    for e in frappe.get_all("HD Team", pluck="name"):
+        por_equipa[e] = len(frappe.get_list("HD Ticket", filters=_filtros("abertos") + [["agent_group", "=", e]], pluck="name", limit=2000))
+    saida = [_linha(t, _nome_user) for t in linhas[:50]]
+    # 07-12-2026: tempo já registado em cada ticket e o cronómetro da pessoa a contar
+    nomes = [x["name"] for x in saida]
+    if nomes:
+        horas = dict(frappe.db.sql("""select t.custom_hd_ticket, sum(d.hours) from tabTimesheet t join `tabTimesheet Detail` d
+            on d.parent=t.name where t.docstatus=1 and t.custom_hd_ticket in %s group by t.custom_hd_ticket""", (nomes,))) \
+            if frappe.get_meta("Timesheet").has_field("custom_hd_ticket") else {}
+        cron = {}
+        if frappe.db.exists("DocType", "Orbit Cronometro"):
+            for c in frappe.get_all("Orbit Cronometro", filters={"utilizador": frappe.session.user, "ref_doctype": "HD Ticket",
+                                                                  "ref_name": ["in", nomes]}, fields=["ref_name", "pausado_em"]):
+                cron[c.ref_name] = "a_correr" if not c.pausado_em else "pausa"
+        for x in saida:
+            x["horas"] = float(horas.get(x["name"]) or 0)
+            x["cron"] = cron.get(x["name"], "")
+    return {"linhas": saida, "mais": len(linhas) > 50, "contagens": contagens, "por_equipa": por_equipa}
 
 
 @frappe.whitelist()
@@ -117,7 +160,7 @@ def metadados():
     estados = frappe.get_all("HD Ticket Status", pluck="name") if frappe.db.exists("DocType", "HD Ticket Status") else list(ESTADOS_PT)
     return {"estados": [{"v": e, "r": ESTADOS_PT.get(e, e), "cat": _categoria(e)} for e in estados],
             "prioridades": [{"v": p, "r": PRIORIDADES_PT.get(p, p)} for p in frappe.get_all("HD Ticket Priority", pluck="name")],
-            "tipos": [{"v": t, "r": TIPOS_PT.get(t, t)} for t in frappe.get_all("HD Ticket Type", pluck="name")],
+            "tipos": _tipos(),
             "equipas": frappe.get_all("HD Team", pluck="name"), "marcas": marcas,
             "agentes": [{"v": a, "r": _nome_user(a)} for a in agentes],
             "respostas": frappe.get_all("HD Saved Reply", fields=["name", "title"], order_by="title asc", limit=200)
@@ -297,10 +340,12 @@ def tempo(nome: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def registar_tempo(nome: str, horas: float, descricao: str = ""):
+def registar_tempo(nome: str, horas: float, descricao: str = "", faturavel: int = 1):
     _guarda()
+    from orbit.desk_clientes import exigir_cliente
+    exigir_cliente(nome)
     from orbit.interface.tempo import registar
-    return registar(data=frappe.utils.nowdate(), horas=horas, descricao=descricao or f"Ticket #{nome}", ticket=nome)
+    return registar(data=frappe.utils.nowdate(), horas=horas, descricao=descricao or f"Ticket #{nome}", ticket=nome, faturavel=faturavel)
 
 
 # ── K4: checklist por ticket e modelos ────────────────────────────────────────────────────────────────────────────
@@ -394,6 +439,9 @@ def instalar():
         {"fieldname": "orbit_checklist", "label": "Checklist (Orbit)", "fieldtype": "Long Text", "hidden": 1, "insert_after": "description"},
         {"fieldname": "orbit_inquerito", "label": "Inquérito (Orbit)", "fieldtype": "Data", "hidden": 1, "read_only": 1, "insert_after": "orbit_checklist"},
         {"fieldname": "orbit_aviso_sem_resposta", "label": "Aviso sem resposta (Orbit)", "fieldtype": "Check", "hidden": 1, "read_only": 1, "insert_after": "orbit_inquerito"},
+    ], "HD Ticket Type": [
+        # 07-12-2026 (Z5): o departamento por omissão de cada tipo de pedido
+        {"fieldname": "orbit_equipa", "label": "Departamento por omissão", "fieldtype": "Link", "options": "HD Team", "insert_after": "priority"},
     ]}, update=True)
 
 
@@ -533,3 +581,60 @@ def responder_inquerito(t: str, k: str, nota: str = "", comentario: str = "", re
                            ).insert(ignore_permissions=True)
     frappe.db.commit()
     return {"ok": True}
+
+
+# ── Z5 (07-12-2026): tipos de pedido como no Jira — descrição, prioridade e departamento por omissão ────────────────────
+def _tipos(todos: bool = False) -> list:
+    if not frappe.db.exists("DocType", "HD Ticket Type"):
+        return []
+    tem_eq = frappe.get_meta("HD Ticket Type").has_field("orbit_equipa")
+    campos = ["name", "description", "priority", "disabled"] + (["orbit_equipa"] if tem_eq else [])
+    f = {} if todos else {"disabled": 0}
+    modelos = {m.get("tipo"): len(m.get("itens") or []) for m in _modelos() if m.get("tipo")}
+    out = []
+    for t in frappe.get_all("HD Ticket Type", filters=f, fields=campos, order_by="name asc"):
+        out.append({"v": t.name, "r": TIPOS_PT.get(t.name, t.name), "descricao": t.description or "", "prioridade": t.priority or "",
+                    "equipa": t.get("orbit_equipa") or "", "desligado": int(t.disabled or 0), "pontos": modelos.get(t.name, 0)})
+    return out
+
+
+@frappe.whitelist()
+def tipos_pedido():
+    _guarda()
+    return {"tipos": _tipos(True), "equipas": frappe.get_all("HD Team", pluck="name"),
+            "prioridades": [{"v": p, "r": PRIORIDADES_PT.get(p, p)} for p in frappe.get_all("HD Ticket Priority", pluck="name")]}
+
+
+@frappe.whitelist(methods=["POST"])
+def gravar_tipo_pedido(nome: str, descricao: str = "", prioridade: str = "", equipa: str = "", desligado: int = 0):
+    _guarda()
+    if "System Manager" not in frappe.get_roles() and "Agent Manager" not in frappe.get_roles():
+        frappe.throw("Só quem gere o Desk muda os tipos de pedido.", frappe.PermissionError)
+    nome = (nome or "").strip()[:140]
+    if not nome:
+        frappe.throw("Dê um nome ao tipo de pedido.")
+    d = frappe.get_doc("HD Ticket Type", nome) if frappe.db.exists("HD Ticket Type", nome) else frappe.new_doc("HD Ticket Type")
+    if d.is_new():
+        d.name = nome
+        if d.meta.has_field("name"):
+            d.set("name", nome)
+    d.description = descricao
+    d.priority = prioridade if prioridade and frappe.db.exists("HD Ticket Priority", prioridade) else None
+    d.disabled = cint(desligado)
+    if d.meta.has_field("orbit_equipa"):
+        d.orbit_equipa = equipa if equipa and frappe.db.exists("HD Team", equipa) else None
+    if d.is_new():
+        d.insert(ignore_permissions=True, set_name=nome)
+    else:
+        d.save(ignore_permissions=True)
+    return tipos_pedido()
+
+
+def tipo_por_omissao(doc, method=None):
+    """HD Ticket before_insert: o departamento do tipo de pedido, se o ticket ainda não tiver equipa."""
+    if doc.get("agent_group") or not doc.get("ticket_type"):
+        return
+    if frappe.get_meta("HD Ticket Type").has_field("orbit_equipa"):
+        eq = frappe.db.get_value("HD Ticket Type", doc.ticket_type, "orbit_equipa")
+        if eq:
+            doc.agent_group = eq

@@ -137,8 +137,11 @@ doc_events = {
              "on_update": "orbit.palavra_passe.gravado"},
     # 17-10-2026: cada bilhete nasce na equipa da sua marca (formulário, destinatário) ou em Triagem
     # 23-11-2026 (plano do Desk): checklist do tipo, resposta fora da janela de 14 dias, inquérito e aviso de reaberto
-    "HD Ticket": {"before_insert": ["orbit.organizacao.ticket_equipa", "orbit.interface.desk.checklist_automatica"],
-                  "validate": ["orbit.interface.desk.checklist_automatica", "orbit.interface.desk.ticket_antes"],
+    # 07-12-2026: tipo de pedido → departamento; cliente do ticket preenchido sozinho (orbit/desk_clientes.py)
+    "HD Ticket": {"before_insert": ["orbit.interface.desk.tipo_por_omissao", "orbit.organizacao.ticket_equipa",
+                                    "orbit.interface.desk.checklist_automatica", "orbit.desk_clientes.preencher"],
+                  "validate": ["orbit.interface.desk.checklist_automatica", "orbit.interface.desk.ticket_antes",
+                               "orbit.desk_clientes.preencher"],
                   "on_update": "orbit.interface.desk.ticket_gravado"},
     # 23-11-2026: a @menção também vai para o telemóvel (Orbit instalado como app; orbit/interface/push.py)
     "Notification Log": {"after_insert": "orbit.interface.push.aviso_criado"},

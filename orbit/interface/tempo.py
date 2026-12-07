@@ -80,8 +80,9 @@ def registar(data: str, horas: float, descricao: str = "", cliente: str = None, 
     if projeto and not cliente:
         cliente = frappe.db.get_value("Project", projeto, "customer")
     if ticket and not cliente:
-        crm = frappe.db.get_value("HD Ticket", ticket, "crm_account_id")
-        cliente = frappe.db.get_value("Customer", {"crm_account_id": crm}) if crm else None
+        # 07-12-2026: também pelo cliente (HD Customer) do ticket, não só pelo crm_account_id (orbit/desk_clientes.py)
+        from orbit.desk_clientes import customer_erp
+        cliente = customer_erp(ticket)
     if not (cliente or projeto or ticket):
         frappe.throw("Escolha o cliente, o projeto ou o ticket.")
     atividade = atividade if atividade and frappe.db.exists("Activity Type", atividade) else ("Apoio ao cliente" if ticket else "Execution")
