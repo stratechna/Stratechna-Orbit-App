@@ -5133,7 +5133,9 @@ const ErpProposta = {
         // 25-11-2026: «Criar orçamento» na ficha do negócio — vem com o negócio, o cliente, o contacto e a marca
         let ng = null; try { ng = sessionStorage.getItem("orbit.novoOrcamento"); sessionStorage.removeItem("orbit.novoOrcamento"); } catch (e) {}
         if (ng) { const d = await apiP("negocio.dados_para_orcamento", { negocio: ng }).catch(() => null);
-          if (d) Object.keys(d).forEach((k) => { if (d[k]) doc.value[k] = d[k]; }); } }
+          if (d) Object.keys(d).forEach((k) => { if (d[k]) doc.value[k] = d[k]; }); }
+        // 07-12-2026 (Vítor): a introdução da marca já proposta ao abrir um orçamento novo (antes só aparecia ao gravar)
+        if (!textoIntro(doc.value.orbit_texto_intro)) doc.value.orbit_texto_intro = introDaMarca(doc.value.orbit_marca) || ""; }
       versoes.value = r.novo ? [] : (await apiP("versoes.versoes", { name: props.name }) || []);
       await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0);
     };
@@ -5151,6 +5153,14 @@ const ErpProposta = {
       return { equip: (d.total || 0) - t - m, transporte: t, montagem: m, sem: d.net_total || 0, iva: d.total_taxes_and_charges || 0, com: d.rounded_total || d.grand_total || 0 }; });
     const marcaSel = computed(() => marcas.value.find((m) => m.name === doc.value?.orbit_marca));
     const corMarca = (m) => m?.orbit_cor || "#5b6470";
+    // 07-12-2026: introdução por omissão da marca — sem marca escolhida, a comum a todas (se for a mesma em todas)
+    const textoIntro = (h) => String(h || "").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+    const introDaMarca = (nome) => { const m = marcas.value.find((x) => x.name === nome); if (m) return m.orbit_texto_intro || "";
+      const t = [...new Set(marcas.value.map((x) => x.orbit_texto_intro || ""))]; return t.length === 1 ? t[0] : ""; };
+    // ao trocar de marca num rascunho, a introdução muda se ainda for a por omissão (nunca se o texto foi escrito à mão)
+    watch(() => doc.value?.orbit_marca, (nova, antiga) => { const d = doc.value; if (!d || ro.value || nova === antiga || antiga === undefined) return;
+      const atual = textoIntro(d.orbit_texto_intro);
+      if (!atual || marcas.value.some((m) => textoIntro(m.orbit_texto_intro) === atual)) { const t = introDaMarca(nova); if (t) d.orbit_texto_intro = t; } });
     // recálculo pelo ERP (preço, impostos, transporte/montagem, características) — nada é gravado
     let ultima = ""; let tr0;
     const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d.party_name, d.orbit_marca, d.orbit_transporte_modo, d.orbit_transporte_total, d.orbit_montagem_total, d.taxes_and_charges,
@@ -5230,15 +5240,21 @@ const ErpProposta = {
       try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {} location.hash = irErp("Sales Order", "novo"); };
     const pdf = computed(() => doc.value && !novo.value ? `/api/method/frappe.utils.print_format.download_pdf?doctype=Quotation&name=${encodeURIComponent(doc.value.name)}&format=${encodeURIComponent("Proposta Orbit")}&no_letterhead=1` : "");
     const abrirEnvio = () => { if (sujo.value) { toast("Grave o orçamento primeiro"); return; }
-      const m = marcaSel.value?.name || ""; envio.value = { para: doc.value.contact_email || "", assunto: `Proposta ${doc.value.name}${m ? " — " + m : ""}`,
-        mensagem: doc.value.orbit_orcamento_loja
-          // 28-11-2026: orçamento de um pedido da loja — ao enviar, o carrinho abre com estes produtos (o botão vai no email)
-          ? `Bom dia,\n\nConforme o seu pedido, enviamos em anexo o orçamento ${doc.value.name}.\n\nPode encomendar já pelo botão «Abrir o carrinho», que tem estes produtos e os seus dados de faturação. Se precisar de uma pró-forma, basta responder a este email.\n\nCom os melhores cumprimentos,`
-          : `Bom dia,\n\nEnviamos em anexo a nossa proposta ${doc.value.name}.\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,` };
+      const m = marcaSel.value?.name || ""; const nome = doc.value.name;
+      // 07-12-2026: a mensagem tem sempre cumprimento e despedida; o parágrafo escrito pela IA (orçamento vindo de um
+      // email) entra no meio, nunca no lugar da mensagem toda; assina quem envia e a marca.
+      const msg = (ia, quem, marca) => { const meio = ia ? `\n\n${ia.trim()}` : ""; const fim = [quem, marca].filter(Boolean).join("\n");
+        const corpo = doc.value.orbit_orcamento_loja
+          // orçamento de um pedido da loja — ao enviar, o carrinho abre com estes produtos (o aviso e o botão seguem por baixo)
+          ? `Bom dia,\n\nConforme o seu pedido, enviamos em anexo o orçamento ${nome}.${meio}\n\nOs produtos deste orçamento compram-se no nosso site: o botão abaixo abre o carrinho já preenchido com estes produtos e os seus dados de faturação. Se precisar de uma fatura pró-forma, basta responder a este email.\n\nCom os melhores cumprimentos,`
+          : `Bom dia,\n\nEnviamos em anexo a nossa proposta ${nome}.${meio}\n\nFicamos ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,`;
+        return fim ? `${corpo}\n${fim}` : corpo; };
+      envio.value = { para: doc.value.contact_email || "", assunto: `Proposta ${nome}${m ? " — " + m : ""}`, mensagem: msg("", "", m) };
       // 30-11-2026: de que caixa sai, resposta ao email do cliente e a mensagem já revista
-      apiP("versoes.envio_sugerido", { name: doc.value.name }).then((s) => { if (!envio.value || !s) return;
+      apiP("versoes.envio_sugerido", { name: nome }).then((s) => { if (!envio.value || !s) return;
         envio.value.de = s.de || ""; envio.value.aviso = s.aviso_remetente || ""; envio.value.resposta = s.resposta || null; envio.value.responder = !!s.resposta;
-        if (s.assunto) envio.value.assunto = s.assunto; if (s.mensagem) envio.value.mensagem = s.mensagem; }).catch(() => {}); };
+        if (s.assunto) envio.value.assunto = s.assunto; if (!envio.value.para && s.para) envio.value.para = s.para;
+        envio.value.mensagem = msg(s.mensagem || "", s.quem || "", s.marca || m); }).catch(() => {}); };
     const enviar = async () => { a.value = true; try { const e = envio.value;
       await apiP("versoes.enviar", { name: doc.value.name, para: e.para, assunto: e.assunto, mensagem: e.mensagem,
         em_resposta_a: e.responder && e.resposta ? e.resposta.name : "", enviar_em: e.agendar && e.quando ? e.quando : "" }, true);

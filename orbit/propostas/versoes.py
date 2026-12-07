@@ -153,7 +153,7 @@ def caracteristicas(item_code: str):
 @frappe.whitelist()
 def marcas():
     frappe.has_permission("Quotation", "read", throw=True)
-    campos = ["name", "image"] + [c for c in ("orbit_cor", "orbit_serie") if frappe.get_meta("Brand").has_field(c)]
+    campos = ["name", "image"] + [c for c in ("orbit_cor", "orbit_serie", "orbit_texto_intro") if frappe.get_meta("Brand").has_field(c)]
     return frappe.get_all("Brand", fields=campos, order_by="name asc", limit=50)
 
 
@@ -259,7 +259,16 @@ def envio_sugerido(name: str):
     assunto = None
     if orig and orig.subject:
         assunto = orig.subject if orig.subject.lower().startswith(("re:", "re :")) else f"Re: {orig.subject}"
-    return {"de": _remetente(d) or "", "aviso_remetente": _sem_remetente_da_marca(d),
+    # 07-12-2026: orçamento que nasceu de um email — sem contacto escolhido, propõe-se o email de quem pediu
+    para = d.get("contact_email") or ""
+    if not para and orig and orig.sender:
+        from email.utils import parseaddr
+        para = parseaddr(orig.sender)[1] or ""
+    quem = frappe.db.get_value("User", frappe.session.user, "full_name") or ""
+    if frappe.session.user in ("Administrator", "Guest"):
+        quem = ""
+    return {"de": _remetente(d) or "", "aviso_remetente": _sem_remetente_da_marca(d), "para": para,
+            "quem": quem, "marca": d.get("orbit_marca") or "",
             "mensagem": d.get("orbit_mensagem_envio") or "",
             "resposta": {"name": orig.name, "assunto": orig.subject, "de": orig.sender,
                          "data": str(orig.communication_date)[:16]} if orig else None,
