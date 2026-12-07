@@ -13,6 +13,9 @@ Agora:
   importador já usa nesta loja.
 Para devolver um campo ao importador, apaga-se a linha dele em «Editado à mão no Orbit».
 
+07-12-2026 (D16): o nome e as descrições mudados aqui também vão ao importador do portal, que é quem alimenta a loja
+(correcoes_importador.py); tirar a linha devolve-os lá também.
+
 A loja aplica o título e as descrições se ninguém os tiver mudado à mão no WordPress; as categorias só entram em
 produtos que ainda não tenham categoria (regra da Sync3 na Suite: nunca troca categorias de um produto existente).
 """
