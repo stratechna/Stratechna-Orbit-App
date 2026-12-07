@@ -41,6 +41,9 @@ def antes_de_validar(doc, method=None):
     if marca:
         _aplicar_marca(doc, marca)
     _iva_por_omissao(doc)
+    # 07-12-2026 (Vítor): orçamento formal só de serviços — prazo, pagamento e garantia de serviços
+    from orbit.propostas.textos_servicos import aplicar as _textos_servicos
+    _textos_servicos(doc, marca)
     _caracteristicas(doc)
     _linhas_automaticas(doc)
 

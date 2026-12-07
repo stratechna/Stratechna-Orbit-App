@@ -335,8 +335,14 @@ def proposta(doc):
         if flt(t.tax_amount):
             rotulo = f"IVA {_taxa(t.rate)}" if t.charge_type == "On Net Total" and flt(t.rate) else (t.description or "")
             ivas.append(frappe._dict(rotulo=rotulo, valor=_eur(t.tax_amount)))
+    from orbit.propostas import textos_servicos as TS
+    servicos = TS.so_servicos(doc)       # 07-12-2026: orçamento formal só de serviços
+    if servicos:
+        marca = frappe._dict(marca)
+        marca.condicoes = TS.CONDICOES
+        marca.condicoes_colunas = _colunas(TS.CONDICOES)
     portes = None
-    if marca.portes_regra and modo != "Não incluir":
+    if marca.portes_regra and modo != "Não incluir" and not servicos:
         incluidos = not transporte
         portes = frappe._dict({
             "nome": "Portes de envio" + (f" — {marca.portes_zona}" if marca.portes_zona else ""),
@@ -379,6 +385,8 @@ def proposta(doc):
         "resumo": marca.disposicao == "Resumo e fichas em anexo",
         "assunto": (doc.get("orbit_assunto") or "").strip(),
         "portes": portes,
+        "rotulo_prazo": "PRAZO DE EXECUÇÃO" if servicos else "PRAZO DE ENTREGA",
+        "titulo_condicoes": "Condições gerais" if servicos else "Condições gerais de venda",
         "ha_transporte": bool(transporte) and modo != "Não incluir",
         "tem_montagem": bool(montagem) and not marca.sem_montagem,
         "ao_cuidado": _ao_cuidado(doc),

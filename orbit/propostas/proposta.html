@@ -264,7 +264,7 @@
 
   {#- 04-12-2026: condição sem texto (ex.: validade e garantia nos usados) não aparece; as restantes juntam-se aos pares -#}
   {%- set conds = [] -%}
-  {%- for r, v in [("VALIDADE", p.validade), ("PAGAMENTO", doc.orbit_pagamento), ("PRAZO DE ENTREGA", doc.orbit_prazo), ("GARANTIA", doc.orbit_garantia)] if (v or "") | striptags | trim -%}{%- set _ = conds.append((r, v)) -%}{%- endfor %}
+  {%- for r, v in [("VALIDADE", p.validade), ("PAGAMENTO", doc.orbit_pagamento), (p.rotulo_prazo, doc.orbit_prazo), ("GARANTIA", doc.orbit_garantia)] if (v or "") | striptags | trim -%}{%- set _ = conds.append((r, v)) -%}{%- endfor %}
   {% if conds %}<table class="rz-cond">
     {% for par in conds | batch(2) %}{% if not loop.first %}<tr class="e"><td></td><td></td><td></td></tr>{% endif %}
     <tr>
@@ -417,7 +417,7 @@
 
   {#- 04-12-2026: condição sem texto (ex.: validade e garantia nos usados) não aparece; as restantes juntam-se aos pares -#}
   {%- set conds = [] -%}
-  {%- for r, v in [("VALIDADE", p.validade), ("GARANTIA", doc.orbit_garantia), ("PAGAMENTO", doc.orbit_pagamento), ("PRAZO DE ENTREGA", doc.orbit_prazo)] if (v or "") | striptags | trim -%}{%- set _ = conds.append((r, v)) -%}{%- endfor %}
+  {%- for r, v in [("VALIDADE", p.validade), ("GARANTIA", doc.orbit_garantia), ("PAGAMENTO", doc.orbit_pagamento), (p.rotulo_prazo, doc.orbit_prazo)] if (v or "") | striptags | trim -%}{%- set _ = conds.append((r, v)) -%}{%- endfor %}
   {% if conds %}<table class="op-cond">
     {% for par in conds | batch(2) %}{% if not loop.first %}<tr class="e"><td></td><td></td><td></td></tr>{% endif %}
     <tr>
@@ -443,11 +443,11 @@
 
   {% if p.anexar %}
   <div class="op-anexo">
-    {% if p.resumo %}<div class="rz-titulo"><small>Condições gerais de venda</small>Fazem parte deste orçamento</div>
+    {% if p.resumo %}<div class="rz-titulo"><small>{{ p.titulo_condicoes }}</small>Fazem parte deste orçamento</div>
     <table class="op-cg"><tr><td>{{ m.condicoes_colunas[0] }}</td><td class="s"></td><td>{{ m.condicoes_colunas[1] }}</td></tr></table>
     <div class="rz-nota">{{ m.empresa }} · NIF {{ m.nif }}&nbsp;&nbsp;{{ contactos(m.ligacoes, m.ligacoes.ic, tels=m.ligacoes.tels[:1], email=m.email, sep="&nbsp;&nbsp;") }}</div>
     {% else %}
-    <h2>Condições Gerais de Venda</h2>
+    <h2>{{ p.titulo_condicoes }}</h2>
     <div class="ent">{{ m.nome }} — {{ m.empresa }} · NIF {{ m.nif }}{% if m.morada %} · {{ " ".join(m.morada.split()) }}{% endif %}</div>
     <table class="op-cg"><tr><td>{{ m.condicoes_colunas[0] }}</td><td class="s"></td><td>{{ m.condicoes_colunas[1] }}</td></tr></table>
     {% endif %}
