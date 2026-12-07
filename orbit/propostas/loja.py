@@ -114,6 +114,11 @@ def criar(dados: dict) -> dict:
     if _limpo(d.get("idioma")) and q.meta.has_field("language") and frappe.db.exists("Language", d["idioma"]):
         q.language = d["idioma"]
     q.save()
+    # 07-12-2026 (Vítor): o orçamento nasce em nome do responsável (é o nome que o PDF mostra em «De» e na assinatura),
+    # nunca do utilizador técnico que o criou pelo portal
+    dono = _dono_inicial(negocio)
+    if dono and q.owner != dono:
+        q.db_set("owner", dono, update_modified=False)
     if d.get("canal") == "email":
         _do_email(d, q, negocio, cli, nome)
     texto = [f"Pedido de orçamento recebido em {d.get('origem') or 'loja'} — por rever antes de enviar.", "",
@@ -231,6 +236,17 @@ def _do_pedido(chave):
     if not nome:
         frappe.throw("Não há orçamento no Orbit para este pedido.")
     return frappe.get_doc("Quotation", nome)
+
+
+def _dono_inicial(negocio):
+    """O dono do negócio; senão o responsável da lead (ou o de omissão, D9 do orçamento por email)."""
+    from orbit import orcamento_email as OE
+    lead = frappe.db.get_value("CRM Deal", negocio, "lead") if negocio else None
+    dono = frappe.db.get_value("CRM Deal", negocio, "deal_owner") if negocio else None
+    for u in (dono, OE.responsavel(lead)):
+        if u and u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled"):
+            return u
+    return None
 
 
 def _responsavel(doc):
