@@ -46,7 +46,11 @@ def criar(dados: dict) -> dict:
     chave = _limpo(d.get("chave"))
     if not chave:
         frappe.throw("Falta a chave do pedido de orçamento.")
-    existente = frappe.db.get_value("Quotation", {"orbit_orcamento_loja": chave, "docstatus": ["<", 2]}, ["name", "orbit_negocio"], as_dict=True)
+    # 07-12-2026: orçamento formal de serviços (candidaturas, entidades públicas, concursos — excepção à U6): as linhas
+    # são artigos do catálogo de serviços (`codigo`), sem carrinho; a repetição trava-se no portal (um por email)
+    formal = bool(d.get("formal"))
+    existente = None if formal else frappe.db.get_value("Quotation", {"orbit_orcamento_loja": chave, "docstatus": ["<", 2]},
+                                                       ["name", "orbit_negocio"], as_dict=True)
     if existente:
         return {"orcamento": existente.name, "negocio": existente.orbit_negocio, "repetido": True}
 
@@ -55,17 +59,26 @@ def criar(dados: dict) -> dict:
     marca = d.get("marca") if d.get("marca") and frappe.db.exists("Brand", d.get("marca")) else None
     linhas, faltam = [], []
     for it in d.get("itens") or []:
-        codigo = _artigo(_limpo(it.get("chave_importador")))
+        if formal:
+            codigo = _limpo(it.get("codigo"))
+            codigo = codigo if codigo and frappe.db.get_value("Item", codigo, "disabled") == 0 else None
+        else:
+            codigo = _artigo(_limpo(it.get("chave_importador")))
         if not codigo:
-            faltam.append(it.get("chave_importador"))
+            faltam.append(it.get("codigo") if formal else it.get("chave_importador"))
             continue
         art = frappe.db.get_value("Item", codigo, ["item_name", "description"], as_dict=True)
-        lista = frappe.db.get_value("Canal de Venda", {"marca": marca}, "lista_precos") if marca else None
+        if formal:
+            from orbit.propostas.servicos import LISTA
+            lista = LISTA
+        else:
+            lista = frappe.db.get_value("Canal de Venda", {"marca": marca}, "lista_precos") if marca else None
         preco = flt(it.get("preco_sem_iva")) or flt(frappe.db.get_value("Item Price", {"item_code": codigo, "price_list": lista}, "price_list_rate") if lista else 0)
         linhas.append({"codigo": codigo, "nome": art.item_name, "descricao": art.description, "quantidade": flt(it.get("quantidade")) or 1,
                        "preco": preco, "nota": _limpo(it.get("porque"))})
     if not linhas:
-        frappe.throw("Nenhum dos produtos escolhidos está no catálogo deste Orbit.")
+        frappe.throw("Nenhum dos serviços escolhidos está no catálogo deste Orbit." if formal
+                     else "Nenhum dos produtos escolhidos está no catálogo deste Orbit.")
 
     dias = int(d.get("validade_dias") or 8)
     negocio = criar_deal({"Deal_Name": f"Pedido de orçamento — {cli.get('empresa') or nome}", "Stage": "Proposta de valor",
@@ -73,11 +86,18 @@ def criar(dados: dict) -> dict:
                           "Contact_Name": _limpo(d.get("contacto")), "marca": marca,
                           "Closing_Date": add_days(nowdate(), dias),
                           "Description": f"Pedido de orçamento em {d.get('origem') or 'loja'}:\n\n{d.get('pedido') or ''}"})["id"]
-    r = _orcamento_portal({"Referencia": f"OL-{chave[:8]}", "Negocio": negocio, "Linhas": linhas,
+    r = _orcamento_portal({"Referencia": f"{'OF' if formal else 'OL'}-{chave[:8]}", "Negocio": negocio, "Linhas": linhas,
                            "Closing_Date": add_days(nowdate(), dias)})
     q = frappe.get_doc("Quotation", r["orcamento"])
     q.flags.ignore_permissions = True
-    q.orbit_orcamento_loja = chave
+    if formal:
+        # não é espelho de uma proposta do portal nem tem carrinho: é o orçamento formal que o cliente vai receber
+        q.orbit_orcamento_formal = 1
+        q.orbit_ref_portal = None
+        if q.meta.has_field("orbit_link_portal"):
+            q.orbit_link_portal = None
+    else:
+        q.orbit_orcamento_loja = chave
     if marca and not q.orbit_marca:
         q.orbit_marca = marca
     if _limpo(d.get("carrinho")):
