@@ -96,6 +96,12 @@ def criar(dados: dict) -> dict:
         q.orbit_ref_portal = None
         if q.meta.has_field("orbit_link_portal"):
             q.orbit_link_portal = None
+        # o texto de entrada da marca fala de «produtos»; aqui são serviços
+        intro = q.get("orbit_texto_intro") or ""
+        for a_, b_ in (("os produtos solicitados", "os serviços solicitados"), ("the products requested", "the services requested"),
+                       ("los productos solicitados", "los servicios solicitados"), ("les produits demandés", "les services demandés")):
+            intro = intro.replace(a_, b_)
+        q.orbit_texto_intro = intro
     else:
         q.orbit_orcamento_loja = chave
     if marca and not q.orbit_marca:
