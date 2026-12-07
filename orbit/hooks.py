@@ -257,3 +257,5 @@ before_job = ["orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar"
 after_request = ["orbit.interface.push.cabecalhos"]
 # 24-11-2026: entrada e página inicial do tenant gravam no telemóvel como «Orbit» com o ícone do Orbit
 update_website_context = ["orbit.interface.push.contexto_web"]
+# 07-12-2026: a caixa de suporte só abre ticket do que lhe foi escrito directamente (orbit/desk_entrada.py)
+override_doctype_class = {"Email Account": "orbit.desk_entrada.OrbitEmailAccount"}
