@@ -842,7 +842,7 @@ def email_completo(nome: str):
     c = frappe.get_doc("Communication", nome)
     c.check_permission("read")
     return {"id": c.name, "assunto": c.subject, "de": c.sender, "para": c.recipients, "cc": c.cc, "data": c.communication_date,
-            "html": c.content or ""}
+            "html": c.content or "", "recebido": c.sent_or_received == "Received"}
 
 
 # ── Criar a partir da ficha ─────────────────────────────────────────────────────────────────────────────

@@ -186,6 +186,42 @@ def _sem_remetente_da_marca(d) -> str | None:
             "de» com uma caixa da marca ligada ao Orbit com envio.")
 
 
+_CARRINHO = {
+    "pt": {"titulo": "Como encomendar", "botao": "Comprar em {site} — carrinho já preenchido",
+           "texto": "Os produtos deste orçamento adquirem-se exclusivamente através do nosso site, {site}. O carrinho já tem "
+                    "os produtos e as quantidades deste orçamento e os seus dados de faturação: basta abri-lo, confirmar e "
+                    "concluir a encomenda.",
+           "nota": "Antes de concluir, pode ajustar as quantidades.",
+           "proforma": "Precisa de uma fatura pró-forma para aprovar a despesa antes de comprar no site?",
+           "proforma_botao": "Pedir a pró-forma"},
+    "en": {"titulo": "How to order", "botao": "Buy at {site} — cart already filled in",
+           "texto": "The products in this quote are purchased exclusively through our website, {site}. The cart already "
+                    "holds the products and quantities of this quote and your billing details: just open it, confirm and "
+                    "complete the order.",
+           "nota": "You may adjust the quantities before completing the order.",
+           "proforma": "Do you need a pro forma invoice to approve the expense before buying on the website?",
+           "proforma_botao": "Request the pro forma"},
+    "es": {"titulo": "Cómo hacer el pedido", "botao": "Comprar en {site} — carrito ya preparado",
+           "texto": "Los productos de este presupuesto se adquieren exclusivamente a través de nuestra web, {site}. El "
+                    "carrito ya contiene los productos y las cantidades de este presupuesto y sus datos de facturación: solo "
+                    "tiene que abrirlo, confirmar y completar el pedido.",
+           "nota": "Antes de completar el pedido puede ajustar las cantidades.",
+           "proforma": "¿Necesita una factura proforma para aprobar el gasto antes de comprar en la web?",
+           "proforma_botao": "Pedir la proforma"},
+    "fr": {"titulo": "Comment commander", "botao": "Acheter sur {site} — panier déjà rempli",
+           "texto": "Les produits de ce devis s’achètent exclusivement sur notre site, {site}. Le panier contient déjà les "
+                    "produits et les quantités de ce devis ainsi que vos coordonnées de facturation : il suffit de l’ouvrir, "
+                    "de confirmer et de finaliser la commande.",
+           "nota": "Vous pouvez ajuster les quantités avant de commander.",
+           "proforma": "Avez-vous besoin d’une facture pro forma pour approuver la dépense avant d’acheter sur le site ?",
+           "proforma_botao": "Demander la pro forma"},
+}
+
+
+def _textos_carrinho(lingua):
+    return _CARRINHO.get((lingua or "pt")[:2].lower()) or _CARRINHO["pt"]
+
+
 def _email_do_cliente(d):
     """30-11-2026: o último email recebido do cliente sobre este orçamento (do lead ou do negócio), para a proposta
     seguir como resposta a ele (In-Reply-To) e não como conversa nova."""
@@ -257,13 +293,19 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
     from orbit.propostas.loja import ao_enviar
     carrinho = ao_enviar(d)
     if carrinho:
-        corpo += (f'<p style="margin:18px 0"><a href="{escape_html(carrinho)}" style="background:#880000;color:#fff;'
-                  f'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Abrir o carrinho</a></p>'
-                  f'<p style="color:#555;font-size:13px">O carrinho na loja já tem estes produtos e os seus dados de faturação; '
-                  f'pode ajustar as quantidades antes de encomendar.</p>')
+        # 07-12-2026 (Vítor: «o orçamento deve ser acompanhado de um link para o site com o carrinho já preenchido e a
+        # clara menção de que deve ser adquirido pelo site»): o aviso vem antes do botão, em destaque, na língua do cliente.
+        T = _textos_carrinho(d.get("language"))
+        from urllib.parse import urlsplit
+        site = urlsplit(carrinho).netloc.removeprefix("www.") or "site"
+        corpo += (f'<div style="margin:18px 0 8px;padding:12px 14px;border-left:4px solid #880000;background:#f7f2f2">'
+                  f'<b>{escape_html(T["titulo"])}</b><br>{escape_html(T["texto"].format(site=site))}</div>'
+                  f'<p style="margin:12px 0 18px"><a href="{escape_html(carrinho)}" style="background:#880000;color:#fff;'
+                  f'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">{escape_html(T["botao"].format(site=site))}</a></p>'
+                  f'<p style="color:#555;font-size:13px">{escape_html(T["nota"])}</p>')
         if d.flags.get("orbit_proforma"):
-            corpo += (f'<p style="color:#555;font-size:13px">Precisa de uma fatura pró-forma para aprovar a despesa? '
-                      f'<a href="{escape_html(d.flags.orbit_proforma)}" style="color:#880000;font-weight:bold">Pedir a pró-forma</a></p>')
+            corpo += (f'<p style="color:#555;font-size:13px">{escape_html(T["proforma"])} '
+                      f'<a href="{escape_html(d.flags.orbit_proforma)}" style="color:#880000;font-weight:bold">{escape_html(T["proforma_botao"])}</a></p>')
     if depois:
         corpo += "<br>".join(escape_html(l) for l in depois)
     # 30-11-2026: resposta ao email do cliente (In-Reply-To) — só a um email recebido e ligado a este orçamento

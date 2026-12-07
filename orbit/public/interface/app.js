@@ -2153,6 +2153,8 @@ const Ficha = {
       toast(r.emails.length ? "A procurar nas caixas ligadas… atualize daqui a um minuto." : "Este registo não tem email.");
     };
     const abrirEmail = async (i) => { if (i.tipo !== "email") return; email.value = await api("email_completo", { nome: i.id }, true); };
+    // 07-12-2026 (PLANO-ORCAMENTO-POR-EMAIL, D7): o mesmo caminho do automático, sem filtro nem limiar
+    const orcamentoDoEmail = async () => { if (!email.value) return; const r = await api("orbit.orcamento_email.criar_manual", { comunicacao: email.value.id }, true); if (r) toast(r.mensagem || "A preparar o orçamento"); };
     const grupos = computed(() => {
       if (!cron.value) return [];
       const g = []; let atual = null;
@@ -2200,7 +2202,7 @@ const Ficha = {
     const trocarFoto = async (ev) => { const fi = ev.target.files?.[0]; if (!fi) return;
       const url = await carregarFicheiro(fi, { doctype: props.doctype, docname: props.name, privado: 0 }); await apiA("imagem", { doctype: props.doctype, name: props.name, url }, true); toast("Imagem gravada"); ev.target.value = ""; carregar(); };
     const tirarFoto = async () => { await apiA("imagem", { doctype: props.doctype, name: props.name, url: "" }, true); toast("Imagem retirada"); carregar(); };
-    return { textoChat, tarefaAberta, notaAberta, chamada, resposta, fixadasL, agendadosL, abrirItem, depoisAtividade, ligar, responder, agendadoAcao, novoNegocio, novoContacto, gravarContacto, fotoIn, trocarFoto, tirarFoto, ext, carregarExt, apagarRegisto, orcs, criarOrcamento, COR_ORC, irErp, tornarPrincipal, PAISES_PT, alternarCheck, alternarMarca, edMorada, editarMorada, gravarMorada, novoEmail, conv, convForm, aConverter, abrirConversao, converter, pode, assocAberta, assocQ, assocRes, abrirAssoc, procurarAssoc, ligarAssoc, tirarAssoc, vendas, COR_V, tempo, registarTempo, fmtH, assin, assinar, carregarAssin, COR_EST, docs, verDoc, marcarEmail, f, cron, filtro, ed, valorEd, editar, gravar, notaTxt, tarefaTxt, tarefaData, modo, enviarNota, enviarTarefa, procurar, abrirEmail, email,
+    return { orcamentoDoEmail, textoChat, tarefaAberta, notaAberta, chamada, resposta, fixadasL, agendadosL, abrirItem, depoisAtividade, ligar, responder, agendadoAcao, novoNegocio, novoContacto, gravarContacto, fotoIn, trocarFoto, tirarFoto, ext, carregarExt, apagarRegisto, orcs, criarOrcamento, COR_ORC, irErp, tornarPrincipal, PAISES_PT, alternarCheck, alternarMarca, edMorada, editarMorada, gravarMorada, novoEmail, conv, convForm, aConverter, abrirConversao, converter, pode, assocAberta, assocQ, assocRes, abrirAssoc, procurarAssoc, ligarAssoc, tirarAssoc, vendas, COR_V, tempo, registarTempo, fmtH, assin, assinar, carregarAssin, COR_EST, docs, verDoc, marcarEmail, f, cron, filtro, ed, valorEd, editar, gravar, notaTxt, tarefaTxt, tarefaData, modo, enviarNota, enviarTarefa, procurar, abrirEmail, email,
       grupos, mudarFase, NOMES, tit, sub, link, data, eur, ic, cor, ESTADO_COR };
   },
   template: `
@@ -2425,7 +2427,7 @@ const Ficha = {
         </form></div>
     </div>
     <div class="modal-fundo" v-if="email" @click.self="email=null">
-      <div class="modal"><header><div><b>{{ email.assunto }}</b><div class="sub">De {{ email.de }} · para {{ email.para }}<span v-if="email.cc"> · cc {{ email.cc }}</span> · {{ data(email.data) }}</div></div><div style="display:flex;gap:6px"><button class="btn sm prim" @click="responder(false)">Responder</button><button class="btn sm" @click="responder(true)">Responder a todos</button><button class="btn sm" @click="email=null">Fechar</button></div></header>
+      <div class="modal"><header><div><b>{{ email.assunto }}</b><div class="sub">De {{ email.de }} · para {{ email.para }}<span v-if="email.cc"> · cc {{ email.cc }}</span> · {{ data(email.data) }}</div></div><div style="display:flex;gap:6px"><button class="btn sm prim" @click="responder(false)">Responder</button><button class="btn sm" @click="responder(true)">Responder a todos</button><button v-if="email.recebido" class="btn sm" title="Prepara um orçamento em rascunho com os produtos da loja que o email pede (nada é enviado ao cliente)" @click="orcamentoDoEmail()">Criar orçamento</button><button class="btn sm" @click="email=null">Fechar</button></div></header>
         <div class="corpo-email"><EmailCorpo :html="email.html"/></div></div>
     </div>
   </div>

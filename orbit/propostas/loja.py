@@ -69,7 +69,8 @@ def criar(dados: dict) -> dict:
 
     dias = int(d.get("validade_dias") or 8)
     negocio = criar_deal({"Deal_Name": f"Pedido de orçamento — {cli.get('empresa') or nome}", "Stage": "Proposta de valor",
-                          "Lead": _limpo(d.get("lead")), "Lead_Source": "Website", "marca": marca,
+                          "Lead": _limpo(d.get("lead")), "Lead_Source": "Email" if d.get("canal") == "email" else "Website",
+                          "Contact_Name": _limpo(d.get("contacto")), "marca": marca,
                           "Closing_Date": add_days(nowdate(), dias),
                           "Description": f"Pedido de orçamento em {d.get('origem') or 'loja'}:\n\n{d.get('pedido') or ''}"})["id"]
     r = _orcamento_portal({"Referencia": f"OL-{chave[:8]}", "Negocio": negocio, "Linhas": linhas,
@@ -81,7 +82,14 @@ def criar(dados: dict) -> dict:
         q.orbit_marca = marca
     if _limpo(d.get("carrinho")):
         q.orbit_carrinho = d["carrinho"][:240]
+    # 07-12-2026 (PLANO-ORCAMENTO-POR-EMAIL): mensagem do email já escrita (o responsável revê no «Enviar») e língua
+    if _limpo(d.get("mensagem")) and q.meta.has_field("orbit_mensagem_envio") and not q.get("orbit_mensagem_envio"):
+        q.orbit_mensagem_envio = d["mensagem"]
+    if _limpo(d.get("idioma")) and q.meta.has_field("language") and frappe.db.exists("Language", d["idioma"]):
+        q.language = d["idioma"]
     q.save()
+    if d.get("canal") == "email":
+        _do_email(d, q, negocio, cli, nome)
     texto = [f"Pedido de orçamento recebido em {d.get('origem') or 'loja'} — por rever antes de enviar.", "",
              f"Cliente: {nome} · {cli.get('empresa') or '—'} · NIF {cli.get('nif') or '—'}",
              f"Email: {cli.get('email') or '—'} · Telefone: {cli.get('telefone') or '—'}", "", "O que pediu:", d.get("pedido") or ""]
@@ -94,6 +102,39 @@ def criar(dados: dict) -> dict:
     q.add_comment("Comment", "<br>".join(escape_html(x) for x in texto))
     frappe.db.commit()
     return {"orcamento": q.name, "negocio": negocio}
+
+
+def _do_email(d: dict, q, negocio: str, cli: dict, nome: str) -> None:
+    """Canal email (PLANO-ORCAMENTO-POR-EMAIL): o email do pedido fica no negócio e no orçamento (para a resposta sair no
+    mesmo fio, D5), os dados que a IA tirou completam a lead sem apagar nada, e o responsável recebe a tarefa com o prazo."""
+    from orbit import orcamento_email as OE
+    from orbit.emails_crm import _ligar
+    com = _limpo(d.get("comunicacao"))
+    if com and frappe.db.exists("Communication", com):
+        _ligar(com, [("CRM Deal", negocio), ("Quotation", q.name)])
+    lead = _limpo(d.get("lead"))
+    if lead and frappe.db.exists("CRM Lead", lead):
+        L = frappe.get_doc("CRM Lead", lead)
+        muda = {}
+        if cli.get("empresa") and not L.get("organization"):
+            muda["organization"] = cli["empresa"][:140]
+        if cli.get("telefone") and not (L.get("mobile_no") or L.get("phone")):
+            muda["mobile_no"] = cli["telefone"][:40]
+        for campo in ("orbit_nif", "nif"):
+            if cli.get("nif") and L.meta.has_field(campo) and not L.get(campo):
+                muda[campo] = cli["nif"]
+                break
+        if muda:
+            frappe.db.set_value("CRM Lead", lead, muda, update_modified=False)
+    data = OE.prazo(d.get("prazo"))
+    texto = (f"<p>Orçamento <b>{escape_html(q.name)}</b> em rascunho, preparado a partir do email de "
+             f"{escape_html(nome or cli.get('email') or '')}. Rever os produtos, as quantidades e os preços e carregar em "
+             f"«Aprovar e enviar» — a resposta sai no mesmo fio do email, com o PDF e o carrinho no site.</p>"
+             + (f"<p>Prazo pedido pelo cliente: <b>{escape_html(str(d.get('prazo')))}</b>.</p>" if d.get("prazo") else "")
+             + ("<p>O pedido tem anexo: confirmar requisitos, prazos e declarações que o orçamento não cobre.</p>"
+                if d.get("tem_anexo") else ""))
+    OE.tarefa("CRM Deal", negocio, f"Rever e enviar o orçamento {q.name} (pedido por email)", data, texto,
+              OE.responsavel(lead))
 
 
 # ── «Aprovar e enviar» ────────────────────────────────────────────────────────────────────────────────

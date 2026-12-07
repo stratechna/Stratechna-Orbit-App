@@ -80,7 +80,7 @@ _ENTRADA = ["orbit.entrada_unica.garantir"]
 _LINGUA = ["orbit.lingua.garantir"]
 
 # 05-11-2026: os emails no CRM (orbit/emails_crm.py; docs/PLANO-EMAILS-NO-CRM.md) — campos próprios
-_EMAILS_CRM = ["orbit.emails_crm.instalar"]
+_EMAILS_CRM = ["orbit.emails_crm.instalar", "orbit.orcamento_email.instalar"]
 # 20-11-2026: campos da interface /orbit (Responsável em contactos e empresas)
 # 27-11-2026: vários funis no CRM (orbit/funis.py; docs/PLANO-FUNIS-CRM-ORBIT.md) — antes dos fluxos, que usam orbit_tipo_fase
 _INTERFACE = ["orbit.funis.instalar", "orbit.interface.desk.instalar", "orbit.interface.definicoes.instalar", "orbit.interface.conversa.instalar", "orbit.interface.instalar.instalar", "orbit.interface.ciclo.instalar", "orbit.interface.marcas.instalar", "orbit.interface.detalhes.instalar", "orbit.fluxos_crm.instalar", "orbit.interface.formularios.instalar", "orbit.correio_servicos.acertar"]
@@ -143,6 +143,8 @@ doc_events = {
     # 23-11-2026: a @menção também vai para o telemóvel (Orbit instalado como app; orbit/interface/push.py)
     "Notification Log": {"after_insert": "orbit.interface.push.aviso_criado"},
     "Communication": {"after_insert": ["orbit.organizacao.ticket_por_destinatario", "orbit.emails_crm.filtrar",
+                                       # 07-12-2026: pedido de orçamento por email (orbit/orcamento_email.py)
+                                       "orbit.orcamento_email.ao_receber",
                                        "orbit.interface.ciclo.atividade", "orbit.interface.marcas.de_email"]},
     # 20-11-2026 (H4): fase do ciclo de vida e última actividade (orbit/interface/ciclo.py)
     "FCRM Note": {"after_insert": "orbit.interface.ciclo.atividade"},

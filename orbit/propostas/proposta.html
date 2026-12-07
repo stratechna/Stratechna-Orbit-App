@@ -76,6 +76,10 @@
   .op-final td { color: #fff !important; padding: 9px 12px !important; vertical-align: middle; font-weight: bold; }
   .op-final .v { font-size: 15px; font-weight: bold; }
   .op-cond { margin-top: 22px; page-break-inside: avoid; }
+  /* 07-12-2026 (Vítor): o orçamento de produtos da loja diz claramente que se compra pelo site, com a ligação do carrinho */
+  .op-comprar { margin: 14px 0 4px; padding: 7px 10px; border-left: 3px solid {{ m.cor }}; background: #f6f6f6;
+                font-size: 9px; line-height: 1.45; page-break-inside: avoid; }
+  .op-comprar a { color: {{ m.cor }}; word-break: break-all; }
   .op-cond td.c { width: 49%; vertical-align: top; padding: 2px 0 2px 10px; border-left: 3px solid {{ m.cor }}; }
   .op-cond td.s { width: 2%; border: 0; }
   .op-cond tr.e td { height: 10px; border: 0 !important; padding: 0; }
@@ -268,6 +272,10 @@
       {% if par | length > 1 %}<td class="c"><span class="op-rot">{{ par[1][0] }}</span>{{ par[1][1] }}</td>{% else %}<td style="border:0"></td>{% endif %}
     </tr>{% endfor %}
   </table>{% endif %}
+  {% if doc.orbit_carrinho %}{%- set _site = doc.orbit_carrinho.split("/")[2].replace("www.", "") if "//" in doc.orbit_carrinho else doc.orbit_carrinho -%}
+  <div class="op-comprar"><b>COMO ENCOMENDAR.</b> Os produtos deste orçamento adquirem-se exclusivamente através do nosso site, <b>{{ _site }}</b>.
+    O carrinho já está preenchido com estes produtos, as quantidades e os seus dados de faturação: basta abri-lo, confirmar e concluir a encomenda.<br>
+    <a href="{{ doc.orbit_carrinho }}">{{ doc.orbit_carrinho }}</a></div>{% endif %}
 
   {%- set assinaturas -%}
   <table class="op-aceite" style="margin-top:28px"><tr>
@@ -417,6 +425,10 @@
       {% if par | length > 1 %}<td class="c"><div class="op-rot">{{ par[1][0] }}</div>{{ par[1][1] }}</td>{% else %}<td style="border:0"></td>{% endif %}
     </tr>{% endfor %}
   </table>{% endif %}
+  {% if doc.orbit_carrinho %}{%- set _site = doc.orbit_carrinho.split("/")[2].replace("www.", "") if "//" in doc.orbit_carrinho else doc.orbit_carrinho -%}
+  <div class="op-comprar"><b>COMO ENCOMENDAR.</b> Os produtos deste orçamento adquirem-se exclusivamente através do nosso site, <b>{{ _site }}</b>.
+    O carrinho já está preenchido com estes produtos, as quantidades e os seus dados de faturação: basta abri-lo, confirmar e concluir a encomenda.<br>
+    <a href="{{ doc.orbit_carrinho }}">{{ doc.orbit_carrinho }}</a></div>{% endif %}
   {% if p.anexar %}<div class="op-anexar">Aplicam-se as Condições Gerais de Venda da {{ m.nome }}, na última página desta proposta, que dela fazem parte.</div>{% endif %}
 
   <table class="op-aceite"><tr>
