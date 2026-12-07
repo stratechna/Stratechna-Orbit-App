@@ -19,7 +19,7 @@ def get_context(context):
         raise frappe.Redirect
     context.no_cache = 1
     context.csrf_token = frappe.sessions.get_csrf_token()
-    context.versao = "149"
+    context.versao = "150"
     from orbit.ensaio import faixa_js
     context.ensaio_js = faixa_js()  # 04-12-2026: cópia de ensaio
     # 23-11-2026: cada app com o seu ícone e nome — no separador e quando é gravada no telemóvel (orbit/interface/push.py)
