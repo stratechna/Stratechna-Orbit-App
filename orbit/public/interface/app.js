@@ -6050,6 +6050,233 @@ const ErpFicha = {
   </div><div v-else class="vazio">A carregar…</div>`,
 };
 
+// Ficha «Produto» (07-12-2026, docs/PLANO-BACKEND-LOJA-ORBIT.md §12): 7 secções pela ordem do importador e o ERPNext
+// inteiro em «Avançado» (só administradores). Artigos do importador: o que se muda vai ao importador (D16) e à loja.
+const PF_SECOES = [["resumo", "Resumo"], ["loja", "Loja online"], ["preco", "Preço e stock"], ["envio", "Envio"], ["fornecedor", "Fornecedor"], ["vendas", "Vendas e histórico"]];
+const PF_TEXTO = ["item_name", "orbit_descricao_curta", "description", "orbit_tags_loja", "orbit_fabricante", "weight_per_unit", "orbit_comprimento", "orbit_largura", "orbit_altura"];
+const ErpProduto = {
+  components: { ErpFicha, EditorRico },
+  props: ["name"],
+  setup(props) {
+    const f = ref(null); const ed = ref(null); let base = ""; const a = ref(false); const aviso = ref("");
+    const avancado = ref(false); const kAv = ref(0); const ativa = ref("resumo");
+    const cats = ref(null); const catQ = ref(""); const novaImg = ref(""); const fIn = ref(null);
+    const foto = () => JSON.stringify(ed.value);
+    const carregar = async () => {
+      const r = await api("produto.ficha", { name: props.name });
+      const e = {}; for (const k of PF_TEXTO) e[k] = (r.resumo[k] ?? r.loja[k] ?? r.envio[k] ?? "") || (["weight_per_unit", "orbit_comprimento", "orbit_largura", "orbit_altura"].includes(k) ? 0 : "");
+      e.imagens = r.resumo.imagens.map((i) => ({ ...i }));
+      f.value = r; ed.value = e; base = foto();
+    };
+    onMounted(carregar);
+    const sujo = computed(() => ed.value && foto() !== base);
+    const pode = computed(() => f.value && f.value.pode_gravar);
+    const secoes = computed(() => !f.value ? [] : PF_SECOES.filter(([k]) => !(k === "loja" && f.value.tipo !== "loja") && !(f.value.tipo === "servico" && ["envio", "fornecedor"].includes(k))));
+    const ir = (k) => { ativa.value = k; const el = document.getElementById("pf-" + k); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    const manual = (c) => f.value && f.value.manuais.includes(c);
+    const gravar = async () => {
+      const antes = JSON.parse(base); const dados = {};
+      for (const k of PF_TEXTO) if (String(ed.value[k] ?? "") !== String(antes[k] ?? "")) dados[k] = ed.value[k];
+      if (JSON.stringify(ed.value.imagens.map((i) => i.url)) !== JSON.stringify(antes.imagens.map((i) => i.url))) dados.orbit_imagens = ed.value.imagens.map((i) => i.url);
+      if (!Object.keys(dados).length) return;
+      a.value = true;
+      try { await api("produto.gravar", { name: props.name, dados }, true);
+        toast(f.value.tipo === "loja" ? "Gravado — segue para o importador e para a loja" : "Gravado"); await carregar(); kAv.value++; }
+      finally { a.value = false; }
+    };
+    const descartar = () => { ed.value = JSON.parse(base); };
+    const devolver = async (campos, rotulo) => {
+      if (!confirm("Devolver «" + rotulo + "» ao importador? O valor do feed volta a mandar na ficha e na loja.")) return;
+      await api("produto.devolver", { name: props.name, campos }, true); toast("Devolvido ao importador"); await carregar(); kAv.value++;
+    };
+    // imagens: ordenar, principal, tirar, juntar por endereço ou ficheiro
+    const mover = (i, d) => { const l = ed.value.imagens; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; };
+    const principal = (i) => { const l = ed.value.imagens; l.unshift(l.splice(i, 1)[0]); };
+    const tirar = (i) => { ed.value.imagens.splice(i, 1); };
+    const juntarUrl = () => { const u = novaImg.value.trim(); if (!/^https?:\/\//.test(u)) { toast("Indique um endereço começado por https://"); return; } ed.value.imagens.push({ url: u, ver: u }); novaImg.value = ""; };
+    const carregarImg = async (ev) => { const fs = [...(ev.target.files || [])]; ev.target.value = "";
+      for (const x of fs) { if (!/^image\//.test(x.type)) { toast("Só imagens."); continue; }
+        try { const u = await carregarFicheiro(x, { doctype: "Item", docname: props.name, privado: 0 }); ed.value.imagens.push({ url: location.origin + u, ver: u }); }
+        catch (e) { toast(e.message); } } };
+    // categoria da loja
+    const abrirCats = async () => { cats.value = []; catQ.value = ""; try { cats.value = await api("produto.categorias", { name: props.name }); } catch (e) { cats.value = null; } };
+    const catsVis = computed(() => { const q = catQ.value.trim().toLowerCase(); return (cats.value || []).filter((c) => !q || c.caminho.toLowerCase().includes(q)).slice(0, 200); });
+    const escolherCat = async (c) => {
+      if (sujo.value && !confirm("Há alterações por gravar. Mudar a categoria agora não as grava. Continuar?")) return;
+      a.value = true;
+      try { const r = await api("produto.categoria", { name: props.name, id: c.id, nome: c.nome }, true); cats.value = null;
+        toast(r.aviso || "Categoria mudada no importador e na loja"); await carregar(); kAv.value++; } finally { a.value = false; } };
+    // «Acertar stock…»: abre um acerto de inventário (Stock Reconciliation) preparado — o motivo e a gravação são do ERPNext
+    const acertar = () => { const l = (f.value.preco.stock.length ? f.value.preco.stock : [{ warehouse: "" }]).map((b, i) => ({ name: "novo-i" + i, doctype: "Stock Reconciliation Item", item_code: f.value.item_code, warehouse: b.warehouse, qty: b.actual_qty || 0 }));
+      try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify({ doctype: "Stock Reconciliation", purpose: "Stock Reconciliation", items: l })); } catch (e) {}
+      location.hash = irErp("Stock Reconciliation", "novo"); };
+    const vol = computed(() => { const e = ed.value; if (!e) return 0; const v = (+e.orbit_comprimento || 0) * (+e.orbit_largura || 0) * (+e.orbit_altura || 0); return v ? v / 1e6 : 0; });
+    const pesoVol = computed(() => vol.value ? Math.round(vol.value * 250 * 10) / 10 : 0);   // rodoviário: 250 kg/m³
+    const num = (v, d = 2) => (v === null || v === undefined || v === "") ? "—" : new Intl.NumberFormat("pt-PT", { maximumFractionDigits: d }).format(v);
+    const curto = (v) => { const t = String(v ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(); return t.length > 140 ? t.slice(0, 140) + "…" : (t || "—"); };
+    const ESTADO_LOJA = { publicado: ["Publicado", "verde"], rascunho: ["Rascunho", "ambar"], pendente: ["Por publicar", "ambar"], apagado: ["Retirado", ""], privado: ["Privado", ""] };
+    const abrirDoc = (dt, n) => { location.hash = irErp(dt, n); };
+    const tecla = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && sujo.value && pode.value && !avancado.value) { e.preventDefault(); gravar(); } };
+    onMounted(() => window.addEventListener("keydown", tecla)); onUnmounted(() => window.removeEventListener("keydown", tecla));
+    return { f, ed, a, aviso, avancado, kAv, ativa, secoes, ir, manual, sujo, pode, gravar, descartar, devolver, mover, principal, tirar, novaImg, juntarUrl, fIn, carregarImg,
+      cats, catQ, catsVis, abrirCats, abrirDoc, escolherCat, acertar, vol, pesoVol, num, curto, moedaEUR, data, irErp, ESTADO_LOJA, statusPt };
+  },
+  template: `<div v-if="f && ed" class="erp-ficha pf">
+    <div class="pf-topo">
+      <div class="erp-nav"><a class="sub" :href="irErp('Item')">← Artigos</a></div>
+      <div class="pf-tit">
+        <img v-if="ed.imagens[0]" class="pf-mini" :src="ed.imagens[0].ver" alt="">
+        <div class="cresce"><h1>{{ ed.item_name || f.name }}</h1>
+          <div class="sub">{{ f.item_code }} · {{ f.tipo==='servico' ? 'Serviço do catálogo do portal' : f.tipo==='loja' ? 'Produto do importador · ' + (f.resumo.fornecedor_feed || '') : 'Artigo de compra' }}<span v-if="f.disabled"> · desactivado</span></div></div>
+        <div class="erp-accoes">
+          <span v-if="sujo" class="etq ambar">Por gravar</span>
+          <button v-if="sujo" class="btn" @click="descartar">Descartar</button>
+          <button v-if="pode" class="btn prim" :disabled="a || !sujo" @click="gravar">Gravar</button>
+          <a v-if="f.tipo==='servico'" class="btn prim" :href="f.servico.abrir" target="_blank">Abrir no portal</a>
+        </div>
+      </div>
+      <div v-if="f.lojas.length" class="pf-lojas"><span v-for="l in f.lojas" :key="l.canal" class="pf-loja"><b>{{ l.nome }}</b>
+        <span class="etq" :class="(ESTADO_LOJA[l.estado]||['',''])[1]">{{ (ESTADO_LOJA[l.estado]||[l.estado])[0] }}</span>
+        <a v-if="l.ver" :href="l.ver" target="_blank" rel="noopener">Ver na loja ↗</a></span></div>
+      <nav class="pf-nav"><button v-for="s in secoes" :key="s[0]" :class="{ativo: ativa===s[0]}" @click="ir(s[0])">{{ s[1] }}</button>
+        <button v-if="f.admin" :class="{ativo: avancado}" @click="avancado=!avancado; $nextTick(()=>ir('avancado'))">Avançado</button></nav>
+    </div>
+
+    <div v-if="f.tipo==='servico'" class="aviso pf-aviso">Este serviço vive no catálogo do portal: o nome, o texto e o preço mudam-se lá. Aqui serve para ver e para entrar nos orçamentos; a proposta e a subscrição são do portal.</div>
+
+    <section id="pf-resumo" class="cartao pf-sec"><header><b>Resumo</b>
+      <span v-if="f.tipo==='loja'" class="etq" :class="f.manuais.length ? 'roxo' : 'azul'">{{ f.manuais.length ? 'Editado no Orbit' : 'Do feed · ' + (f.resumo.fornecedor_feed || 'importador') }}</span></header>
+      <div class="pf-resumo">
+        <div class="pf-galeria">
+          <div class="pf-principal"><img v-if="ed.imagens[0]" :src="ed.imagens[0].ver" alt=""><span v-else class="sub">Sem imagem</span></div>
+          <div class="pf-miniaturas">
+            <div v-for="(im,i) in ed.imagens" :key="im.url+i" class="pf-mi" :class="{p: i===0}">
+              <img :src="im.ver" alt="" loading="lazy">
+              <div v-if="pode && f.tipo!=='servico'" class="pf-mi-acoes"><button title="Para a esquerda" @click="mover(i,-1)">‹</button><button v-if="i" title="Tornar principal" @click="principal(i)">★</button><button title="Para a direita" @click="mover(i,1)">›</button><button title="Tirar" @click="tirar(i)">×</button></div>
+            </div>
+          </div>
+          <div v-if="pode && f.tipo!=='servico'" class="pf-juntar"><input v-model="novaImg" placeholder="Endereço de uma imagem (https://…)" @keyup.enter="juntarUrl"><button class="btn sm" @click="juntarUrl">Juntar</button>
+            <button class="btn sm" @click="fIn.click()">Carregar…</button><input ref="fIn" type="file" accept="image/*" multiple hidden @change="carregarImg"></div>
+          <small v-if="manual('orbit_imagens')" class="sub pf-dev">Imagens mudadas no Orbit · <a href="javascript:void 0" @click="devolver(['orbit_imagens'],'Imagens')">Devolver ao importador</a></small>
+        </div>
+        <div class="pf-textos">
+          <div class="erp-campo"><label>Nome <a v-if="manual('item_name')" class="pf-dev" href="javascript:void 0" @click="devolver(['item_name'],'Nome')">Devolver ao importador</a></label>
+            <input v-model="ed.item_name" :disabled="!pode"></div>
+          <div class="erp-campo" v-if="f.tipo!=='servico'"><label>Descrição curta <a v-if="manual('orbit_descricao_curta')" class="pf-dev" href="javascript:void 0" @click="devolver(['orbit_descricao_curta'],'Descrição curta')">Devolver ao importador</a></label>
+            <textarea v-model="ed.orbit_descricao_curta" rows="2" :disabled="!pode"></textarea></div>
+          <div class="erp-campo"><label>Descrição <a v-if="manual('description')" class="pf-dev" href="javascript:void 0" @click="devolver(['description'],'Descrição')">Devolver ao importador</a></label>
+            <EditorRico v-model="ed.description" :ro="!pode"/></div>
+          <div class="pf-pares"><span><small>Grupo</small>{{ f.resumo.item_group || '—' }}</span><span><small>Marca do negócio</small>{{ f.resumo.brand || '—' }}</span><span><small>Unidade</small>{{ f.resumo.stock_uom }}</span><span><small>Stock</small>{{ f.resumo.is_stock_item ? 'Controla stock' : 'Sem stock' }}</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="f.tipo==='loja'" id="pf-loja" class="cartao pf-sec"><header><b>Loja online</b><span class="sub">{{ f.lojas.map(l=>l.nome).join(' · ') }}</span></header>
+      <div class="pf-grelha">
+        <div class="erp-campo"><label>Categoria na loja</label>
+          <div class="pf-linha"><span class="etq azul" v-for="c in (ed && f.loja.orbit_categorias_loja || '').split('\\n').filter(Boolean)" :key="c">{{ c }}</span>
+            <button v-if="pode" class="btn sm" @click="abrirCats">Mudar…</button></div>
+          <small v-if="f.loja.categoria_manual" class="sub">Mudada à mão em {{ data(f.loja.categoria_manual.em, false) }}; prevalece sobre o feed.</small></div>
+        <div class="erp-campo"><label>Marca (fabricante) <a v-if="manual('orbit_fabricante')" class="pf-dev" href="javascript:void 0" @click="devolver(['orbit_fabricante'],'Marca')">Devolver ao importador</a></label><input v-model="ed.orbit_fabricante" :disabled="!pode"></div>
+        <div class="erp-campo"><label>Etiquetas <small class="sub">(uma por linha; ficam no Orbit)</small> <a v-if="manual('orbit_tags_loja')" class="pf-dev" href="javascript:void 0" @click="devolver(['orbit_tags_loja'],'Etiquetas')">Devolver ao feed</a></label><textarea v-model="ed.orbit_tags_loja" rows="2" :disabled="!pode"></textarea></div>
+      </div>
+      <h4>Atributos <small class="sub">— do feed; corrigem-se no importador</small></h4>
+      <div v-if="Object.keys(f.loja.atributos).length || Object.keys(f.loja.atributos_locais).length" class="pf-attr">
+        <span v-for="(v,k) in f.loja.atributos" :key="'g'+k"><small>{{ k }}</small>{{ v }}</span>
+        <span v-for="(v,k) in f.loja.atributos_locais" :key="'l'+k"><small>{{ k }} · só deste produto</small>{{ v }}</span></div>
+      <p v-else class="sub">Sem atributos.</p>
+      <template v-if="f.loja.variantes.length"><h4>Variantes</h4>
+        <div class="tabela-wrap pf-tab"><table><thead><tr><th>Código</th><th>Nome</th></tr></thead><tbody>
+          <tr v-for="v in f.loja.variantes" :key="v.name" @click="abrirDoc('Item', v.name)"><td>{{ v.item_code }}</td><td>{{ v.item_name }}</td></tr></tbody></table></div></template>
+      <div class="pf-pares"><span><small>Complementares</small>{{ f.loja.cross_sell.length || 0 }}</span><span><small>Alternativos</small>{{ f.loja.upsell.length || 0 }}</span>
+        <span><small>SEO (título, descrição, palavra-chave)</small>Fica com o serviço de SEO · <a :href="f.loja.seo" target="_blank">Abrir no SEO ↗</a></span></div>
+    </section>
+
+    <section id="pf-preco" class="cartao pf-sec"><header><b>Preço e stock</b><button v-if="f.tipo!=='servico' && f.resumo.is_stock_item" class="btn sm" @click="acertar">Acertar stock…</button></header>
+      <div class="pf-numeros">
+        <div><small>Custo</small><b>{{ f.preco.custo ? moedaEUR(f.preco.custo) : '—' }}</b></div>
+        <div><small>Preço de venda (s/ IVA)</small><b>{{ f.preco.venda ? moedaEUR(f.preco.venda) : '—' }}</b></div>
+        <div><small>Margem</small><b>{{ f.preco.margem !== null ? num(f.preco.margem,1) + ' %' : '—' }}</b></div>
+        <div v-if="f.preco.pvp"><small>PVP (c/ IVA)</small><b>{{ moedaEUR(f.preco.pvp) }}</b></div>
+        <div v-if="f.preco.promocional"><small>Promoção</small><b>{{ moedaEUR(f.preco.promocional) }}</b></div>
+      </div>
+      <div class="pf-pares"><span><small>SKU</small>{{ f.preco.sku }}</span><span v-if="f.preco.ean"><small>EAN</small>{{ f.preco.ean }}</span>
+        <span v-if="f.tipo==='loja'"><small>Na loja</small>{{ f.preco.estado_stock || '—' }}<template v-if="f.preco.prazo"> · {{ f.preco.prazo }}</template></span>
+        <span v-if="f.preco.sob_consulta"><small>Preço</small>Sob consulta</span><span v-if="f.preco.congelado"><small>Preço</small>Congelado no importador</span>
+        <span><small>IVA</small>{{ f.preco.imposto.length ? f.preco.imposto.map(t=>t.modelo||t.categoria).join(', ') : 'Do grupo / da empresa' }}</span></div>
+      <template v-if="f.preco.precos.length"><h4>Listas de preços</h4>
+        <div class="tabela-wrap pf-tab"><table><thead><tr><th>Lista</th><th>Tipo</th><th class="num">Preço</th></tr></thead><tbody>
+          <tr v-for="p in f.preco.precos" :key="p.name" @click="abrirDoc('Item Price', p.name)"><td>{{ p.price_list }}</td><td>{{ p.selling ? 'Venda' : 'Compra' }}</td><td class="num">{{ moedaEUR(p.price_list_rate, p.currency) }}</td></tr></tbody></table></div></template>
+      <template v-if="f.tipo!=='servico'"><h4>Stock próprio por armazém <small class="sub">— conta para a loja</small></h4>
+        <div v-if="f.preco.stock.length" class="tabela-wrap pf-tab"><table><thead><tr><th>Armazém</th><th class="num">Em stock</th><th class="num">Reservado</th><th class="num">Previsto</th></tr></thead><tbody>
+          <tr v-for="b in f.preco.stock" :key="b.warehouse"><td>{{ b.warehouse }}</td><td class="num">{{ num(b.actual_qty) }}</td><td class="num">{{ num(b.reserved_qty) }}</td><td class="num">{{ num(b.projected_qty) }}</td></tr></tbody></table></div>
+        <p v-else class="sub">Sem stock próprio.</p>
+        <template v-if="f.preco.ofertas.length"><h4>Stock do fornecedor <small class="sub">— lido pelo importador; não se edita</small></h4>
+          <div class="tabela-wrap pf-tab"><table><thead><tr><th>Fornecedor</th><th>Estado</th><th class="num">Quantidade</th><th>Prazo</th><th>Lido</th></tr></thead><tbody>
+            <tr v-for="o in f.preco.ofertas" :key="o.name" @click="abrirDoc('Oferta do Fornecedor', o.name)"><td>{{ o.fornecedor_nome }}<small v-if="!o.activa || o.ausente_desde" class="sub"> · fora do feed</small></td><td>{{ o.estado_pt || '—' }}</td>
+              <td class="num">{{ o.quantidade_conhecida ? num(o.quantidade) : '—' }}</td><td>{{ o.prazo_entrega || (o.data_reposicao ? 'reposição ' + data(o.data_reposicao,false) : '—') }}</td><td>{{ data(o.lida_em) }}</td></tr></tbody></table></div></template>
+      </template>
+    </section>
+
+    <section v-if="f.tipo!=='servico'" id="pf-envio" class="cartao pf-sec"><header><b>Envio</b>
+      <a v-if="['weight_per_unit','orbit_comprimento','orbit_largura','orbit_altura'].some(manual)" class="pf-dev" href="javascript:void 0" @click="devolver(['weight_per_unit','orbit_comprimento','orbit_largura','orbit_altura'].filter(manual),'Peso e medidas')">Devolver peso e medidas ao importador</a></header>
+      <div class="pf-grelha4">
+        <div class="erp-campo"><label>Peso (kg)</label><input type="number" step="any" min="0" v-model.number="ed.weight_per_unit" :disabled="!pode"></div>
+        <div class="erp-campo"><label>Comprimento (cm)</label><input type="number" step="any" min="0" v-model.number="ed.orbit_comprimento" :disabled="!pode"></div>
+        <div class="erp-campo"><label>Largura (cm)</label><input type="number" step="any" min="0" v-model.number="ed.orbit_largura" :disabled="!pode"></div>
+        <div class="erp-campo"><label>Altura (cm)</label><input type="number" step="any" min="0" v-model.number="ed.orbit_altura" :disabled="!pode"></div>
+      </div>
+      <div class="pf-pares"><span><small>Volume</small>{{ vol ? num(vol,3) + ' m³' : '—' }}</span><span><small>Peso volumétrico (250 kg/m³)</small>{{ pesoVol ? num(pesoVol,1) + ' kg' : '—' }}</span>
+        <span><small>Peso taxável</small>{{ (ed.weight_per_unit || pesoVol) ? num(Math.max(+ed.weight_per_unit||0, pesoVol),1) + ' kg' : '—' }}</span>
+        <span v-if="f.envio.transporte"><small>Transporte</small>{{ f.envio.transporte }}<template v-if="f.envio.rota"> · {{ f.envio.rota }}</template></span>
+        <span v-if="f.envio.gradeamento"><small>Gradeamento</small>{{ f.envio.gradeamento }}</span></div>
+      <div v-if="(f.envio.medidas_rever||[]).length" class="aviso" style="margin-top:8px">Medidas a rever: {{ f.envio.medidas_rever.join(', ') }}</div>
+    </section>
+
+    <section v-if="f.tipo!=='servico'" id="pf-fornecedor" class="cartao pf-sec"><header><b>Fornecedor</b></header>
+      <div class="pf-pares" v-if="f.tipo==='loja'"><span><small>Fornecedor no feed</small>{{ f.fornecedor.nome || '—' }}</span><span><small>Referência</small>{{ f.fornecedor.ref || '—' }}</span>
+        <span v-if="f.fornecedor.ean"><small>EAN</small>{{ f.fornecedor.ean }}</span><span v-if="f.fornecedor.mpn"><small>MPN</small>{{ f.fornecedor.mpn }}</span>
+        <span><small>Última leitura</small>{{ data(f.fornecedor.actualizado) || '—' }}</span></div>
+      <h4 v-if="f.fornecedor.fornecedores.length">Fornecedores do artigo</h4>
+      <div v-if="f.fornecedor.fornecedores.length" class="tabela-wrap pf-tab"><table><thead><tr><th>Fornecedor</th><th>Ref. do fornecedor</th></tr></thead><tbody>
+        <tr v-for="s in f.fornecedor.fornecedores" :key="s.supplier" @click="abrirDoc('Supplier', s.supplier)"><td>{{ s.nome }}</td><td>{{ s.ref || '—' }}</td></tr></tbody></table></div>
+      <p v-else-if="f.tipo==='compra'" class="sub">Os fornecedores aparecem aqui quando se confirma uma fatura de compra com este artigo.</p>
+      <template v-if="f.tipo==='loja'"><h4>Diferenças feed ↔ Orbit</h4>
+        <div v-if="f.fornecedor.diferencas.length" class="tabela-wrap pf-tab"><table><thead><tr><th>Campo</th><th>No feed</th><th>No Orbit</th><th></th></tr></thead><tbody>
+          <tr v-for="d in f.fornecedor.diferencas" :key="d.campo" style="cursor:default"><td>{{ d.rotulo }}<small v-if="d.edicao" class="sub"><br>{{ d.edicao.quem }} · {{ data(d.edicao.em) }}</small></td><td class="pf-dif">{{ curto(d.feed) }}</td><td class="pf-dif">{{ curto(d.orbit) }}</td>
+            <td><button v-if="d.devolver && pode" class="btn sm" @click="devolver([d.campo], d.rotulo)">Devolver</button><span v-else-if="!d.manual" class="sub">a chegar</span></td></tr></tbody></table></div>
+        <p v-else class="sub">Igual ao feed.</p></template>
+    </section>
+
+    <section id="pf-vendas" class="cartao pf-sec"><header><b>Vendas e histórico</b><span class="sub">últimos 90 dias</span></header>
+      <div class="pf-numeros"><div><small>Encomendas</small><b>{{ f.vendas.encomendas_90 }}</b></div><div><small>Unidades</small><b>{{ num(f.vendas.unidades_90) }}</b></div>
+        <div><small>Vendido (s/ IVA)</small><b>{{ moedaEUR(f.vendas.valor_90) }}</b></div><div><small>Orçamentos</small><b>{{ f.vendas.orcamentos_90 }}</b></div></div>
+      <div class="pf-listas">
+        <div v-for="[k, t, dt] in [['encomendas','Encomendas','Sales Order'],['orcamentos','Orçamentos','Quotation'],['compras','Encomendas a fornecedor','Purchase Order']]" :key="k"><h4>{{ t }}</h4>
+          <a v-for="x in f.vendas[k]" :key="x.name" class="pf-item" :href="irErp(dt, x.name)"><b>{{ x.name }}</b><span>{{ x.quem }}</span><small class="sub">{{ data(x.data,false) }} · {{ num(x.qty) }} un. · {{ statusPt(x.estado) }}</small></a>
+          <p v-if="!f.vendas[k].length" class="sub">Nenhuma.</p></div>
+        <div><h4>Movimentos de stock</h4>
+          <a v-for="x in f.vendas.movimentos" :key="x.name+x.armazem+x.qty" class="pf-item" :href="irErp(x.tipo, x.name)"><b>{{ x.name }}</b><span>{{ x.armazem }} · {{ x.qty > 0 ? '+' : '' }}{{ num(x.qty) }} → {{ num(x.saldo) }}</span><small class="sub">{{ data(x.data,false) }}</small></a>
+          <p v-if="!f.vendas.movimentos.length" class="sub">Nenhum.</p></div>
+        <div><h4>Alterações</h4>
+          <div v-for="(x,i) in f.vendas.alteracoes" :key="i" class="pf-item"><b>{{ x.quem }}</b><span>{{ x.campos.join(', ') }}</span><small class="sub">{{ data(x.em) }}</small></div>
+          <p v-if="!f.vendas.alteracoes.length" class="sub">Nenhuma.</p></div>
+      </div>
+    </section>
+
+    <section v-if="f.admin" id="pf-avancado" class="cartao pf-sec pf-av"><header @click="avancado=!avancado" style="cursor:pointer"><b>Avançado</b><span class="sub">O formulário completo do ERP (só administradores) {{ avancado ? '▾' : '▸' }}</span></header>
+      <div v-if="avancado"><p v-if="f.tipo==='servico'" class="sub">O espelho do portal repõe o que se mudar aqui de 6 em 6 horas.</p><ErpFicha doctype="Item" :name="name" :key="'av'+kAv"/></div>
+    </section>
+    <p v-else class="sub pf-nota">Os restantes dados do ERP (contabilidade, compras, fabrico…) estão no «Avançado», visível aos administradores do Orbit.</p>
+
+    <div v-if="cats" class="modal-fundo" @click.self="cats=null"><div class="modal" style="max-width:620px"><header><b>Categoria na loja</b><button class="btn sm" @click="cats=null">Fechar</button></header>
+      <div class="reg-form"><input v-model="catQ" placeholder="Procurar categoria…" autofocus>
+        <div v-if="!cats.length" class="carregar">A ler as categorias da loja…</div>
+        <div class="pf-cats"><button v-for="c in catsVis" :key="c.id" :disabled="a" @click="escolherCat(c)">{{ c.caminho }}</button></div>
+        <p class="sub" style="font-size:12px;margin:0">A categoria muda no importador e na loja e prevalece sobre o feed.</p></div></div></div>
+  </div><div v-else class="vazio">A carregar…</div>`,
+};
+
 const ErpStock = {
   components: { ErpLigacao },
   props: ["artigo"],
@@ -6790,7 +7017,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -6875,7 +7102,8 @@ const App = {
       if (l.length < 4) l = l.concat(modulosApp.value.filter((m) => m.barra).map((m) => ({ n: ["erp-m/" + encodeURIComponent(m.barra)], rota: "erp-m/" + encodeURIComponent(m.barra), ic: "grelha", r: m.nome })));
       return l.slice(0, 4);
     });
-    return { quotaDocs, avisoDocs, irNav, gaveta, MOVEL, ctx, ecra, partes, q, res, selRes, irRes, teclaPesq, tema, NAV, estado, ROTAS_DT, EMBUTIDAS, rotaCal, APP, APP_ATUAL, modulosApp, seletor, LISTA_APPS, irApp, ativoNav, srcApp, menuConta, sair };
+    const fichaProduto = computed(() => !!(ctx.value && ctx.value.ficha_produto));
+    return { fichaProduto, quotaDocs, avisoDocs, irNav, gaveta, MOVEL, ctx, ecra, partes, q, res, selRes, irRes, teclaPesq, tema, NAV, estado, ROTAS_DT, EMBUTIDAS, rotaCal, APP, APP_ATUAL, modulosApp, seletor, LISTA_APPS, irApp, ativoNav, srcApp, menuConta, sair };
   },
   template: `
   <div class="app" v-if="ctx">
@@ -6971,6 +7199,7 @@ const App = {
         <ErpProposta v-else-if="ecra==='erp' && partes[1]==='Quotation' && partes[3]!=='completa'" :name="partes[2]" :key="'p'+partes[2]"/>
         <ErpEmitir v-else-if="ecra==='erp' && (partes[1]==='Sales Invoice' || partes[1]==='Delivery Note') && partes[3]!=='completa'" :dt="partes[1]" :name="partes[2]" :key="'e'+partes[1]+'/'+partes[2]"/>
         <ErpRecibo v-else-if="ecra==='erp' && partes[1]==='Payment Entry' && partes[3]!=='completa'" :name="partes[2]" :key="'r'+partes[2]"/>
+        <ErpProduto v-else-if="ecra==='erp' && partes[1]==='Item' && fichaProduto && partes[2]!=='novo' && partes[3]!=='completa'" :name="partes[2]" :key="'pf'+partes[2]"/>
         <ErpFicha v-else-if="ecra==='erp'" :doctype="partes[1]" :name="partes[2]" :key="'f'+partes[1]+'/'+partes[2]"/>
         <ErpStock v-else-if="ecra==='erp-stock'" :artigo="partes[1]" :key="'s'+(partes[1]||'')"/>
         <ErpPessoas v-else-if="ecra==='pessoas'"/>

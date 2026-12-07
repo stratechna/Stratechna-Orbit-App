@@ -1141,3 +1141,64 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .desk-pre .msg>header{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
 .desk-pre .msg img{max-width:100%;height:auto}
 .desk-pre .msg table{max-width:100%!important;width:auto!important}
+/* Ficha «Produto» (07-12-2026, docs/PLANO-BACKEND-LOJA-ORBIT.md §12) */
+.pf{max-width:1180px}
+.pf-topo{position:sticky;top:0;z-index:5;background:var(--bg);padding-bottom:8px;margin:-4px 0 12px}
+.pf-tit{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.pf-tit h1{font-size:20px;margin:0;line-height:1.25}
+.pf-mini{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:none}
+.pf-lojas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pf-loja{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-size:13px}
+.pf-loja a{font-size:12px}
+.pf-nav{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:10px;scrollbar-width:none}
+.pf-nav::-webkit-scrollbar{display:none}
+.pf-nav button{all:unset;cursor:pointer;padding:9px 12px;color:var(--ink-2);border-bottom:2px solid transparent;font-weight:500;white-space:nowrap}
+.pf-nav button.ativo{color:var(--ink);border-color:var(--acao)}
+.pf-aviso{margin-bottom:12px}
+.pf-sec{padding:16px 18px;margin-bottom:14px;scroll-margin-top:150px}
+.pf-sec>header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.pf-sec>header b{font-size:15px}
+.pf-sec h4{font-size:13px;margin:16px 0 8px;color:var(--ink)}
+.pf-sec h4 small{font-weight:400}
+.pf-resumo{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px}
+.pf-principal{aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden}
+.pf-principal img{max-width:100%;max-height:100%;object-fit:contain}
+.pf-miniaturas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pf-mi{position:relative;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+.pf-mi.p{outline:2px solid var(--acao);outline-offset:-2px}
+.pf-mi img{width:100%;height:100%;object-fit:contain}
+.pf-mi-acoes{position:absolute;inset:auto 0 0 0;display:flex;justify-content:center;gap:1px;background:rgba(22,26,29,.72);opacity:0;transition:opacity .15s}
+.pf-mi:hover .pf-mi-acoes,.pf-mi:focus-within .pf-mi-acoes{opacity:1}
+.pf-mi-acoes button{all:unset;cursor:pointer;color:#fff;font-size:12px;padding:2px 5px}
+@media (hover:none){.pf-mi{width:72px;height:88px}.pf-mi img{height:64px}.pf-mi-acoes{opacity:1;position:static;background:var(--nav)}}
+.pf-juntar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.pf-juntar input{flex:1;min-width:160px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:6px 9px}
+.pf-dev{font-size:12px;font-weight:400;margin-left:6px;color:var(--roxo)}
+.pf-textos .erp-campo>label{display:flex;justify-content:space-between;gap:8px}
+.pf-pares{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px}
+.pf-pares span{display:flex;flex-direction:column;font-size:13px;min-width:0}
+.pf-pares small{font-size:11.5px;color:var(--ink-3)}
+.pf-grelha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
+.pf-grelha4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 16px}
+.pf-linha{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pf-attr{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 16px}
+.pf-attr span{display:flex;flex-direction:column;font-size:13px;border-bottom:1px solid var(--line-2);padding-bottom:6px}
+.pf-attr small{font-size:11.5px;color:var(--ink-3)}
+.pf-numeros{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pf-numeros>div{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.pf-numeros small{display:block;font-size:12px;color:var(--ink-3)}
+.pf-numeros b{font-size:18px}
+.pf-tab{margin:0}
+.pf-tab td.num,.pf-tab th.num{text-align:right}
+.pf-dif{max-width:320px;white-space:normal;font-size:12.5px;color:var(--ink-2)}
+.pf-listas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px}
+.pf-item{display:flex;flex-direction:column;padding:7px 0;border-bottom:1px solid var(--line-2);text-decoration:none;color:var(--ink);font-size:13px}
+.pf-item span{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-av>header{margin-bottom:0}
+.pf-av .erp-ficha{padding:12px 0 0;max-width:none}
+.pf-nota{margin:4px 2px 20px}
+.pf-cats{display:flex;flex-direction:column;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pf-cats button{all:unset;cursor:pointer;padding:8px 12px;border-bottom:1px solid var(--line-2);font-size:13px}
+.pf-cats button:hover{background:var(--surface-2)}
+@media (max-width:900px){.pf-resumo{grid-template-columns:1fr}.pf-principal{max-width:360px}.pf-grelha,.pf-grelha4{grid-template-columns:1fr 1fr}.pf-listas{grid-template-columns:1fr}.pf-topo{position:static}}
+@media (max-width:560px){.pf-grelha,.pf-grelha4{grid-template-columns:1fr}.pf-tit h1{font-size:17px}.pf-sec{padding:14px}.pf-tab{overflow-x:auto}}

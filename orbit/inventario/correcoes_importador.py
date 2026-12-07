@@ -12,8 +12,9 @@ edição e repõe o valor que o feed tinha.
 Se o portal não responder, nada se perde: de hora a hora `periodico` volta a mandar os campos manuais que ainda não
 estão no feed (comparando com `orbit_dados_loja`, a cópia do produto que o espelho guarda).
 
-Categorias e etiquetas ainda não vão por aqui (o importador corrige uma categoria por produto, noutra tabela) — ficam
-na camada manual do Orbit (manuais.py); B2 do plano.
+07-12-2026 (ficha «Produto», §12 do plano, D15): também as imagens (a 1.ª é a principal), a marca do fabricante, o peso e
+as medidas; e a categoria da loja (`mudar_categoria`), que no importador é uma por produto, com o id da loja, e é
+aplicada logo na loja. As etiquetas ficam na camada manual do Orbit (o importador não as corrige à mão).
 """
 from __future__ import annotations
 
@@ -24,10 +25,40 @@ from urllib.parse import urlparse
 
 import frappe
 
-from orbit.inventario.manuais import CAMPO, _norm, lista
+from orbit.inventario.manuais import CAMPO, CAMPOS as CAMPOS_MANUAIS, _norm, lista
 
 # campo da ficha → campo do produto no importador
-MAPA = {"item_name": "titulo", "description": "descricao", "orbit_descricao_curta": "descricao_curta"}
+MAPA = {"item_name": "titulo", "description": "descricao", "orbit_descricao_curta": "descricao_curta",
+        "orbit_fabricante": "marca", "weight_per_unit": "peso", "orbit_comprimento": "comprimento",
+        "orbit_largura": "largura", "orbit_altura": "altura", "orbit_imagens": "imagens"}
+
+
+def _absoluto(u: str) -> str:
+    u = (u or "").strip()
+    return frappe.utils.get_url(u) if u.startswith("/files/") else u
+
+
+def _para_importador(campo: str, v) -> dict:
+    """{campo do importador: valor} — as imagens são dois campos (principal + secundárias)."""
+    if campo == "orbit_imagens":
+        imgs = [_absoluto(x) for x in str(v or "").splitlines() if x.strip()]
+        return {"imagem_url": imgs[0] if imgs else None, "imagens_secundarias": imgs[1:]}
+    if campo in ("weight_per_unit", "orbit_comprimento", "orbit_largura", "orbit_altura"):
+        return {MAPA[campo]: (f"{float(v):g}" if v else None)}
+    return {MAPA[campo]: v or ""}
+
+
+def _devolver(campos) -> list:
+    out = []
+    for c in campos:
+        out += ["imagem_url", "imagens_secundarias"] if c == "orbit_imagens" else [MAPA[c]]
+    return out
+
+
+def _do_feed_valor(campo: str, feed: dict):
+    if campo == "orbit_imagens":
+        return "\n".join([u for u in [feed.get("imagem_url")] + list(feed.get("imagens_secundarias") or []) if u])
+    return feed.get(MAPA[campo])
 
 
 def _base():
@@ -36,16 +67,19 @@ def _base():
 
 
 def enviar(chave: str, campos: dict | None = None, devolver: list | None = None, quem: str | None = None,
-           ensaio: bool = False) -> dict:
+           ensaio: bool = False, categoria: dict | None = None, rota: str = "correcao") -> dict:
     """Manda ao portal. Devolve a resposta; levanta erro se o portal recusar."""
     base, seg = _base()
     if not base or not seg:
         return {"ok": False, "motivo": "Este Orbit não está ligado ao portal (sem segredo — cópia de ensaio?)."}
     import requests
-    corpo = json.dumps({"site": frappe.local.site, "host": urlparse(frappe.utils.get_url()).hostname,
-                        "quem": quem or frappe.session.user, "chave": chave, "campos": campos or {},
-                        "devolver": devolver or [], "ensaio": bool(ensaio)}, ensure_ascii=False, default=str).encode()
-    r = requests.post(f"{base}/api/v1/orbit/importador/correcao", data=corpo, timeout=30,
+    d = {"site": frappe.local.site, "host": urlparse(frappe.utils.get_url()).hostname,
+         "quem": quem or frappe.session.user, "chave": chave, "campos": campos or {},
+         "devolver": devolver or [], "ensaio": bool(ensaio)}
+    if categoria:
+        d["categoria"] = categoria
+    corpo = json.dumps(d, ensure_ascii=False, default=str).encode()
+    r = requests.post(f"{base}/api/v1/orbit/importador/{rota}", data=corpo, timeout=30,
                       headers={"Content-Type": "application/json",
                                "X-Orbit-Assinatura": hmac.new(seg.encode(), corpo, hashlib.sha256).hexdigest()})
     if r.status_code >= 300:
@@ -68,18 +102,20 @@ def depois_de_gravar(doc, method=None):
     if not antes:
         return
     agora, eram = lista(doc), lista(antes)
-    campos = {MAPA[c]: doc.get(c) or "" for c in MAPA
-              if c in agora and _norm(c, doc.get(c)) != _norm(c, antes.get(c))}
-    devolver = [MAPA[c] for c in MAPA if c in eram and c not in agora]
+    campos = {}
+    for c in MAPA:
+        if c in agora and _norm(c, doc.get(c)) != _norm(c, antes.get(c)):
+            campos.update(_para_importador(c, doc.get(c)))
+    devolver = _devolver([c for c in MAPA if c in eram and c not in agora])
     if campos or devolver:
         frappe.enqueue("orbit.inventario.correcoes_importador._trabalho", queue="short", enqueue_after_commit=True,
                        item=doc.name, chave=doc.orbit_chave_importador, campos=campos, devolver=devolver,
                        quem=frappe.session.user)
 
 
-def _trabalho(item: str, chave: str, campos: dict, devolver: list, quem: str):
+def _trabalho(item: str, chave: str, campos: dict, devolver: list, quem: str, categoria: dict | None = None):
     try:
-        r = enviar(chave, campos, devolver, quem)
+        r = enviar(chave, campos, devolver, quem, categoria=categoria)
     except Exception:
         frappe.log_error(title=f"Orbit → importador: {item}", message=frappe.get_traceback())
         return   # o periódico volta a tentar os campos; o «devolver» tenta-se outra vez ao gravar
@@ -96,8 +132,10 @@ def periodico():
                            fields=["name", "orbit_chave_importador", CAMPO, "orbit_dados_loja", *MAPA], limit_page_length=0)
     for it in itens:
         feed = _do_feed(it)
-        campos = {MAPA[c]: it.get(c) or "" for c in lista(it) if c in MAPA
-                  and _norm(c, it.get(c)) != _norm(c, feed.get(MAPA[c]))}
+        campos = {}
+        for c in lista(it):
+            if c in MAPA and _norm(c, it.get(c)) != _norm(c, _do_feed_valor(c, feed)):
+                campos.update(_para_importador(c, it.get(c)))
         if not campos:
             continue
         try:
@@ -114,7 +152,23 @@ def devolver_ao_importador(item: str, campos: str | list | None = None):
     doc.check_permission("write")
     if isinstance(campos, str):
         campos = json.loads(campos) if campos.strip().startswith("[") else [campos]
-    ficam = lista(doc) - set(campos or MAPA)
+    ficam = lista(doc) - set(campos or list(MAPA) + ["orbit_categorias_loja", "orbit_tags_loja"])
     doc.set(CAMPO, "\n".join(c for c in lista(doc) if c in ficam))
     doc.save()   # on_update manda o «devolver» ao portal
     return {"ok": True, "manuais": sorted(ficam)}
+
+
+@frappe.whitelist(methods=["POST"])
+def mudar_categoria(item: str, id: int, nome: str):
+    """Categoria da loja escolhida na ficha: fica na ficha (camada manual) e vai ao importador, que a aplica na loja."""
+    doc = frappe.get_doc("Item", item)
+    doc.check_permission("write")
+    if not doc.get("orbit_chave_importador"):
+        frappe.throw("Este artigo não vem do importador.")
+    r = enviar(doc.orbit_chave_importador, categoria={"id": int(id), "nome": nome})
+    if r.get("ok") is False:
+        frappe.throw(r.get("motivo") or "O portal não respondeu.")
+    marcados = lista(doc) | {"orbit_categorias_loja"}
+    frappe.db.set_value("Item", doc.name, {"orbit_categorias_loja": nome,
+                                           CAMPO: "\n".join(c for c in CAMPOS_MANUAIS if c in marcados)})
+    return {"ok": True, "aviso": r.get("aviso") or ""}

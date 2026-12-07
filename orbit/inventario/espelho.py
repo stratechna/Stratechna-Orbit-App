@@ -184,19 +184,23 @@ def _artigo(p: dict, canal, caches: dict) -> str:
     doc.item_group = _grupo((p.get("categorias") or [""])[0], caches["grupos"])
     if canal.marca:
         doc.brand = canal.marca
-    doc.orbit_fabricante = _fabricante(p.get("marca"), caches["fabricantes"])
+    if "orbit_fabricante" not in manuais:
+        doc.orbit_fabricante = _fabricante(p.get("marca"), caches["fabricantes"])
     doc.orbit_pai_ref = _l(p.get("pai"), 140)
     doc.orbit_origem_stock = _l(p.get("origem_stock"), 140)
     if "orbit_categorias_loja" not in manuais:
         doc.orbit_categorias_loja = "\n".join(_l(c, 140) for c in (p.get("categorias") or [])[:20])
-    imagens = [_l(u, 500) for u in (p.get("imagens") or []) if u][:30]
-    doc.orbit_imagens = "\n".join(imagens)
-    if imagens and not (doc.image or "").startswith("/files/"):
-        doc.image = imagens[0]
+    # 07-12-2026 (D15): imagens, peso e medidas mudados à mão no Orbit também não se escrevem por cima
+    if "orbit_imagens" not in manuais:
+        imagens = [_l(u, 500) for u in (p.get("imagens") or []) if u][:30]
+        doc.orbit_imagens = "\n".join(imagens)
+        if imagens and not (doc.image or "").startswith("/files/"):
+            doc.image = imagens[0]
     for campo, k in (("orbit_comprimento", "c"), ("orbit_largura", "l"), ("orbit_altura", "a")):
-        doc.set(campo, _num(p.get(k)))
+        if campo not in manuais:
+            doc.set(campo, _num(p.get(k)))
     peso = _num(p.get("peso"))
-    if peso:
+    if peso and "weight_per_unit" not in manuais:
         doc.weight_per_unit = peso
         if frappe.db.exists("UOM", "Kg"):
             doc.weight_uom = "Kg"

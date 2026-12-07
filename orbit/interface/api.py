@@ -154,6 +154,8 @@ def contexto():
         "admin": "System Manager" in frappe.get_roles(),
         # 03-12-2026: editor de newsletters de arrastar (orbit/marketing/editor.py), por tenant
         "editor_email": bool(cint(frappe.conf.get("orbit_editor_email"))),
+        # 07-12-2026: ficha «Produto» dos artigos (docs/PLANO-BACKEND-LOJA-ORBIT.md §12) — ligada por site enquanto se ensaia
+        "ficha_produto": bool(cint(frappe.conf.get("orbit_ficha_produto"))),
     }
 
 

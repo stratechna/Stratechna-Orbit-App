@@ -28,8 +28,12 @@ import frappe
 
 # campo da ficha → campo do produto no feed
 CAMPOS = {"item_name": "titulo", "description": "descricao", "orbit_descricao_curta": "descricao_curta",
-          "orbit_categorias_loja": "categorias_loja", "orbit_tags_loja": "tags_loja"}
+          "orbit_categorias_loja": "categorias_loja", "orbit_tags_loja": "tags_loja",
+          # 07-12-2026 (ficha «Produto», §12 do plano; D15): imagens, marca do fabricante, peso e medidas
+          "orbit_imagens": "imagens", "orbit_fabricante": "marca", "weight_per_unit": "peso",
+          "orbit_comprimento": "comprimento", "orbit_largura": "largura", "orbit_altura": "altura"}
 LISTAS = {"orbit_categorias_loja", "orbit_tags_loja"}
+NUMEROS = {"weight_per_unit", "orbit_comprimento", "orbit_largura", "orbit_altura"}
 CAMPO = "orbit_campos_manuais"
 
 
@@ -39,6 +43,13 @@ def lista(doc) -> set:
 
 def _norm(campo, v) -> str:
     """Para comparar: o editor de texto do Frappe reembrulha o HTML ao gravar outra coisa — compara-se o texto."""
+    if campo in NUMEROS:
+        try:
+            return f"{float(v or 0):.3f}"
+        except (TypeError, ValueError):
+            return ""
+    if campo == "orbit_imagens":
+        return "\n".join(x.strip() for x in str(v or "").splitlines() if x.strip())
     t = unescape(re.sub(r"<[^>]+>", " ", str(v or "")))
     return re.sub(r"\s+", " ", t).strip()
 
@@ -70,6 +81,13 @@ def no_feed(it, loja: dict, ids_categoria: dict) -> None:
                 loja[chave] = valores
                 if campo == "orbit_categorias_loja":
                     loja["categorias_loja_ids"] = [ids_categoria[n] for n in valores if n in ids_categoria]
+        elif campo == "orbit_imagens":
+            imgs = [x.strip() for x in (v or "").splitlines() if x.strip()]
+            loja["imagem_url"] = imgs[0] if imgs else None
+            loja["imagens_secundarias"] = imgs[1:]
+        elif campo in NUMEROS:
+            if _norm(campo, v) != _norm(campo, loja.get(chave)):
+                loja[chave] = str(v) if v else None
         elif (v or "") != (loja.get(chave) or ""):
             loja[chave] = v or None
 
