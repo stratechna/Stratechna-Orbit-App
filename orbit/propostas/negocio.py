@@ -62,7 +62,7 @@ def orcamentos(negocio):
                           fields=["name", "status", "docstatus", "net_total", "grand_total", "currency",
                                   "orbit_valor_negocio", "orbit_proposta_base", "orbit_versao", "creation",
                                   "transaction_date", "valid_till", "orbit_ref_portal", "orbit_link_portal",
-                                  "customer_name"],
+                                  "customer_name", "orbit_orcamento_formal", "orbit_proposta_servicos"],
                           order_by="creation asc")
 
 
@@ -71,6 +71,8 @@ def valor(negocio):
     for q in orcamentos(negocio):
         if q.status in ("Lost", "Cancelled", "Expired"):
             continue
+        if q.get("orbit_orcamento_formal") and q.get("orbit_proposta_servicos"):
+            continue        # 07-12-2026: orçamento formal já passado à proposta do portal — conta a proposta
         ultimas[q.orbit_proposta_base or q.name] = q        # por ordem de criação: fica a mais recente da base
     return round(sum(flt(q.orbit_valor_negocio) or flt(q.net_total) for q in ultimas.values()), 2)
 

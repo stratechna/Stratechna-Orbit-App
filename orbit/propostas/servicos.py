@@ -40,6 +40,13 @@ CAMPOS = {
         {"fieldname": "orbit_proposta_servicos_link", "fieldtype": "Data", "label": "Endereço da proposta dos serviços",
          "options": "URL", "read_only": 1, "no_copy": 1, "insert_after": "orbit_proposta_servicos",
          "depends_on": "orbit_proposta_servicos"},
+        # 07-12-2026 (excepção à U6, aprovada pelo Vítor): pedidos que exigem um documento formal — candidaturas a
+        # fundos, entidades públicas, concursos, valor de referência — seguem como orçamento com os serviços
+        {"fieldname": "orbit_orcamento_formal", "fieldtype": "Check", "label": "Orçamento formal (serviços)",
+         "insert_after": "orbit_proposta_servicos_link",
+         "description": "Candidaturas a fundos, entidades públicas, concursos ou pedidos com valor de referência: o "
+                        "orçamento segue com os serviços discriminados. Se o cliente aceitar, «Passar os serviços à "
+                        "proposta do portal» trata do contrato e da subscrição."},
     ],
 }
 
@@ -193,8 +200,8 @@ def linhas_de_servico(doc) -> list:
 
 
 def recusar_envio_com_servicos(doc):
-    """«Aprovar e enviar»: um orçamento do Orbit com serviços do portal não segue (U6)."""
-    if doc.get("orbit_ref_portal"):
+    """«Aprovar e enviar»: um orçamento do Orbit com serviços do portal não segue (U6), salvo o orçamento formal."""
+    if doc.get("orbit_ref_portal") or doc.get("orbit_orcamento_formal"):
         return
     linhas = linhas_de_servico(doc)
     if linhas:
@@ -257,6 +264,18 @@ def criar_proposta(name: str):
         frappe.throw("O portal não devolveu a proposta.")
     url = (url or "")[:140]
     neg = doc.get("orbit_negocio")
+    if doc.get("orbit_orcamento_formal"):
+        # 07-12-2026: o orçamento formal é o documento que o cliente recebeu e aceitou — fica como está, com a
+        # referência da proposta; o valor do negócio passa a contar pela proposta do portal (negocio.valor)
+        doc.db_set({"orbit_proposta_servicos": ref, "orbit_proposta_servicos_link": url})
+        doc.add_comment("Comment", f"Orçamento formal aceite: serviços passados à proposta do portal {ref} "
+                                   "(rascunho; o admin revê e envia no portal o contrato e a subscrição).")
+        frappe.db.commit()
+        if neg:
+            from orbit.propostas import negocio as N
+            N.actualizar(neg)
+            frappe.db.commit()
+        return {"ref": ref, "url": url, "orcamento": doc.name, "negocio": neg}
     if doc.docstatus == 0 and len(linhas) == len(doc.items):
         # só havia serviços: o rascunho deixa de fazer sentido (contaria o valor duas vezes no negócio) — sai, e a
         # proposta do portal fica no mesmo negócio com o seu orçamento espelho

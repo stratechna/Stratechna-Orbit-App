@@ -5273,7 +5273,8 @@ const ErpProposta = {
       if (sujo.value || novo.value) { toast("Grave o orçamento primeiro"); return; }
       const so = linhasServ.value.length === linhas.value.length;
       if (!confirm("Criar no portal uma proposta em rascunho com " + (linhasServ.value.length === 1 ? "este serviço" : "estes " + linhasServ.value.length + " serviços") + ", no mesmo negócio?\n\n"
-        + (so ? "Este orçamento só tem serviços: deixa de ser preciso e é apagado." : "As linhas de serviço saem deste orçamento, que fica só com os produtos.")
+        + (doc.value.orbit_orcamento_formal ? "O orçamento formal fica como está (é o documento que o cliente aceitou); o valor do negócio passa a contar pela proposta."
+          : so ? "Este orçamento só tem serviços: deixa de ser preciso e é apagado." : "As linhas de serviço saem deste orçamento, que fica só com os produtos.")
         + "\n\nO admin revê a proposta e envia-a no portal.")) return;
       a.value = true;
       try { const r = await apiP("servicos.criar_proposta", { name: doc.value.name }, true);
@@ -5286,7 +5287,7 @@ const ErpProposta = {
     const nCaract = (l) => caractPares(l.orbit_caracteristicas).length;
     // 27-11-2026: todos os campos do Orçamento e da linha que este ecrã não desenha aparecem em «Todos os outros campos»
     const linhaMais = ref({});
-    const NA_PROPOSTA = ["quotation_to", "party_name", "contact_person", "valid_till", "orbit_negocio", "orbit_marca", "orbit_texto_intro", "orbit_garantia",
+    const NA_PROPOSTA = ["orbit_orcamento_formal", "quotation_to", "party_name", "contact_person", "valid_till", "orbit_negocio", "orbit_marca", "orbit_texto_intro", "orbit_garantia",
       "orbit_pagamento", "orbit_prazo", "orbit_anexar_condicoes", "orbit_imprimir_total", "orbit_mostrar_iva", "orbit_proposta_base", "orbit_transporte_modo",
       "orbit_transporte_total", "orbit_montagem_total", "items"];
     // 04-12-2026: descrição breve editável na linha (texto simples; grava-se em parágrafos) e imagem que não carrega avisada
@@ -5328,8 +5329,11 @@ const ErpProposta = {
     <div v-if="aviso" class="aviso">{{ aviso }}</div>
     <div v-if="doc.orbit_proposta_servicos" class="aviso" style="border-color:var(--linha)">Os serviços deste orçamento seguem na proposta do portal <a :href="doc.orbit_proposta_servicos_link || '#'" target="_blank" rel="noopener"><b>{{ doc.orbit_proposta_servicos }}</b></a> (o admin revê e envia no portal).</div>
     <div v-if="linhasServ.length && !doc.orbit_ref_portal" class="aviso" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-      <span><b>{{ linhasServ.length === 1 ? 'Um serviço' : linhasServ.length + ' serviços' }} do catálogo do portal</b> ({{ linhasServ.map((l) => l.item_name || l.item_code).join(', ') }}). Os serviços aceitam-se pela proposta do portal; este orçamento só envia produtos.</span>
-      <button v-if="!doc.orbit_proposta_servicos" class="btn" :disabled="a || sujo || novo" @click="passarServicos">Passar os serviços à proposta do portal</button>
+      <span><b>{{ linhasServ.length === 1 ? 'Um serviço' : linhasServ.length + ' serviços' }} do catálogo do portal</b> ({{ linhasServ.map((l) => l.item_name || l.item_code).join(', ') }}).
+        <template v-if="doc.orbit_orcamento_formal"> Orçamento formal: segue com os serviços discriminados. Se o cliente aceitar, passe os serviços à proposta do portal para o contrato e a subscrição.</template>
+        <template v-else> Os serviços aceitam-se pela proposta do portal; este orçamento só envia produtos.</template></span>
+      <label class="prop-check" style="margin:0" title="Candidaturas a fundos, entidades públicas, concursos ou pedidos com valor de referência"><input type="checkbox" :true-value="1" :false-value="0" v-model="doc.orbit_orcamento_formal" :disabled="ro || !!doc.orbit_proposta_servicos">Orçamento formal (candidatura, entidade pública, concurso)</label>
+      <button v-if="!doc.orbit_proposta_servicos" class="btn" :disabled="a || sujo || novo" @click="passarServicos">{{ doc.orbit_orcamento_formal ? 'Cliente aceitou: passar à proposta do portal' : 'Passar os serviços à proposta do portal' }}</button>
     </div>
     <div class="prop-corpo">
       <div class="prop-principal">

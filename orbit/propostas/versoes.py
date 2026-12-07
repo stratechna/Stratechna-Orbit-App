@@ -360,7 +360,13 @@ def _mensagem_envio(d, orig=None) -> dict:
     else:
         from frappe.utils import now_datetime
         saud, bem = T["manha" if now_datetime().hour < 12 else "tarde"].format(n=p[1]), T["bem"]
-    partes = [saud, bem, (T["agradecer"] if orig or d.get("orbit_orcamento_loja") else T["proposta"]).format(ref=d.name)]
+    frase = (T["agradecer"] if orig or d.get("orbit_orcamento_loja") else T["proposta"]).format(ref=d.name)
+    if d.get("orbit_orcamento_formal"):     # 07-12-2026: orçamento formal de serviços
+        for a_, b_ in (("proposta de fornecimento", "proposta de prestação de serviços"), ("supply proposal", "proposal for services"),
+                       ("propuesta de suministro", "propuesta de prestación de servicios"),
+                       ("proposition de fourniture", "proposition de prestation de services")):
+            frase = frase.replace(a_, b_)
+    partes = [saud, bem, frase]
     ia = (d.get("orbit_mensagem_envio") or "").strip()
     if ia:
         partes.append(ia)
