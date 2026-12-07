@@ -125,9 +125,18 @@ def emitir_token(sala: str = "*") -> str:
     return jwt.encode(conteudo, _segredo(), algorithm="HS256")
 
 
-@frappe.whitelist()
+@frappe.whitelist(allow_guest=True)
 def entrar(sala: str = None):
-    """Abre o Meet numa sala, já autenticado. É este o destino do atalho."""
+    """Abre o Meet numa sala, já autenticado. É este o destino do atalho.
+
+    Sem sessão (07-12-2026: a chamada das Conversas do Chat abre isto numa janela nova, e o Chat e o Orbit têm
+    sessões separadas) vai-se à entrada do Orbit e volta-se aqui — em vez do 403. O token só sai com sessão."""
+    if frappe.session.user == "Guest":
+        from urllib.parse import quote
+        volta = "/api/method/orbit.meet.entrar" + (f"?sala={quote(sala)}" if sala else "")
+        frappe.local.response["type"] = "redirect"
+        frappe.local.response["location"] = "/login?redirect-to=" + quote(volta, safe="")
+        return
     nome = _limpar_sala(sala)
     if not nome:
         # Sem sala indicada vai-se à página inicial do Meet, que é onde se
