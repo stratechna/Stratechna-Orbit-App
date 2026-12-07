@@ -130,6 +130,9 @@ def _linhas_automaticas(doc):
     marca = _marca(doc)
     sem_montagem = bool(marca and cint(marca.get("orbit_sem_montagem")))
     novas = []
+    if doc.get("orbit_orcamento_formal") and not any(l.item_code not in SERVICOS and frappe.db.get_value("Item", l.item_code, "is_stock_item")
+                                                     for l in manuais if l.item_code):
+        modo = _SEM_MODO   # 07-12-2026: orçamento formal só de serviços — sem portes de envio
     if modo != _SEM_MODO and portes_da_marca(marca):
         # 30-11-2026: a marca tem a regra de portes da loja — o transporte segue-a (o total do PDF = o do carrinho)
         valor = portes_a_cobrar(doc, marca)
