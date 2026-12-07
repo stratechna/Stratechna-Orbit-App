@@ -296,9 +296,48 @@ def receber(dados: dict) -> dict:
     if dados.get("fornecedores"):
         out["fornecedores_importacao"] = _fornecedores_importacao(dados["fornecedores"], caches)
         frappe.db.commit()
+    if dados.get("lidos"):
+        out["lidos"] = _lidos(dados["lidos"])
+        frappe.db.commit()
     if dados.get("fim"):
         out.update(_fechar(canal, set(dados.get("chaves") or []), agora))
     return out
+
+
+def _quando(v):
+    """Hora de leitura do portal (ISO com fuso, em UTC) → hora do sistema sem fuso, como as outras datas do Frappe."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+    try:
+        d = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if not d.tzinfo:
+        d = d.replace(tzinfo=timezone.utc)
+    return d.astimezone(ZoneInfo(frappe.utils.get_system_timezone())).replace(tzinfo=None)
+
+
+def _lidos(lidos: dict) -> int:
+    """07-12-2026 (docs/PLANO-BACKEND-LOJA-ORBIT.md §11.1): a hora da última leitura de CADA produto no fornecedor.
+
+    Só seguem para aqui os produtos que mudaram, por isso o `lida_em` da oferta ficava parado num produto que o
+    fornecedor continuava a ter sem mudanças; ao fim de `orbit_frescura_horas` contava como stock antigo e o feed
+    do canal dava-o como esgotado (shopinox.eu, 22-11 → 07-12). Na volta final o portal manda a hora real de leitura
+    de todos os produtos do feed (`actualizado_em`, que muda a cada Sync1) e aqui só se avança o `lida_em`, nunca recua.
+    """
+    grupos: dict = {}
+    for chave, v in list((lidos or {}).items())[:200000]:
+        d = _quando(v)
+        if d and chave:
+            grupos.setdefault(d, []).append(_l(chave, 200))
+    n = 0
+    for d, chaves in grupos.items():
+        for i in range(0, len(chaves), 1000):
+            parte = tuple(chaves[i:i + 1000])
+            frappe.db.sql("""update `tabOferta do Fornecedor` set lida_em = %s
+                             where chave in %s and (lida_em is null or lida_em < %s)""", (d, parte, d))
+            n += len(parte)
+    return n
 
 
 def _fechar(canal, chaves: set, agora) -> dict:
