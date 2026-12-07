@@ -158,6 +158,10 @@ def metadados():
     agentes = frappe.get_all("HD Agent", filters={"is_active": 1}, pluck="name") if frappe.db.exists("DocType", "HD Agent") else []
     marcas = [o for o in (meta.get_field("orbit_marca").options or "").split("\n") if o] if meta.has_field("orbit_marca") else []
     estados = frappe.get_all("HD Ticket Status", pluck="name") if frappe.db.exists("DocType", "HD Ticket Status") else list(ESTADOS_PT)
+    # pela ordem da vida do ticket (barra de fases): abertos → em pausa/respondidos → resolvidos → fechados
+    _cat = {"Open": 0, "Paused": 1, "Resolved": 2}
+    _conhecidos = list(ESTADOS_PT)
+    estados.sort(key=lambda e: (_cat.get(_categoria(e), 1), e == "Closed", _conhecidos.index(e) if e in _conhecidos else 99))
     return {"estados": [{"v": e, "r": ESTADOS_PT.get(e, e), "cat": _categoria(e)} for e in estados],
             "prioridades": [{"v": p, "r": PRIORIDADES_PT.get(p, p)} for p in frappe.get_all("HD Ticket Priority", pluck="name")],
             "tipos": _tipos(),
