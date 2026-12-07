@@ -250,6 +250,132 @@ def _email_do_cliente(d):
     return linhas[0] if linhas else None
 
 
+# 07-12-2026 (Vítor): o email da proposta com o mesmo cuidado formal dos nossos emails — «Caro Senhor/Cara Senhora
+# <Nome Apelido>» pelo género do nome próprio (lista do IRN do portal; fora da lista, «Bom dia, <Nome>,»; sem pessoa,
+# «Exmos. Senhores,»), «Esperamos que este email o/a/os encontre bem.», o agradecimento da consulta, o parágrafo da IA
+# (orçamentos vindos de um email), o da loja, a despedida e a assinatura da caixa que envia (a do Orbit Mail, pelo
+# portal); o email do cliente vai citado por baixo quando é resposta.
+_ENVIO = {
+    "pt": {"m": "Caro Senhor {n},", "f": "Cara Senhora {n},", "manha": "Bom dia, {n},", "tarde": "Boa tarde, {n},",
+           "empresa": "Exmos. Senhores,",
+           "bem_m": "Esperamos que este email o encontre bem.", "bem_f": "Esperamos que este email a encontre bem.",
+           "bem": "Esperamos que se encontre bem.", "bem_os": "Esperamos que este email os encontre bem.",
+           "agradecer": "Agradecemos desde logo a amável consulta e, em resposta ao solicitado, enviamos em anexo a nossa "
+                        "melhor proposta de fornecimento ({ref}).",
+           "proposta": "Enviamos em anexo a nossa melhor proposta de fornecimento ({ref}).",
+           "loja": "Os produtos desta proposta adquirem-se no nosso site: o botão abaixo abre o carrinho já preenchido com "
+                   "estes produtos e os seus dados de faturação. Se precisar de uma fatura pró-forma, basta responder a este email.",
+           "dispor": "Ficamos ao dispor para qualquer esclarecimento.", "fecho": "Com os melhores cumprimentos,",
+           "citar": "Em {data}, {de} escreveu:"},
+    "en": {"m": "Dear Mr {n},", "f": "Dear Ms {n},", "manha": "Dear {n},", "tarde": "Dear {n},", "empresa": "Dear Sir or Madam,",
+           "bem_m": "We hope this email finds you well.", "bem_f": "We hope this email finds you well.",
+           "bem": "We hope this email finds you well.", "bem_os": "We hope this email finds you well.",
+           "agradecer": "Thank you for your kind enquiry. In reply to your request, please find attached our best supply "
+                        "proposal ({ref}).",
+           "proposta": "Please find attached our best supply proposal ({ref}).",
+           "loja": "The products in this proposal are purchased on our website: the button below opens the cart already "
+                   "filled in with these products and your billing details. If you need a pro forma invoice, just reply to this email.",
+           "dispor": "Please do not hesitate to contact us should you have any questions.", "fecho": "Kind regards,",
+           "citar": "On {data}, {de} wrote:"},
+    "es": {"m": "Estimado Sr. {n}:", "f": "Estimada Sra. {n}:", "manha": "Buenos días, {n}:", "tarde": "Buenas tardes, {n}:",
+           "empresa": "Estimados señores:",
+           "bem_m": "Esperamos que se encuentre bien.", "bem_f": "Esperamos que se encuentre bien.",
+           "bem": "Esperamos que se encuentre bien.", "bem_os": "Esperamos que se encuentren bien.",
+           "agradecer": "Le agradecemos su amable consulta y, en respuesta a lo solicitado, le enviamos adjunta nuestra "
+                        "mejor propuesta de suministro ({ref}).",
+           "proposta": "Le enviamos adjunta nuestra mejor propuesta de suministro ({ref}).",
+           "loja": "Los productos de esta propuesta se compran en nuestra web: el botón de abajo abre el carrito ya "
+                   "preparado con estos productos y sus datos de facturación. Si necesita una factura proforma, basta con responder a este email.",
+           "dispor": "Quedamos a su disposición para cualquier aclaración.", "fecho": "Saludos cordiales,",
+           "citar": "El {data}, {de} escribió:"},
+    "fr": {"m": "Monsieur {n},", "f": "Madame {n},", "manha": "Bonjour {n},", "tarde": "Bonjour {n},", "empresa": "Madame, Monsieur,",
+           "bem_m": "Nous espérons que vous allez bien.", "bem_f": "Nous espérons que vous allez bien.",
+           "bem": "Nous espérons que vous allez bien.", "bem_os": "Nous espérons que vous allez bien.",
+           "agradecer": "Nous vous remercions de votre aimable demande et, en réponse, vous trouverez ci-joint notre meilleure "
+                        "proposition de fourniture ({ref}).",
+           "proposta": "Vous trouverez ci-joint notre meilleure proposition de fourniture ({ref}).",
+           "loja": "Les produits de cette proposition s’achètent sur notre site : le bouton ci-dessous ouvre le panier déjà "
+                   "rempli avec ces produits et vos coordonnées de facturation. Pour une facture pro forma, il suffit de répondre à cet email.",
+           "dispor": "Nous restons à votre disposition pour toute précision.", "fecho": "Cordialement,",
+           "citar": "Le {data}, {de} a écrit :"},
+}
+
+
+def _textos_envio(d):
+    return _ENVIO.get((d.get("language") or "pt")[:2].lower()) or _ENVIO["pt"]
+
+
+def _pessoa(d):
+    """(primeiro nome, «Nome Apelido») da pessoa a quem se escreve, ou None (empresa / sem nome)."""
+    nomes = None
+    if d.get("contact_person") and frappe.db.exists("Contact", d.contact_person):
+        nomes = frappe.db.get_value("Contact", d.contact_person, ["first_name", "last_name"])
+    else:
+        lead = None
+        if d.get("quotation_to") == "CRM Lead" or (d.get("party_name") or "").startswith("CRM-LEAD-"):
+            lead = d.party_name
+        elif d.get("orbit_negocio") and frappe.db.exists("CRM Deal", d.orbit_negocio):
+            lead = frappe.db.get_value("CRM Deal", d.orbit_negocio, "lead")
+        if lead and frappe.db.exists("CRM Lead", lead):
+            nomes = frappe.db.get_value("CRM Lead", lead, ["first_name", "last_name"])
+    partes = " ".join(x for x in (nomes or []) if x).replace(" - ", " ").split()
+    if not partes or "@" in partes[0]:
+        return None
+    return partes[0], (partes[0] if len(partes) == 1 else f"{partes[0]} {partes[-1]}")
+
+
+def _caixa_que_envia(d) -> str:
+    from email.utils import parseaddr
+    r = _remetente(d)
+    if r:
+        return parseaddr(r)[1].lower()
+    return (frappe.db.get_value("Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "email_id") or "").lower()
+
+
+def _do_portal(nome: str, caixa: str) -> dict:
+    """Género do nome e assinatura da caixa, pelo portal (10 min em cache). Sem portal: nada (saúda-se sem género)."""
+    chave = f"orbit:envio-proposta:{nome}:{caixa}"
+    v = frappe.cache().get_value(chave)
+    if v is not None:
+        return v
+    try:
+        from orbit.orcamento_email import _portal
+        v = _portal("/api/v1/orbit/genero", {"nome": nome, "caixa": caixa}, tempo=8) or {}
+    except Exception:  # noqa: BLE001
+        v = {}
+    frappe.cache().set_value(chave, v, expires_in_sec=600)
+    return v
+
+
+def _mensagem_envio(d, orig=None) -> dict:
+    T = _textos_envio(d)
+    p = _pessoa(d)
+    caixa = _caixa_que_envia(d)
+    info = _do_portal(p[0] if p else "", caixa)
+    g = info.get("genero") if p else None
+    if not p:
+        saud, bem = T["empresa"], T["bem_os"]
+    elif g in ("m", "f"):
+        saud, bem = T[g].format(n=p[1]), T["bem_" + g]
+    else:
+        from frappe.utils import now_datetime
+        saud, bem = T["manha" if now_datetime().hour < 12 else "tarde"].format(n=p[1]), T["bem"]
+    partes = [saud, bem, (T["agradecer"] if orig or d.get("orbit_orcamento_loja") else T["proposta"]).format(ref=d.name)]
+    ia = (d.get("orbit_mensagem_envio") or "").strip()
+    if ia:
+        partes.append(ia)
+    if d.get("orbit_orcamento_loja"):
+        partes.append(T["loja"])
+    partes += [T["dispor"], T["fecho"]]
+    texto = "\n\n".join(partes)
+    if not info.get("assinatura"):
+        quem = frappe.db.get_value("User", frappe.session.user, "full_name") if frappe.session.user not in ("Administrator", "Guest") else ""
+        fim = "\n".join(x for x in (quem, d.get("orbit_marca")) if x)
+        if fim:
+            texto += "\n" + fim
+    return {"texto": texto, "assinatura": info.get("assinatura") or "", "caixa": caixa}
+
+
 @frappe.whitelist()
 def envio_sugerido(name: str):
     """O que o diálogo «Enviar» mostra: de que caixa sai, a que email responde e a mensagem já revista (se houver)."""
@@ -264,12 +390,9 @@ def envio_sugerido(name: str):
     if not para and orig and orig.sender:
         from email.utils import parseaddr
         para = parseaddr(orig.sender)[1] or ""
-    quem = frappe.db.get_value("User", frappe.session.user, "full_name") or ""
-    if frappe.session.user in ("Administrator", "Guest"):
-        quem = ""
+    m = _mensagem_envio(d, orig)
     return {"de": _remetente(d) or "", "aviso_remetente": _sem_remetente_da_marca(d), "para": para,
-            "quem": quem, "marca": d.get("orbit_marca") or "",
-            "mensagem": d.get("orbit_mensagem_envio") or "",
+            "mensagem": m["texto"], "assinatura": bool(m["assinatura"]), "caixa": m["caixa"],
             "resposta": {"name": orig.name, "assunto": orig.subject, "de": orig.sender,
                          "data": str(orig.communication_date)[:16]} if orig else None,
             "assunto": assunto}
@@ -317,12 +440,28 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
                       f'<a href="{escape_html(d.flags.orbit_proforma)}" style="color:#880000;font-weight:bold">{escape_html(T["proforma_botao"])}</a></p>')
     if depois:
         corpo += "<br>".join(escape_html(l) for l in depois)
+    # 07-12-2026 (Vítor): a assinatura da caixa que envia (a do Orbit Mail)
+    assinatura = _mensagem_envio(d)["assinatura"]
+    if assinatura:
+        corpo += f'<div style="margin-top:16px">{assinatura}</div>'
     # 30-11-2026: resposta ao email do cliente (In-Reply-To) — só a um email recebido e ligado a este orçamento
     resposta = None
     if em_resposta_a:
         orig = _email_do_cliente(d)
         if orig and orig.name == em_resposta_a:
             resposta = em_resposta_a
+            # 07-12-2026 (Vítor): a resposta cita o pedido do cliente, por baixo, como num email respondido
+            o = frappe.db.get_value("Communication", resposta, ["content", "sender", "sender_full_name",
+                                                                "communication_date"], as_dict=True) or {}
+            if o.get("content"):
+                from frappe.utils import format_datetime
+                de = o.get("sender_full_name") or o.get("sender") or ""
+                if o.get("sender") and o.get("sender_full_name") and o.sender not in de:
+                    de = f"{o.sender_full_name} <{o.sender}>"
+                cab = _textos_envio(d)["citar"].format(data=format_datetime(o.communication_date, "dd-MM-yyyy HH:mm"), de=de)
+                corpo += (f'<div style="margin-top:24px;color:#555;font-size:13px">{escape_html(cab)}</div>'
+                          f'<blockquote style="margin:6px 0 0;padding:0 0 0 12px;border-left:3px solid #ccc;color:#555">'
+                          f'{o.content}</blockquote>')
     # 01-12-2026: envio agendado — o email fica na fila do Orbit até à hora escolhida (hora do Orbit, send_after do Frappe)
     quando = None
     if enviar_em:

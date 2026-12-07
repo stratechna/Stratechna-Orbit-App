@@ -5254,7 +5254,9 @@ const ErpProposta = {
       apiP("versoes.envio_sugerido", { name: nome }).then((s) => { if (!envio.value || !s) return;
         envio.value.de = s.de || ""; envio.value.aviso = s.aviso_remetente || ""; envio.value.resposta = s.resposta || null; envio.value.responder = !!s.resposta;
         if (s.assunto) envio.value.assunto = s.assunto; if (!envio.value.para && s.para) envio.value.para = s.para;
-        envio.value.mensagem = msg(s.mensagem || "", s.quem || "", s.marca || m); }).catch(() => {}); };
+        // 07-12-2026: a mensagem vem composta do servidor (saudação pelo género, agradecimento, IA, loja, despedida);
+        // a assinatura da caixa junta-se no envio
+        if (s.mensagem) envio.value.mensagem = s.mensagem; envio.value.assinatura = s.assinatura ? s.caixa : ""; }).catch(() => {}); };
     const enviar = async () => { a.value = true; try { const e = envio.value;
       await apiP("versoes.enviar", { name: doc.value.name, para: e.para, assunto: e.assunto, mensagem: e.mensagem,
         em_resposta_a: e.responder && e.resposta ? e.resposta.name : "", enviar_em: e.agendar && e.quando ? e.quando : "" }, true);
@@ -5430,6 +5432,7 @@ const ErpProposta = {
       <div class="prop-envio">
         <div v-if="envio.de" class="sub">De: {{ envio.de }}</div>
         <div v-if="envio.aviso" class="sub" style="color:var(--vermelho,#b20009)">{{ envio.aviso }}</div>
+        <div v-if="envio.assinatura" class="sub">Leva a assinatura da caixa {{ envio.assinatura }} (a do Orbit Mail) e, se for resposta, o email do cliente citado por baixo.</div>
         <label>Para<input v-model="envio.para" placeholder="email do cliente"></label>
         <label v-if="envio.resposta" style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" v-model="envio.responder" style="width:auto">Em resposta a «{{ envio.resposta.assunto }}» ({{ envio.resposta.de }}, {{ envio.resposta.data }})</label>
         <label>Assunto<input v-model="envio.assunto"></label>
