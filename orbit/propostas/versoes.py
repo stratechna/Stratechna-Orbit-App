@@ -301,6 +301,14 @@ _ENVIO = {
 }
 
 
+def _citacao_limpa(html: str) -> str:
+    """O email citado sem <style>/<script>/<head>/comentários (o CSS do Outlook do cliente não pode mexer no nosso)."""
+    import re
+    html = re.sub(r"(?is)<!--.*?-->", "", html or "")
+    html = re.sub(r"(?is)<(style|script|head|title|xml)\b.*?</\1\s*>", "", html)
+    return re.sub(r"(?is)</?(html|body|meta|link)\b[^>]*>", "", html)
+
+
 def _textos_envio(d):
     return _ENVIO.get((d.get("language") or "pt")[:2].lower()) or _ENVIO["pt"]
 
@@ -425,7 +433,11 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
     if marca_carrinho is not None:
         antes, depois = linhas_msg[:marca_carrinho], linhas_msg[marca_carrinho + 1:]
     else:
-        antes, depois = linhas_msg, []
+        # 07-12-2026: sem marcador, o bloco do carrinho entra antes da despedida («Ficamos ao dispor…»), nunca depois
+        # de «Com os melhores cumprimentos,»
+        TE = _textos_envio(d)
+        alvo = next((i for i, l in enumerate(linhas_msg) if l.strip() in (TE["dispor"], TE["fecho"])), None)
+        antes, depois = (linhas_msg[:alvo], linhas_msg[alvo:]) if alvo is not None else (linhas_msg, [])
     corpo = "<br>".join(escape_html(l) for l in antes)
     # 28-11-2026: orçamento vindo de uma loja — o carrinho com estes produtos abre a partir de agora (orbit.propostas.loja)
     from orbit.propostas.loja import ao_enviar
@@ -467,7 +479,7 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
                 cab = _textos_envio(d)["citar"].format(data=format_datetime(o.communication_date, "dd-MM-yyyy HH:mm"), de=de)
                 corpo += (f'<div style="margin-top:24px;color:#555;font-size:13px">{escape_html(cab)}</div>'
                           f'<blockquote style="margin:6px 0 0;padding:0 0 0 12px;border-left:3px solid #ccc;color:#555">'
-                          f'{o.content}</blockquote>')
+                          f'{_citacao_limpa(o.content)}</blockquote>')
     # 01-12-2026: envio agendado — o email fica na fila do Orbit até à hora escolhida (hora do Orbit, send_after do Frappe)
     quando = None
     if enviar_em:
