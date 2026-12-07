@@ -1136,3 +1136,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media (max-width:1000px){.desk-grelha3{grid-template-columns:1fr}.desk-grelha3 .desk-esq,.desk-grelha3 .desk-dir,.desk-grelha3 .desk-conversa{grid-column:auto;grid-row:auto}
   .desk-grelha3 .desk-dir{order:2}.desk-grelha3 .desk-esq{order:3}.desk-lado{position:static}}
 @media (max-width:760px){.desk-lista-pre{margin:0}.cron-topo .ct-tit{display:none}}
+.desk-pre>header{display:block}
+.desk-pre .msg{overflow:hidden;max-height:340px;flex:none}
+.desk-pre .msg>header{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+.desk-pre .msg img{max-width:100%;height:auto}
+.desk-pre .msg table{max-width:100%!important;width:auto!important}
