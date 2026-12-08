@@ -104,7 +104,13 @@ def antes_de_validar(doc, method=None):
             l.orbit_periodicidade = s["periodicidade"]
             l.orbit_compromisso = s["compromisso"]
             l.orbit_meses_incluidos = s["meses_incluidos"]
-    r = resumo(doc, calcular=False)
+
+
+def valor_negocio(doc, method=None):
+    """Quotation.validate (depois dos totais do ERPNext): valor do negócio = total do compromisso."""
+    if not _tem("Quotation", "orbit_valor_negocio"):
+        return
+    r = resumo(doc)
     if r["tem"] and not doc.get("orbit_link_portal") and _tem("Quotation", "orbit_valor_negocio"):
         doc.orbit_valor_negocio = r["total_compromisso"]
 

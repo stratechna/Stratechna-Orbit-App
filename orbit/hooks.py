@@ -207,6 +207,8 @@ doc_events = {
     "Quotation": {"before_insert": ["orbit.propostas.regras.antes_de_inserir", "orbit.propostas.negocio.antes_de_inserir"],
                   "before_validate": ["orbit.propostas.regras.antes_de_validar", "orbit.faturacao.emissao.motivo_do_modelo",
                                       "orbit.propostas.subscricao.antes_de_validar"],
+                  # 08-12-2026: valor do negócio = total do compromisso, já com os totais calculados
+                  "validate": "orbit.propostas.subscricao.valor_negocio",
                   # 25-11-2026: o orçamento abre ou liga a um negócio do CRM e o negócio segue-o
                   "after_insert": "orbit.propostas.negocio.depois_de_inserir",
                   "on_submit": "orbit.propostas.negocio.ao_submeter",

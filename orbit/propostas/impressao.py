@@ -114,7 +114,8 @@ def _lista_html(html_txt):
     return itens
 
 
-_INTERNO = re.compile(r"fornecedor|armaz|stock|custo|margem", re.I)
+_INTERNO = re.compile(r"fornecedor|supplier|armaz|stock|custo|margem|entrega|categoria|^pa_|_", re.I)
+# 08-12: atributos técnicos do importador («pa_…», nomes com «_», local de entrega, categorias) nunca saem na ficha.
 
 
 def _ficha(l, sub):
