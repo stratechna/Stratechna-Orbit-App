@@ -639,8 +639,11 @@ div.desk-prop{flex-direction:row;justify-content:space-between;color:var(--ink)}
 .prop-mover{border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);border-radius:6px;width:24px;height:22px;font-size:12px;line-height:1;padding:0;cursor:pointer}.prop-mover:disabled{opacity:.35;cursor:default}
 .prop-linha.a-arrastar{opacity:.45}.prop-linha.alvo-arrastar{outline:2px dashed var(--ink-3);outline-offset:2px}
 .prop-img-falha{display:grid;gap:4px;text-align:center;padding:8px;color:#8a5a00;font-size:12px}.prop-img-falha small{font-size:10.5px;color:var(--ink-3);word-break:break-all}
-.prop-valores{flex:0 1 220px;display:flex;flex-direction:column;gap:10px}
-.prop-qp{display:flex;gap:8px}.prop-qp label{flex:1}.prop-qp input{width:100%;box-sizing:border-box;text-align:right}
+.prop-valores{flex:0 0 auto;display:flex;flex-direction:column;gap:10px}
+/* 08-12-2026: rótulos numa linha à altura da «Ref.» e caixas à altura do título */
+.prop-qp{display:grid;grid-template-columns:64px 104px 76px;gap:8px;align-items:end}
+.prop-qp label{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:600;line-height:1.35;white-space:nowrap;color:var(--ink-3)}
+.prop-qp input{width:100%;box-sizing:border-box;text-align:right;margin-top:2px}
 .prop-total{text-align:right}.prop-total b{font-size:20px;display:block}.prop-total small{color:var(--ink-3)}
 .prop-linha-pe{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px 18px;border-top:1px solid var(--line);background:var(--surface-2)}
 .prop-linha-pe label{width:110px}.prop-linha-pe label.cresce{flex:1 1 200px;width:auto}
@@ -1208,3 +1211,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pf-cats button:hover{background:var(--surface-2)}
 @media (max-width:900px){.pf-resumo{grid-template-columns:1fr}.pf-principal{max-width:360px}.pf-grelha,.pf-grelha4{grid-template-columns:1fr 1fr}.pf-listas{grid-template-columns:1fr}.pf-topo{position:static}}
 @media (max-width:560px){.pf-grelha,.pf-grelha4{grid-template-columns:1fr}.pf-tit h1{font-size:17px}.pf-sec{padding:14px}.pf-tab{overflow-x:auto}}
+
+.prop-procura{margin-top:4px}
+@media (max-width:640px){.prop-qp{grid-template-columns:1fr 1.4fr 1fr}}
