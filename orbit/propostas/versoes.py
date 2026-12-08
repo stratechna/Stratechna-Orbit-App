@@ -461,6 +461,8 @@ def _compor(d, mensagem: str, carrinho: str | None, proforma: str | None, respos
             corpo += _bloco("proforma", f'<p style="color:#555;font-size:13px">{escape_html(T["proforma"])} '
                                         f'<a href="{escape_html(proforma)}" style="color:#880000;font-weight:bold">{escape_html(T["proforma_botao"])}</a></p>')
     if depois:
+        if antes and not carrinho:   # a linha em branco antes da despedida (o join não a punha)
+            corpo += "<br>"
         corpo += "<br>".join(escape_html(l) for l in depois)
     # 07-12-2026 (Vítor): a assinatura da caixa que envia (a do Orbit Mail)
     assinatura = _mensagem_envio(d)["assinatura"]
