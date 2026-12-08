@@ -5164,7 +5164,7 @@ const ErpProposta = {
     // recálculo pelo ERP (preço, impostos, transporte/montagem, características) — nada é gravado
     let ultima = ""; let tr0;
     const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d.party_name, d.orbit_marca, d.orbit_transporte_modo, d.orbit_transporte_total, d.orbit_montagem_total, d.taxes_and_charges,
-      (d.items || []).filter((l) => !l.orbit_de).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.orbit_transporte, l.orbit_montagem])]); };
+      (d.items || []).filter((l) => !l.orbit_de).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.orbit_transporte, l.orbit_montagem, l.orbit_periodicidade, l.orbit_compromisso, l.orbit_meses_incluidos])]); };
     let nRec = 0;
     const recalcular = async () => {
       if (ro.value) return; const n = ++nRec; const enviado = JSON.parse(JSON.stringify(doc.value));
@@ -5193,6 +5193,8 @@ const ErpProposta = {
       const n = linhas.value.length;
       doc.value.items.splice(n, 0, { name: "novo-" + Math.random().toString(36).slice(2, 9), doctype: "Quotation Item", item_code: p.item_code, item_name: p.item_name, qty: 1,
         rate: p.preco || 0, image: p.image, uom: p.uom, orbit_caracteristicas: p.caracteristicas || p.orbit_caracteristicas || "", brand: doc.value.orbit_marca, orbit_fonte: p.orbit_fonte || "" });
+      const nova = doc.value.items[n];
+      apiP("subscricao.artigo", { codigo: p.item_code }).then((a) => { if (a && a.periodicidade) { nova.orbit_periodicidade = a.periodicidade; nova.orbit_compromisso = a.compromisso; nova.orbit_meses_incluidos = a.meses_incluidos; } }).catch(() => {});
       q.value = ""; sug.value = []; nextTick(() => { const c = document.querySelector(".prop-procura input"); if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); c.focus({ preventScroll: true }); } });
     };
     const internet = async () => {
@@ -5326,10 +5328,38 @@ const ErpProposta = {
     const porPreco = (l, v) => { const b = r2(v); const d = Number(l.discount_percentage) || 0; l.price_list_rate = b; l.rate = r2(b * (1 - d / 100)); };
     const porDesconto = (l, v) => { const b = precoBase(l); const d = Math.min(100, Math.max(0, Number(v) || 0)); l.price_list_rate = b; l.discount_percentage = d;
       l.discount_amount = r2(b * d / 100); l.rate = r2(b * (1 - d / 100)); };
-    const NA_LINHA = ["item_code", "item_name", "description", "qty", "rate", "price_list_rate", "discount_percentage", "discount_amount", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de"];
+    const NA_LINHA = ["item_code", "item_name", "description", "qty", "rate", "price_list_rate", "discount_percentage", "discount_amount", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de", "orbit_periodicidade", "orbit_compromisso", "orbit_meses_incluidos"];
+    // 08-12-2026 (Vítor): subscrições no orçamento — ciclo por linha (vazio = pagamento único), compromisso e meses
+    // incluídos; o preço acompanha o ciclo quando o artigo traz o preço de cada ciclo (serviços do portal)
+    const CICLOS = { Mensal: 1, Trimestral: 3, Semestral: 6, Anual: 12 };
+    const POR = { Mensal: "mês", Trimestral: "trimestre", Semestral: "semestre", Anual: "ano" };
+    const porCiclo = async (l, v) => {
+      l.orbit_periodicidade = v || "";
+      if (!v) return;
+      if (!l.orbit_compromisso) l.orbit_compromisso = 12;
+      try { const a = await apiP("subscricao.artigo", { codigo: l.item_code }); const p = a && a.precos && a.precos[v]; if (p) porPreco(l, p); } catch (e) {}
+    };
+    const subs = computed(() => {
+      let unico = 0, hoje = 0, total = 0, meses = 0, tem = false; const ciclos = {};
+      for (const l of (doc.value?.items || [])) {
+        if (l.is_alternative) continue;
+        const v = (l.amount != null ? l.amount : (l.qty || 0) * (l.rate || 0)) || 0;
+        const per = l.orbit_de ? "" : l.orbit_periodicidade;
+        if (CICLOS[per]) {
+          tem = true; ciclos[per] = (ciclos[per] || 0) + v;
+          const comp = Number(l.orbit_compromisso) || 12, inc = Number(l.orbit_meses_incluidos) || 0;
+          total += v * Math.max(0, Math.ceil((comp - inc) / CICLOS[per])); meses = Math.max(meses, comp);
+          if (!inc) hoje += v;
+        } else { unico += v; hoje += v; total += v; }
+      }
+      const dsc = Number(doc.value?.discount_amount) || 0; unico -= dsc; hoje -= dsc; total -= dsc;
+      const net = Number(doc.value?.net_total) || 0; const taxa = net ? (Number(doc.value?.total_taxes_and_charges) || 0) / net : 0;
+      return { tem, unico, hoje, total, meses: meses || 12, taxa, totalIva: total * (1 + taxa),
+        ciclos: Object.keys(CICLOS).filter((k) => ciclos[k]).map((k) => ({ ciclo: k, por: POR[k], valor: ciclos[k] })) };
+    });
     return { NA_PROPOSTA, NA_LINHA, linhaMais, aSugerir, sugDe, fab, rever, eUrl, lerPagina, lerComIa, depoisDeCriar, statusPt, link, doc, novo, sujo, a, aviso, marcas, versoes, ro, linhas, docstatus, moeda, totais, marcaSel, corMarca, q, sug, procurando, acrescentar, internet, remover,
       gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC, imgFalha, origemImg, textoDesc, htmlDesc, valorDesc, escreverDesc,
-      linhasVista, pos, mover, pega, arrastada, alvo, inicioArrastar, fimArrastar, largar, precoBase, porPreco, porDesconto, editorEnvio };
+      CICLOS, POR, porCiclo, subs, linhasVista, pos, mover, pega, arrastada, alvo, inicioArrastar, fimArrastar, largar, precoBase, porPreco, porDesconto, editorEnvio };
   },
   template: `<div v-if="doc" class="pad prop">
     <div class="sub"><a :href="irErp('Quotation')">← Orçamentos</a> · <a v-if="!novo" :href="irErp('Quotation', doc.name) + '/completa'">ficha completa</a></div>
@@ -5394,7 +5424,10 @@ const ErpProposta = {
               <div class="prop-qp"><label>Qtd.<input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro"></label><label>Preço unit.<input type="number" min="0" step="0.01" :value="precoBase(l)" @change="porPreco(l, $event.target.value)" :disabled="ro"></label>
                 <label>Desc. %<input type="number" min="0" max="100" step="0.01" :value="l.discount_percentage || ''" @change="porDesconto(l, $event.target.value)" :disabled="ro" placeholder="0"></label></div>
               <div v-if="l.discount_percentage > 0" class="sub" style="text-align:right">Com o desconto: {{ moeda(l.rate) }} por unidade</div>
-              <div class="prop-total"><b>{{ moeda(l.amount != null ? l.amount : (l.qty||0)*(l.rate||0)) }}</b><small v-if="doc.orbit_mostrar_iva">+ IVA</small></div>
+              <div class="prop-ciclo"><label>Pagamento<select :value="l.orbit_periodicidade || ''" @change="porCiclo(l, $event.target.value)" :disabled="ro"><option value="">Único</option><option v-for="(m, k) in CICLOS" :key="k" :value="k">Subscrição {{ k.toLowerCase() }}</option></select></label>
+                <template v-if="l.orbit_periodicidade"><label>Compromisso<span class="prop-un"><input type="number" min="1" step="1" v-model.number="l.orbit_compromisso" :disabled="ro"> meses</span></label>
+                <label>Incluídos<span class="prop-un"><input type="number" min="0" step="1" v-model.number="l.orbit_meses_incluidos" :disabled="ro" placeholder="0"> meses</span></label></template></div>
+              <div class="prop-total"><b>{{ moeda(l.amount != null ? l.amount : (l.qty||0)*(l.rate||0)) }}<template v-if="l.orbit_periodicidade">/{{ POR[l.orbit_periodicidade] }}</template></b><small v-if="l.orbit_periodicidade && l.orbit_meses_incluidos" style="display:block">a partir do {{ Number(l.orbit_meses_incluidos) + 1 }}.º mês</small><small v-if="doc.orbit_mostrar_iva">+ IVA</small></div>
             </div>
           </div>
           <div class="prop-linha-pe">
@@ -5440,6 +5473,13 @@ const ErpProposta = {
           <div class="prop-tot forte"><span>Total sem IVA</span><span>{{ moeda(totais.sem) }}</span></div>
           <div class="prop-tot"><span>IVA</span><span>{{ moeda(totais.iva) }}</span></div>
           <div class="prop-tot final"><span>Total com IVA</span><b>{{ moeda(totais.com) }}</b></div>
+          <template v-if="subs.tem"><h3 class="prop-subs-tit">Com as subscrições</h3>
+            <div class="prop-tot" v-if="subs.unico"><span>Pagamento único</span><span>{{ moeda(subs.unico) }}</span></div>
+            <div class="prop-tot" v-for="c in subs.ciclos" :key="c.ciclo"><span>Subscrição por {{ c.por }}</span><span>{{ moeda(c.valor) }}</span></div>
+            <div class="prop-tot forte"><span>Na adjudicação</span><span>{{ moeda(subs.hoje) }}</span></div>
+            <div class="prop-tot forte"><span>{{ subs.meses }} meses de compromisso</span><span>{{ moeda(subs.total) }}</span></div>
+            <div class="prop-tot final"><span>Com IVA</span><b>{{ moeda(subs.totalIva) }}</b></div>
+            <p class="sub" style="margin:6px 0 0">No PDF saem estes totais, sem IVA e com IVA. O valor do negócio passa a ser o do compromisso.</p></template>
           <fieldset :disabled="ro"><legend class="sub">Transporte e montagem</legend>
             <div class="prop-chips"><button v-for="o in ['Por produto','No total','Não incluir']" :key="o" type="button" :class="{ativo: (doc.orbit_transporte_modo||'Por produto')===o}" @click="doc.orbit_transporte_modo=o">{{ o }}</button></div>
             <div v-if="doc.orbit_transporte_modo==='No total'" class="prop-qp" style="margin-top:8px"><label>Transporte<input type="number" min="0" step="0.01" v-model.number="doc.orbit_transporte_total"></label><label>Montagem<input type="number" min="0" step="0.01" v-model.number="doc.orbit_montagem_total"></label></div>

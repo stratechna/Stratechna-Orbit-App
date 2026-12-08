@@ -77,6 +77,106 @@ def _resumo(html, nome, maximo=350):
     return out
 
 
+def _blocos(html_txt):
+    """08-12-2026 (Vítor: fichas com a descrição completa): HTML ou texto → [{"p": "…"} | {"ul": [...]}], sem cortes."""
+    t = html_txt or ""
+    if "<" not in t:
+        t = re.sub(r"(?m)^\s*[-•–]\s+(.*)$", r"<li>\1</li>", t)
+        t = "\n".join(f"<p>{x}</p>" if x.strip() and "<li>" not in x else x for x in t.split("\n\n"))
+    t = re.sub(r"(?i)<\s*br\s*/?>", "\n", t)
+    t = re.sub(r"(?i)<\s*li[^>]*>", "\u0001", t)
+    t = re.sub(r"(?i)</\s*li\s*>", "\u0002", t)
+    t = re.sub(r"(?i)</\s*(p|div|h[1-6]|ul|ol|table|tr)\s*>", "\n\n", t)
+    t = frappe.utils.strip_html(t)
+    import html as _h
+    t = _h.unescape(t)
+    out = []
+    for parte in re.split(r"(\u0001[^\u0002]*\u0002?)", t):
+        if parte.startswith("\u0001"):
+            item = " ".join(parte.strip("\u0001\u0002").split())
+            if item:
+                if out and "ul" in out[-1]:
+                    out[-1]["ul"].append(item)
+                else:
+                    out.append({"ul": [item]})
+            continue
+        for par in re.split(r"\n\s*\n", parte):
+            par = " ".join(par.split())
+            if par:
+                out.append({"p": par})
+    return out
+
+
+def _lista_html(html_txt):
+    itens = []
+    for b in _blocos(html_txt):
+        itens += b.get("ul") or ([b["p"]] if b.get("p") else [])
+    return itens
+
+
+_INTERNO = re.compile(r"fornecedor|armaz|stock|custo|margem", re.I)
+
+
+def _ficha(l, sub):
+    """Ficha técnica completa a partir do artigo: descrição completa, destaques/«inclui», especificações por grupo,
+    o que vem na caixa e identificação. O que se escreveu na linha (descrição, características) também entra."""
+    import json
+    a = frappe._dict()
+    if l.item_code and frappe.db.exists("Item", l.item_code):
+        meta = frappe.get_meta("Item")
+        campos = [c for c in ("description", "orbit_descricao_longa", "orbit_descricao_curta", "orbit_especificacoes",
+                              "orbit_o_que_vem_na_caixa", "orbit_atributos_locais", "orbit_fabricante", "orbit_mpn",
+                              "orbit_ean", "orbit_servico_portal") if c == "description" or meta.has_field(c)]
+        a = frappe._dict(frappe.db.get_value("Item", l.item_code, campos, as_dict=True) or {})
+    longa = a.get("orbit_descricao_longa") or a.get("description") or ""
+    linha = l.description or ""
+    if len(frappe.utils.strip_html(linha)) > len(frappe.utils.strip_html(longa)):
+        longa = linha
+    texto = _blocos(longa)
+    if texto and texto[0].get("p") and texto[0]["p"].strip() == (l.item_name or "").strip():
+        texto = texto[1:]
+    destaques = [x for x in _lista_html(a.get("orbit_descricao_curta")) if x]
+    # não repetir na descrição os pontos que já vão nos destaques
+    if destaques:
+        texto = [b for b in texto if not (b.get("ul") and set(b["ul"]) <= set(destaques))]
+    grupos = []
+    vistos = set()
+    for bruto in (a.get("orbit_especificacoes") or "").splitlines():
+        try:
+            g = json.loads(bruto)
+        except ValueError:
+            continue
+        itens = []
+        for it in g.get("itens") or []:
+            par = _caract_ok(it.get("nome"), str(it.get("valor") or "").replace(" ¦ ", "; "))
+            if par and not _INTERNO.search(par[0]):
+                itens.append(par); vistos.add(par[0].lower())
+        if itens:
+            grupos.append({"grupo": g.get("grupo") or "", "itens": itens})
+    extra = [p for p in _caracteristicas(l.get("orbit_caracteristicas")) + _caracteristicas(a.get("orbit_atributos_locais"))
+             if p[0].lower() not in vistos and not _INTERNO.search(p[0])]
+    unicos = []
+    for k, v in extra:
+        if k.lower() not in vistos:
+            vistos.add(k.lower()); unicos.append((k, v))
+    if unicos:
+        grupos.append({"grupo": "Características" if grupos else "", "itens": unicos})
+    ident = []
+    if a.get("orbit_fabricante"):
+        ident.append(("Marca", a.orbit_fabricante))
+    if a.get("orbit_mpn") and a.orbit_mpn != l.item_code:
+        ident.append(("Referência do fabricante", a.orbit_mpn))
+    if a.get("orbit_ean"):
+        ident.append(("EAN", a.orbit_ean))
+    if sub:
+        ident.append(("Pagamento", sub))
+    if ident:
+        grupos.append({"grupo": "Identificação" if not sub else "Condições", "itens": ident})
+    caixa = _lista_html(a.get("orbit_o_que_vem_na_caixa"))
+    return frappe._dict(texto=texto, destaques=destaques, rotulo_destaques="Inclui" if a.get("orbit_servico_portal") else "Destaques",
+                        grupos=grupos, caixa=caixa)
+
+
 def _nome_completo(l):
     """07-12-2026: o ERP guarda o nome do artigo até 140 caracteres; o nome inteiro está nos dados da loja
     (`orbit_dados_loja.titulo`). Na proposta vai sempre inteiro, se a linha ainda tiver o nome do artigo."""
@@ -284,6 +384,7 @@ def _marca(doc):
 
 
 def proposta(doc):
+    from orbit.propostas import subscricao as S
     marca = _marca(doc)
     modo = doc.get("orbit_transporte_modo") or "Por produto"
     linhas, n, letra = [], 0, 0
@@ -316,7 +417,15 @@ def proposta(doc):
                 else flt(l.rate) / (1 - desc / 100)
         elif desc >= 100:
             base = flt(l.price_list_rate)
+        per = l.get("orbit_periodicidade") if l.get("orbit_periodicidade") in S.CICLOS else ""
+        sub_txt = ""
+        if per:
+            comp, inc = cint(l.get("orbit_compromisso")) or 12, cint(l.get("orbit_meses_incluidos"))
+            sub_txt = f"{per.lower()}, compromisso de {comp} meses" + (f", os primeiros {inc} meses incluídos" if inc else "")
         linhas.append(frappe._dict({
+            "ciclo": per, "por": S.POR.get(per, ""), "subscricao": sub_txt,
+            "desde": f"a partir do {cint(l.get('orbit_meses_incluidos')) + 1}.º mês" if per and cint(l.get("orbit_meses_incluidos")) else "",
+            "ficha": _ficha(l, sub_txt.capitalize() if sub_txt else ""),
             "desconto": (f"{desc:g}".replace(".", ",") + " %") if desc > 0 else "",
             "preco_tabela": _eur(base),
             "numero": numero, "alternativa": bool(l.is_alternative), "de": str(n),
@@ -366,7 +475,18 @@ def proposta(doc):
         dias = (frappe.utils.getdate(doc.valid_till) - frappe.utils.getdate(doc.transaction_date)).days
         validade = f"{dias} dias, até {formatdate(doc.valid_till, 'dd-MM-yyyy')}"
 
+    sr = S.resumo(doc)
+    subs = None
+    if sr["tem"]:
+        subs = frappe._dict({
+            "unico": _eur(sr["unico"]), "ha_unico": bool(sr["unico"]), "hoje": _eur(sr["hoje"]),
+            "hoje_iva": _eur(sr["hoje_iva"]),
+            "ciclos": [frappe._dict(c, valor=_eur(c["valor"])) for c in sr["ciclos"]],
+            "meses": sr["compromisso_meses"], "total": _eur(sr["total_compromisso"]),
+            "total_iva": _eur(sr["total_compromisso_iva"]), "iva": _eur(sr["total_compromisso_iva"] - sr["total_compromisso"]),
+        })
     return frappe._dict({
+        "subs": subs,
         "marca": marca, "linhas": linhas, "modo": modo, "ha_desconto": any(x.desconto for x in linhas), "ha_imagens": any(x.imagem for x in linhas),
         "equipamentos": _eur(equipamentos), "transporte": _eur(transporte), "montagem": _eur(montagem),
         "tem_transporte": modo != "Não incluir" and (transporte or montagem),

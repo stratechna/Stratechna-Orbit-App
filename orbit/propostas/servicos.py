@@ -15,6 +15,7 @@ docs/PLANO-FUNIL-UNICO-ORCAMENTOS.md, F4 (D6 e U6):
 """
 from __future__ import annotations
 
+import json
 import re
 
 import html
@@ -115,6 +116,28 @@ def _preco(codigo: str, valor: float, uom: str):
     p.insert(ignore_permissions=True)
 
 
+def _extras(s: dict) -> dict:
+    """08-12-2026: ficha técnica completa e subscrição (orbit/propostas/subscricao.py) a partir do catálogo do portal."""
+    meta = frappe.get_meta("Item")
+    out = {}
+    if meta.has_field("orbit_tipo_preco"):
+        ciclo = (s.get("ciclo") or "").strip()
+        from orbit.propostas.subscricao import CICLOS
+        if ciclo in CICLOS:
+            precos = {k: flt(v) for k, v in (s.get("precos_ciclo") or {}).items() if k in CICLOS and v is not None}
+            out.update({"orbit_tipo_preco": "Subscrição", "orbit_periodicidade": ciclo,
+                        "orbit_compromisso": int(s.get("compromisso") or 12),
+                        "orbit_meses_incluidos": int(s.get("meses_incluidos") or 0),
+                        "orbit_precos_ciclo": json.dumps(precos, ensure_ascii=False, sort_keys=True) if precos else ""})
+        else:
+            out.update({"orbit_tipo_preco": "Pagamento único", "orbit_periodicidade": "", "orbit_precos_ciclo": ""})
+    if meta.has_field("orbit_descricao_longa") and s.get("descricao_longa"):
+        out["orbit_descricao_longa"] = sem_emoji(s["descricao_longa"])
+    if meta.has_field("orbit_descricao_curta") and s.get("inclui"):
+        out["orbit_descricao_curta"] = "<ul>" + "".join(f"<li>{html.escape(sem_emoji(x))}</li>" for x in s["inclui"] if x) + "</ul>"
+    return out
+
+
 def _imagem(codigo: str, url: str | None):
     """08-12-2026: a imagem do serviço (produto da loja stratechna.com ou cartão no mesmo desenho) — o portal manda o
     endereço; o Orbit guarda uma cópia em /files (orbit.inventario.imagens). Uma cópia local de outra imagem (o nome
@@ -154,6 +177,7 @@ def aplicar(servicos: list, todos: list | None = None) -> dict:
             desc = sem_emoji(s.get("descricao")) or nome
             valores = {"item_name": nome[:140], "description": desc, "item_group": _grupo(s.get("familia")),
                        "disabled": 0, MARCA: 1, "orbit_ciclo": (s.get("ciclo") or "")[:40]}
+            valores.update(_extras(s))
             if frappe.db.exists("Item", codigo):
                 doc = frappe.get_doc("Item", codigo)
                 if any(html.unescape(str(doc.get(k) or "")) != html.unescape(str(v or "")) for k, v in valores.items()):
