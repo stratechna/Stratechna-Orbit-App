@@ -115,6 +115,25 @@ def _preco(codigo: str, valor: float, uom: str):
     p.insert(ignore_permissions=True)
 
 
+def _imagem(codigo: str, url: str | None):
+    """08-12-2026: a imagem do serviço (produto da loja stratechna.com ou cartão no mesmo desenho) — o portal manda o
+    endereço; o Orbit guarda uma cópia em /files (orbit.inventario.imagens). Uma cópia local de outra imagem (o nome
+    do ficheiro guarda o da origem) é substituída quando o portal muda a imagem. Os orçamentos em rascunho com a
+    linha sem imagem também a recebem."""
+    if not url or not url.startswith("https://"):
+        return
+    atual = frappe.db.get_value("Item", codigo, "image") or ""
+    origem = re.sub(r"[^A-Za-z0-9._-]+", "-", url.rsplit("/", 1)[-1].split("?")[0].rsplit(".", 1)[0])[:60].strip("-.")
+    if atual == url or (atual.startswith("/files/") and origem and origem in atual):
+        return
+    frappe.db.set_value("Item", codigo, "image", url, update_modified=False)
+    frappe.db.sql("""update `tabQuotation Item` qi join tabQuotation q on q.name = qi.parent
+                     set qi.image = %s where qi.item_code = %s and q.docstatus = 0 and ifnull(qi.image, '') = ''""",
+                  (url, codigo))
+    frappe.enqueue("orbit.inventario.imagens.localizar_artigo", queue="short", enqueue_after_commit=True,
+                   codigo=codigo, url=url)
+
+
 def aplicar(servicos: list, todos: list | None = None) -> dict:
     """Cria ou actualiza os artigos dos serviços. `todos`: as referências do catálogo inteiro — os serviços do espelho
     que lá não estão ficam desactivados (o portal manda o catálogo em lotes e a lista completa à parte)."""
@@ -153,6 +172,7 @@ def aplicar(servicos: list, todos: list | None = None) -> dict:
                 feitos["novos"] += 1
             if s.get("preco") is not None:
                 _preco(codigo, flt(s.get("preco")), doc.stock_uom or uom)
+            _imagem(codigo, s.get("imagem"))
         except Exception as e:  # noqa: BLE001
             frappe.db.rollback()
             feitos["erros"].append(f"{codigo}: {str(e)[:120]}")
