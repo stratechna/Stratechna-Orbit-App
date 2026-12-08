@@ -5,7 +5,7 @@
   uma versão (B, C…) fica no negócio da base.
 * O negócio segue os orçamentos, só para a frente (D6): submetido → «Proposal/Quotation»; encomendado (Sales Order) →
   Won; todos perdidos → Lost. Valor = soma dos orçamentos abertos, a versão mais recente de cada base (D4);
-  `orbit_valor_negocio` substitui o total quando está preenchido (as propostas do portal: 12 × mensal + único).
+  `orbit_valor_negocio` substitui o total quando está preenchido (com subscrições, o total do compromisso — também nas propostas do portal; sem subscrições, o que o portal manda).
 * Cliente que ainda é lead entra como Prospect (D1); a encomenda converte-o em Customer (o próprio ERPNext o faz).
 """
 import frappe
