@@ -1528,10 +1528,15 @@ def _linhas_portal(doc, linhas):
         preco = flt(l.get("preco"))
         from orbit.propostas.servicos import sem_emoji
         nome = sem_emoji(l.get("nome")) or cod
-        doc.append("items", {"item_code": cod, "item_name": nome[:140],
-                             "description": sem_emoji(l.get("descricao")) or nome,
-                             "qty": flt(l.get("quantidade")) or 1, "rate": preco, "price_list_rate": preco,
-                             "orbit_observacoes": _limpo(l.get("nota"))})
+        linha = {"item_code": cod, "item_name": nome[:140],
+                 "description": sem_emoji(l.get("descricao")) or nome,
+                 "qty": flt(l.get("quantidade")) or 1, "rate": preco, "price_list_rate": preco,
+                 "orbit_observacoes": _limpo(l.get("nota"))}
+        # 08-12-2026 (PLANO-PROPOSTAS-AUTOMATICAS-IA P1): o portal diz se a linha é subscrição (ciclo, meses incluídos)
+        if l.get("periodicidade") and frappe.get_meta("Quotation Item").has_field("orbit_periodicidade"):
+            linha.update({"orbit_periodicidade": l["periodicidade"], "orbit_meses_incluidos": cint(l.get("meses_incluidos")),
+                          "orbit_compromisso": cint(l.get("compromisso")) or 12})
+        doc.append("items", linha)
     if not doc.items:
         cod = _artigo_portal("SERVICO-PORTAL", "Serviços da proposta")
         doc.append("items", {"item_code": cod, "qty": 1, "rate": 0, "price_list_rate": 0})

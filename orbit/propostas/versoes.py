@@ -218,6 +218,31 @@ _CARRINHO = {
 }
 
 
+# 08-12-2026 (PLANO-PROPOSTAS-AUTOMATICAS-IA P1): o orçamento espelho de uma proposta do portal aceita-se no portal
+_ACEITAR = {
+    "pt": {"titulo": "Como aceitar", "texto": "Esta proposta aceita-se online: na página da proposta pode rever as opções, "
+           "aceitar e tratar do contrato e do pagamento.", "botao": "Ver e aceitar a proposta"},
+    "en": {"titulo": "How to accept", "texto": "This proposal is accepted online: on the proposal page you can review the "
+           "options, accept it and complete the contract and payment.", "botao": "View and accept the proposal"},
+    "es": {"titulo": "Cómo aceptar", "texto": "Esta propuesta se acepta online: en la página de la propuesta puede revisar "
+           "las opciones, aceptarla y completar el contrato y el pago.", "botao": "Ver y aceptar la propuesta"},
+    "fr": {"titulo": "Comment accepter", "texto": "Cette proposition s’accepte en ligne : sur la page de la proposition, vous "
+           "pouvez revoir les options, l’accepter et finaliser le contrat et le paiement.", "botao": "Voir et accepter la proposition"},
+}
+
+
+def _bloco_aceitar(d) -> str:
+    link = d.get("orbit_link_portal") if d.get("orbit_ref_portal") else None
+    if not link:
+        return ""
+    from frappe.utils import escape_html
+    T = _ACEITAR.get((d.get("language") or "pt")[:2].lower()) or _ACEITAR["pt"]
+    return (f'<div style="margin:18px 0 8px;padding:12px 14px;border-left:4px solid #880000;background:#f7f2f2">'
+            f'<b>{escape_html(T["titulo"])}</b><br>{escape_html(T["texto"])}</div>'
+            f'<p style="margin:12px 0 18px"><a href="{escape_html(link)}" style="background:#880000;color:#fff;'
+            f'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">{escape_html(T["botao"])}</a></p>')
+
+
 def _textos_carrinho(lingua):
     return _CARRINHO.get((lingua or "pt")[:2].lower()) or _CARRINHO["pt"]
 
@@ -460,8 +485,10 @@ def _compor(d, mensagem: str, carrinho: str | None, proforma: str | None, respos
         if proforma:
             corpo += _bloco("proforma", f'<p style="color:#555;font-size:13px">{escape_html(T["proforma"])} '
                                         f'<a href="{escape_html(proforma)}" style="color:#880000;font-weight:bold">{escape_html(T["proforma_botao"])}</a></p>')
+    aceitar = "" if carrinho else _bloco_aceitar(d)
+    corpo += aceitar
     if depois:
-        if antes and not carrinho:   # a linha em branco antes da despedida (o join não a punha)
+        if antes and not carrinho and not aceitar:   # a linha em branco antes da despedida (o join não a punha)
             corpo += "<br>"
         corpo += "<br>".join(escape_html(l) for l in depois)
     # 07-12-2026 (Vítor): a assinatura da caixa que envia (a do Orbit Mail)
@@ -556,7 +583,22 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
     if carrinho:
         from orbit.propostas.loja import depois_de_enviar
         depois_de_enviar(d)
+    if d.get("orbit_ref_portal"):
+        _avisar_portal_enviada(d, para, quando)
     return {"ok": True, "agendado": str(quando) if quando else None}
+
+
+def _avisar_portal_enviada(d, para, quando):
+    """08-12-2026 (P1): o orçamento espelho saiu pelo Orbit → fica no registo da proposta do portal. Nunca trava o envio."""
+    try:
+        import os
+        from orbit.propostas.loja import _portal
+        site = os.path.basename(os.path.realpath(frappe.get_site_path()))
+        _portal("/api/v1/orbit/proposta-enviada", {"site": site, "ref": d.orbit_ref_portal, "orcamento": d.name,
+                                                   "para": para, "utilizador": frappe.session.user,
+                                                   "agendado": str(quando) if quando else None})
+    except Exception:  # noqa: BLE001
+        frappe.log_error(title=f"Orbit: avisar o portal do envio de {d.name}")
 
 
 def garantir_indices():

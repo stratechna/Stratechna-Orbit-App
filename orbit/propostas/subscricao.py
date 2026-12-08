@@ -94,6 +94,8 @@ def antes_de_validar(doc, method=None):
     """Quotation.before_validate: linha nova de um artigo de subscrição herda o ciclo; valor do negócio = compromisso."""
     if not _tem("Quotation Item", "orbit_periodicidade"):
         return
+    if doc.get("orbit_ref_portal"):
+        return                             # espelho de uma proposta do portal: é o portal que diz o ciclo de cada linha
     for l in doc.get("items") or []:
         if l.get("orbit_periodicidade") or l.get("orbit_de"):
             continue
