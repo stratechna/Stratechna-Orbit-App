@@ -144,6 +144,9 @@
   .rz-tab tr.cinza td { color: #3d454d; background: #f6f7f8; }
   .rz-tab tr.cinza .nome { font-weight: normal; }
   .rz-tab tr.alt td { color: #4a535c; }
+  /* 08-12-2026 (Vítor): miniatura do produto também na tabela do resumo */
+  .rz-tab td.mini { width: 46px; padding-right: 0; }
+  .rz-tab td.mini img { width: 42px; height: 42px; object-fit: contain; display: block; }
   .rz-totais { width: 52% !important; margin: 10px 0 0 auto; page-break-inside: avoid; }
   .rz-totais td { padding: 2px 0; font-size: 9.5px; border: 0; }
   .rz-totais td.v { text-align: right; white-space: nowrap; }
@@ -226,25 +229,26 @@
   </div>{% endif %}
 
   <table class="rz-tab" style="margin-top:8px">
-    <thead><tr><th>N.º</th><th>Artigo</th><th class="q">Qtd.</th><th class="num">Preço unit.</th><th class="num">Total</th></tr></thead>
+    <thead><tr><th>N.º</th>{% if p.ha_imagens %}<th></th>{% endif %}<th>Artigo</th><th class="q">Qtd.</th><th class="num">Preço unit.</th>{% if p.ha_desconto %}<th class="num">Desc.</th>{% endif %}<th class="num">Total</th></tr></thead>
     <tbody>
     {% for l in p.linhas %}
       <tr class="{{ 'alt' if l.alternativa else '' }}"><td class="n">{{ l.numero }}</td>
+        {% if p.ha_imagens %}<td class="mini">{% if l.imagem %}<img src="{{ l.imagem }}" alt="">{% endif %}</td>{% endif %}
         <td>{% if l.referencia not in ("MONTAGEM", "TRANSPORTE") %}<div class="ref">Ref. {{ l.referencia }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}</div>{% endif %}
           <div class="nome">{{ l.nome }}</div>
           {% if l.alternativa %}<div class="sub"><span class="op-selo">Alternativa à linha {{ l.de }}</span> — não incluída no total</div>
           {% elif l.resumo %}<div class="sub">{{ l.resumo }}</div>{% endif %}
           {% if l.observacoes %}<div class="sub">Nota: {{ l.observacoes }}</div>{% endif %}</td>
-        <td class="q">{{ l.qtd }}</td><td class="num">{{ l.preco }}</td><td class="num">{{ l.total }}</td></tr>
+        <td class="q">{{ l.qtd }}</td><td class="num">{{ l.preco_tabela }}</td>{% if p.ha_desconto %}<td class="num">{{ l.desconto or "—" }}</td>{% endif %}<td class="num">{{ l.total }}</td></tr>
     {% endfor %}
     {% if p.portes %}
-      <tr class="cinza"><td></td><td><div class="nome">{{ p.portes.nome }}</div>{% if p.portes.sub %}<div class="sub">{{ p.portes.sub }}</div>{% endif %}</td>
-        <td class="q"></td><td class="num"></td><td class="num">{{ p.portes.valor }}</td></tr>
+      <tr class="cinza"><td></td>{% if p.ha_imagens %}<td></td>{% endif %}<td><div class="nome">{{ p.portes.nome }}</div>{% if p.portes.sub %}<div class="sub">{{ p.portes.sub }}</div>{% endif %}</td>
+        <td class="q"></td><td class="num"></td>{% if p.ha_desconto %}<td></td>{% endif %}<td class="num">{{ p.portes.valor }}</td></tr>
     {% elif p.ha_transporte %}
-      <tr class="cinza"><td></td><td><div class="nome">Transporte</div></td><td class="q"></td><td class="num"></td><td class="num">{{ p.transporte }}</td></tr>
+      <tr class="cinza"><td></td>{% if p.ha_imagens %}<td></td>{% endif %}<td><div class="nome">Transporte</div></td><td class="q"></td><td class="num"></td>{% if p.ha_desconto %}<td></td>{% endif %}<td class="num">{{ p.transporte }}</td></tr>
     {% endif %}
     {% if p.tem_montagem %}
-      <tr class="cinza"><td></td><td><div class="nome">Montagem</div></td><td class="q"></td><td class="num"></td><td class="num">{{ p.montagem }}</td></tr>
+      <tr class="cinza"><td></td>{% if p.ha_imagens %}<td></td>{% endif %}<td><div class="nome">Montagem</div></td><td class="q"></td><td class="num"></td>{% if p.ha_desconto %}<td></td>{% endif %}<td class="num">{{ p.montagem }}</td></tr>
     {% endif %}
     </tbody>
   </table>
@@ -369,7 +373,7 @@
         {% if l.descricao %}<div class="op-texto">{{ l.descricao }}</div>{% endif %}
         {% if l.observacoes %}<div style="margin-top:5px"><span class="op-nota">Nota: {{ l.observacoes }}</span></div>{% endif %}
       </td>
-      <td class="op-preco"><div><span class="q">{{ l.qtd }} × {{ l.preco }}</span><br><span class="t">{{ l.total }}</span>{% if l.motivo %}<br><span class="i">{{ l.iva_rotulo }}</span>{% elif p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
+      <td class="op-preco"><div><span class="q">{{ l.qtd }} × {{ l.preco_tabela }}{% if l.desconto %} − {{ l.desconto }}{% endif %}</span><br><span class="t">{{ l.total }}</span>{% if l.motivo %}<br><span class="i">{{ l.iva_rotulo }}</span>{% elif p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
     </tr></table>
     {% else %}
     <table class="op-prod{% if loop.last %} ultimo{% endif %}"><tr>
@@ -382,7 +386,7 @@
             <div class="op-desig">{{ l.nome }}</div>
             {% if l.descricao %}<div class="op-texto">{{ l.descricao }}</div>{% endif %}
           </td>
-          <td class="op-preco" style="vertical-align:top"><div><span class="q">{{ l.qtd }} × {{ l.preco }}</span><br><span class="t">{{ l.total }}</span>{% if l.motivo %}<br><span class="i">{{ l.iva_rotulo }}</span>{% elif p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
+          <td class="op-preco" style="vertical-align:top"><div><span class="q">{{ l.qtd }} × {{ l.preco_tabela }}{% if l.desconto %} − {{ l.desconto }}{% endif %}</span><br><span class="t">{{ l.total }}</span>{% if l.motivo %}<br><span class="i">{{ l.iva_rotulo }}</span>{% elif p.mostrar_iva %}<br><span class="i">+ IVA {{ l.iva }}</span>{% endif %}</div></td>
         </tr></table>
         {% if l.caracteristicas %}<div class="op-specs">
           {%- for k, v in l.caracteristicas %}<span class="op-spec"><span class="k">{{ k }}</span><span class="v">{{ v }}</span></span>{% endfor -%}

@@ -5125,7 +5125,7 @@ const ErpProposta = {
     const doc = ref(null); const novo = ref(false); const sujo = ref(false); const a = ref(false); const aviso = ref("");
     const marcas = ref([]); const versoes = ref([]); const podeGravar = ref(true);
     const q = ref(""); const sug = ref([]); const procurando = ref(false); const fab = ref(""); let tq;
-    const abertas = ref({}); const envio = ref(null);
+    const abertas = ref({}); const envio = ref(null); const editorEnvio = ref(null);
     const carregar = async () => {
       const [r, ms] = await Promise.all([api("erp.documento", { doctype: "Quotation", name: props.name === "novo" ? undefined : props.name }), apiP("versoes.marcas")]);
       marcas.value = ms || []; doc.value = r.doc; novo.value = r.novo; podeGravar.value = r.novo ? true : r.pode_gravar;
@@ -5164,7 +5164,7 @@ const ErpProposta = {
     // recálculo pelo ERP (preço, impostos, transporte/montagem, características) — nada é gravado
     let ultima = ""; let tr0;
     const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d.party_name, d.orbit_marca, d.orbit_transporte_modo, d.orbit_transporte_total, d.orbit_montagem_total, d.taxes_and_charges,
-      (d.items || []).filter((l) => !l.orbit_de).map((l) => [l.item_code, l.qty, l.rate, l.orbit_transporte, l.orbit_montagem])]); };
+      (d.items || []).filter((l) => !l.orbit_de).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.orbit_transporte, l.orbit_montagem])]); };
     let nRec = 0;
     const recalcular = async () => {
       if (ro.value) return; const n = ++nRec; const enviado = JSON.parse(JSON.stringify(doc.value));
@@ -5256,9 +5256,15 @@ const ErpProposta = {
         if (s.assunto) envio.value.assunto = s.assunto; if (!envio.value.para && s.para) envio.value.para = s.para;
         // 07-12-2026: a mensagem vem composta do servidor (saudação pelo género, agradecimento, IA, loja, despedida);
         // a assinatura da caixa junta-se no envio
-        if (s.mensagem) envio.value.mensagem = s.mensagem; envio.value.assinatura = s.assinatura ? s.caixa : ""; }).catch(() => {}); };
+        if (s.mensagem) envio.value.mensagem = s.mensagem; envio.value.assinatura = s.assinatura ? s.caixa : "";
+        // 08-12-2026 (Vítor): o email abre já composto (saudação, texto, carrinho, assinatura e pedido citado) e editável
+        if (s.html) { envio.value.html = s.html; nextTick(() => { if (editorEnvio.value) { editorEnvio.value.innerHTML = s.html; citacaoVisivel(); } }); }
+        envio.value.pronto = true; }).catch(() => { if (envio.value) envio.value.pronto = true; }); };
+    const citacaoVisivel = () => { const c = editorEnvio.value && editorEnvio.value.querySelector("[data-orbit-citacao]"); if (c) c.style.display = envio.value && envio.value.responder ? "" : "none"; };
+    watch(() => envio.value && envio.value.responder, () => nextTick(citacaoVisivel));
     const enviar = async () => { a.value = true; try { const e = envio.value;
-      await apiP("versoes.enviar", { name: doc.value.name, para: e.para, assunto: e.assunto, mensagem: e.mensagem,
+      const html = e.html && editorEnvio.value ? editorEnvio.value.innerHTML : "";
+      await apiP("versoes.enviar", { name: doc.value.name, para: e.para, assunto: e.assunto, mensagem: e.mensagem, html,
         em_resposta_a: e.responder && e.resposta ? e.resposta.name : "", enviar_em: e.agendar && e.quando ? e.quando : "" }, true);
       toast(e.agendar && e.quando ? "Envio agendado para " + e.quando.replace("T", " às ") : "Orçamento enviado"); envio.value = null; } finally { a.value = false; } };
     // 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do catálogo do portal aceitam-se pela proposta do portal
@@ -5303,10 +5309,18 @@ const ErpProposta = {
     const descTxt = ref({});
     const valorDesc = (l) => (descTxt.value[l.name] ?? textoDesc(l.description));
     const escreverDesc = (l, t) => { descTxt.value[l.name] = t; l.description = htmlDesc(t) || "<p>" + esc(l.item_name || l.item_code || "") + "</p>"; };
-    const NA_LINHA = ["item_code", "item_name", "description", "qty", "rate", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de"];
+    // 08-12-2026 (Vítor): desconto por linha — o preço unitário é o de tabela; a linha guarda o desconto (%) do ERPNext e o
+    // preço já com o desconto (rate). O preço de tabela lê-se do price_list_rate quando bate certo, senão tira-se do rate.
+    const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+    const precoBase = (l) => { const d = Number(l.discount_percentage) || 0; if (d <= 0) return l.rate; if (d >= 100) return l.price_list_rate || 0;
+      if (l.price_list_rate && Math.abs(r2(l.price_list_rate * (1 - d / 100)) - r2(l.rate)) < 0.011) return l.price_list_rate; return r2(l.rate / (1 - d / 100)); };
+    const porPreco = (l, v) => { const b = r2(v); const d = Number(l.discount_percentage) || 0; l.price_list_rate = b; l.rate = r2(b * (1 - d / 100)); };
+    const porDesconto = (l, v) => { const b = precoBase(l); const d = Math.min(100, Math.max(0, Number(v) || 0)); l.price_list_rate = b; l.discount_percentage = d;
+      l.discount_amount = r2(b * d / 100); l.rate = r2(b * (1 - d / 100)); };
+    const NA_LINHA = ["item_code", "item_name", "description", "qty", "rate", "price_list_rate", "discount_percentage", "discount_amount", "orbit_caracteristicas", "orbit_transporte", "orbit_montagem", "orbit_observacoes", "orbit_de"];
     return { NA_PROPOSTA, NA_LINHA, linhaMais, aSugerir, sugDe, fab, rever, eUrl, lerPagina, lerComIa, depoisDeCriar, statusPt, link, doc, novo, sujo, a, aviso, marcas, versoes, ro, linhas, docstatus, moeda, totais, marcaSel, corMarca, q, sug, procurando, acrescentar, internet, remover,
       gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC, imgFalha, origemImg, textoDesc, htmlDesc, valorDesc, escreverDesc,
-      linhasVista, pos, mover, pega, arrastada, alvo, inicioArrastar, fimArrastar, largar };
+      linhasVista, pos, mover, pega, arrastada, alvo, inicioArrastar, fimArrastar, largar, precoBase, porPreco, porDesconto, editorEnvio };
   },
   template: `<div v-if="doc" class="pad prop">
     <div class="sub"><a :href="irErp('Quotation')">← Orçamentos</a> · <a v-if="!novo" :href="irErp('Quotation', doc.name) + '/completa'">ficha completa</a></div>
@@ -5388,7 +5402,9 @@ const ErpProposta = {
               <label v-if="abertas[l.name]" class="prop-caract">Uma por linha, «Nome: valor»<textarea rows="8" v-model="l.orbit_caracteristicas" :disabled="ro"></textarea></label>
             </div>
             <div class="prop-valores">
-              <div class="prop-qp"><label>Qtd.<input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro"></label><label>Preço unitário<input type="number" min="0" step="0.01" v-model.number="l.rate" :disabled="ro"></label></div>
+              <div class="prop-qp"><label>Qtd.<input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro"></label><label>Preço unitário<input type="number" min="0" step="0.01" :value="precoBase(l)" @change="porPreco(l, $event.target.value)" :disabled="ro"></label>
+                <label>Desconto %<input type="number" min="0" max="100" step="0.01" :value="l.discount_percentage || ''" @change="porDesconto(l, $event.target.value)" :disabled="ro" placeholder="0"></label></div>
+              <div v-if="l.discount_percentage > 0" class="sub" style="text-align:right">Com o desconto: {{ moeda(l.rate) }} por unidade</div>
               <div class="prop-total"><b>{{ moeda(l.amount != null ? l.amount : (l.qty||0)*(l.rate||0)) }}</b><small v-if="doc.orbit_mostrar_iva">+ IVA</small></div>
             </div>
           </div>
@@ -5431,7 +5447,7 @@ const ErpProposta = {
         </section>
       </aside>
     </div>
-    <div v-if="envio" class="modal-fundo" @click.self="envio=null"><div class="modal" style="max-width:560px">
+    <div v-if="envio" class="modal-fundo" @click.self="envio=null"><div class="modal" style="max-width:780px">
       <header><b>Enviar o orçamento {{ doc.name }}</b><button class="btn sm" @click="envio=null">Fechar</button></header>
       <div class="prop-envio">
         <div v-if="envio.de" class="sub">De: {{ envio.de }}</div>
@@ -5440,7 +5456,10 @@ const ErpProposta = {
         <label>Para<input v-model="envio.para" placeholder="email do cliente"></label>
         <label v-if="envio.resposta" style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" v-model="envio.responder" style="width:auto">Em resposta a «{{ envio.resposta.assunto }}» ({{ envio.resposta.de }}, {{ envio.resposta.data }})</label>
         <label>Assunto<input v-model="envio.assunto"></label>
-        <label>Mensagem<textarea rows="7" v-model="envio.mensagem"></textarea></label>
+        <div v-if="!envio.pronto" class="sub">A preparar o email…</div>
+        <div v-show="envio.html" class="prop-email-rotulo">Email (pode alterar o texto antes de enviar)</div>
+        <div v-show="envio.html" ref="editorEnvio" class="prop-email-editor" contenteditable="true" aria-label="Email a enviar"></div>
+        <label v-if="envio.pronto && !envio.html">Mensagem<textarea rows="7" v-model="envio.mensagem"></textarea></label>
         <div class="sub">Segue com o PDF do orçamento em anexo e fica registado na cronologia do cliente.</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" v-model="envio.agendar" style="width:auto">Agendar o envio para</label>
           <input v-if="envio.agendar" type="datetime-local" v-model="envio.quando" style="width:auto"></div>

@@ -308,7 +308,17 @@ def proposta(doc):
         motivo_l = motivo_da_linha(l) if not flt(taxa) else ""
         if motivo_l:
             motivos_linhas.setdefault(motivo_l, texto_motivo(motivo_l))
+        # 08-12-2026 (Vítor): desconto por linha — mostra o preço de tabela e o desconto; o total já vem com ele
+        desc = flt(l.get("discount_percentage"))
+        base = flt(l.rate)
+        if 0 < desc < 100:
+            base = flt(l.price_list_rate) if flt(l.price_list_rate) and abs(flt(l.price_list_rate) * (1 - desc / 100) - flt(l.rate)) < 0.011 \
+                else flt(l.rate) / (1 - desc / 100)
+        elif desc >= 100:
+            base = flt(l.price_list_rate)
         linhas.append(frappe._dict({
+            "desconto": (f"{desc:g}".replace(".", ",") + " %") if desc > 0 else "",
+            "preco_tabela": _eur(base),
             "numero": numero, "alternativa": bool(l.is_alternative), "de": str(n),
             "imagem": _imagem(l.image), "referencia": l.item_code, "nome": _nome_completo(l),
             "descricao": _resumo(l.description, l.item_name),
@@ -357,7 +367,7 @@ def proposta(doc):
         validade = f"{dias} dias, até {formatdate(doc.valid_till, 'dd-MM-yyyy')}"
 
     return frappe._dict({
-        "marca": marca, "linhas": linhas, "modo": modo,
+        "marca": marca, "linhas": linhas, "modo": modo, "ha_desconto": any(x.desconto for x in linhas), "ha_imagens": any(x.imagem for x in linhas),
         "equipamentos": _eur(equipamentos), "transporte": _eur(transporte), "montagem": _eur(montagem),
         "tem_transporte": modo != "Não incluir" and (transporte or montagem),
         "desconto": _eur(doc.discount_amount) if flt(doc.discount_amount) else None,

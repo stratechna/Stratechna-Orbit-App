@@ -405,29 +405,36 @@ def envio_sugerido(name: str):
         from email.utils import parseaddr
         para = parseaddr(orig.sender)[1] or ""
     m = _mensagem_envio(d, orig)
+    try:
+        html = html_sugerido(d, m["texto"], orig)
+    except Exception:  # noqa: BLE001 — sem o email composto, o diálogo fica com a caixa de texto
+        frappe.log_error(title=f"Orbit: email sugerido da proposta {d.name}")
+        html = ""
     return {"de": _remetente(d) or "", "aviso_remetente": _sem_remetente_da_marca(d), "para": para,
-            "mensagem": m["texto"], "assinatura": bool(m["assinatura"]), "caixa": m["caixa"],
+            "mensagem": m["texto"], "html": html, "assinatura": bool(m["assinatura"]), "caixa": m["caixa"],
             "resposta": {"name": orig.name, "assunto": orig.subject, "de": orig.sender,
                          "data": str(orig.communication_date)[:16]} if orig else None,
             "assunto": assunto}
 
 
-@frappe.whitelist(methods=["POST"])
-def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a: str = None, enviar_em: str = None):
-    """Envia a proposta em PDF (modelo «Proposta Orbit») pela caixa de saída do Orbit; fica na cronologia."""
-    d = frappe.get_doc("Quotation", name)
-    d.check_permission("read")
-    para = ",".join(e.strip() for e in (para or "").replace(";", ",").split(",") if "@" in e)
-    if not para:
-        frappe.throw("Indique o email do cliente.")
-    from frappe.core.doctype.communication.email import make
+_CARRINHO_TOKEN = "#orbit-carrinho"
+_PROFORMA_TOKEN = "#orbit-proforma"
+_SITE_TOKEN = "ORBIT-SITE-DA-LOJA"
+
+
+def _bloco(nome: str, html: str) -> str:
+    """Partes que o envio pode tirar (citação, pró-forma): marcadores em comentário, que o editor do navegador guarda."""
+    return f"<!--orbit-{nome}-->{html}<!--/orbit-{nome}-->"
+
+
+def _tirar_bloco(html: str, nome: str) -> str:
+    import re
+    return re.sub(rf"(?s)<!--orbit-{nome}-->.*?<!--/orbit-{nome}-->", "", html or "")
+
+
+def _compor(d, mensagem: str, carrinho: str | None, proforma: str | None, resposta: str | None) -> str:
+    """O email da proposta em HTML, tal como sai: texto, carrinho da loja, assinatura da caixa e o pedido citado."""
     from frappe.utils import escape_html
-    # 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do portal aceitam-se pela proposta do portal
-    from orbit.propostas.servicos import recusar_envio_com_servicos
-    recusar_envio_com_servicos(d)
-    aviso = _sem_remetente_da_marca(d)   # 06-12: nunca pela caixa de outra marca
-    if aviso:
-        frappe.throw(aviso)
     linhas_msg = (mensagem or "").splitlines()
     marca_carrinho = next((i for i, l in enumerate(linhas_msg) if l.strip().lower() == "[carrinho]"), None)
     if marca_carrinho is not None:
@@ -439,47 +446,74 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
         alvo = next((i for i, l in enumerate(linhas_msg) if l.strip() in (TE["dispor"], TE["fecho"])), None)
         antes, depois = (linhas_msg[:alvo], linhas_msg[alvo:]) if alvo is not None else (linhas_msg, [])
     corpo = "<br>".join(escape_html(l) for l in antes)
-    # 28-11-2026: orçamento vindo de uma loja — o carrinho com estes produtos abre a partir de agora (orbit.propostas.loja)
-    from orbit.propostas.loja import ao_enviar
-    carrinho = ao_enviar(d)
     if carrinho:
         # 07-12-2026 (Vítor: «o orçamento deve ser acompanhado de um link para o site com o carrinho já preenchido e a
         # clara menção de que deve ser adquirido pelo site»): o aviso vem antes do botão, em destaque, na língua do cliente.
         T = _textos_carrinho(d.get("language"))
         from urllib.parse import urlsplit
-        site = urlsplit(carrinho).netloc.removeprefix("www.") or "site"
+        site = urlsplit(carrinho).netloc.removeprefix("www.") or _SITE_TOKEN
         corpo += (f'<div style="margin:18px 0 8px;padding:12px 14px;border-left:4px solid #880000;background:#f7f2f2">'
                   f'<b>{escape_html(T["titulo"])}</b><br>{escape_html(T["texto"].format(site=site))}</div>'
                   f'<p style="margin:12px 0 18px"><a href="{escape_html(carrinho)}" style="background:#880000;color:#fff;'
                   f'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">{escape_html(T["botao"].format(site=site))}</a></p>'
                   f'<p style="color:#555;font-size:13px">{escape_html(T["nota"])}</p>')
-        if d.flags.get("orbit_proforma"):
-            corpo += (f'<p style="color:#555;font-size:13px">{escape_html(T["proforma"])} '
-                      f'<a href="{escape_html(d.flags.orbit_proforma)}" style="color:#880000;font-weight:bold">{escape_html(T["proforma_botao"])}</a></p>')
+        if proforma:
+            corpo += _bloco("proforma", f'<p style="color:#555;font-size:13px">{escape_html(T["proforma"])} '
+                                        f'<a href="{escape_html(proforma)}" style="color:#880000;font-weight:bold">{escape_html(T["proforma_botao"])}</a></p>')
     if depois:
         corpo += "<br>".join(escape_html(l) for l in depois)
     # 07-12-2026 (Vítor): a assinatura da caixa que envia (a do Orbit Mail)
     assinatura = _mensagem_envio(d)["assinatura"]
     if assinatura:
         corpo += f'<div style="margin-top:16px">{assinatura}</div>'
+    if resposta:
+        # 07-12-2026 (Vítor): a resposta cita o pedido do cliente, por baixo, como num email respondido
+        o = frappe.db.get_value("Communication", resposta, ["content", "sender", "sender_full_name",
+                                                            "communication_date"], as_dict=True) or {}
+        if o.get("content"):
+            from frappe.utils import format_datetime
+            de = o.get("sender_full_name") or o.get("sender") or ""
+            if o.get("sender") and o.get("sender_full_name") and o.sender not in de:
+                de = f"{o.sender_full_name} <{o.sender}>"
+            cab = _textos_envio(d)["citar"].format(data=format_datetime(o.communication_date, "dd-MM-yyyy HH:mm"), de=de)
+            corpo += _bloco("citacao", f'<div data-orbit-citacao="1"><div style="margin-top:24px;color:#555;font-size:13px">{escape_html(cab)}</div>'
+                                       f'<blockquote style="margin:6px 0 0;padding:0 0 0 12px;border-left:3px solid #ccc;color:#555">'
+                                       f'{_citacao_limpa(o.content)}</blockquote></div>')
+    return corpo
+
+
+def html_sugerido(d, mensagem: str, orig) -> str:
+    """08-12-2026 (Vítor): o diálogo «Enviar» abre com o email já composto e editável. O carrinho e a pró-forma só
+    existem no envio (o portal dá-os nessa altura): até lá vão marcadores, trocados pelos verdadeiros ao enviar."""
+    carrinho = None
+    if d.get("orbit_orcamento_loja"):
+        carrinho = d.get("orbit_carrinho") or _CARRINHO_TOKEN
+    return _compor(d, mensagem, carrinho, _PROFORMA_TOKEN if carrinho else None, orig.name if orig else None)
+
+
+@frappe.whitelist(methods=["POST"])
+def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a: str = None, enviar_em: str = None,
+           html: str = None):
+    """Envia a proposta em PDF (modelo «Proposta Orbit») pela caixa de saída do Orbit; fica na cronologia.
+    `html` (08-12-2026): o email revisto no diálogo; sem ele compõe-se a partir de `mensagem`."""
+    d = frappe.get_doc("Quotation", name)
+    d.check_permission("read")
+    para = ",".join(e.strip() for e in (para or "").replace(";", ",").split(",") if "@" in e)
+    if not para:
+        frappe.throw("Indique o email do cliente.")
+    from frappe.core.doctype.communication.email import make
+    # 28-11-2026 (PLANO-FUNIL-UNICO-ORCAMENTOS U6): os serviços do portal aceitam-se pela proposta do portal
+    from orbit.propostas.servicos import recusar_envio_com_servicos
+    recusar_envio_com_servicos(d)
+    aviso = _sem_remetente_da_marca(d)   # 06-12: nunca pela caixa de outra marca
+    if aviso:
+        frappe.throw(aviso)
     # 30-11-2026: resposta ao email do cliente (In-Reply-To) — só a um email recebido e ligado a este orçamento
     resposta = None
     if em_resposta_a:
         orig = _email_do_cliente(d)
         if orig and orig.name == em_resposta_a:
             resposta = em_resposta_a
-            # 07-12-2026 (Vítor): a resposta cita o pedido do cliente, por baixo, como num email respondido
-            o = frappe.db.get_value("Communication", resposta, ["content", "sender", "sender_full_name",
-                                                                "communication_date"], as_dict=True) or {}
-            if o.get("content"):
-                from frappe.utils import format_datetime
-                de = o.get("sender_full_name") or o.get("sender") or ""
-                if o.get("sender") and o.get("sender_full_name") and o.sender not in de:
-                    de = f"{o.sender_full_name} <{o.sender}>"
-                cab = _textos_envio(d)["citar"].format(data=format_datetime(o.communication_date, "dd-MM-yyyy HH:mm"), de=de)
-                corpo += (f'<div style="margin-top:24px;color:#555;font-size:13px">{escape_html(cab)}</div>'
-                          f'<blockquote style="margin:6px 0 0;padding:0 0 0 12px;border-left:3px solid #ccc;color:#555">'
-                          f'{_citacao_limpa(o.content)}</blockquote>')
     # 01-12-2026: envio agendado — o email fica na fila do Orbit até à hora escolhida (hora do Orbit, send_after do Frappe)
     quando = None
     if enviar_em:
@@ -487,6 +521,33 @@ def enviar(name: str, para: str, assunto: str, mensagem: str = "", em_resposta_a
         quando = get_datetime(str(enviar_em).replace("T", " "))
         if quando <= now_datetime():
             frappe.throw("A hora do envio agendado já passou.")
+    if html and html.strip():
+        import re
+        corpo = re.sub(r"(?is)<script\b.*?</script\s*>", "", html)
+        if not resposta:
+            corpo = _tirar_bloco(corpo, "citacao")
+    else:
+        corpo = None
+    # 28-11-2026: orçamento vindo de uma loja — o carrinho com estes produtos abre a partir de agora (orbit.propostas.loja)
+    from orbit.propostas.loja import ao_enviar
+    carrinho = ao_enviar(d)
+    proforma = d.flags.get("orbit_proforma") if carrinho else None
+    if corpo is None:
+        corpo = _compor(d, mensagem, carrinho, proforma, resposta)
+    else:
+        if carrinho:
+            from urllib.parse import urlsplit
+            from frappe.utils import escape_html
+            corpo = corpo.replace(_CARRINHO_TOKEN, escape_html(carrinho)).replace(
+                _SITE_TOKEN, urlsplit(carrinho).netloc.removeprefix("www.") or "site")
+            if d.get("orbit_carrinho") and d.orbit_carrinho != carrinho:
+                corpo = corpo.replace(escape_html(d.orbit_carrinho), escape_html(carrinho))
+        if proforma:
+            corpo = corpo.replace(_PROFORMA_TOKEN, proforma)
+        else:
+            corpo = _tirar_bloco(corpo, "proforma")
+        if _CARRINHO_TOKEN in corpo:
+            frappe.throw("O email tem a ligação do carrinho por preencher e o portal não a deu. Tente de novo.")
     make(doctype="Quotation", name=name, recipients=para, subject=(assunto or f"Proposta {name}")[:140], content=corpo,
          send_email=1, print_format="Proposta Orbit", attach_document_print=1, print_letterhead=0, sender=_remetente(d),
          in_reply_to=resposta, send_after=quando)
