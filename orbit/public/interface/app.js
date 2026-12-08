@@ -5258,12 +5258,20 @@ const ErpProposta = {
         // a assinatura da caixa junta-se no envio
         if (s.mensagem) envio.value.mensagem = s.mensagem; envio.value.assinatura = s.assinatura ? s.caixa : "";
         // 08-12-2026 (Vítor): o email abre já composto (saudação, texto, carrinho, assinatura e pedido citado) e editável
-        if (s.html) { envio.value.html = s.html; nextTick(() => { if (editorEnvio.value) { editorEnvio.value.innerHTML = s.html; citacaoVisivel(); } }); }
+        if (s.html) { envio.value.html = s.html; nextTick(() => { if (editorEnvio.value) { escreverEnvio(s.html); citacaoVisivel(); } }); }
         envio.value.pronto = true; }).catch(() => { if (envio.value) envio.value.pronto = true; }); };
-    const citacaoVisivel = () => { const c = editorEnvio.value && editorEnvio.value.querySelector("[data-orbit-citacao]"); if (c) c.style.display = envio.value && envio.value.responder ? "" : "none"; };
+    // 08-12-2026: o email é editado numa moldura própria (iframe) — o tema do Orbit (escuro) não pinta a assinatura nem
+    // as tabelas do email; o que se vê é o que o cliente recebe.
+    const corpoEnvio = () => { const f = editorEnvio.value; return f && f.contentDocument && f.contentDocument.body; };
+    const escreverEnvio = (html) => {
+      const d = editorEnvio.value.contentDocument; d.open();
+      d.write('<!doctype html><html><head><meta charset="utf-8"><style>html{background:#fff;color-scheme:light}body{margin:14px 16px;background:#fff;color:#222;font:14px/1.5 Arial,Helvetica,sans-serif}img{max-width:100%;height:auto}blockquote{margin:6px 0 0;padding:0 0 0 12px;border-left:3px solid #ccc;color:#555}</style></head><body contenteditable="true">' + html + '</body></html>');
+      d.close();
+    };
+    const citacaoVisivel = () => { const b = corpoEnvio(); const c = b && b.querySelector("[data-orbit-citacao]"); if (c) c.style.display = envio.value && envio.value.responder ? "" : "none"; };
     watch(() => envio.value && envio.value.responder, () => nextTick(citacaoVisivel));
     const enviar = async () => { a.value = true; try { const e = envio.value;
-      const html = e.html && editorEnvio.value ? editorEnvio.value.innerHTML : "";
+      const html = e.html && corpoEnvio() ? corpoEnvio().innerHTML : "";
       await apiP("versoes.enviar", { name: doc.value.name, para: e.para, assunto: e.assunto, mensagem: e.mensagem, html,
         em_resposta_a: e.responder && e.resposta ? e.resposta.name : "", enviar_em: e.agendar && e.quando ? e.quando : "" }, true);
       toast(e.agendar && e.quando ? "Envio agendado para " + e.quando.replace("T", " às ") : "Orçamento enviado"); envio.value = null; } finally { a.value = false; } };
@@ -5458,7 +5466,7 @@ const ErpProposta = {
         <label>Assunto<input v-model="envio.assunto"></label>
         <div v-if="!envio.pronto" class="sub">A preparar o email…</div>
         <div v-show="envio.html" class="prop-email-rotulo">Email (pode alterar o texto antes de enviar)</div>
-        <div v-show="envio.html" ref="editorEnvio" class="prop-email-editor" contenteditable="true" aria-label="Email a enviar"></div>
+        <iframe v-show="envio.html" ref="editorEnvio" class="prop-email-editor" title="Email a enviar"></iframe>
         <label v-if="envio.pronto && !envio.html">Mensagem<textarea rows="7" v-model="envio.mensagem"></textarea></label>
         <div class="sub">Segue com o PDF do orçamento em anexo e fica registado na cronologia do cliente.</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" v-model="envio.agendar" style="width:auto">Agendar o envio para</label>
