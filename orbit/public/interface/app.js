@@ -7393,7 +7393,19 @@ const App = {
       const escuro = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
       r.dataset.theme = escuro ? "light" : "dark"; try { localStorage.setItem("orbit.tema", r.dataset.theme); } catch (e) {}
     };
-    const NAV = APP.nav;
+    // 09-12-2026 (auditoria #21): secções do menu escondidas pelo perfil de módulos da pessoa (os Artigos ficam sempre)
+    const SEC_MODULO = { Compras: "Buying", Stock: "Stock" };
+    const NAV = reactive(APP.nav.slice());
+    watch(ctx, (c) => {
+      const bl = new Set((c && c.bloqueados) || []); if (!bl.size) return;
+      const out = []; let sec = null, artigos = null;
+      for (const n of APP.nav) {
+        if (n[0] === "sec") { sec = n[1]; if (!bl.has(SEC_MODULO[sec])) out.push(n); continue; }
+        if (!bl.has(SEC_MODULO[sec])) out.push(n); else if (n[0] === "erp/Item") artigos = n;
+      }
+      if (artigos) out.push(["sec", "Artigos"], artigos);   // a secção «Stock» escondida deixa só os Artigos
+      NAV.splice(0, NAV.length, ...out);
+    }, { immediate: true });
     window.name = window.name || ("orbit-" + APP_ATUAL);
     document.title = APP.nome + " — Stratechna Orbit";
     // 25-11-2026: só módulos com ecrã na interface (um módulo sem barra abria a secretária antiga)
@@ -7417,7 +7429,8 @@ const App = {
       { chave: "inicio", nome: "Início", url: "/" },   // 25-11-2026: a página inicial do Orbit (orbit.<domínio>)
       ...Object.entries(APPS).filter(([k]) => k !== "admin" || ctx.value?.admin !== false).map(([k, a]) => ({ chave: k, nome: a.nome, ic: a.ic })),
       ...((ctx.value?.apps) || []).map((a) => ({ chave: a.nome.toLowerCase(), nome: a.nome, ic: a.icone, url: a.url })),
-    ].filter((a, i, l) => l.findIndex((b) => b.chave === a.chave) === i));   // sem repetidos (o Marketing vinha duas vezes)
+    ].filter((a, i, l) => l.findIndex((b) => b.chave === a.chave) === i)
+     .filter((a) => !(ctx.value?.apps_ocultas || []).includes(a.chave)));   // 09-12-2026 (auditoria #21)   // sem repetidos (o Marketing vinha duas vezes)
     const irApp = (a) => { seletor.value = false; if (a.chave === APP_ATUAL) return; abrirApp(a.chave, a.url); };
     // 27-11-2026: itens do menu com filtros (Faturas / Notas de crédito…) — a lista abre já filtrada e só o escolhido fica activo
     const navEscolhido = ref(null);

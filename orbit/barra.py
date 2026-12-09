@@ -24,6 +24,20 @@ def _base() -> str:
     return "https://" + u[7:] if u.startswith("http://") and "localhost" not in u else u
 
 
+# 09-12-2026 (auditoria #21): apps do Orbit que somem quando o perfil de módulos da pessoa esconde todos os módulos dela
+APPS_POR_MODULO = {"projetos": ["Projects"], "rh": ["HR"], "gestao": ["Accounts"], "operacoes": ["Selling"],
+                   "marketing": ["Marketing"]}
+
+
+def apps_ocultas(user: str | None = None) -> list[str]:
+    try:
+        from frappe.utils.modules import get_blocked_modules
+        bloq = set(get_blocked_modules(user or frappe.session.user) or [])
+    except Exception:  # noqa: BLE001
+        return []
+    return [a for a, mods in APPS_POR_MODULO.items() if bloq and all(m in bloq for m in mods)]
+
+
 def apps_do_tenant() -> list[dict]:
     from orbit import apps as A
     from orbit import marca
@@ -71,7 +85,8 @@ def apps_do_tenant() -> list[dict]:
         itens.append({"chave": chave, "nome": a["nome"], "url": url, "icone": icone(a.get("simbolo") or chave)})
     if ok("wiki") and "wiki" in frappe.get_installed_apps():
         itens.append({"chave": "wiki", "nome": "Wiki", "url": f"{base}/wiki", "icone": icone("wiki")})
-    return itens
+    ocultas = set(apps_ocultas())
+    return [i for i in itens if i["chave"] not in ocultas]
 
 
 @frappe.whitelist(allow_guest=True)
@@ -81,7 +96,7 @@ def barra_js(app: str = "", sitio: str = ""):
     # 04-12-2026: numa cópia de ensaio (orbit_ensaio) a etiqueta vermelha vem à frente, também no ecrã de entrada
     js = faixa_js() + "window.__orbitBarraDados = " + json.dumps(dados, ensure_ascii=False) + ";\n" + _GUIAO
     return Response(js, mimetype="application/javascript",
-                    headers={"Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"})
+                    headers={"Cache-Control": "private, max-age=300", "Access-Control-Allow-Origin": "*"})
 
 
 _GUIAO = r"""

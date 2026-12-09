@@ -151,6 +151,9 @@ def contexto():
         "apps": _apps(),
         "classico": {"crm": "/crm", "desk": "/helpdesk"},
         "modulos": _modulos(),
+        # 09-12-2026 (auditoria #21): o que o perfil de módulos da pessoa esconde (Module Profile → User.block_modules)
+        "bloqueados": sorted(_bloqueados()),
+        "apps_ocultas": _apps_ocultas(),
         "admin": "System Manager" in frappe.get_roles(),
         # 03-12-2026: editor de newsletters de arrastar (orbit/marketing/editor.py), por tenant
         "editor_email": bool(cint(frappe.conf.get("orbit_editor_email"))),
@@ -173,11 +176,31 @@ _RH = [("Frappe HR", "Pessoas"), ("Recruitment", "Recrutamento"), ("Leaves", "F�
        ("Performance", "Desempenho"), ("Tenure", "Ciclo do colaborador"), ("Tax & Benefits", "Impostos e benefícios")]
 
 
+# 09-12-2026 (auditoria #21): ícones cuja barra lateral não diz o módulo do Frappe
+_MODULO_DO_ICONE = {"Frappe HR": "HR", "Accounting": "Accounts"}
+
+
+def _bloqueados():
+    """Módulos do Frappe escondidos à pessoa pelo perfil de módulos (o mesmo que a secretária do Frappe respeita).
+    Só esconde o caminho: o acesso aos documentos continua a ser decidido pelos papéis."""
+    try:
+        from frappe.utils.modules import get_blocked_modules
+        return set(get_blocked_modules(frappe.session.user) or [])
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def _apps_ocultas():
+    from orbit import barra
+    return barra.apps_ocultas()
+
+
 def _modulos():
     """Os módulos do ERP e do RH a que a pessoa tem acesso (ícones da secretária visíveis e com os papéis dela)."""
     if not frappe.db.exists("DocType", "Desktop Icon"):
         return []
     papeis = set(frappe.get_roles())
+    bloq = _bloqueados()
     icones = {d.name: d for d in frappe.get_all("Desktop Icon", filters={"hidden": 0},
                                                  fields=["name", "link_type", "link_to", "link"])}
     restritos = {}
@@ -197,6 +220,12 @@ def _modulos():
             # nada na interface — «Módulo desconhecido». Fica de fora.
             if d.link_type == "Workspace Sidebar" and not frappe.db.exists("Workspace Sidebar", d.link_to or nome):
                 continue
+            # 09-12-2026 (auditoria #21): módulo escondido pelo perfil de módulos da pessoa
+            if bloq:
+                mod = (frappe.db.get_value("Workspace Sidebar", d.link_to or nome, "module")
+                       if d.link_type == "Workspace Sidebar" else None) or _MODULO_DO_ICONE.get(nome)
+                if mod in bloq:
+                    continue
             if d.link_type == "External" and d.link:
                 url = d.link
             else:
