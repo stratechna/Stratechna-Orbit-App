@@ -175,6 +175,26 @@ def _campos(meta) -> list:
     return out
 
 
+def _item_separador_loja(cs: list) -> list:
+    """09-12-2026 (Vítor: «não vejo galeria nenhuma»): os campos do importador e da loja (orbit_*) são acrescentados
+    depois da «description» e o ERPNext põe-nos no separador «Contabilidade». Aqui, só na interface, passam a um
+    separador próprio «Loja e importador» logo a seguir a «Detalhes»; a galeria vai para o topo de «Detalhes»
+    (app.js), por isso o campo das miniaturas deixa de aparecer no meio dos outros."""
+    i = next((k for k, c in enumerate(cs) if c.get("fieldname") == "accounting" and c.get("fieldtype") == "Tab Break"), None)
+    if i is None:
+        return cs
+    j = i + 1
+    while j < len(cs) and str(cs[j].get("fieldname") or "").startswith("orbit_"):
+        j += 1
+    if j == i + 1:
+        return cs
+    for c in cs[i + 1:j]:
+        if c.get("fieldname") == "orbit_imagens":
+            c["hidden"] = 1
+    tab = {"fieldname": "orbit_tab_loja", "fieldtype": "Tab Break", "label": "Loja e importador"}
+    return cs[:i] + [tab] + cs[i + 1:j] + [cs[i]] + cs[j:]
+
+
 @frappe.whitelist()
 def meta(doctype: str):
     _guarda()
@@ -191,7 +211,7 @@ def meta(doctype: str):
         "doctype": doctype, "rotulo": _marca(_(doctype)), "single": m.issingle, "submetivel": m.is_submittable,
         "titulo": m.title_field or ("item_name" if doctype == "Item" else None), "imagem": m.image_field,
         "pesquisa": [c.strip() for c in (m.search_fields or "").split(",") if c.strip()],
-        "nomeacao": m.autoname or "", "campos": _campos(m), "filhas": filhas, "pode": pode,
+        "nomeacao": m.autoname or "", "campos": _item_separador_loja(_campos(m)) if doctype == "Item" else _campos(m), "filhas": filhas, "pode": pode,
         "desk": "/desk/" + frappe.scrub(doctype).replace("_", "-"),   # o ecrã antigo, para os botões que só lá correm
         "transacao": doctype in TRANSACOES,
         "lista": [f.fieldname for f in m.fields if f.in_list_view and f.fieldtype not in _ESTRUTURA and f.fieldtype not in _SEM_VALOR][:6],

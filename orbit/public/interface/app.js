@@ -6044,7 +6044,27 @@ const ErpFicha = {
     };
     const aberta = (s, i) => !(s.collapsible && !fechadas.value[i + ":" + s.label]);
     const alternar = (s, i) => { fechadas.value[i + ":" + s.label] = !fechadas.value[i + ":" + s.label]; };
-    return { editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
+    // 09-12-2026 (Vítor): galeria do artigo à maneira do WooCommerce no topo de «Detalhes» — imagem grande, miniaturas
+    // por baixo e ampliação com setas. A cópia guardada no Orbit quando existe, senão o endereço de origem.
+    const fotoSel = ref(0); const lupa = ref(null);
+    const galeriaArtigo = computed(() => {
+      const d = doc.value; if (props.doctype !== "Item" || !d) return [];
+      const locais = {};
+      for (const ln of String(d.orbit_imagens_locais || "").split("\n")) { const [u, l] = ln.split("\t"); if (u && l && l.trim() !== "-") locais[u.trim()] = l.trim(); }
+      const out = []; const vistos = new Set();
+      const juntar = (src, origem) => { if (!src || vistos.has(src)) return; vistos.add(src); out.push({ src, origem: origem || src, guardada: !/^https?:/.test(src) }); };
+      const origens = String(d.orbit_imagens || "").split("\n").map((u) => u.trim()).filter(Boolean);
+      if (d.image) { juntar(d.image); const o = origens.find((u) => locais[u] === d.image); if (o) vistos.add(o); }
+      for (const u of origens) { if (vistos.has(u)) continue; juntar(locais[u] || u, u); vistos.add(u); }
+      return out;
+    });
+    watch(() => props.name, () => { fotoSel.value = 0; lupa.value = null; });
+    const fotoAtual = computed(() => galeriaArtigo.value[Math.min(fotoSel.value, Math.max(0, galeriaArtigo.value.length - 1))] || null);
+    const mudarLupa = (n) => { const t = galeriaArtigo.value.length; if (t) lupa.value = (lupa.value + n + t) % t; };
+    const tecLupa = (e) => { if (lupa.value === null) return; if (e.key === "Escape") lupa.value = null; else if (e.key === "ArrowRight") mudarLupa(1); else if (e.key === "ArrowLeft") mudarLupa(-1); };
+    onMounted(() => window.addEventListener("keydown", tecLupa)); onUnmounted(() => window.removeEventListener("keydown", tecLupa));
+    const precoArt = (v) => (v || v === 0) && Number(v) > 0 ? moedaEUR(v) : "";
+    return { fotoSel, lupa, galeriaArtigo, fotoAtual, mudarLupa, precoArt, editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
   },
   template: `<div v-if="meta && doc" class="erp-ficha">
     <div class="erp-topo">
@@ -6084,6 +6104,45 @@ const ErpFicha = {
       <div class="vistas" v-if="abasBarra.length>1" style="padding:12px 0 0"><button v-for="(t,i) in abasBarra" :key="t.label+i" :class="{ativo: aba===i, inativo: !abaVisivel(t)}" :title="abaVisivel(t) ? '' : condTexto(t.depends_on)" @click="escolherAba(t,i)">{{ t.label }}</button></div>
     </div>
     <div class="erp-corpo" v-if="abasVis[aba] && abaVisivel(abasVis[aba])">
+      <section v-if="doctype==='Item' && doc && !novo && aba===0" class="cartao erp-sec erp-produto">
+        <div class="erp-produto-galeria">
+          <button v-if="fotoAtual" type="button" class="erp-produto-foto" title="Ampliar" @click="lupa=galeriaArtigo.indexOf(fotoAtual)">
+            <img :src="fotoAtual.src" :alt="doc.item_name || doc.name"><span v-if="!fotoAtual.guardada" class="erp-galeria-fora">fora</span></button>
+          <div v-else class="erp-produto-foto vazia"><span class="sub">Sem imagens</span></div>
+          <div v-if="galeriaArtigo.length>1" class="erp-produto-mini">
+            <button v-for="(g,k) in galeriaArtigo" :key="g.src" type="button" :class="{ativo: g===fotoAtual}" @click="fotoSel=k" @dblclick="lupa=k" :title="g.guardada ? 'Imagem ' + (k+1) : 'Ainda no site de origem: ' + g.origem">
+              <img :src="g.src" :alt="'Imagem ' + (k+1)" loading="lazy"></button>
+          </div>
+          <div v-if="galeriaArtigo.some(g=>!g.guardada)" class="sub erp-galeria-nota">{{ galeriaArtigo.filter(g=>g.guardada).length }} de {{ galeriaArtigo.length }} guardadas no Orbit · as restantes copiam-se sozinhas</div>
+        </div>
+        <div class="erp-produto-resumo">
+          <h3>{{ doc.item_name || doc.name }}</h3>
+          <div class="erp-produto-precos" v-if="precoArt(doc.orbit_preco_regular) || precoArt(doc.orbit_preco_pvp)">
+            <template v-if="precoArt(doc.orbit_preco_promocional) && Number(doc.orbit_preco_promocional) < Number(doc.orbit_preco_regular)"><del>{{ precoArt(doc.orbit_preco_regular) }}</del> <b>{{ precoArt(doc.orbit_preco_promocional) }}</b></template>
+            <b v-else-if="precoArt(doc.orbit_preco_regular)">{{ precoArt(doc.orbit_preco_regular) }}</b>
+            <span class="sub">sem IVA<template v-if="precoArt(doc.orbit_preco_pvp)"> · PVP {{ precoArt(doc.orbit_preco_pvp) }}</template></span>
+          </div>
+          <dl>
+            <div><dt>Código</dt><dd>{{ doc.item_code || doc.name }}</dd></div>
+            <div v-if="doc.orbit_ref_feed"><dt>SKU</dt><dd>{{ doc.orbit_ref_feed }}</dd></div>
+            <div v-if="doc.orbit_ean"><dt>EAN</dt><dd>{{ doc.orbit_ean }}</dd></div>
+            <div v-if="doc.brand"><dt>Marca</dt><dd>{{ doc.brand }}</dd></div>
+            <div v-if="doc.orbit_fabricante"><dt>Fabricante</dt><dd>{{ doc.orbit_fabricante }}</dd></div>
+            <div v-if="doc.item_group"><dt>Grupo</dt><dd>{{ doc.item_group }}</dd></div>
+            <div v-if="doc.orbit_estado_publicacao"><dt>Na loja</dt><dd>{{ doc.orbit_estado_publicacao }}</dd></div>
+            <div v-if="doc.orbit_estado_stock"><dt>Stock</dt><dd>{{ doc.orbit_estado_stock }}</dd></div>
+            <div v-if="doc.orbit_fornecedor_feed"><dt>Fornecedor</dt><dd>{{ doc.orbit_fornecedor_feed }}</dd></div>
+          </dl>
+          <div v-if="doc.orbit_descricao_curta" class="erp-produto-curta" v-html="doc.orbit_descricao_curta"></div>
+        </div>
+      </section>
+      <div v-if="lupa!==null && galeriaArtigo[lupa]" class="erp-lupa" @click.self="lupa=null">
+        <button type="button" class="erp-lupa-fechar" title="Fechar (Esc)" @click="lupa=null">✕</button>
+        <button v-if="galeriaArtigo.length>1" type="button" class="erp-lupa-seta esq" title="Anterior" @click="mudarLupa(-1)">‹</button>
+        <img :src="galeriaArtigo[lupa].src" :alt="'Imagem ' + (lupa+1)">
+        <button v-if="galeriaArtigo.length>1" type="button" class="erp-lupa-seta dir" title="Seguinte" @click="mudarLupa(1)">›</button>
+        <div class="erp-lupa-conta">{{ lupa+1 }} / {{ galeriaArtigo.length }}</div>
+      </div>
       <template v-for="(s,si) in abasVis[aba].secoes" :key="si">
         <section v-if="!secVisivel(s) && secEscondida(s)" class="cartao erp-sec erp-sec-oculta"><header><b>{{ s.label }}</b><span class="sub">{{ condTexto(s.depends_on) }}</span></header></section>
         <section v-if="secVisivel(s)" class="cartao erp-sec">

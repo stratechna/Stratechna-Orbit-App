@@ -137,3 +137,24 @@ def garantir():
         frappe.db.commit()
     except Exception:
         frappe.log_error(title="orbit.inventario.campos.garantir")
+    garantir_leitura_precos()
+
+
+# 09-12-2026 (Vítor: «Preços» no topo do artigo dava «Sem acesso a Preço do artigo»): no ERPNext o Item Price só se
+# lê com «Sales/Purchase Master Manager», que nenhum perfil do Orbit tem. Quem trabalha com artigos passa a LER os
+# preços (só leitura — o preço vem do importador e o espelho reescreve-o; alterar é pelo caminho do importador).
+LEITURA_PRECOS = ("Item Manager", "Stock User", "Stock Manager", "Sales User", "Purchase User")
+
+
+def garantir_leitura_precos():
+    if not frappe.db.exists("DocType", "Item Price"):
+        return
+    try:
+        from frappe.permissions import add_permission
+        for papel in LEITURA_PRECOS:
+            if frappe.db.exists("Role", papel) and not frappe.db.exists(
+                    "Custom DocPerm", {"parent": "Item Price", "role": papel, "permlevel": 0, "if_owner": 0}):
+                add_permission("Item Price", papel, 0, "read")
+        frappe.db.commit()
+    except Exception:
+        frappe.log_error(title="orbit.inventario.campos.garantir_leitura_precos")

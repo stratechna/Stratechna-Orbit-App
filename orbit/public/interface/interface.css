@@ -1229,3 +1229,29 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .seg-tipo label.ativo{background:var(--surface-2);color:var(--ink);font-weight:600}
 .seg-tipo input{accent-color:var(--accent,#b20009);margin:0}
 .pessoa .etq{margin-left:6px;font-size:11px;padding:1px 7px}
+
+/* 09-12-2026: galeria do artigo no topo de «Detalhes» (estilo WooCommerce) */
+.erp-produto{display:grid;grid-template-columns:minmax(240px,420px) minmax(0,1fr);gap:24px;padding:18px}
+.erp-produto-galeria{display:flex;flex-direction:column;gap:10px;min-width:0}
+.erp-produto-foto{position:relative;aspect-ratio:1/1;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;padding:0;cursor:zoom-in}
+.erp-produto-foto img{max-width:100%;max-height:100%;object-fit:contain}
+.erp-produto-foto.vazia{cursor:default;background:transparent}
+.erp-produto-mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.erp-produto-mini button{aspect-ratio:1/1;border:1px solid var(--line);border-radius:8px;background:#fff;padding:2px;display:grid;place-items:center;overflow:hidden;cursor:pointer;opacity:.75}
+.erp-produto-mini button.ativo,.erp-produto-mini button:hover{opacity:1;border-color:var(--acc,#b20009);box-shadow:0 0 0 1px var(--acc,#b20009)}
+.erp-produto-mini img{max-width:100%;max-height:100%;object-fit:contain}
+.erp-produto-resumo{min-width:0}
+.erp-produto-resumo h3{margin:0 0 8px;font-size:20px;line-height:1.3}
+.erp-produto-precos{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:12px;font-size:20px}
+.erp-produto-precos del{opacity:.6;font-size:16px}
+.erp-produto-precos .sub{font-size:13px}
+.erp-produto-resumo dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 16px;margin:0}
+.erp-produto-resumo dt{font-size:12px;opacity:.65}.erp-produto-resumo dd{margin:0;word-break:break-word}
+.erp-produto-curta{margin-top:14px;font-size:14px;line-height:1.5;opacity:.9}
+.erp-lupa{position:fixed;inset:0;z-index:2000;background:rgba(10,12,14,.9);display:grid;place-items:center}
+.erp-lupa img{max-width:92vw;max-height:86vh;object-fit:contain;background:#fff;border-radius:6px}
+.erp-lupa button{position:absolute;background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:50%;width:44px;height:44px;font-size:26px;cursor:pointer}
+.erp-lupa-fechar{top:16px;right:16px;font-size:18px!important}
+.erp-lupa-seta.esq{left:16px;top:50%;transform:translateY(-50%)}.erp-lupa-seta.dir{right:16px;top:50%;transform:translateY(-50%)}
+.erp-lupa-conta{position:absolute;bottom:16px;color:#fff;font-size:13px;opacity:.8}
+@media (max-width:760px){.erp-produto{grid-template-columns:1fr;padding:14px}}
