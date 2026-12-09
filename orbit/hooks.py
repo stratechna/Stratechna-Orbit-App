@@ -268,3 +268,9 @@ after_request = ["orbit.interface.push.cabecalhos"]
 update_website_context = ["orbit.interface.push.contexto_web"]
 # 07-12-2026: a caixa de suporte só abre ticket do que lhe foi escrito directamente (orbit/desk_entrada.py)
 override_doctype_class = {"Email Account": "orbit.desk_entrada.OrbitEmailAccount"}
+
+# 09-12-2026 (F2 do levantamento dos fluxos): o ToDo fecha-se quando o registo fecha (orbit/todos_fecho.py)
+for _dt in ("CRM Deal", "CRM Lead", "CRM Task", "Task", "HD Ticket"):
+    _ev = doc_events.setdefault(_dt, {})
+    _on = _ev.get("on_update") or []
+    _ev["on_update"] = ([_on] if isinstance(_on, str) else list(_on)) + ["orbit.todos_fecho.ao_gravar"]
