@@ -347,6 +347,10 @@ def filtrar(doc, method=None):
         valores["orbit_privado_de"] = dono
     if valores:
         frappe.db.set_value("Communication", doc.name, valores, update_modified=False)
+        # 09-12-2026 (A6 do levantamento dos fluxos): os ganchos seguintes (ciclo.atividade, marcas.de_email) lêem o
+        # documento em memória — sem isto a lead nascida do email ficava sem marca (10 de 15 a 08-12)
+        for k, v in valores.items():
+            doc.set(k, v)
     atual = (doc.reference_doctype, doc.reference_name) if doc.reference_doctype else principal
     _ligar(doc.name, [x for x in dict.fromkeys(ligacoes) if x != atual])
 
