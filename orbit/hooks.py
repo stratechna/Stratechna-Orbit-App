@@ -80,7 +80,7 @@ _ENTRADA = ["orbit.entrada_unica.garantir"]
 _LINGUA = ["orbit.lingua.garantir"]
 
 # 05-11-2026: os emails no CRM (orbit/emails_crm.py; docs/PLANO-EMAILS-NO-CRM.md) — campos próprios
-_EMAILS_CRM = ["orbit.emails_crm.instalar", "orbit.orcamento_email.instalar"]
+_EMAILS_CRM = ["orbit.emails_crm.instalar", "orbit.orcamento_email.instalar", "orbit.responsavel.garantir"]
 # 20-11-2026: campos da interface /orbit (Responsável em contactos e empresas)
 # 27-11-2026: vários funis no CRM (orbit/funis.py; docs/PLANO-FUNIS-CRM-ORBIT.md) — antes dos fluxos, que usam orbit_tipo_fase
 _INTERFACE = ["orbit.funis.instalar", "orbit.interface.desk.instalar", "orbit.interface.definicoes.instalar", "orbit.interface.conversa.instalar", "orbit.interface.instalar.instalar", "orbit.interface.ciclo.instalar", "orbit.interface.marcas.instalar", "orbit.interface.detalhes.instalar", "orbit.fluxos_crm.instalar", "orbit.interface.formularios.instalar", "orbit.correio_servicos.acertar"]
@@ -107,6 +107,8 @@ scheduler_events = {
         # 03-12-2026 (E5 das estatísticas do email marketing): envolvimento de cada pessoa, pelos últimos 90 dias
         "40 3 * * *": ["orbit.marketing.envolvimento.actualizar"],
         "50 3 * * *": ["orbit.marketing.receita.de_noite"],
+        # 09-12-2026 (F9 do levantamento dos fluxos): tickets recentes sem cliente ganham-no de noite (desk_clientes)
+        "10 4 * * *": ["orbit.desk_clientes.de_noite"],
         # 05-11-2026 (DP8): faturação certificada — repetir o que ficou por emitir e ler anulações do programa
         "*/15 * * * *": ["orbit.faturacao.emissao.periodico", "orbit.faturacao.sincronizacao.periodico", "orbit.interface.trabalho.lembretes",
                          "orbit.interface.desk.enviar_inqueritos"],
@@ -135,8 +137,9 @@ doc_events = {
           ("before_insert", "validate", "on_trash", "before_submit", "before_cancel", "before_update_after_submit")},
     # 16-10-2026: utilizadores contratados (orbit_utilizadores_max no site_config, escrito pelo portal)
     # 28-10-2026: a palavra-passe mudada pela própria pessoa (Definições) sobe ao portal (palavra_passe.py)
+    # 09-12-2026 (F9): o email imediato das menções desligado logo ao criar cada utilizador (não só na migração)
     "User": {"validate": ["orbit.utilizadores.guarda", "orbit.palavra_passe.validar"],
-             "on_update": "orbit.palavra_passe.gravado"},
+             "on_update": "orbit.palavra_passe.gravado", "after_insert": "orbit.interface.conversa.utilizador_novo"},
     # 17-10-2026: cada bilhete nasce na equipa da sua marca (formulário, destinatário) ou em Triagem
     # 23-11-2026 (plano do Desk): checklist do tipo, resposta fora da janela de 14 dias, inquérito e aviso de reaberto
     # 07-12-2026: tipo de pedido → departamento; cliente do ticket preenchido sozinho (orbit/desk_clientes.py)
@@ -161,13 +164,16 @@ doc_events = {
     "Contact": {"after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.contacto_gravado",
                                  "orbit.marketing.base_legal.ao_criar"],
                 "on_update": "orbit.emails_crm.ao_gravar_registo"},
-    "CRM Lead": {"after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.marketing.base_legal.ao_criar"], "on_trash": "orbit.emails_crm.lead_apagada"},
+    # 09-12-2026 (F1 do levantamento dos fluxos): sem responsável → o da marca, senão o gestor (orbit/responsavel.py)
+    "CRM Lead": {"before_insert": "orbit.responsavel.antes_de_inserir",
+                 "after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.marketing.base_legal.ao_criar",
+                                  "orbit.responsavel.depois_de_inserir"], "on_trash": "orbit.emails_crm.lead_apagada"},
     # 23-11-2026: marca herdada da lead/empresa e passada à empresa e aos contactos (orbit/interface/marcas.py)
     # 27-11-2026: vários funis — a fase é sempre do funil do negócio (orbit/funis.py)
-    "CRM Deal": {"before_insert": "orbit.interface.marcas.negocio_antes",
+    "CRM Deal": {"before_insert": ["orbit.interface.marcas.negocio_antes", "orbit.responsavel.antes_de_inserir"],
                  "before_validate": "orbit.funis.antes_de_validar",
                  "after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.negocio_gravado",
-                                  "orbit.interface.marcas.negocio_gravado"],
+                                  "orbit.interface.marcas.negocio_gravado", "orbit.responsavel.depois_de_inserir"],
                  "on_update": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.negocio_gravado",
                                "orbit.interface.marcas.negocio_gravado"]},
     # 17-10-2026 (corte do Zoho): o tempo registado no Orbit vai para o livro de horas do portal

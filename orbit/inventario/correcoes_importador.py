@@ -118,6 +118,9 @@ def _trabalho(item: str, chave: str, campos: dict, devolver: list, quem: str, ca
         r = enviar(chave, campos, devolver, quem, categoria=categoria)
     except Exception:
         frappe.log_error(title=f"Orbit → importador: {item}", message=frappe.get_traceback())
+        from orbit.avisos_erros import avisar   # 09-12-2026 (F3)
+        avisar("importador:envio", "Correcções do Orbit para o importador: o envio falhou",
+               f"Artigo {item}: {frappe.get_traceback()[-600:]}", f"/app/item/{item}", "importador")
         return   # o periódico volta a tentar os campos; o «devolver» tenta-se outra vez ao gravar
     if r.get("ok") is False:
         frappe.logger("orbit").info(f"orbit→importador {item}: {r.get('motivo')}")
@@ -142,6 +145,9 @@ def periodico():
             enviar(it.orbit_chave_importador, campos, quem="orbit:periodico")
         except Exception:
             frappe.log_error(title=f"Orbit → importador (periódico): {it.name}", message=frappe.get_traceback())
+            from orbit.avisos_erros import avisar   # 09-12-2026 (F3)
+            avisar("importador:envio", "Correcções do Orbit para o importador: o envio falhou",
+                   f"Artigo {it.name}: {frappe.get_traceback()[-600:]}", f"/app/item/{it.name}", "importador")
             break   # portal em baixo: tenta-se na hora seguinte
 
 

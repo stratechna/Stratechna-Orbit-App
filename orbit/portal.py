@@ -824,8 +824,15 @@ def comentar_bilhete(id_bilhete: str, conteudo: str, autor_email: str = None, in
                         "sender": autor_email or frappe.db.get_value("HD Ticket", n, "raised_by"), "content": html,
                         "reference_doctype": "HD Ticket", "reference_name": n, "communication_date": now_datetime(),
                         "seen": 0}).insert(ignore_permissions=True)
-        if frappe.db.get_value("HD Ticket", n, "status") in ("Replied", "Resolved"):
+        estado = frappe.db.get_value("HD Ticket", n, "status")
+        if estado in ("Replied", "Resolved", "Closed"):
             frappe.db.set_value("HD Ticket", n, "status", "Open")
+            # 09-12-2026 (F5): reaberto pelo portal avisa os responsáveis, como no Desk (interface/desk.ticket_gravado)
+            if estado in ("Resolved", "Closed"):
+                from orbit.interface.desk import _avisar, _responsaveis
+                tk = frappe.get_doc("HD Ticket", n)
+                for u in _responsaveis(tk):
+                    _avisar(u, f"Ticket #{n} reaberto por {autor_email or tk.raised_by or 'o cliente'} (portal)", n, tk.subject or "")
     frappe.db.commit()
     return {"ok": True}
 
@@ -838,6 +845,9 @@ def fechar_bilhete(id_bilhete: str):
         frappe.throw("Bilhete não existe.", frappe.DoesNotExistError)
     # db_set: o fecho pelo portal não pede a avaliação que o ecrã do Desk exige
     frappe.db.set_value("HD Ticket", n, {"status": "Closed", "resolution_date": now_datetime()})
+    # 09-12-2026 (F5): mas o inquérito segue como no Desk (interface/desk.ticket_gravado), uma vez
+    if frappe.get_meta("HD Ticket").has_field("orbit_inquerito") and not frappe.db.get_value("HD Ticket", n, "orbit_inquerito"):
+        frappe.db.set_value("HD Ticket", n, "orbit_inquerito", "pendente", update_modified=False)
     frappe.db.commit()
     return {"ok": True}
 

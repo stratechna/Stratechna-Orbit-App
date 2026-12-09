@@ -106,6 +106,9 @@ def _por_um(dt: str, nome: str, marca: str) -> bool:
     if frappe.db.get_value(dt, nome, "marca"):
         return False
     frappe.db.set_value(dt, nome, "marca", marca, update_modified=False)
+    if dt in ("CRM Lead", "CRM Deal"):   # 09-12-2026 (F1): o responsável escolhido por omissão passa ao da marca
+        from orbit.responsavel import marca_chegou
+        marca_chegou(dt, nome)
     return True
 
 

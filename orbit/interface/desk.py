@@ -534,23 +534,110 @@ def _dia_util() -> bool:
     return agora.weekday() < 5 and 8 <= agora.hour < 19
 
 
+# 09-12-2026 (F4 do levantamento dos fluxos): o inquérito na língua do cliente e pela caixa da marca do ticket
+TEXTOS = {
+    "pt": {"assunto": "Como correu? Pedido #{n}", "ola": "Olá,",
+           "resolvido": "O seu pedido <b>#{n} — {a}</b> foi dado como resolvido. Como correu?",
+           "reabrir": "Se o problema não ficou resolvido, <a href=\"{u}\">reabra o pedido aqui</a> — ou responda a este email.",
+           "notas": {"bom": "Bom", "razoavel": "Razoável", "mau": "Mau"},
+           "titulo": "Como correu?", "pedido": "Pedido", "invalida": "Ligação inválida",
+           "invalida_txt": "Esta ligação já não é válida. Se precisar, responda ao último email do pedido.",
+           "acrescentar": "Quer acrescentar alguma coisa? (opcional)", "ja": "Obrigado — já tínhamos a sua avaliação.",
+           "nao_resolvido": "O problema não ficou resolvido — reabrir o pedido", "enviar": "Enviar",
+           "ok_reaberto": "Obrigado. O pedido foi reaberto e vamos voltar a ele.", "ok": "Obrigado pela sua avaliação.",
+           "falhou": "Não foi possível enviar. Tente outra vez."},
+    "en": {"assunto": "How did it go? Request #{n}", "ola": "Hello,",
+           "resolvido": "Your request <b>#{n} — {a}</b> has been marked as resolved. How did it go?",
+           "reabrir": "If the problem was not solved, <a href=\"{u}\">reopen the request here</a> — or reply to this email.",
+           "notas": {"bom": "Good", "razoavel": "Fair", "mau": "Poor"},
+           "titulo": "How did it go?", "pedido": "Request", "invalida": "Invalid link",
+           "invalida_txt": "This link is no longer valid. If you need help, reply to the last email about your request.",
+           "acrescentar": "Anything you would like to add? (optional)", "ja": "Thank you — we already have your rating.",
+           "nao_resolvido": "The problem was not solved — reopen the request", "enviar": "Send",
+           "ok_reaberto": "Thank you. The request has been reopened and we will get back to it.", "ok": "Thank you for your rating.",
+           "falhou": "It was not possible to send. Please try again."},
+    "es": {"assunto": "¿Qué tal ha ido? Solicitud #{n}", "ola": "Hola:",
+           "resolvido": "Su solicitud <b>#{n} — {a}</b> se ha dado por resuelta. ¿Qué tal ha ido?",
+           "reabrir": "Si el problema no se ha resuelto, <a href=\"{u}\">vuelva a abrir la solicitud aquí</a> o responda a este correo.",
+           "notas": {"bom": "Bien", "razoavel": "Regular", "mau": "Mal"},
+           "titulo": "¿Qué tal ha ido?", "pedido": "Solicitud", "invalida": "Enlace no válido",
+           "invalida_txt": "Este enlace ya no es válido. Si lo necesita, responda al último correo de la solicitud.",
+           "acrescentar": "¿Quiere añadir algo? (opcional)", "ja": "Gracias: ya teníamos su valoración.",
+           "nao_resolvido": "El problema no se ha resuelto: volver a abrir la solicitud", "enviar": "Enviar",
+           "ok_reaberto": "Gracias. La solicitud se ha vuelto a abrir y la retomaremos.", "ok": "Gracias por su valoración.",
+           "falhou": "No ha sido posible enviar. Inténtelo de nuevo."},
+    "fr": {"assunto": "Comment cela s'est-il passé ? Demande n° {n}", "ola": "Bonjour,",
+           "resolvido": "Votre demande <b>n° {n} — {a}</b> a été marquée comme résolue. Comment cela s'est-il passé ?",
+           "reabrir": "Si le problème n'est pas résolu, <a href=\"{u}\">rouvrez la demande ici</a> ou répondez à cet e-mail.",
+           "notas": {"bom": "Bien", "razoavel": "Moyen", "mau": "Mauvais"},
+           "titulo": "Comment cela s'est-il passé ?", "pedido": "Demande", "invalida": "Lien non valide",
+           "invalida_txt": "Ce lien n'est plus valide. Si besoin, répondez au dernier e-mail concernant votre demande.",
+           "acrescentar": "Souhaitez-vous ajouter quelque chose ? (facultatif)", "ja": "Merci, nous avions déjà votre avis.",
+           "nao_resolvido": "Le problème n'est pas résolu — rouvrir la demande", "enviar": "Envoyer",
+           "ok_reaberto": "Merci. La demande a été rouverte et nous allons la reprendre.", "ok": "Merci pour votre avis.",
+           "falhou": "L'envoi n'a pas abouti. Veuillez réessayer."},
+}
+_TLD = {"pt": "pt", "br": "pt", "es": "es", "mx": "es", "ar": "es", "fr": "fr", "be": "fr", "lu": "fr",
+        "uk": "en", "ie": "en", "us": "en", "au": "en"}
+
+
+def lingua_cliente(email: str | None) -> str:
+    """A língua do cliente: a da ficha (contacto ou lead, campo do consentimento), senão o domínio do país, senão pt."""
+    from orbit.lingua import normalizar
+    e = (email or "").strip().lower()
+    if not e:
+        return "pt"
+    for dt, filtro in (("Contact", None), ("CRM Lead", {"email": e})):
+        if not frappe.db.exists("DocType", dt) or not frappe.get_meta(dt).has_field("mkt_idioma"):
+            continue
+        if dt == "Contact":
+            c = frappe.db.get_value("Contact Email", {"email_id": e, "parenttype": "Contact"}, "parent")
+            v = c and frappe.db.get_value("Contact", c, "mkt_idioma")
+        else:
+            v = frappe.db.get_value(dt, filtro, "mkt_idioma")
+        if normalizar(v):
+            return normalizar(v)
+    return _TLD.get(e.rsplit(".", 1)[-1], "pt")
+
+
+def remetente_do_ticket(t) -> str | None:
+    """A caixa por onde o ticket entrou (se envia), senão a caixa de envio da marca; com o nome da marca à frente."""
+    marca = t.get("orbit_marca")
+    contas = []
+    if t.get("email_account"):
+        contas.append(t.email_account)
+    if marca and frappe.get_meta("Brand").has_field("orbit_email_envio"):
+        em = frappe.db.get_value("Brand", marca, "orbit_email_envio")
+        if em:
+            contas += frappe.get_all("Email Account", filters={"email_id": em, "enable_outgoing": 1}, pluck="name")
+    for c in contas:
+        v = frappe.db.get_value("Email Account", c, ["email_id", "enable_outgoing"], as_dict=True)
+        if v and v.enable_outgoing and v.email_id:
+            nome = marca or frappe.db.get_value("Email Account", c, "name")
+            return f"{nome} <{v.email_id}>"
+    return None   # a conta de saída por omissão
+
+
 def enviar_inqueritos():
     """Scheduler (de 15 em 15 min): os inquéritos pendentes saem só em dia útil, das 08 às 19 (regra da casa)."""
     if not frappe.db.exists("DocType", "HD Ticket") or not frappe.get_meta("HD Ticket").has_field("orbit_inquerito") or not _dia_util():
         return
     base = frappe.utils.get_url().rstrip("/").replace("http://", "https://")
-    for t in frappe.get_all("HD Ticket", filters={"orbit_inquerito": "pendente"}, fields=["name", "subject", "raised_by"], limit=50):
+    campos = ["name", "subject", "raised_by"] + [c for c in ("email_account", "orbit_marca") if frappe.get_meta("HD Ticket").has_field(c)]
+    for t in frappe.get_all("HD Ticket", filters={"orbit_inquerito": "pendente"}, fields=campos, limit=50):
         if not t.raised_by or "noreply" in t.raised_by.lower() or "no-reply" in t.raised_by.lower():
             frappe.db.set_value("HD Ticket", t.name, "orbit_inquerito", "sem-destino", update_modified=False)
             continue
-        url = f"{base}/satisfacao?t={t.name}&k={_token(t.name)}"
+        ln = lingua_cliente(t.raised_by)
+        tx = TEXTOS[ln]
+        url = f"{base}/satisfacao?t={t.name}&k={_token(t.name)}&l={ln}"
         botoes = "".join(f'<a href="{url}&n={k}" style="display:inline-block;margin:0 6px 8px 0;padding:10px 16px;border-radius:8px;'
-                         f'background:#f1f3f5;color:#161a1d;text-decoration:none;font-weight:600">{v[1]}</a>' for k, v in NOTAS.items())
-        corpo = (f"<p>Olá,</p><p>O seu pedido <b>#{t.name} — {frappe.utils.escape_html(t.subject or '')}</b> foi dado como resolvido. "
-                 f"Como correu?</p><p>{botoes}</p><p>Se o problema não ficou resolvido, <a href=\"{url}&reabrir=1\">reabra o pedido aqui</a> "
-                 f"— ou responda a este email.</p>")
+                         f'background:#f1f3f5;color:#161a1d;text-decoration:none;font-weight:600">{tx["notas"][k]}</a>' for k in NOTAS)
+        corpo = (f"<p>{tx['ola']}</p><p>{tx['resolvido'].format(n=t.name, a=frappe.utils.escape_html(t.subject or ''))}</p>"
+                 f"<p>{botoes}</p><p>{tx['reabrir'].format(u=url + '&reabrir=1')}</p>")
         try:
-            frappe.sendmail(recipients=[t.raised_by], subject=f"Como correu? Pedido #{t.name}", message=corpo,
+            frappe.sendmail(recipients=[t.raised_by], subject=tx["assunto"].format(n=t.name), message=corpo,
+                            sender=remetente_do_ticket(t),
                             reference_doctype="HD Ticket", reference_name=t.name, delayed=False)
             frappe.db.set_value("HD Ticket", t.name, "orbit_inquerito", "enviado", update_modified=False)
         except Exception:  # noqa: BLE001

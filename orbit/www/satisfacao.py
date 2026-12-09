@@ -12,6 +12,10 @@ def get_context(context):
     t = frappe.form_dict.get("t") or ""
     k = frappe.form_dict.get("k") or ""
     context.no_cache = 1
+    # 09-12-2026 (F4): na língua com que o inquérito saiu (`l` na ligação)
+    from orbit.interface.desk import TEXTOS
+    context.lingua = frappe.form_dict.get("l") if frappe.form_dict.get("l") in TEXTOS else "pt"
+    context.tx = TEXTOS[context.lingua]
     context.valido = bool(t and frappe.db.exists("HD Ticket", t) and hmac.compare_digest(_token(t), k))
     if not context.valido:
         return context
@@ -21,5 +25,5 @@ def get_context(context):
     context.respondido = tk.orbit_inquerito == "respondido"
     context.nota = frappe.form_dict.get("n") if frappe.form_dict.get("n") in NOTAS else ""
     context.reabrir = frappe.form_dict.get("reabrir") == "1"
-    context.notas = [(k2, v[1]) for k2, v in NOTAS.items()]
+    context.notas = [(k2, context.tx["notas"][k2]) for k2 in NOTAS]
     return context

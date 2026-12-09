@@ -117,6 +117,20 @@ def instalar():
             frappe.log_error(title=f"Orbit conversa: avisos de {u}")
 
 
+def utilizador_novo(doc, method=None):
+    """User after_insert (09-12-2026, F9): menções sem email imediato também para quem entra depois da migração."""
+    if doc.user_type != "System User" or doc.name in ("Administrator", "Guest"):
+        return
+    try:
+        if frappe.db.exists("Notification Settings", doc.name):
+            frappe.db.set_value("Notification Settings", doc.name, "enable_email_mention", 0, update_modified=False)
+        else:
+            frappe.get_doc({"doctype": "Notification Settings", "name": doc.name, "enable_email_mention": 0}
+                           ).insert(ignore_permissions=True)
+    except Exception:  # noqa: BLE001
+        frappe.log_error(title=f"Orbit conversa: avisos de {doc.name}")
+
+
 def avisos_por_email():
     """Scheduler (de hora a hora)."""
     if not frappe.get_meta("Notification Log").has_field("orbit_email_enviado"):

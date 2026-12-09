@@ -169,3 +169,14 @@ def preencher_todos(dias: int = 120) -> dict:
             feitos += 1
     frappe.db.commit()
     return {"vistos": len(vistos), "preenchidos": feitos}
+
+
+def de_noite():
+    """Cron 04:10 (09-12-2026, F9): a passagem de noite sobre os últimos 30 dias; nunca parte o agendador."""
+    if not frappe.db.exists("DocType", "HD Ticket"):
+        return
+    try:
+        preencher_todos(dias=30)
+    except Exception:  # noqa: BLE001
+        frappe.db.rollback()
+        frappe.log_error(title="Orbit: clientes dos tickets (de noite)")

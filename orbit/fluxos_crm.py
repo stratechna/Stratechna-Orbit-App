@@ -20,7 +20,8 @@ Revisão de 06-12-2026 (docs/PLANO-FLUXOS-ORBIT.md §6) — corrigir em vez de d
 
 * ninguém fixo: avisos ao **responsável** do registo (`@assignees`) e só sem responsável ao gestor; tarefas ao dono
   do registo e, sem dono, ao gestor;
-* «Lead contactada por email»: quem escreveu fica responsável, só se a lead ainda não tiver (e só se for utilizador);
+* «Lead contactada por email»: quem escreveu fica responsável, só se a lead ainda não tiver (e só se for utilizador) —
+  desde 09-12 também quando o dono foi escolhido por omissão (orbit/responsavel.py, `orbit_responsavel_auto`);
 * «Lead quente»: avisa quando a temperatura PASSA a quente, uma vez, sem tirar a lead a ninguém;
 * «Lead nova — contactar em 24 h»: só para leads que vieram ter connosco (não as da caixa de correio);
 * «Negócio mudou de fase»: só em fases em curso; «Negócio de valor alto»: só quando muda a probabilidade;
@@ -192,8 +193,12 @@ def fluxos() -> list:
                                                   "target_doctype": "CRM Lead"}]),
                 "actions": [
                     R.step(1, "sem_responsavel", "If", target="lead",
-                           condition=f"not target.lead_owner and (doc.sender or '').lower() in {utilizadores}"),
+                           condition=f"(not target.lead_owner or (target.get('orbit_responsavel_auto') and (doc.sender or '').lower() "
+                                     f"!= (target.lead_owner or '').lower())) and (doc.sender or '').lower() in {utilizadores}"),
                     R.action(2, "quem_escreveu", "SetFieldValue", {"field": "lead_owner", "value": "{{ trigger.sender }}"},
+                             target="lead", parent=1, branch="If"),
+                    # 09-12-2026 (F1): o dono escolhido por omissão dá lugar a quem escreveu primeiro, e deixa de ser «automático»
+                    R.action(3, "ja_nao_auto", "SetFieldValue", {"field": "orbit_responsavel_auto", "value": "0"},
                              target="lead", parent=1, branch="If")]})
 
     # 5. Lead passa a quente → avisa o responsável (uma vez, na passagem; não tira a lead a ninguém)

@@ -88,6 +88,14 @@ def _estado(lig, texto):
     lig.db_set({"sinc_estado": f"{now_datetime():%d/%m %H:%M} — {texto}"[:1000]}, update_modified=False)
 
 
+def _erro(lig, texto):
+    """09-12-2026 (F3): o erro fica no estado e avisa o gestor e a equipa técnica (uma vez por dia)."""
+    _estado(lig, texto)
+    from orbit.avisos_erros import avisar
+    avisar(f"sinc:{lig.name}", f"Sincronização com o programa de faturação ({lig.name}) com erros", texto,
+           f"/app/ligacao-faturacao/{lig.name}", "sincronizacao")
+
+
 def _linha_artigo(item_code, preco=0.0):
     it = frappe.db.get_value("Item", item_code, ["item_name", "is_stock_item"], as_dict=True) or {}
     return Linha(codigo=item_code, nome=it.get("item_name") or item_code, quantidade=1, preco_unitario=flt(preco),
@@ -129,7 +137,7 @@ def enviar_stock(doctype, name):
             falhas.append(f"{sle.item_code}: {e}")
     frappe.db.commit()
     if falhas:
-        _estado(lig, f"{doctype} {name}: {feitos} movimentos enviados, {len(falhas)} falharam — {falhas[0]}")
+        _erro(lig, f"{doctype} {name}: {feitos} movimentos enviados, {len(falhas)} falharam — {falhas[0]}")
 
 
 def ao_gravar_fornecedor(doc, method=None):
@@ -205,7 +213,7 @@ def enviar_compra(doctype, name):
                 ad.actualizar_preco_custo(ad.garantir_artigo(l), l.preco_unitario)
         frappe.db.commit()
     except ErroFaturacao as e:
-        _estado(lig, f"{doctype} {name}: {e}")
+        _erro(lig, f"{doctype} {name}: {e}")
         frappe.db.commit()
 
 
@@ -217,7 +225,7 @@ def periodico():
         except Exception as e:  # noqa: BLE001
             frappe.db.rollback()
             frappe.log_error(title=f"Sincronização {lig.name}")
-            _estado(lig, f"erro: {str(e)[:300]}")
+            _erro(lig, f"erro: {str(e)[:300]}")
             frappe.db.commit()
 
 
@@ -241,8 +249,12 @@ def sincronizar(ligacao):
     if lig.sinc_compras:
         r["compras"] = _receber_compras(lig, ad, desde, r["erros"])
     lig.db_set("ultima_sinc", inicio, update_modified=False)
-    _estado(lig, f"{r['fornecedores']} fornecedores, {r['movimentos']} movimentos, {r['vendas']} documentos de venda, "
-                 f"{r['compras']} compras" + (f"; {len(r['erros'])} erros — {r['erros'][0]}" if r["erros"] else ""))
+    (_erro if r["erros"] else _estado)(
+        lig, f"{r['fornecedores']} fornecedores, {r['movimentos']} movimentos, {r['vendas']} documentos de venda, "
+             f"{r['compras']} compras" + (f"; {len(r['erros'])} erros — {r['erros'][0]}" if r["erros"] else ""))
+    if not r["erros"]:
+        from orbit.avisos_erros import resolvido
+        resolvido(f"sinc:{lig.name}")
     frappe.db.commit()
     return r
 

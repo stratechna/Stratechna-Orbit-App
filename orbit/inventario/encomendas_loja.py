@@ -201,6 +201,13 @@ def ler_canal(canal, desde=None, origem: str = "Espelho") -> dict:
     if not erro:
         vals["encomendas_ultima_leitura"] = comeco
     frappe.db.set_value("Canal de Venda", canal.name, vals, update_modified=False)
+    # 09-12-2026 (F3): a leitura das encomendas que falha avisa (uma vez por dia por loja)
+    from orbit.avisos_erros import avisar, resolvido
+    if erro:
+        avisar(f"encomendas:{canal.name}", f"Encomendas da loja {canal.name}: a leitura falhou", erro,
+               "/orbit?app=operacoes", "encomendas")
+    else:
+        resolvido(f"encomendas:{canal.name}")
     frappe.db.commit()
     return {"canal": canal.name, "lidas": gravadas, "erro": erro}
 

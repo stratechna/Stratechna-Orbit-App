@@ -369,10 +369,14 @@ def lembretes():
             continue
         frappe.cache.set_value(chave, 1, expires_in_sec=3 * 86400)
         try:
-            frappe.get_doc({"doctype": "Notification Log", "for_user": t.assigned_to, "type": "Alert",
-                            "subject": f"Tarefa: {t.title}", "email_content": f"Para {frappe.utils.format_datetime(t.due_date, 'HH:mm')}",
-                            "document_type": t.reference_doctype or "CRM Task",
-                            "document_name": t.reference_docname or t.name}).insert(ignore_permissions=True)
+            n = frappe.get_doc({"doctype": "Notification Log", "for_user": t.assigned_to, "type": "Alert",
+                                "subject": f"Tarefa: {t.title}", "email_content": f"Para {frappe.utils.format_datetime(t.due_date, 'HH:mm')}",
+                                "document_type": t.reference_doctype or "CRM Task",
+                                "document_name": t.reference_docname or t.name}).insert(ignore_permissions=True)
+            # 09-12-2026 (F7): o lembrete também no telemóvel de quem instalou o Orbit (interface/push.py)
+            from orbit.interface.push import _subs
+            if _subs(t.assigned_to):
+                frappe.enqueue("orbit.interface.push._enviar_aviso", queue="short", nome=n.name, enqueue_after_commit=True)
         except Exception:  # noqa: BLE001
             frappe.log_error(title="orbit.interface.trabalho.lembretes")
     frappe.db.commit()
