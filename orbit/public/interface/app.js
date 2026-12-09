@@ -1276,8 +1276,8 @@ const COLUNAS = {
   leads: [["lead_name", "Nome"], ["organization", "Empresa"], ["email", "Email"], ["estado", "Estado"], ["source", "Origem"], ["lead_owner_nome", "Responsável"], ["orbit_ultima_atividade", "Última atividade"]],
 };
 const TITULOS = { contactos: "Contactos", empresas: "Empresas", negocios: "Negócios", leads: "Leads" };
-const VISTAS = { contactos: [["todos", "Todos"], ["meus", "Os meus"], ["parados", "Sem atividade há 30 dias"]],
-  empresas: [["todos", "Todas"], ["meus", "As minhas"], ["parados", "Sem atividade há 30 dias"]],
+const VISTAS = { contactos: [["todos", "Todos"], ["meus", "Os meus"], ["parados", "Sem atividade há 30 dias"], ["sem_empresa", "Sem empresa"]],
+  empresas: [["todos", "Todas"], ["so_empresas", "Empresas"], ["particulares", "Particulares"], ["meus", "As minhas"], ["parados", "Sem atividade há 30 dias"]],
   negocios: [["abertos", "Em curso"], ["todos", "Todos"], ["meus", "Os meus"], ["parados", "Parados há 30 dias"]],
   leads: [["todos", "Por converter"], ["meus", "As minhas"], ["parados", "Sem atividade há 30 dias"]] };
 const DT_LISTA = { contactos: "Contact", empresas: "CRM Organization", negocios: "CRM Deal", leads: "CRM Lead" };
@@ -1378,13 +1378,20 @@ const Lista = {
     // 25-11-2026: «+ Novo» nas listas do CRM (leads, contactos, empresas) — janela curta, depois abre a ficha
     const CAMPOS_NOVO = {
       leads: [["first_name", "Nome", true], ["last_name", "Apelido"], ["organization", "Empresa"], ["email", "Email", false, "email"], ["mobile_no", "Telemóvel", false, "tel"]],
-      contactos: [["first_name", "Nome", true], ["last_name", "Apelido"], ["company_name", "Empresa (já registada)"], ["designation", "Cargo"], ["email", "Email", false, "email"], ["mobile_no", "Telemóvel", false, "tel"]],
+      contactos: [["first_name", "Nome", true], ["last_name", "Apelido"], ["company_name", "Empresa ou particular?", true, "empresa"], ["designation", "Cargo"], ["email", "Email", false, "email"], ["mobile_no", "Telemóvel", false, "tel"]],
       empresas: [["nipc", "NIPC", false, "nipc"], ["organization_name", "Nome da empresa", true], ["website", "Site", false, "url"]],
       negocios: [["titulo", "Nome do negócio", true], ["organization", "Empresa (já registada)"], ["email", "Email do contacto", false, "email"], ["deal_value", "Valor (€)", false, "number"], ["expected_closure_date", "Fecho previsto", false, "date"]],
     };
     const NOME_NOVO = { leads: "Novo lead", contactos: "Novo contacto", empresas: "Nova empresa", negocios: "Novo negócio" };
     const novoReg = ref(null); const aCriar = ref(false); const nipcEst = ref(null);
-    const abrirNovo = () => { nipcEst.value = null; novoReg.value = props.objeto === "negocios" && marca.value ? { marca: marca.value } : {}; };
+    const abrirNovo = () => { nipcEst.value = null; empSug.value = [];
+      novoReg.value = props.objeto === "negocios" && marca.value ? { marca: marca.value } : props.objeto === "contactos" ? { tipo: "empresa" } : {}; };
+    // 09-12-2026 (auditoria #6): cada contacto tem uma empresa; um particular ganha a sua, com os dados dele
+    const empSug = ref([]); let tEmp = null;
+    const procurarEmp = () => { clearTimeout(tEmp); const q = String(novoReg.value?.company_name || "").trim();
+      if (q.length < 2) { empSug.value = []; return; }
+      tEmp = setTimeout(async () => { try { empSug.value = (await api("candidatos", { tipo: "CRM Organization", q })).map((r) => r.name); } catch (e) { empSug.value = []; } }, 250); };
+    const nifSingular = () => /^[123]\d{8}$/.test(String(novoReg.value?.nif || "").replace(/\s|^PT/gi, ""));
     const gravarNovo = async () => {
       aCriar.value = true;
       try { const r = await api("criar_registo", { objeto: props.objeto, dados: JSON.stringify(novoReg.value) }, true);
@@ -1410,7 +1417,7 @@ const Lista = {
     return { maisAc, vista, q, linhas, total, mais, pagina, carregar, ordenar, valor, abrir, a, VISTAS, TITULOS, cor, ini, ordem, meta, salvas, salvaAtiva,
       filtros, colunas, novoF, verCols, sel, massa, escolherFixa, escolherSalva, apagarSalva, guardar, campoMeta, rotuloFiltro, juntarFiltro, tirarFiltro,
       alternarCol, todos, opsMassa, opcoesMassa, aplicarMassa, exportar, OPS_TIPO, importar, marca, escolherMarca,
-      CAMPOS_NOVO, NOME_NOVO, novoReg, aCriar, abrirNovo, gravarNovo, nipcEst, verNipc };
+      CAMPOS_NOVO, NOME_NOVO, novoReg, aCriar, abrirNovo, gravarNovo, nipcEst, verNipc, empSug, procurarEmp, nifSingular };
   },
   template: `
   <div>
@@ -1459,7 +1466,7 @@ const Lista = {
         <tr v-for="l in linhas" :key="l.name">
           <td @click.stop class="cel-sel"><input type="checkbox" :value="l.name" v-model="sel"></td>
           <td v-for="(c,i) in colunas" :key="c.campo" @click="abrir(l)" :class="{'cel-tit': i===0}">
-            <div v-if="i===0" class="pessoa"><AvFoto :email="l.email_id || l.email || l.email_geral || emailDoSite(l.website)" :nome="valor(l,c.campo)||l.name" :tam="28"/><a href="#" @click.prevent>{{ valor(l,c.campo) || l.name }}</a></div>
+            <div v-if="i===0" class="pessoa"><AvFoto :email="l.email_id || l.email || l.email_geral || emailDoSite(l.website)" :nome="valor(l,c.campo)||l.name" :tam="28"/><a href="#" @click.prevent>{{ valor(l,c.campo) || l.name }}</a><span v-if="l.orbit_particular" class="etq">Particular</span></div>
             <span v-else-if="c.campo==='status'" class="etq">{{ valor(l,c.campo) }}</span>
             <span v-else-if="c.campo==='orbit_ciclo' && l.orbit_ciclo" class="etq" :class="{Cliente:'verde',Oportunidade:'roxo',Promotor:'verde','Lead qualificada (vendas)':'azul','Lead qualificada (marketing)':'azul'}[l.orbit_ciclo]">{{ l.orbit_ciclo }}</span>
             <span v-else>{{ valor(l,c.campo) }}</span>
@@ -1480,6 +1487,17 @@ const Lista = {
             <small v-if="nipcEst && nipcEst.a" class="sub">A confirmar no VIES…</small>
             <small v-else-if="nipcEst && nipcEst.erro" style="color:var(--accent,#b20009)">{{ nipcEst.erro }}</small>
             <small v-else-if="nipcEst && nipcEst.ok" :style="{color: nipcEst.aviso ? 'var(--ambar,#b45309)' : 'var(--verde,#15803d)'}">{{ nipcEst.aviso || ('✓ Confirmado no VIES' + (nipcEst.nome ? ': ' + nipcEst.nome : '')) }}<template v-if="nipcEst.morada"><br>Morada: {{ nipcEst.morada }}</template></small></label>
+          <div v-else-if="c[3]==='empresa'" class="erp-campo"><span>{{ c[1] }}<span class="obrig">*</span></span>
+            <div class="seg-tipo" role="radiogroup" aria-label="Empresa ou particular">
+              <label :class="{ativo: novoReg.tipo!=='particular'}"><input type="radio" value="empresa" v-model="novoReg.tipo"> Empresa</label>
+              <label :class="{ativo: novoReg.tipo==='particular'}"><input type="radio" value="particular" v-model="novoReg.tipo"> Particular</label></div>
+            <template v-if="novoReg.tipo!=='particular'">
+              <input v-model="novoReg.company_name" list="orbit-novo-empresas" required placeholder="Nome da empresa (registada ou nova)" @input="procurarEmp" aria-label="Empresa">
+              <datalist id="orbit-novo-empresas"><option v-for="e in empSug" :key="e" :value="e"></option></datalist>
+              <small class="sub">Se a empresa ainda não existir, é criada com este nome.</small></template>
+            <small v-else class="sub">É criada uma empresa «Particular» com os dados desta pessoa.</small>
+            <input v-model="novoReg.nif" inputmode="numeric" placeholder="NIF da pessoa (opcional)" aria-label="NIF" style="margin-top:6px">
+            <small v-if="novoReg.tipo!=='particular' && nifSingular()" style="color:var(--ambar,#b45309)">NIF de pessoa singular — será um particular? <a href="#" @click.prevent="novoReg.tipo='particular'">Marcar «Particular»</a></small></div>
           <label v-else class="erp-campo"><span>{{ c[1] }}<span v-if="c[2]" class="obrig">*</span></span>
             <input v-model="novoReg[c[0]]" :type="c[3]||'text'" :required="c[2]" :autofocus="c[2] && !CAMPOS_NOVO[objeto].some(x=>x[3]==='nipc')"></label>
         </template>

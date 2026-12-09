@@ -325,7 +325,7 @@ _LISTAS = {
                   "pesquisa": ["full_name", "email_id", "company_name", "mobile_no"], "dono": "orbit_responsavel"},
     "empresas": {"dt": "CRM Organization", "campos": ["organization_name", "website", "industry", "territory", "telefone",
                                                        "estado_conta", "modified", "organization_logo", "orbit_responsavel", "orbit_ciclo",
-                                                       "orbit_ultima_atividade"],
+                                                       "orbit_ultima_atividade", "orbit_particular"],
                  "pesquisa": ["organization_name", "website", "nipc"], "dono": "orbit_responsavel"},
     "negocios": {"dt": "CRM Deal", "campos": ["titulo", "organization", "lead_name", "status", "deal_value", "currency",
                                                "expected_closure_date", "deal_owner", "modified", "email", "orbit_ultima_atividade"],
@@ -357,6 +357,12 @@ def lista(objeto: str, vista: str = "todos", q: str = "", pagina: int = 0, ordem
         filtros[campo_at] = ["<", add_days(now_datetime(), -30)]
     elif vista == "abertos" and objeto == "negocios":
         filtros["status"] = ["not in", _fechados()]
+    # 09-12-2026 (auditoria #6): particulares/empresas e contactos ainda sem empresa (para rever)
+    elif vista in ("particulares", "so_empresas") and objeto == "empresas" and meta.has_field("orbit_particular"):
+        filtros["orbit_particular"] = 1 if vista == "particulares" else 0
+    elif vista == "sem_empresa" and objeto == "contactos":
+        from orbit.clientes import contactos_sem_empresa
+        filtros["name"] = ["in", contactos_sem_empresa() or ["—"]]
     if estado and objeto in ("negocios", "leads"):
         filtros["status"] = estado
     # H7: filtros à escolha e colunas da vista (lista branca em orbit/interface/vistas.py)
@@ -441,7 +447,8 @@ _PROPS = {
     "CRM Organization": [("orbit_responsavel", "Responsável", "Link", 1), ("orbit_ciclo", "Fase do ciclo de vida", "Select", 1),
                          ("marca", "Marca", "Link", 1),
                          ("orbit_ultima_atividade", "Última atividade", "Datetime", 0), ("website", "Site", "Data", 1), ("telefone", "Telefone", "Data", 1), ("email_geral", "Email geral", "Data", 1),
-                         ("nipc", "NIPC", "Data", 1), ("industry", "Setor", "Link", 1), ("territory", "Território", "Link", 1),
+                         ("nipc", "NIPC", "Data", 1), ("orbit_particular", "Particular (pessoa singular)", "Check", 1),
+                         ("industry", "Setor", "Link", 1), ("territory", "Território", "Link", 1),
                          ("no_of_employees", "Pessoas", "Select", 1), ("tipo_conta", "Tipo de conta", "Select", 1),
                          ("estado_conta", "Estado da conta", "Select", 1), ("creation", "Criado", "Datetime", 0)],
 }
@@ -613,7 +620,7 @@ def ficha(doctype: str, name: str):
         sub = " · ".join(x for x in [doc.organization or doc.lead_name, _rotulo_estado(doc.status),
                                     f"{flt(doc.deal_value):,.2f} €".replace(",", " ") if doc.deal_value else ""] if x)
     elif doctype == "CRM Organization":
-        sub = " · ".join(x for x in [doc.website, doc.territory] if x)
+        sub = " · ".join(x for x in ["Particular" if doc.get("orbit_particular") else "", doc.website, doc.territory] if x)
     elif doctype == "CRM Lead":
         sub = " · ".join(x for x in [doc.organization, _rotulo_estado(doc.status)] if x)
     # 27-11-2026: só as fases do funil do negócio
@@ -1515,14 +1522,35 @@ def criar_registo(objeto: str, dados: str):
     if objeto == "contactos":
         if not t("first_name"):
             frappe.throw("Escreva o nome do contacto.")
+        # 09-12-2026 (auditoria #6): cada contacto pertence a uma empresa; um particular ganha a sua, com os dados dele
+        particular = t("tipo") == "particular"
+        org = None
+        if not particular:
+            if not t("company_name"):
+                frappe.throw("Escolha a empresa do contacto ou marque «Particular».")
+            org = t("company_name") if frappe.db.exists("CRM Organization", t("company_name")) else None
+            if not org:   # empresa nova: nasce já com o nome escrito (o NIPC completa-se na ficha)
+                o = frappe.get_doc({"doctype": "CRM Organization", "organization_name": t("company_name")[:140]})
+                o.insert()
+                org = o.name
+        nif = None
+        if t("nif"):
+            from orbit.interface import fiscal
+            nif = (fiscal.verificar(t("nif"), colectivo=False) or {}).get("numero") or None
         doc = frappe.get_doc({"doctype": "Contact", "first_name": t("first_name"), "last_name": t("last_name"),
-                              "company_name": t("company_name") if t("company_name") and frappe.db.exists("CRM Organization", t("company_name")) else None,
-                              "designation": t("designation")})
+                              "company_name": org, "designation": t("designation")})
+        if org:
+            doc.append("links", {"link_doctype": "CRM Organization", "link_name": org})
+        if nif and doc.meta.has_field("nif"):
+            doc.nif = nif
         if t("email"):
             doc.append("email_ids", {"email_id": t("email"), "is_primary": 1})
         if t("mobile_no"):
             doc.append("phone_nos", {"phone": t("mobile_no"), "is_primary_mobile_no": 1})
         doc.insert()
+        if particular:
+            from orbit.clientes import criar_particular
+            criar_particular(doc.name, nif=nif)
         return {"doctype": "Contact", "name": doc.name}
     if objeto == "empresas":
         if not t("organization_name"):

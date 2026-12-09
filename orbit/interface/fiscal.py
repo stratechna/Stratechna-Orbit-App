@@ -170,8 +170,12 @@ def numero_fiscal(doctype: str, name: str, numero: str = ""):
         frappe.throw("Este registo não tem número fiscal.")
     doc = frappe.get_doc(doctype, name)
     doc.check_permission("write")
-    r = verificar(numero, colectivo=(doctype == "CRM Organization"))
+    # 09-12-2026 (auditoria #6): a empresa de um particular leva o NIF da pessoa
+    r = verificar(numero, colectivo=(doctype == "CRM Organization" and not doc.get("orbit_particular")))
     frappe.db.set_value(doctype, name, campo, r["numero"] or None)
+    if doctype == "CRM Organization":
+        from orbit.clientes import garantir_cliente
+        garantir_cliente(name)   # o NIF passa ao cliente de vendas
     preenchido = []
     v = r.get("vies")
     if doctype == "CRM Organization" and v and v.get("valido"):

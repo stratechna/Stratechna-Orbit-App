@@ -9,7 +9,13 @@ _CAMPOS = {
     "Contact": [{"fieldname": "orbit_responsavel", "label": "Responsável", "fieldtype": "Link", "options": "User",
                  "insert_after": "full_name", "in_standard_filter": 1}],
     "CRM Organization": [{"fieldname": "orbit_responsavel", "label": "Responsável", "fieldtype": "Link", "options": "User",
-                          "insert_after": "organization_name", "in_standard_filter": 1}],
+                          "insert_after": "organization_name", "in_standard_filter": 1},
+                         # 09-12-2026 (auditoria #6): empresa de um particular, com os dados da pessoa (orbit/clientes.py)
+                         {"fieldname": "orbit_particular", "label": "Particular (pessoa singular)", "fieldtype": "Check",
+                          "insert_after": "nipc", "in_standard_filter": 1, "in_list_view": 0}],
+    # 09-12-2026 (auditoria #6): o cliente do Desk é uma cópia automática de uma empresa do CRM
+    "HD Customer": [{"fieldname": "orbit_organizacao", "label": "Empresa do CRM", "fieldtype": "Link",
+                     "options": "CRM Organization", "insert_after": "customer_name", "read_only": 1, "unique": 1}],
 }
 
 

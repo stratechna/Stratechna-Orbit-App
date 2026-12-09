@@ -161,11 +161,13 @@ doc_events = {
     "CRM Task": {"after_insert": "orbit.interface.ciclo.atividade"},
     "CRM Call Log": {"after_insert": "orbit.interface.ciclo.atividade"},
     "Event": {"after_insert": "orbit.interface.ciclo.atividade"},
-    "CRM Organization": {"after_insert": "orbit.interface.ciclo.empresa_gravada", "on_update": "orbit.interface.ciclo.empresa_gravada"},
+    # 09-12-2026 (auditoria #6): a empresa do CRM cria/actualiza o cliente de vendas e a cópia no Desk (orbit/clientes.py)
+    "CRM Organization": {"after_insert": "orbit.interface.ciclo.empresa_gravada",
+                         "on_update": ["orbit.interface.ciclo.empresa_gravada", "orbit.clientes.garantir_cliente"]},
     # 20-11-2026: um endereço novo no CRM vai buscar às caixas ligadas o que já se trocou com ele (emails_crm.py)
     "Contact": {"after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.contacto_gravado",
                                  "orbit.marketing.base_legal.ao_criar"],
-                "on_update": "orbit.emails_crm.ao_gravar_registo"},
+                "on_update": ["orbit.emails_crm.ao_gravar_registo", "orbit.clientes.contacto_gravado"]},
     # 09-12-2026 (F1 do levantamento dos fluxos): sem responsável → o da marca, senão o gestor (orbit/responsavel.py)
     "CRM Lead": {"before_insert": "orbit.responsavel.antes_de_inserir",
                  "after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.marketing.base_legal.ao_criar",
@@ -174,7 +176,8 @@ doc_events = {
     # 27-11-2026: vários funis — a fase é sempre do funil do negócio (orbit/funis.py)
     "CRM Deal": {"before_insert": ["orbit.interface.marcas.negocio_antes", "orbit.responsavel.antes_de_inserir"],
                  "before_validate": "orbit.funis.antes_de_validar",
-                 "after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.negocio_gravado",
+                 "after_insert": ["orbit.clientes.negocio_criado", "orbit.emails_crm.ao_gravar_registo",
+                                  "orbit.interface.ciclo.negocio_gravado",
                                   "orbit.interface.marcas.negocio_gravado", "orbit.responsavel.depois_de_inserir"],
                  "on_update": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.negocio_gravado",
                                "orbit.interface.marcas.negocio_gravado"]},
