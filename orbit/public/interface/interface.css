@@ -333,7 +333,18 @@ a.icone-btn{color:var(--ink-2);text-decoration:none}a.icone-btn.ativo{background
 .chat-cab{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .chat-txt{line-height:1.5;margin-top:2px;overflow-wrap:anywhere}
 .chat-txt code{background:var(--surface-2);padding:0 4px;border-radius:4px}
-@media (max-width:900px){.chat{grid-template-columns:1fr}.chat .canais{display:flex;overflow-x:auto}.chat .canais h6,.chat .canais select{display:none}.chat .canais button{width:auto;flex:none;white-space:nowrap}}
+/* 09-12-2026: no telemóvel o Chat é como o WhatsApp — a lista de canais ocupa o ecrã e, ao escolher um canal, a
+   conversa passa para a frente com «← Canais». Antes a lista ficava numa só linha a meio do ecrã e a conversa nunca
+   aparecia (a regra .caixa .fio{display:none} das caixas de correio também a escondia). */
+.voltar-chat{display:none;font-size:13px;margin-bottom:2px}
+@media (max-width:900px){
+  .chat{grid-template-columns:minmax(0,1fr)}
+  .chat .canais{display:block;border-right:0}
+  .chat .fio{display:none;grid-column:auto!important;min-height:0}
+  .chat.com-conv .canais{display:none}
+  .chat.com-conv .fio{display:flex}
+  .voltar-chat{display:inline-block}
+}
 
 /* ── Definições em ecrãs próprios ── */
 .def-ed td{background:var(--surface-2)}

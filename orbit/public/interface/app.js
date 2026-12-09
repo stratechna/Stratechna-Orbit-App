@@ -876,7 +876,7 @@ const Chat = {
       crm, ligarCrm, procurarCrm, ligarA, link, desligarCrm, TIPOS_CRM, nArrumar, arrumar, abrirArrumar, procurarArrumar, arrumarEm };
   },
   template: `
-  <div class="caixa chat">
+  <div class="caixa chat" :class="{'com-conv': sel}">
     <aside class="canais">
       <template v-if="conv && conv.ligado">
         <button v-if="nArrumar" class="chat-arrumar" @click="abrirArrumar">📌 Chat por arrumar <span class="n">{{ nArrumar }}</span></button>
@@ -899,7 +899,7 @@ const Chat = {
         <p class="sub">Escreva uma vez a palavra-passe do <b>Chat</b> (não é a da caixa). O Orbit troca-a pela sua chave pessoal do Chat, guarda só a chave (cifrada) e esquece a palavra-passe. Vê aqui só o que vê no Chat.</p>
         <form @submit.prevent="ligar" style="display:flex;gap:8px;flex-wrap:wrap"><input type="password" v-model="pwd" autocomplete="current-password" placeholder="Palavra-passe do Chat" class="filtro" style="border-style:solid;min-width:240px"><button class="btn prim" :disabled="!pwd">Ligar</button></form></div></div>
       <template v-else-if="sel">
-        <header><div><h2>{{ titulo }}</h2></div></header>
+        <header><div style="min-width:0"><a class="voltar-chat" href="#" @click.prevent="sel=null">← Canais</a><h2>{{ titulo }}</h2></div></header>
         <div v-if="crm && sel.topico && !sel.ids" class="chat-crm">
           <template v-if="!crm.publico"><span class="sub">🔒 Canal privado — as conversas deste canal não entram no CRM.</span></template>
           <template v-else>
