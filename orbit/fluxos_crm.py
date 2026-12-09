@@ -2,8 +2,12 @@
 
 Decisão do Vítor: «não quero nada repetido, quero apenas as funcionalidades das apps que temos sobre uma nova UI».
 Por isso não há motor nosso: os fluxos são `Automation Flow` do Frappe (o mesmo que o CRM clássico edita), com as
-ações do Frappe e do CRM. Este módulo instala, **desligados**, os 10 fluxos de referência do CRM
-(`crm.automation.reference_flows`) adaptados — e 3 que eles não cobrem. Edições face ao original (ver
+ações do Frappe e do CRM. Este módulo instala os 10 fluxos de referência do CRM (`crm.automation.reference_flows`)
+adaptados — e os que eles não cobrem. Um fluxo NOVO nasce desligado; ligá-lo é por tenant, no ecrã (Definições ›
+CRM › Fluxos), e o instalador nunca o desliga nem liga. Estado real a 08-12-2026 (docs/PLANO-FLUXOS-INFORMACAO-ORBIT.md
+§2): Stratechna com 11 de 14 ligados, JF com 12, VELA todos desligados. Desde 09-12 o dono por omissão das leads e
+negócios sem responsável é escrito antes de gravar (orbit/responsavel.py), por isso «sem responsável» quase nunca
+acontece — os ramos «ao gestor» abaixo ficam para registos de outras origens. Edições face ao original (ver
 docs/PLANO-FLUXOS-ORBIT.md §5):
 
 * tudo em português (títulos, textos das tarefas, razões da pontuação, avisos) e modelos de email nossos em PT;
