@@ -103,7 +103,9 @@ HORAS_EMAIL = 3
 
 # 09-12-2026: o email recebido ligado a uma ficha já está na caixa que o recebeu e na ficha do CRM; o Frappe
 # mandava ainda uma cópia «New Email on …» (de it@) ao dono e aos responsáveis da ficha. Desligado em todos.
-AVISOS_SEM_EMAIL = {"enable_email_mention": 0, "enable_email_threads_on_assigned_document": 0}
+# 09-12-2026: também o email «… atribuiu-lhe uma nova tarefa» — a atribuição fica no sino e no telemóvel.
+AVISOS_SEM_EMAIL = {"enable_email_mention": 0, "enable_email_threads_on_assigned_document": 0,
+                    "enable_email_assignment": 0}
 
 
 def instalar():
