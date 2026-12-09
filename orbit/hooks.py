@@ -147,7 +147,9 @@ doc_events = {
                                     "orbit.interface.desk.checklist_automatica", "orbit.desk_clientes.preencher"],
                   "validate": ["orbit.interface.desk.checklist_automatica", "orbit.interface.desk.ticket_antes",
                                "orbit.desk_clientes.preencher"],
-                  "on_update": "orbit.interface.desk.ticket_gravado"},
+                  "on_update": "orbit.interface.desk.ticket_gravado",
+                  # 09-12-2026 (F6): confirmação de pedido recebido na língua do cliente (orbit/desk_avisos.py)
+                  "after_insert": "orbit.desk_avisos.ao_criar_ticket"},
     # 23-11-2026: a @menção também vai para o telemóvel (Orbit instalado como app; orbit/interface/push.py)
     "Notification Log": {"after_insert": "orbit.interface.push.aviso_criado"},
     "Communication": {"after_insert": ["orbit.organizacao.ticket_por_destinatario", "orbit.emails_crm.filtrar",
@@ -267,7 +269,9 @@ after_request = ["orbit.interface.push.cabecalhos"]
 # 24-11-2026: entrada e página inicial do tenant gravam no telemóvel como «Orbit» com o ícone do Orbit
 update_website_context = ["orbit.interface.push.contexto_web"]
 # 07-12-2026: a caixa de suporte só abre ticket do que lhe foi escrito directamente (orbit/desk_entrada.py)
-override_doctype_class = {"Email Account": "orbit.desk_entrada.OrbitEmailAccount"}
+override_doctype_class = {"Email Account": "orbit.desk_entrada.OrbitEmailAccount",
+                          # 09-12-2026 (F8): atribuição de ticket por email só a quem não está no Orbit
+                          "Notification Log": "orbit.desk_avisos.OrbitNotificationLog"}
 
 # 09-12-2026 (F2 do levantamento dos fluxos): o ToDo fecha-se quando o registo fecha (orbit/todos_fecho.py)
 for _dt in ("CRM Deal", "CRM Lead", "CRM Task", "Task", "HD Ticket"):
