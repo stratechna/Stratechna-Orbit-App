@@ -1255,3 +1255,35 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .erp-lupa-seta.esq{left:16px;top:50%;transform:translateY(-50%)}.erp-lupa-seta.dir{right:16px;top:50%;transform:translateY(-50%)}
 .erp-lupa-conta{position:absolute;bottom:16px;color:#fff;font-size:13px;opacity:.8}
 @media (max-width:760px){.erp-produto{grid-template-columns:1fr;padding:14px}}
+
+/* 09-12-2026: Stock › Alteração de preços em massa (folha de cálculo) */
+.pm-barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px}
+.pm-folha{max-height:calc(100vh - 290px);overflow:auto;outline:none;user-select:none}
+.pm-folha:focus-visible{box-shadow:0 0 0 2px var(--acc,#b20009)}
+.pm-folha table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:1100px}
+.pm-folha thead th{position:sticky;top:0;z-index:2;background:var(--card,#fff);white-space:nowrap}
+.pm-folha thead tr.pm-letras th{top:0;font-size:11px;opacity:.55;text-align:center;padding:2px 6px;font-weight:500}
+.pm-folha thead tr:nth-child(2) th{top:22px}
+.pm-folha td,.pm-folha th{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:4px 8px}
+.pm-cab{cursor:pointer}.pm-cab i{font-style:normal}
+.pm-filtro{border:0;background:transparent;cursor:pointer;margin-left:4px;padding:0 4px;border-radius:4px;opacity:.55;color:inherit}
+.pm-filtro:hover{opacity:1}.pm-filtro.on{opacity:1;background:var(--acc,#b20009);color:#fff}
+.pm-imagem{width:52px;padding:2px!important;text-align:center}.pm-imagem img{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:4px;display:block;margin:auto}
+.pm-titulo{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-descricao{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.pm-codigo{white-space:nowrap}
+.pm-celula{text-align:right;min-width:110px;cursor:cell;font-variant-numeric:tabular-nums;position:relative;white-space:nowrap}
+.pm-celula.pm-bloq{cursor:not-allowed;opacity:.7}
+.pm-celula.pm-sel{background:color-mix(in srgb,var(--acc,#b20009) 10%,transparent)}
+.pm-celula.pm-ativa{box-shadow:inset 0 0 0 2px var(--acc,#b20009)}
+.pm-celula.pm-a{opacity:.5}
+.pm-celula.pm-ok{background:color-mix(in srgb,#2e9d57 18%,transparent);transition:background .6s}
+.pm-celula.pm-erro{box-shadow:inset 0 0 0 2px #c62828;background:color-mix(in srgb,#c62828 12%,transparent)}
+.pm-cadeado{font-size:10px;margin-left:4px}
+.pm-editor{width:100%;min-width:90px;text-align:right;font:inherit;padding:2px 4px;border:0;outline:none;background:transparent}
+.pm-inativo td:not(.pm-celula){opacity:.55}
+.pm-rodape{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+.pm-fundo{position:fixed;inset:0;z-index:50}
+.pm-popover{position:fixed;z-index:51;width:320px;padding:12px;max-height:70vh;display:flex;flex-direction:column}
+.pm-valores{overflow:auto;max-height:46vh;display:flex;flex-direction:column;gap:2px}
+.pm-valores .erp-chk{display:flex;gap:6px;align-items:center}.pm-valores .erp-chk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

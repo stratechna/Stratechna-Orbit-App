@@ -6432,6 +6432,184 @@ const ErpProduto = {
   </div><div v-else class="vazio">A carregar…</div>`,
 };
 
+// 09-12-2026 (Vítor): Stock › Alteração de preços em massa — folha de cálculo dos artigos, só os preços se editam, cada
+// célula grava-se logo, filtros como no Excel e fórmulas com as colunas de preço (orbit/interface/precos_massa.py).
+const PrecosMassa = {
+  setup() {
+    const cols = ref([]); const pode = ref(false); const linhas = ref([]); const total = ref(0); const pagina = ref(0); const porPag = ref(100);
+    const filtros = ref({}); const q = ref(""); const ordem = ref({ coluna: "codigo", desc: false }); const a = ref(false);
+    const ativa = ref(null); const ancora = ref(null); const editar = ref(null); const texto = ref(""); const estadoCel = ref({});
+    const desfazer = ref([]); const filtroAberto = ref(null); const fb = ref({ coluna: "venda", formula: "", a: false });
+    const tabela = ref(null); const editor = ref(null); const porEditor = (el) => { editor.value = el; };
+    const PRECOS = ["custo", "pvp", "venda", "promo"];
+    const eur = (v) => (v || v === 0) && v !== null ? new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) : "";
+    const carregar = async () => {
+      a.value = true;
+      try { const r = await api("precos_massa.linhas", { filtros: JSON.stringify(filtros.value), q: q.value || undefined, ordem: JSON.stringify(ordem.value), pagina: pagina.value });
+        linhas.value = r.linhas; total.value = r.total; } finally { a.value = false; }
+    };
+    onMounted(async () => { const c = await api("precos_massa.colunas"); cols.value = c.colunas; pode.value = c.pode_escrever; porPag.value = c.por_pagina; carregar(); });
+    let tq; watch(q, () => { clearTimeout(tq); tq = setTimeout(() => { pagina.value = 0; carregar(); }, 300); });
+    const paginas = computed(() => Math.max(1, Math.ceil(total.value / porPag.value)));
+    const irPag = (n) => { pagina.value = Math.min(Math.max(0, n), paginas.value - 1); ativa.value = null; carregar(); };
+    const ordenar = (c) => { ordem.value = { coluna: c, desc: ordem.value.coluna === c ? !ordem.value.desc : false }; pagina.value = 0; carregar(); };
+    const nFiltros = computed(() => Object.keys(filtros.value).length);
+    const limparFiltros = () => { filtros.value = {}; q.value = ""; pagina.value = 0; carregar(); };
+    // ── filtro de uma coluna (marcar os valores, como no Excel)
+    const abrirFiltro = async (c, ev) => {
+      const r = ev.currentTarget.getBoundingClientRect();
+      filtroAberto.value = { coluna: c.chave, rotulo: c.rotulo, procura: "", valores: [], mais: false, a: true, sel: new Set(filtros.value[c.chave] || []),
+        todos: !filtros.value[c.chave], x: Math.min(r.left, window.innerWidth - 330), y: r.bottom + 4 };
+      await carregarValores();
+    };
+    let tf; const procurarValores = () => { clearTimeout(tf); tf = setTimeout(carregarValores, 250); };
+    const carregarValores = async () => { const f = filtroAberto.value; if (!f) return; f.a = true;
+      const r = await api("precos_massa.valores", { coluna: f.coluna, filtros: JSON.stringify(filtros.value), q: q.value || undefined, procura: f.procura || undefined });
+      if (filtroAberto.value !== f) return; f.valores = r.valores; f.mais = r.mais; f.a = false;
+      if (f.todos) f.valores.forEach((v) => f.sel.add(v.v)); };
+    const marcar = (v) => { const f = filtroAberto.value; f.todos = false; f.sel.has(v) ? f.sel.delete(v) : f.sel.add(v); f.sel = new Set(f.sel); };
+    const marcarTudo = (sim) => { const f = filtroAberto.value; f.todos = sim && !f.procura; f.sel = new Set(sim ? f.valores.map((v) => v.v) : []); };
+    const aplicarFiltro = () => { const f = filtroAberto.value; const novo = { ...filtros.value };
+      if (f.todos) delete novo[f.coluna]; else novo[f.coluna] = [...f.sel];
+      filtros.value = novo; filtroAberto.value = null; pagina.value = 0; carregar(); };
+    const tirarFiltro = (k) => { const novo = { ...filtros.value }; delete novo[k]; filtros.value = novo; filtroAberto.value = null; pagina.value = 0; carregar(); };
+    // ── seleção e edição (só as colunas de preço)
+    const ci = (c) => PRECOS.indexOf(c);
+    const sel = computed(() => { if (!ativa.value) return null; const b = ancora.value || ativa.value;
+      return { r0: Math.min(b.r, ativa.value.r), r1: Math.max(b.r, ativa.value.r), c0: Math.min(ci(b.c), ci(ativa.value.c)), c1: Math.max(ci(b.c), ci(ativa.value.c)) }; });
+    const naSel = (r, c) => { const s = sel.value; const k = ci(c); return s && r >= s.r0 && r <= s.r1 && k >= s.c0 && k <= s.c1; };
+    const celulasSel = () => { const s = sel.value; if (!s) return []; const out = [];
+      for (let r = s.r0; r <= s.r1; r++) for (let k = s.c0; k <= s.c1; k++) out.push({ r, c: PRECOS[k] }); return out; };
+    const bloqueada = (l, c) => !pode.value || (l.congelado && c !== "custo");
+    const clicar = (r, c, ev) => { if (editar.value) confirmar(false);
+      if (ev.shiftKey && ativa.value) ativa.value = { r, c }; else { ativa.value = { r, c }; ancora.value = { r, c }; }
+      nextTick(() => tabela.value && tabela.value.focus()); };
+    const comecar = (inicial) => { const p = ativa.value; if (!p) return; const l = linhas.value[p.r];
+      if (bloqueada(l, p.c)) { toast(pode.value ? "Preço congelado no importador — só o custo se muda aqui." : "Sem permissão para mudar preços."); return; }
+      editar.value = { ...p }; texto.value = inicial !== undefined ? inicial : (l[p.c] != null ? String(l[p.c]).replace(".", ",") : "");
+      nextTick(() => { if (editor.value) { editor.value.focus(); if (inicial === undefined) editor.value.select(); } }); };
+    const mover = (dr, dc, estender) => { if (!ativa.value) return; const r = Math.min(Math.max(0, ativa.value.r + dr), linhas.value.length - 1);
+      const k = Math.min(Math.max(0, ci(ativa.value.c) + dc), PRECOS.length - 1); ativa.value = { r, c: PRECOS[k] }; if (!estender) ancora.value = { r, c: PRECOS[k] };
+      nextTick(() => { const el = tabela.value && tabela.value.querySelector(".pm-ativa"); el && el.scrollIntoView({ block: "nearest", inline: "nearest" }); }); };
+    const confirmar = (emTodas, dr = 1, dc = 0) => { const e = editar.value; if (!e) return; const t = texto.value; editar.value = null;
+      const alvos = emTodas ? celulasSel() : [e]; gravar(alvos.map((x) => ({ r: x.r, c: x.c, entrada: t })));
+      nextTick(() => { tabela.value && tabela.value.focus(); if (!emTodas) mover(dr, dc); }); };
+    const cancelar = () => { editar.value = null; nextTick(() => tabela.value && tabela.value.focus()); };
+    const teclaEditor = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); confirmar(ev.ctrlKey || ev.metaKey, ev.shiftKey ? -1 : 1); }
+      else if (ev.key === "Tab") { ev.preventDefault(); confirmar(false, 0, ev.shiftKey ? -1 : 1); } else if (ev.key === "Escape") { ev.preventDefault(); cancelar(); } };
+    const tecla = (ev) => { if (editar.value || filtroAberto.value) return; const m = ev.ctrlKey || ev.metaKey;
+      if (m && ev.key.toLowerCase() === "z") { ev.preventDefault(); anular(); return; }
+      if (m && ev.key.toLowerCase() === "c") { copiar(); return; }
+      if (!ativa.value) return;
+      const setas = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] };
+      if (setas[ev.key]) { ev.preventDefault(); mover(...setas[ev.key], ev.shiftKey); }
+      else if (ev.key === "Enter" || ev.key === "F2") { ev.preventDefault(); comecar(); }
+      else if (ev.key === "Tab") { ev.preventDefault(); mover(0, ev.shiftKey ? -1 : 1); }
+      else if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); const alvos = celulasSel().filter((x) => !bloqueada(linhas.value[x.r], x.c));
+        if (alvos.length) gravar(alvos.map((x) => ({ ...x, entrada: "" }))); }
+      else if (!m && ev.key.length === 1) { ev.preventDefault(); comecar(ev.key); } };
+    const copiar = () => { const s = sel.value; if (!s) return; const out = [];
+      for (let r = s.r0; r <= s.r1; r++) { const l = []; for (let k = s.c0; k <= s.c1; k++) l.push(linhas.value[r][PRECOS[k]] != null ? String(linhas.value[r][PRECOS[k]]).replace(".", ",") : ""); out.push(l.join("\t")); }
+      navigator.clipboard && navigator.clipboard.writeText(out.join("\n")); toast("Copiado"); };
+    const colar = (ev) => { if (editar.value || !ativa.value || !pode.value) return; const t = (ev.clipboardData || window.clipboardData).getData("text"); if (!t) return; ev.preventDefault();
+      const grelha = t.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => l.split("\t")); const alvos = [];
+      if (grelha.length === 1 && grelha[0].length === 1 && celulasSel().length > 1) celulasSel().forEach((x) => alvos.push({ ...x, entrada: grelha[0][0] }));
+      else { const r0 = sel.value.r0, k0 = sel.value.c0;
+        grelha.forEach((l, i) => l.forEach((v, j) => { const r = r0 + i, k = k0 + j; if (r < linhas.value.length && k < PRECOS.length) alvos.push({ r, c: PRECOS[k], entrada: v }); })); }
+      gravar(alvos.filter((x) => !bloqueada(linhas.value[x.r], x.c))); };
+    // ── gravar (cada alteração vai logo; o que o servidor devolve é o que fica na linha)
+    const chaveCel = (name, c) => name + "|" + c;
+    const gravar = async (alvos, semDesfazer) => { if (!alvos.length) return;
+      const alts = alvos.map((x) => { const l = linhas.value[x.r]; return { name: l.name, coluna: x.c, entrada: x.entrada, antes: l[x.c] }; });
+      alts.forEach((x) => { estadoCel.value[chaveCel(x.name, x.coluna)] = { s: "a" }; });
+      try {
+        const r = await api("precos_massa.gravar", { alteracoes: JSON.stringify(alts.map(({ name, coluna, entrada }) => ({ name, coluna, entrada }))) }, true);
+        if (!r) throw new Error("sem resposta");
+        let ok = 0, erros = 0;
+        alts.forEach((x) => { const res = r.resultado[x.name] || {}; const l = linhas.value.find((y) => y.name === x.name);
+          if (res.erro) { erros++; estadoCel.value[chaveCel(x.name, x.coluna)] = { s: "e", m: res.erro }; return; }
+          if (l && res.precos) Object.assign(l, res.precos); ok++; estadoCel.value[chaveCel(x.name, x.coluna)] = { s: "ok" };
+          setTimeout(() => { const e = estadoCel.value[chaveCel(x.name, x.coluna)]; if (e && e.s === "ok") delete estadoCel.value[chaveCel(x.name, x.coluna)]; }, 1800); });
+        if (!semDesfazer && ok) { desfazer.value.push(alts.filter((x) => !(r.resultado[x.name] || {}).erro)); if (desfazer.value.length > 30) desfazer.value.shift(); }
+        if (erros) toast(erros === 1 ? (Object.values(r.resultado).find((x) => x.erro) || {}).erro : erros + " células não gravaram — passe o rato por cima para ver porquê.");
+      } catch (e) { alts.forEach((x) => { estadoCel.value[chaveCel(x.name, x.coluna)] = { s: "e", m: "Não gravou." }; }); }
+    };
+    const anular = () => { const ult = desfazer.value.pop(); if (!ult) { toast("Nada para desfazer."); return; }
+      const alvos = ult.map((x) => ({ r: linhas.value.findIndex((l) => l.name === x.name), c: x.coluna, entrada: x.antes == null ? "" : String(x.antes) })).filter((x) => x.r >= 0);
+      gravar(alvos, true); toast("Desfeito"); };
+    // ── fórmula em todas as linhas filtradas
+    const aplicarTodas = async () => { const f = fb.value; if (!f.formula.trim()) return;
+      const rot = (cols.value.find((c) => c.chave === f.coluna) || {}).rotulo;
+      if (!confirm(`Aplicar «${f.formula}» a «${rot}» em ${total.value} artigo(s)?`)) return;
+      f.a = true; try { const r = await api("precos_massa.aplicar_formula", { coluna: f.coluna, formula: f.formula, filtros: JSON.stringify(filtros.value), q: q.value || undefined }, true);
+        if (r) { const erros = Object.values(r.resultado).filter((x) => x.erro).length; toast(`${r.total - erros} preço(s) gravados` + (erros ? ` · ${erros} com erro` : "")); carregar(); } } finally { f.a = false; } };
+    const estado = (l, c) => estadoCel.value[chaveCel(l.name, c)] || null;
+    return { cols, pode, linhas, total, pagina, paginas, irPag, filtros, q, ordem, ordenar, a, nFiltros, limparFiltros, abrirFiltro, filtroAberto, procurarValores,
+      marcar, marcarTudo, aplicarFiltro, tirarFiltro, PRECOS, eur, ativa, editar, texto, naSel, clicar, comecar, teclaEditor, tecla, colar, bloqueada, estado,
+      fb, aplicarTodas, tabela, editor, porEditor, irErp, anular, desfazer };
+  },
+  template: `<div class="pad pm">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div><h1>Alteração de preços em massa</h1>
+        <div class="sub">Preços sem IVA. Cada célula grava-se logo. Fórmulas com os preços da mesma linha: <code>=F*1,3</code>, <code>=[Venda]*0,9</code>, <code>=ARRED(G*0,8;0)</code>. Ctrl+Enter aplica a todas as células selecionadas; Ctrl+Z desfaz.</div></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input v-model="q" type="search" placeholder="Procurar código, SKU ou título" style="min-width:240px">
+        <button v-if="nFiltros || q" class="btn sm" type="button" @click="limparFiltros">Limpar filtros ({{ nFiltros + (q ? 1 : 0) }})</button>
+        <button class="btn sm" type="button" :disabled="!desfazer.length" @click="anular" title="Ctrl+Z">Desfazer</button>
+      </div>
+    </div>
+    <div v-if="pode" class="cartao pm-barra">
+      <span class="sub">Em todas as {{ total }} linhas filtradas:</span>
+      <select v-model="fb.coluna"><option v-for="c in cols.filter(c=>c.editavel)" :key="c.chave" :value="c.chave">{{ c.letra }} · {{ c.rotulo }}</option></select>
+      <input v-model="fb.formula" placeholder="=F*1,3 ou um valor" style="flex:1;min-width:180px" @keydown.enter="aplicarTodas">
+      <button class="btn sm prim" type="button" :disabled="fb.a || !fb.formula.trim() || !total" @click="aplicarTodas">{{ fb.a ? 'A aplicar…' : 'Aplicar' }}</button>
+    </div>
+    <div v-else class="sub" style="margin-bottom:8px">Só de leitura — mudar preços precisa do papel «Gestor de artigos».</div>
+    <div class="tabela-wrap pm-folha" ref="tabela" tabindex="0" @keydown="tecla" @paste="colar">
+      <table>
+        <thead>
+          <tr class="pm-letras"><th v-for="c in cols" :key="'l'+c.chave">{{ c.letra }}</th></tr>
+          <tr><th v-for="c in cols" :key="c.chave" :class="['pm-'+c.chave, {pm_preco: c.editavel}]">
+            <span class="pm-cab" @click="ordenar(c.chave)">{{ c.rotulo }}<i v-if="ordem.coluna===c.chave">{{ ordem.desc ? ' ↓' : ' ↑' }}</i></span>
+            <button type="button" class="pm-filtro" :class="{on: filtros[c.chave]}" :title="filtros[c.chave] ? 'Filtrado' : 'Filtrar'" @click.stop="abrirFiltro(c, $event)">▾</button></th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="(l, r) in linhas" :key="l.name" :class="{pm_inativo: l.desativado}">
+            <td class="pm-codigo"><a :href="irErp('Item', l.name)">{{ l.codigo }}</a></td>
+            <td>{{ l.sku }}</td>
+            <td class="pm-imagem"><img v-if="l.imagem" :src="l.imagem" loading="lazy" alt=""></td>
+            <td class="pm-titulo" :title="l.titulo">{{ l.titulo }}</td>
+            <td class="pm-descricao" :title="l.descricao">{{ l.descricao }}</td>
+            <td v-for="c in PRECOS" :key="c" class="pm-celula" :class="{'pm-sel': naSel(r,c), 'pm-ativa': ativa && ativa.r===r && ativa.c===c, 'pm-bloq': bloqueada(l,c),
+                'pm-a': estado(l,c)?.s==='a', 'pm-ok': estado(l,c)?.s==='ok', 'pm-erro': estado(l,c)?.s==='e'}"
+                :title="estado(l,c)?.m || (l.congelado && c!=='custo' ? 'Preço congelado no importador' : (!l.importador ? 'Artigo só do Orbit' : ''))"
+                @mousedown.prevent="clicar(r, c, $event)" @dblclick="comecar()">
+              <input v-if="editar && editar.r===r && editar.c===c" :ref="porEditor" v-model="texto" class="pm-editor" @mousedown.stop @keydown.stop="teclaEditor" @blur="editar && confirmar(false, 0)">
+              <template v-else>{{ eur(l[c]) }}<span v-if="l.congelado && c!=='custo'" class="pm-cadeado">🔒</span></template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div v-if="!a && !linhas.length" class="vazio">Nenhum artigo com estes filtros.</div>
+    </div>
+    <div class="pm-rodape"><span class="sub">{{ a ? 'A carregar…' : total + ' artigo(s)' }}</span>
+      <span v-if="paginas>1"><button class="btn sm" :disabled="pagina===0" @click="irPag(pagina-1)">‹</button> <span class="sub">Página {{ pagina+1 }} de {{ paginas }}</span> <button class="btn sm" :disabled="pagina>=paginas-1" @click="irPag(pagina+1)">›</button></span></div>
+    <div v-if="filtroAberto" class="pm-fundo" @click="filtroAberto=null"></div>
+    <div v-if="filtroAberto" class="pm-popover cartao" :style="{left: filtroAberto.x + 'px', top: filtroAberto.y + 'px'}">
+      <b>{{ filtroAberto.rotulo }}</b>
+      <input v-model="filtroAberto.procura" type="search" placeholder="Procurar" @input="procurarValores" style="width:100%;margin:8px 0">
+      <label class="erp-chk"><input type="checkbox" :checked="filtroAberto.valores.length && filtroAberto.valores.every(v=>filtroAberto.sel.has(v.v))" @change="marcarTudo($event.target.checked)"> (Selecionar tudo)</label>
+      <div class="pm-valores"><div v-if="filtroAberto.a" class="sub">A carregar…</div>
+        <label v-for="v in filtroAberto.valores" :key="v.v" class="erp-chk"><input type="checkbox" :checked="filtroAberto.sel.has(v.v)" @change="marcar(v.v)"> <span>{{ v.rotulo }}</span> <small class="sub">{{ v.n }}</small></label>
+        <div v-if="filtroAberto.mais" class="sub">Há mais valores — escreva para procurar.</div></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+        <button v-if="filtros[filtroAberto.coluna]" class="btn sm" type="button" @click="tirarFiltro(filtroAberto.coluna)">Tirar filtro</button>
+        <button class="btn sm" type="button" @click="filtroAberto=null">Cancelar</button>
+        <button class="btn sm prim" type="button" :disabled="!filtroAberto.todos && !filtroAberto.sel.size" @click="aplicarFiltro">OK</button></div>
+    </div>
+  </div>`,
+};
+
 const ErpStock = {
   components: { ErpLigacao },
   props: ["artigo"],
@@ -7138,7 +7316,7 @@ const APPS = {
       ["erp/Purchase Invoice", "euro", "Notas de débito", [["is_return", "=", 1]]], ["erp/Material Request", "nota", "Pedidos de material"], ["erp/Supplier Quotation", "nota", "Cotações de fornecedor"],
       ["erp/Purchase Order", "nota", "Encomendas a fornecedor"], ["erp/Purchase Receipt", "cubo", "Receções", [["is_return", "=", 0]]],
       ["erp/Purchase Receipt", "cubo", "Devoluções a fornecedor", [["is_return", "=", 1]]], ["erp/Payment Entry", "euro", "Pagamentos", [["payment_type", "=", "Pay"]]], ["erp/Supplier", "pessoas", "Fornecedores"],
-      ["sec", "Stock"], ["erp-stock", "cubo", "Inventário"], ["erp/Stock Entry", "cubo", "Movimentos de stock"], ["erp/Stock Reconciliation", "cubo", "Acertos de inventário"], ["erp/Item", "cubo", "Artigos"]],
+      ["sec", "Stock"], ["erp-stock", "cubo", "Inventário"], ["erp/Stock Entry", "cubo", "Movimentos de stock"], ["erp/Stock Reconciliation", "cubo", "Acertos de inventário"], ["erp/Item", "cubo", "Artigos"], ["precos-massa", "euro", "Alteração de preços em massa"]],
     modulos: ["Selling", "Buying", "Stock", "Assets", "Manufacturing", "Subcontracting", "Quality"], defs: ["Vendas e faturação"] },
   // 22-11-2026: o Marketing com o mesmo aspecto das outras apps (os ecrãs dele são da secretária, mostrados cá dentro).
   marketing: { nome: "Marketing", sub: "Campanhas e envios", ic: "megafone", inicio: "mkt-painel",
@@ -7172,7 +7350,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, PrecosMassa, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -7356,6 +7534,7 @@ const App = {
         <ErpRecibo v-else-if="ecra==='erp' && partes[1]==='Payment Entry' && partes[3]!=='completa'" :name="partes[2]" :key="'r'+partes[2]"/>
         <ErpProduto v-else-if="ecra==='erp' && partes[1]==='Item' && fichaProduto && partes[2]!=='novo' && partes[3]!=='completa'" :name="partes[2]" :key="'pf'+partes[2]"/>
         <ErpFicha v-else-if="ecra==='erp'" :doctype="partes[1]" :name="partes[2]" :key="'f'+partes[1]+'/'+partes[2]"/>
+        <PrecosMassa v-else-if="ecra==='precos-massa'"/>
         <ErpStock v-else-if="ecra==='erp-stock'" :artigo="partes[1]" :key="'s'+(partes[1]||'')"/>
         <ErpPessoas v-else-if="ecra==='pessoas'"/>
         <RhAprovar v-else-if="ecra==='rh-aprovar'"/>

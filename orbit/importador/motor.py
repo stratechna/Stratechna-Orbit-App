@@ -130,6 +130,9 @@ def _aplicar_expressao(base: Optional[float], expr: Optional[str]) -> Optional[f
 
 
 def _calcular_linha_preco(linha: Dict[str, Any], base_valor: Optional[float]) -> Optional[float]:
+    # 09-12-2026 (portal igual): preço fixado «=123,45» não precisa de base
+    if linha.get("modo") != "escaloes" and linha.get("expressao") and _RE_EXPRESSAO_ABSOLUTA.match(str(linha["expressao"])):
+        return _aplicar_expressao(None, linha["expressao"])
     # portal ~2101
     if base_valor is None:
         return None
@@ -181,6 +184,9 @@ def _calcular_precos_produto(precos_cfg: dict, excepcao, preco_base: Optional[fl
     if linha_promo.get("modo") not in (None, "", "manual"):
         base_promo = {**bases, "pvp": out["pvp"], "regular": out["regular"]}.get(linha_promo.get("base"))
         out["promocional"] = _calcular_linha_preco(linha_promo, base_promo)
+    # 09-12-2026 (portal igual): promocional fixado por produto (folha de preços do Orbit)
+    if excepcao and excepcao.get("expressao_promocional"):
+        out["promocional"] = _aplicar_expressao(out["regular"], excepcao["expressao_promocional"])
     return out
 
 

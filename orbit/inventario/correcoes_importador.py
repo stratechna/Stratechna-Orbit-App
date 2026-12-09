@@ -87,6 +87,24 @@ def enviar(chave: str, campos: dict | None = None, devolver: list | None = None,
     return r.json()
 
 
+def enviar_precos(itens: list, quem: str | None = None, ensaio: bool = False) -> dict:
+    """09-12-2026 (folha «Alteração de preços em massa»): preços fixados por produto no importador.
+    itens = [{"chave": "<fid>:<ref>", "precos": {"custo"|"pvp"|"regular"|"promocional": valor | None}}]."""
+    base, seg = _base()
+    if not base or not seg:
+        return {"ok": False, "motivo": "Este Orbit não está ligado ao portal (sem segredo — cópia de ensaio?)."}
+    import requests
+    d = {"site": frappe.local.site, "host": urlparse(frappe.utils.get_url()).hostname,
+         "quem": quem or frappe.session.user, "itens": itens, "ensaio": bool(ensaio)}
+    corpo = json.dumps(d, ensure_ascii=False, default=str).encode()
+    r = requests.post(f"{base}/api/v1/orbit/importador/precos", data=corpo, timeout=120,
+                      headers={"Content-Type": "application/json",
+                               "X-Orbit-Assinatura": hmac.new(seg.encode(), corpo, hashlib.sha256).hexdigest()})
+    if r.status_code >= 300:
+        raise frappe.ValidationError(f"O importador recusou ({r.status_code}): {r.text[:300]}")
+    return r.json()
+
+
 def _do_feed(doc) -> dict:
     try:
         return json.loads(doc.get("orbit_dados_loja") or "{}")
