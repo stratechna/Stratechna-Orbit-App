@@ -8,6 +8,10 @@ no_cache = 1
 def get_context(context):
     from orbit.interface.api import ligada
 
+    # 09-12-2026 (auditoria #19): a Wiki é a publicada (/wiki abre o espaço principal), não um ecrã do /orbit
+    if frappe.form_dict.get("app") == "wiki" and "wiki" in frappe.get_installed_apps():
+        frappe.local.flags.redirect_location = "/wiki"
+        raise frappe.Redirect
     if frappe.session.user == "Guest":
         from urllib.parse import quote
         app = frappe.form_dict.get("app")

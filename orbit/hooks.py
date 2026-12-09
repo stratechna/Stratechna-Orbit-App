@@ -22,7 +22,8 @@ app_include_css = "/assets/orbit/css/orbit.css?v=39"
 # alguem ve, e e servida pelo lado do site e nao pela secretaria.
 web_include_css = "/assets/orbit/css/orbit.css?v=39"
 # 17-10-2026: na página de entrada, seguir para o portal (entrada única) quando o tenant o tem ligado
-web_include_js = ["/assets/orbit/js/entrada.js?v=10", "/api/method/orbit.barra.barra_js?app=wiki"]
+# 09-12-2026 (auditoria #19): textos fixos dos modelos da Wiki em português (orbit/public/js/orbit-wiki-pt.js)
+web_include_js = ["/assets/orbit/js/entrada.js?v=10", "/api/method/orbit.barra.barra_js?app=wiki", "/assets/orbit/js/orbit-wiki-pt.js?v=2"]
 
 # Sair do Orbit sai também do portal e do webmail (entrada_unica.ao_sair)
 on_logout = "orbit.entrada_unica.ao_sair"
