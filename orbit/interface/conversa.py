@@ -101,6 +101,10 @@ def apagar(id: str):
 # quem tiver uma menção por ver há mais de 3 h recebe-a por email — uma só vez por aviso.
 HORAS_EMAIL = 3
 
+# 09-12-2026: o email recebido ligado a uma ficha já está na caixa que o recebeu e na ficha do CRM; o Frappe
+# mandava ainda uma cópia «New Email on …» (de it@) ao dono e aos responsáveis da ficha. Desligado em todos.
+AVISOS_SEM_EMAIL = {"enable_email_mention": 0, "enable_email_threads_on_assigned_document": 0}
+
 
 def instalar():
     """after_migrate: campo de controlo no Notification Log e o email imediato das menções desligado."""
@@ -110,9 +114,11 @@ def instalar():
     for u in frappe.get_all("User", filters={"enabled": 1, "user_type": "System User"}, pluck="name"):
         try:
             if frappe.db.exists("Notification Settings", u):
-                frappe.db.set_value("Notification Settings", u, "enable_email_mention", 0, update_modified=False)
+                frappe.db.set_value("Notification Settings", u, AVISOS_SEM_EMAIL, update_modified=False)
             else:
-                frappe.get_doc({"doctype": "Notification Settings", "name": u, "enable_email_mention": 0}).insert(ignore_permissions=True)
+                frappe.get_doc({"doctype": "Notification Settings", "name": u, **AVISOS_SEM_EMAIL}).insert(ignore_permissions=True)
+            # 09-12-2026: sem cópia «New Email on …» do email recebido (fica na caixa e na ficha do CRM)
+            frappe.db.set_value("User", u, "thread_notify", 0, update_modified=False)
         except Exception:  # noqa: BLE001
             frappe.log_error(title=f"Orbit conversa: avisos de {u}")
 
@@ -123,10 +129,11 @@ def utilizador_novo(doc, method=None):
         return
     try:
         if frappe.db.exists("Notification Settings", doc.name):
-            frappe.db.set_value("Notification Settings", doc.name, "enable_email_mention", 0, update_modified=False)
+            frappe.db.set_value("Notification Settings", doc.name, AVISOS_SEM_EMAIL, update_modified=False)
         else:
-            frappe.get_doc({"doctype": "Notification Settings", "name": doc.name, "enable_email_mention": 0}
+            frappe.get_doc({"doctype": "Notification Settings", "name": doc.name, **AVISOS_SEM_EMAIL}
                            ).insert(ignore_permissions=True)
+        frappe.db.set_value("User", doc.name, "thread_notify", 0, update_modified=False)
     except Exception:  # noqa: BLE001
         frappe.log_error(title=f"Orbit conversa: avisos de {doc.name}")
 
