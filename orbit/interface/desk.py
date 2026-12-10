@@ -727,20 +727,29 @@ def gravar_tipo_pedido(nome: str, descricao: str = "", prioridade: str = "", equ
 
 
 # ── Centro de ajuda (10-12-2026, C0): áreas de pedido como no Jira — juntam tipos, por marca ─────────────────────────────
+# Destaque no Centro de ajuda (10-12-2026, desenho C): cartão grande da marca para as áreas dos planos por horas.
+CAMPOS_DESTAQUE = ["destaque", "titulo_destaque", "nota_destaque", "ligacao_saldo"]
+
+
 def _areas(todas: bool = False) -> list:
     if not frappe.db.exists("DocType", "Area de Suporte"):
         return []
+    if not frappe.get_meta("Area de Suporte").has_field("destaque"):
+        CAMPOS_DESTAQUE.clear()
     f = {} if todas else {"desligado": 0}
     out = []
-    for a in frappe.get_all("Area de Suporte", filters=f, fields=["name", "descricao", "icone", "ordem", "desligado"], order_by="ordem asc, name asc"):
+    for a in frappe.get_all("Area de Suporte", filters=f, fields=["name", "descricao", "icone", "ordem", "desligado"] + CAMPOS_DESTAQUE, order_by="ordem asc, name asc"):
         marcas = frappe.get_all("Marca do Contacto", filters={"parent": a.name, "parenttype": "Area de Suporte"}, pluck="marca")
         out.append({"v": a.name, "descricao": a.descricao or "", "icone": a.icone or "", "ordem": a.ordem or 0,
-                    "desligado": int(a.desligado or 0), "marcas": marcas})
+                    "desligado": int(a.desligado or 0), "marcas": marcas,
+                    "destaque": int(a.get("destaque") or 0), "titulo_destaque": a.get("titulo_destaque") or "",
+                    "nota_destaque": a.get("nota_destaque") or "", "ligacao_saldo": int(a.get("ligacao_saldo") or 0)})
     return out
 
 
 @frappe.whitelist(methods=["POST"])
-def gravar_area(nome: str, descricao: str = "", icone: str = "", ordem: int = 0, desligado: int = 0, marcas: str = "[]", antigo: str = ""):
+def gravar_area(nome: str, descricao: str = "", icone: str = "", ordem: int = 0, desligado: int = 0, marcas: str = "[]", antigo: str = "",
+                destaque: int = None, titulo_destaque: str = None, nota_destaque: str = None, ligacao_saldo: int = None):
     _guarda()
     if "System Manager" not in frappe.get_roles() and "Agent Manager" not in frappe.get_roles():
         frappe.throw("Só quem gere o Desk muda as áreas.", frappe.PermissionError)
@@ -756,6 +765,14 @@ def gravar_area(nome: str, descricao: str = "", icone: str = "", ordem: int = 0,
     d.icone = (icone or "").strip()[:40]
     d.ordem = cint(ordem)
     d.desligado = cint(desligado)
+    if destaque is not None:
+        d.destaque = cint(destaque)
+    if titulo_destaque is not None:
+        d.titulo_destaque = (titulo_destaque or "").strip()[:140]
+    if nota_destaque is not None:
+        d.nota_destaque = (nota_destaque or "").strip()[:140]
+    if ligacao_saldo is not None:
+        d.ligacao_saldo = cint(ligacao_saldo)
     lista = json.loads(marcas) if isinstance(marcas, str) else (marcas or [])
     d.set("marcas", [{"marca": m} for m in lista if frappe.db.exists("Brand", m)])
     d.save(ignore_permissions=True) if not d.is_new() else d.insert(ignore_permissions=True)

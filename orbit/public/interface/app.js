@@ -1898,7 +1898,7 @@ const DeskTipos = {
     const criar = async () => { if (!novo.value.v.trim()) return; await gravar(novo.value); novo.value = null; };
     // 10-12-2026 (Centro de ajuda, C0): áreas de pedido, como no Jira — juntam tipos e aparecem nos sites das marcas escolhidas
     const novaArea = ref(null);
-    const gravarArea = async (a) => { d.value = await api("desk.gravar_area", { nome: a.v, antigo: a.antigo || "", descricao: a.descricao, icone: a.icone, ordem: a.ordem || 0, desligado: a.desligado ? 1 : 0, marcas: JSON.stringify(a.marcas || []) }, true); toast("Gravado"); };
+    const gravarArea = async (a) => { d.value = await api("desk.gravar_area", { nome: a.v, antigo: a.antigo || "", descricao: a.descricao, icone: a.icone, ordem: a.ordem || 0, desligado: a.desligado ? 1 : 0, marcas: JSON.stringify(a.marcas || []), destaque: a.destaque ? 1 : 0, titulo_destaque: a.titulo_destaque || "", nota_destaque: a.nota_destaque || "", ligacao_saldo: a.ligacao_saldo ? 1 : 0 }, true); toast("Gravado"); };
     const criarArea = async () => { if (!novaArea.value.v.trim()) return; await gravarArea(novaArea.value); novaArea.value = null; };
     const apagarArea = async (a) => { if (!confirm(`Apagar a área «${a.v}»? Os tipos dela ficam sem área.`)) return; d.value = await api("desk.apagar_area", { nome: a.v }, true); toast("Área apagada"); };
     const marcaSw = (a, m) => { const l = a.marcas || (a.marcas = []); const i = l.indexOf(m); if (i < 0) l.push(m); else l.splice(i, 1); };
@@ -1930,6 +1930,11 @@ const DeskTipos = {
         <label class="desk-prop">Ícone<input class="ed-campo" v-model="a.icone" placeholder="pacote" style="width:110px"></label>
         <label class="desk-prop">Ordem<input class="ed-campo" type="number" v-model.number="a.ordem" style="width:70px"></label>
         <label class="desk-prop" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" v-model="a.desligado"> Escondida</label>
+        <div style="flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <label style="display:flex;gap:6px;align-items:center" title="Cartão grande da marca no topo dos pedidos (ex.: planos cobrados à hora)"><input type="checkbox" v-model="a.destaque"> Em destaque</label>
+          <template v-if="a.destaque"><input class="ed-campo" v-model="a.titulo_destaque" placeholder="Título do cartão (ex.: Alterações ao seu site)" style="flex:1;min-width:220px">
+          <input class="ed-campo" v-model="a.nota_destaque" placeholder="Nota no rodapé (ex.: Planos de 2, 5 ou 10 horas)" style="flex:1;min-width:220px">
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" v-model="a.ligacao_saldo"> «Ver o saldo de horas»</label></template></div>
         <div v-if="d.marcas && d.marcas.length > 1" style="flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="sub">Marcas:</span>
           <label v-for="m in d.marcas" :key="m" style="display:flex;gap:4px;align-items:center"><input type="checkbox" :checked="(a.marcas||[]).includes(m)" @change="marcaSw(a, m)"> {{ m }}</label></div>
         <div style="display:flex;gap:6px"><button class="btn sm" @click="gravarArea(a)">Gravar</button><button class="btn sm" @click="apagarArea(a)">Apagar</button></div></div>

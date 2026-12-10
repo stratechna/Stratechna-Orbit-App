@@ -8,7 +8,7 @@
  "sort_field": "ordem",
  "sort_order": "ASC",
  "creation": "2026-12-10 12:00:00.000000",
- "modified": "2026-12-10 12:00:00.000000",
+ "modified": "2026-12-10 18:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "autoname": "field:nome",
@@ -16,19 +16,105 @@
  "title_field": "nome",
  "description": "Área de pedidos do Centro de ajuda dos sites (como as do Jira Service Management): junta vários tipos de pedido do Desk.",
  "fields": [
-  {"fieldname": "nome", "fieldtype": "Data", "label": "Nome", "reqd": 1, "unique": 1, "in_list_view": 1},
-  {"fieldname": "descricao", "fieldtype": "Small Text", "label": "Descrição", "description": "Uma linha, vista pelo cliente no cartão da área."},
-  {"fieldname": "col1", "fieldtype": "Column Break"},
-  {"fieldname": "icone", "fieldtype": "Data", "label": "Ícone", "description": "Nome do ícone (ex.: pacote, camiao, fatura, ferramenta, pergunta)."},
-  {"fieldname": "ordem", "fieldtype": "Int", "label": "Ordem", "in_list_view": 1},
-  {"fieldname": "desligado", "fieldtype": "Check", "label": "Escondida", "in_list_view": 1},
-  {"fieldname": "sec_marcas", "fieldtype": "Section Break", "label": "Marcas"},
-  {"fieldname": "marcas", "fieldtype": "Table MultiSelect", "label": "Marcas", "options": "Marca do Contacto",
-   "description": "Vazio = todas as marcas. Com marcas, a área só aparece no Centro de ajuda dos sites dessas marcas."}
+  {
+   "fieldname": "nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "descricao",
+   "fieldtype": "Small Text",
+   "label": "Descrição",
+   "description": "Uma linha, vista pelo cliente no cartão da área."
+  },
+  {
+   "fieldname": "col1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "icone",
+   "fieldtype": "Data",
+   "label": "Ícone",
+   "description": "Nome do ícone (ex.: pacote, camiao, fatura, ferramenta, pergunta)."
+  },
+  {
+   "fieldname": "ordem",
+   "fieldtype": "Int",
+   "label": "Ordem",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "desligado",
+   "fieldtype": "Check",
+   "label": "Escondida",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sec_destaque",
+   "fieldtype": "Section Break",
+   "label": "Destaque no Centro de ajuda"
+  },
+  {
+   "fieldname": "destaque",
+   "fieldtype": "Check",
+   "label": "Em destaque",
+   "default": "0",
+   "description": "Cartão grande da marca no topo dos pedidos (ex.: planos cobrados à hora)."
+  },
+  {
+   "fieldname": "titulo_destaque",
+   "fieldtype": "Data",
+   "label": "Título do cartão",
+   "description": "Ex.: Alterações ao seu site. Sem título, usa o nome da área."
+  },
+  {
+   "fieldname": "nota_destaque",
+   "fieldtype": "Data",
+   "label": "Nota no rodapé do cartão",
+   "description": "Ex.: Planos de 2, 5 ou 10 horas por mês."
+  },
+  {
+   "fieldname": "ligacao_saldo",
+   "fieldtype": "Check",
+   "label": "Mostrar «Ver o saldo de horas»",
+   "default": "0"
+  },
+  {
+   "fieldname": "sec_marcas",
+   "fieldtype": "Section Break",
+   "label": "Marcas"
+  },
+  {
+   "fieldname": "marcas",
+   "fieldtype": "Table MultiSelect",
+   "label": "Marcas",
+   "options": "Marca do Contacto",
+   "description": "Vazio = todas as marcas. Com marcas, a área só aparece no Centro de ajuda dos sites dessas marcas."
+  }
  ],
  "permissions": [
-  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "export": 1},
-  {"role": "Agent Manager", "read": 1, "write": 1, "create": 1, "delete": 1},
-  {"role": "Agent", "read": 1}
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Agent Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Agent",
+   "read": 1
+  }
  ]
 }
