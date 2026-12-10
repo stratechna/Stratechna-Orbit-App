@@ -6548,6 +6548,9 @@ const PrecosMassa = {
     const LARG = { codigo: 110, sku: 160, imagem: 70, titulo: 260, marca: 110, fabricante: 140, descricao: 280, custo: 120, pvp: 120, venda: 120, promo: 150 };
     const largs = ref((() => { try { return JSON.parse(localStorage.getItem("orbit.pm.larguras") || "{}"); } catch (e) { return {}; } })());
     const larg = (k) => Math.max(50, largs.value[k] || LARG[k] || 120);
+    const FIXAS = ["codigo", "sku", "imagem", "titulo", "marca", "fabricante"];   // A–F ficam à esquerda ao rolar para o lado
+    const fixa = (k) => { const i = FIXAS.indexOf(k); if (i < 0) return null; let x = 0; for (let j = 0; j < i; j++) x += larg(FIXAS[j]); return { left: x + "px" }; };
+    const fixaCl = (k) => FIXAS.includes(k) ? (k === FIXAS[FIXAS.length - 1] ? "pm-fixa pm-fixa-ult" : "pm-fixa") : "";
     const larguraTabela = computed(() => cols.value.reduce((t, c) => t + larg(c.chave), 0));
     const redimensionar = (c, ev) => {
       const x0 = ev.clientX, w0 = larg(c.chave);
@@ -6558,7 +6561,7 @@ const PrecosMassa = {
     };
     const larguraPadrao = (c) => { const n = { ...largs.value }; delete n[c.chave]; largs.value = n;
       try { localStorage.setItem("orbit.pm.larguras", JSON.stringify(n)); } catch (e) { /* sem armazenamento */ } };
-    return { larg, larguraTabela, redimensionar, larguraPadrao, cols, pode, linhas, total, pagina, paginas, irPag, filtros, q, ordem, ordenar, a, nFiltros, limparFiltros, abrirFiltro, filtroAberto, procurarValores,
+    return { fixa, fixaCl, larg, larguraTabela, redimensionar, larguraPadrao, cols, pode, linhas, total, pagina, paginas, irPag, filtros, q, ordem, ordenar, a, nFiltros, limparFiltros, abrirFiltro, filtroAberto, procurarValores,
       marcar, marcarTudo, aplicarFiltro, tirarFiltro, PRECOS, eur, ativa, editar, texto, naSel, clicar, comecar, teclaEditor, tecla, colar, bloqueada, estado,
       fb, aplicarTodas, tabela, editor, porEditor, irErp, anular, desfazer };
   },
@@ -6583,20 +6586,20 @@ const PrecosMassa = {
       <table :style="{width: larguraTabela + 'px'}">
         <colgroup><col v-for="c in cols" :key="'c'+c.chave" :style="{width: larg(c.chave) + 'px'}"></colgroup>
         <thead>
-          <tr class="pm-letras"><th v-for="c in cols" :key="'l'+c.chave">{{ c.letra }}</th></tr>
-          <tr><th v-for="c in cols" :key="c.chave" :class="['pm-'+c.chave, {pm_preco: c.editavel}]">
+          <tr class="pm-letras"><th v-for="c in cols" :key="'l'+c.chave" :class="fixaCl(c.chave)" :style="fixa(c.chave)">{{ c.letra }}</th></tr>
+          <tr><th v-for="c in cols" :key="c.chave" :class="['pm-'+c.chave, fixaCl(c.chave), {pm_preco: c.editavel}]" :style="fixa(c.chave)">
             <span class="pm-cab" @click="ordenar(c.chave)">{{ c.rotulo }}<i v-if="ordem.coluna===c.chave">{{ ordem.desc ? ' ↓' : ' ↑' }}</i></span>
             <button type="button" class="pm-filtro" :class="{on: filtros[c.chave]}" :title="filtros[c.chave] ? 'Filtrado' : 'Filtrar'" @click.stop="abrirFiltro(c, $event)">▾</button>
             <span class="pm-redim" title="Arrastar para mudar a largura (duplo clique repõe)" @mousedown.stop.prevent="redimensionar(c, $event)" @dblclick.stop="larguraPadrao(c)"></span></th></tr>
         </thead>
         <tbody>
           <tr v-for="(l, r) in linhas" :key="l.name" :class="{pm_inativo: l.desativado}">
-            <td class="pm-codigo"><a :href="irErp('Item', l.name)">{{ l.codigo }}</a></td>
-            <td>{{ l.sku }}</td>
-            <td class="pm-imagem"><img v-if="l.imagem" :src="l.imagem" loading="lazy" alt=""></td>
-            <td class="pm-titulo" :title="l.titulo">{{ l.titulo }}</td>
-            <td class="pm-marca">{{ l.marca }}</td>
-            <td class="pm-fabricante" :title="l.fabricante">{{ l.fabricante }}</td>
+            <td :class="['pm-codigo', fixaCl('codigo')]" :style="fixa('codigo')"><a :href="irErp('Item', l.name)">{{ l.codigo }}</a></td>
+            <td :class="fixaCl('sku')" :style="fixa('sku')">{{ l.sku }}</td>
+            <td :class="['pm-imagem', fixaCl('imagem')]" :style="fixa('imagem')"><img v-if="l.imagem" :src="l.imagem" loading="lazy" alt=""></td>
+            <td :class="['pm-titulo', fixaCl('titulo')]" :style="fixa('titulo')" :title="l.titulo">{{ l.titulo }}</td>
+            <td :class="['pm-marca', fixaCl('marca')]" :style="fixa('marca')">{{ l.marca }}</td>
+            <td :class="['pm-fabricante', fixaCl('fabricante')]" :style="fixa('fabricante')" :title="l.fabricante">{{ l.fabricante }}</td>
             <td class="pm-descricao" :title="l.descricao">{{ l.descricao }}</td>
             <td v-for="c in PRECOS" :key="c" class="pm-celula" :class="{'pm-sel': naSel(r,c), 'pm-ativa': ativa && ativa.r===r && ativa.c===c, 'pm-bloq': bloqueada(l,c),
                 'pm-a': estado(l,c)?.s==='a', 'pm-ok': estado(l,c)?.s==='ok', 'pm-erro': estado(l,c)?.s==='e'}"

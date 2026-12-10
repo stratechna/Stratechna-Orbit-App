@@ -1277,6 +1277,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pm-folha table{border-collapse:separate;border-spacing:0;font-size:13px;table-layout:fixed}
 .pm-folha td,.pm-folha thead th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pm-folha thead tr:last-child th{position:relative}
+.pm-folha td.pm-fixa,.pm-folha thead tr th.pm-fixa{position:sticky;z-index:1;background:var(--surface)}
+.pm-folha thead tr th.pm-fixa{z-index:2;background:var(--surface-2,var(--surface))}
+.pm-folha thead tr.pm-letras th.pm-fixa{background:var(--line-2)}
+.pm-folha .pm-fixa-ult{box-shadow:4px 0 6px -4px rgba(0,0,0,.35)}
 .pm-redim{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:1}
 .pm-redim:hover,.pm-a-redim .pm-redim:hover{background:color-mix(in srgb,var(--acc,#b20009) 45%,transparent)}
 body.pm-a-redim{cursor:col-resize!important;user-select:none}
