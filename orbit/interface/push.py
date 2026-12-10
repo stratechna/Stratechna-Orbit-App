@@ -211,5 +211,31 @@ def cabecalhos(response=None, request=None):
         if request is not None and request.path.endswith("orbit.interface.push.sw"):
             response.headers["Service-Worker-Allowed"] = "/orbit"
             response.headers["Cache-Control"] = "no-cache"
+        _wiki_sem_cache_no_navegador(response, request)
     except Exception:  # noqa: BLE001
         pass
+
+
+# 10-12-2026 (auditoria #19b): o Frappe serve as páginas do site (o Wiki incluído) com
+# «private,max-age=300,stale-while-revalidate=10800». O navegador mostrava então uma cópia guardada
+# de antes de a pessoa entrar — sem sessão e sem o token CSRF — e o Wiki abria com «Pedido inválido»
+# e sem os botões de editar, até 3 h depois. Nas páginas do Wiki o navegador passa a confirmar sempre
+# com o servidor (que continua a usar a cache dele). As outras páginas ficam como estão.
+_CACHE_FRAPPE_SITE = "private,max-age=300,stale-while-revalidate=10800"
+
+
+def _wiki_sem_cache_no_navegador(response, request):
+    # O cabeçalho do Frappe está em frappe.local.response_headers, que só passa para a resposta
+    # DEPOIS dos after_request (app.process_response) — por isso muda-se ali e não em response.headers.
+    if response is None or request is None:
+        return
+    extra = getattr(frappe.local, "response_headers", None)
+    if extra is None or extra.get("Cache-Control") != _CACHE_FRAPPE_SITE:
+        return
+    if response.mimetype != "text/html" or request.path.startswith(("/api/", "/assets/", "/files/")):
+        return
+    if response.direct_passthrough:
+        return
+    if b'class="wiki-navbar' not in response.get_data():
+        return
+    extra.set("Cache-Control", "private, no-cache")

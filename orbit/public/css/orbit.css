@@ -1152,101 +1152,152 @@ body[data-path="login"] .page-card, body[data-path="login"] .page-card * { font-
 }
 [data-theme="dark"] .dock { background: #121b21 !important; }
 
-/* ── Wiki (páginas públicas) com o aspecto Stratechna (16-11-2026) ──────────
-   O wiki.bundle carrega DEPOIS desta folha e volta a definir --font-stack e os
-   --gray-* em :root e em body — por isso o var(--font-stack) de cima resolvia
-   para Inter. Aqui as fichas redefinem-se em `html body:has(.wiki-page-content)`
-   (mais específico do que :root, body e body.dark), e a letra vai por nome.
+/* ══ Wiki com o aspecto do Orbit (10-12-2026, auditoria #19b) ═══════════════════════════════════════════════
+   Substitui os dois blocos anteriores (16-11 ardósia, 22-11 barra de topo grafite), que não combinavam entre si:
+   duas cores escuras, duas marcas no item activo, riscas pretas na barra de topo e, no telemóvel, a barra meio
+   branca meio escura. Agora as fichas e as medidas são as do /orbit (orbit/public/interface/interface.css):
+   barra lateral grafite #161a1d com 232 px, cabeçalho da app com o ícone e o subtítulo, barra de topo branca de
+   56 px com a pesquisa, item activo com o traço vermelho à esquerda, ligações em ardósia sublinhadas e vermelho
+   só no botão principal. No telemóvel a barra de topo é toda branca, como o /orbit.
+   O claro/escuro segue a escolha do Orbit (orbit-wiki-tema.js). O wiki.bundle carrega DEPOIS desta folha e volta
+   a definir as fichas em :root e body, por isso aqui vão em `html body:has(.wiki-navbar)` (mais específico).
    Nenhum ficheiro da app wiki é alterado. */
-html body:has(.wiki-page-content) {
-	--font-stack: "DM Sans", "InterVariable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-	--gray-50: #f6f9fa;
-	--gray-100: #eff3f6;
-	--gray-200: #e8edf1;
-	--gray-300: #dbe3e8;
-	--gray-400: #bec9d0;
-	--gray-500: #8e9ca4;
-	--gray-600: #707f87;
-	--gray-700: #45555e;
-	--gray-800: #2b3b44;
-	--gray-900: #16252e;
-	--text-color: #3f4d56;
-	--content-text-color: #3f4d56;
-	--border-color: #dbe3e8;
-	--searchbar-color: #eff3f6;
-	--table-header-color: #eff3f6;
-	--table-border-color: #c9d3da;
-	--badge-bg-color: #e3e9ee;
-	--badge-color: #45555e;
-	--editor-background-color: #eff3f6;
+html body:has(.wiki-navbar) {
+	--o-nav: #161a1d; --o-nav-ink: #c9d3d9; --o-nav-ink-3: #7f939d; --o-nav-hover: #23292e;
+	--o-surface: #fff; --o-surface-2: #f8f9fa; --o-line: #e1e6e9; --o-line-2: #eef1f3;
+	--o-ink: #1c2a31; --o-ink-2: #4a5a63; --o-ink-3: #7a8a93; --o-acao: #b20009; --o-link: #2b3b44;
+	--font-stack: "DM Sans", system-ui, -apple-system, sans-serif;
+	--gray-50: #f6f9fa; --gray-100: #eff3f6; --gray-200: #e8edf1; --gray-300: #dbe3e8; --gray-400: #bec9d0;
+	--gray-500: #8e9ca4; --gray-600: #707f87; --gray-700: #45555e; --gray-800: #2b3b44; --gray-900: #16252e;
+	--background-color: var(--o-surface);
+	--text-color: var(--o-ink);
+	--text-light: var(--o-ink-2);
+	--content-text-color: var(--o-ink-2);
+	--border-color: var(--o-line);
+	--searchbar-color: var(--o-surface-2);
+	--table-header-color: var(--o-surface-2);
+	--table-border-color: var(--o-line);
+	--badge-bg-color: var(--o-line-2);
+	--badge-color: var(--o-ink-2);
+	--editor-background-color: var(--o-surface-2);
 	--btn-primary-color: #fff;
-	--btn-primary-bg-color: #b20009;
+	--btn-primary-bg-color: var(--o-acao);
 	--btn-primary-hover-bg-color: #8c0007;
 	--btn-primary-active-bg-color: #730006;
-	--btn-secondary-color: #2b3b44;
-	--btn-secondary-bg-color: #eff3f6;
-	--btn-secondary-hover-bg-color: #e8edf1;
-	--btn-secondary-active-bg-color: #dbe3e8;
-	--sidebar-bg-color: #1a2a33;
-	font-family: "DM Sans", "InterVariable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+	--btn-secondary-color: var(--o-ink);
+	--btn-secondary-bg-color: var(--o-surface);
+	--btn-secondary-hover-bg-color: var(--o-surface-2);
+	--btn-secondary-active-bg-color: var(--o-line-2);
+	--sidebar-bg-color: var(--o-nav);
+	--sidebar-hover-color: var(--o-surface-2);
+	--sidebar-active-item-color: var(--o-line-2);
+	--sidebar-text-color: var(--o-ink-3);
+	--sidebar-font-color: var(--o-ink);
+	font-family: var(--font-stack) !important;
+	font-size: 14px;
+	color: var(--o-ink);
+	background: var(--o-surface);
+	-webkit-font-smoothing: antialiased;
 }
-html body.dark:has(.wiki-page-content) {
-	--background-color: #0f171c;
-	--text-color: #e4e9ed;
-	--content-text-color: #cfd7de;
-	--table-header-color: #16222b;
-	--table-border-color: #2c414e;
-	--editor-background-color: #1a262e;
-	--btn-primary-bg-color: #d4151f;
+html body.dark:has(.wiki-navbar) {
+	--o-nav: #0f1214; --o-nav-hover: #1b2024;
+	--o-surface: #1a252b; --o-surface-2: #1f2b32; --o-line: #2c3a42; --o-line-2: #243138;
+	--o-ink: #e6ecef; --o-ink-2: #b2bfc6; --o-ink-3: #83939b; --o-acao: #d4151f; --o-link: #c9d6dd;
 	--btn-primary-hover-bg-color: #b20009;
 	--btn-primary-active-bg-color: #8c0007;
-	--btn-secondary-color: #e4e9ed;
-	--btn-secondary-bg-color: #24333d;
-	--btn-secondary-hover-bg-color: #2c414e;
-	--btn-secondary-active-bg-color: #33495a;
-	--sidebar-bg-color: #121b21;
-	--border-color: #24333d;
-	--searchbar-color: #1a262e;
-	--badge-bg-color: #24333d;
-	--badge-color: #cfd7de;
 }
-body:has(.wiki-page-content) :is(h1, h2, h3, h4, h5, h6, p, li, td, th, a, span, input, button, .wiki-title, .wiki-content) {
-	font-family: inherit;
-}
-body:has(.wiki-page-content) code, body:has(.wiki-page-content) pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+body:has(.wiki-navbar) :is(h1, h2, h3, h4, h5, h6, p, li, td, th, a, span, input, button, .wiki-title, .wiki-content) { font-family: inherit; }
+body:has(.wiki-navbar) :is(code, pre, .ace_editor, .ace_editor *) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
-/* A barra lateral (e a casa do logótipo por cima dela) em ardósia: as fichas de
-   texto mudam DENTRO dela, como no CRM; os menus e o resto da página ficam claros. */
-body:has(.wiki-page-content) .doc-sidebar,
-body:has(.wiki-page-content) .navbar-brand-container,
-body:has(.wiki-page-content) .sidebar-options {
-	--text-color: #e4e9ed;
-	--sidebar-text-color: #93a2af;
-	--sidebar-font-color: #e4e9ed;
-	--sidebar-hover-color: rgba(255, 255, 255, .07);
-	--sidebar-active-item-color: rgba(255, 255, 255, .11);
-	--icon-stroke: #cfd7de;
-	color: #e4e9ed;
+/* Barra de topo: branca, 56 px, linha fina por baixo, sem sombra nem riscas. */
+body:has(.wiki-navbar) .wiki-navbar {
+	background: var(--o-surface) !important;
+	border-bottom: 1px solid var(--o-line) !important;
+	box-shadow: none !important;
+	height: 56px; min-height: 56px; padding: 0 !important; align-items: stretch;
 }
-body:has(.wiki-page-content) .doc-sidebar { border-right-color: rgba(0, 0, 0, .2) !important; }
-body:has(.wiki-page-content) .doc-sidebar .sidebar-group-title,
-body:has(.wiki-page-content) .doc-sidebar .sidebar-group-item-title,
-body:has(.wiki-page-content) .doc-sidebar .text-muted { color: #cfd7de !important; }
-body:has(.wiki-page-content) .doc-sidebar svg,
-body:has(.wiki-page-content) .navbar-brand-container svg { stroke: #cfd7de; color: #cfd7de; }
-/* O item activo: fundo um pouco mais claro e o traço vermelho do portal. */
-body:has(.wiki-page-content) .doc-sidebar .sidebar-item.active,
-body:has(.wiki-page-content) .doc-sidebar .sidebar-item-active {
-	background-color: rgba(255, 255, 255, .11) !important;
-	box-shadow: inset 2px 0 0 #ea5c55 !important;
-	border-radius: .625rem;
+body:has(.wiki-navbar) .wiki-navbar .wiki-navbar-container { align-self: stretch; margin: 0; }
+body:has(.wiki-navbar) .wiki-navbar .navbar-nav {
+	height: 56px; background: var(--o-surface); border-left: 0; padding: 0 20px; gap: 12px;
 }
-body:has(.wiki-page-content) .doc-sidebar .sidebar-item-active a { color: #fff !important; }
-/* No telemóvel a casa do logótipo passa a ter o fundo da página (regra do wiki). */
+body:has(.wiki-navbar) .wiki-navbar :is(.nav-link, button, a:not(.navbar-brand)) { color: var(--o-ink-2); }
+body:has(.wiki-navbar) .wiki-navbar svg { stroke: currentColor; }
+/* A pesquisa: a caixa do /orbit (fundo claro, linha, cantos de 8 px, até 520 px). */
+body:has(.wiki-navbar) .wiki-navbar .search-item { flex: 1; max-width: 520px; }
+body:has(.wiki-navbar) .wiki-navbar :is(.website-search, .doc-search) { width: 100%; }
+body:has(.wiki-navbar) .wiki-navbar :is(input, .form-control, .search-bar) {
+	background: var(--o-surface-2) !important; border: 1px solid var(--o-line) !important; border-radius: 8px !important;
+	color: var(--o-ink) !important; box-shadow: none !important; height: 36px; font-size: 14px;
+}
+body:has(.wiki-navbar) .wiki-navbar :is(input, .form-control)::placeholder { color: var(--o-ink-3); }
+
+/* Cabeçalho da app (por cima da barra lateral): ícone da app, «Wiki» e o subtítulo, como «CRM / Clientes e atendimento». */
+body:has(.wiki-navbar) .navbar-brand-container {
+	width: 232px; height: 56px; padding: 0 10px 0 18px; background: var(--o-nav); color: #fff; gap: 4px;
+}
+body:has(.wiki-navbar) .navbar-brand { display: flex; align-items: center; gap: 10px; color: #fff !important; min-width: 0; text-decoration: none; }
+body:has(.wiki-navbar) .navbar-brand .orbit-wiki-logo { width: 28px; height: 28px; border-radius: 10px; flex: none; display: block; background: url("/assets/orbit/icons/apps/wiki.svg") center / cover no-repeat; }
+body:has(.wiki-navbar) .navbar-brand .orbit-wiki-nome { font-weight: 600; font-size: 15px; line-height: 1.2; white-space: nowrap; }
+body:has(.wiki-navbar) .navbar-brand .orbit-wiki-nome small { display: block; font-weight: 400; font-size: 12px; color: var(--o-nav-ink); }
+/* O botão das apps fica na barra de topo, à esquerda da pesquisa, como no /orbit (o barra.js põe-no a seguir à marca). */
+@media (min-width: 992px) {
+	body:has(.wiki-navbar) .navbar-brand-container [data-orbit-barra] { position: absolute; left: calc(100% + 14px); top: 11px; margin: 0 !important; }
+	body:has(.wiki-navbar) .navbar-brand-container #orbit-barra-botao { color: var(--o-ink-2); }
+	body:has(.wiki-navbar) .wiki-navbar .navbar-nav { padding-left: 64px; }
+}
+
+/* Barra lateral: grafite, 232 px, itens de 14 px como os do /orbit. */
+body:has(.wiki-navbar) .sidebar-column { border-right: 0; }
+body:has(.wiki-navbar) .doc-sidebar {
+	--text-color: var(--o-nav-ink); --text-light: var(--o-nav-ink); --sidebar-text-color: var(--o-nav-ink-3);
+	--sidebar-font-color: var(--o-nav-ink); --sidebar-hover-color: var(--o-nav-hover); --sidebar-active-item-color: var(--o-nav-hover);
+	--icon-stroke: var(--o-nav-ink);
+	background: var(--o-nav); color: var(--o-nav-ink);
+}
+body:has(.wiki-navbar) .doc-sidebar .web-sidebar { width: 232px; padding: 0 10px; }
+body:has(.wiki-navbar) .doc-sidebar :is(.sidebar-group-title, .sidebar-group-item-title, a, .text-muted) { color: var(--o-nav-ink) !important; font-size: 14px; }
+body:has(.wiki-navbar) .doc-sidebar :is(.sidebar-group-container, .collapsible) { border-radius: 7px; }
+body:has(.wiki-navbar) .doc-sidebar .sidebar-item { border-radius: 7px; position: relative; box-shadow: none !important; }
+body:has(.wiki-navbar) .doc-sidebar .sidebar-item a { padding: 6px 10px; }
+/* Títulos compridos passam à linha seguinte em vez de ficarem cortados (a barra tem 232 px, como no /orbit). */
+body:has(.wiki-navbar) .doc-sidebar .sidebar-group-item { height: auto; min-height: 28px; }
+body:has(.wiki-navbar) .doc-sidebar .sidebar-group-item-title { white-space: normal; overflow: visible; line-height: 1.3; }
+body:has(.wiki-navbar) .doc-sidebar :is(.sidebar-item, .collapsible):hover { background: var(--o-nav-hover) !important; border-radius: 7px; }
+body:has(.wiki-navbar) .doc-sidebar :is(.sidebar-item, .collapsible):hover :is(a, .sidebar-group-title) { color: #fff !important; }
+/* Item activo: fundo um pouco mais claro e o traço vermelho à esquerda — uma só marca. */
+body:has(.wiki-navbar) .doc-sidebar .sidebar-item.active { background: var(--o-nav-hover) !important; border-left: 0 !important; }
+body:has(.wiki-navbar) .doc-sidebar .sidebar-item.active :is(a, .sidebar-group-item-title) { color: #fff !important; font-weight: 500; }
+body:has(.wiki-navbar) .doc-sidebar .sidebar-item.active::before {
+	content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--o-acao);
+}
+body:has(.wiki-navbar) .doc-sidebar :is(svg, .icon) { stroke: var(--o-nav-ink-3); color: var(--o-nav-ink-3); }
+body:has(.wiki-navbar) .sidebar-options { background: var(--o-nav); border-top: 1px solid rgba(255, 255, 255, .08); }
+body:has(.wiki-navbar) .sidebar-options :is(span, svg, div) { color: var(--o-nav-ink-3) !important; stroke: currentColor; }
+body:has(.wiki-navbar) .sidebar-options :is(div, span):hover { color: #fff !important; }
+
+/* Conteúdo: ligações em ardósia sublinhadas (o vermelho fica para a acção). */
+body:has(.wiki-navbar) :is(.wiki-content, .from-markdown) a { color: var(--o-link); text-decoration: underline; text-underline-offset: 2px; }
+body:has(.wiki-navbar) :is(.wiki-content, .from-markdown) a:hover { color: var(--o-ink); }
+body:has(.wiki-navbar) :is(.wiki-content, .from-markdown) :is(h1, h2) { letter-spacing: -.01em; color: var(--o-ink); }
+body:has(.wiki-navbar) .btn-primary { background: var(--o-acao) !important; border-color: var(--o-acao) !important; color: #fff !important; }
+
+/* Telemóvel e tablet (a barra lateral passa para dentro da página): barra de topo toda branca, como o /orbit. */
 @media (max-width: 991.98px) {
-	body:has(.wiki-page-content) .navbar-brand-container { background-color: var(--background-color); color: var(--gray-800); }
-	body:has(.wiki-page-content) .navbar-brand-container svg { stroke: currentColor; color: currentColor; }
+	body:has(.wiki-navbar) .navbar-brand-container { width: auto; max-width: none; background: var(--o-surface); color: var(--o-ink); padding: 0 6px 0 14px; }
+	body:has(.wiki-navbar) .navbar-brand { color: var(--o-ink) !important; }
+	body:has(.wiki-navbar) .navbar-brand .orbit-wiki-nome small { color: var(--o-ink-3); }
+	body:has(.wiki-navbar) .navbar-brand-container #orbit-barra-botao { color: var(--o-ink-2); margin-left: 4px; }
+	body:has(.wiki-navbar) .wiki-navbar { height: auto; min-height: 56px; }
+	body:has(.wiki-navbar) .wiki-navbar .navbar-nav { height: auto; padding: 8px 14px; }
+	body:has(.wiki-navbar) .wiki-navbar :is(.navbar-toggler, .mobile-search-icon) { color: var(--o-ink-2); }
 }
+
+/* Fora do Wiki, o que as regras de 22-11 faziam noutras páginas do site continua igual. */
+body:not(:has(.wiki-navbar)) :is(.wiki-content a, .from-markdown a) { color: #b20009; }
+.dark body:not(:has(.wiki-navbar)) :is(.wiki-content a, .from-markdown a), body.dark:not(:has(.wiki-navbar)) :is(.wiki-content a, .from-markdown a) { color: #ff6b72; }
+body:not(:has(.wiki-navbar)) :is(.sidebar-item.active, .sidebar-item.active > a, .web-sidebar .active) { border-left: 3px solid #b20009 !important; font-weight: 600; }
+body:not(:has(.wiki-navbar)) :is(.wiki-content h1, .wiki-content h2, .from-markdown h1, .from-markdown h2) { letter-spacing: -.01em; }
+.btn-primary { background: #b20009 !important; border-color: #b20009 !important; }
 
 /* 22-11-2026: uma app por área — o cartão da app a vermelho, e por baixo dos outros o nome da app onde abrem */
 .orbit-cartao--app .orbit-cartao-img,.orbit-cartao--app .orbit-cartao-vazio{box-shadow:0 0 0 2px #b20009;border-radius:12px}
@@ -1260,17 +1311,6 @@ html.orbit-embutida header.navbar,html.orbit-embutida .navbar,html.orbit-embutid
 html.orbit-embutida .page-container,html.orbit-embutida .main-section{margin-top:0!important}
 html.orbit-embutida body{padding-top:0!important}
 
-/* ── 22-11-2026: o Wiki com o aspecto do Orbit (pedido do Vítor: rebranding de todas as apps) ─────────────────── */
-.wiki-navbar{background:#161a1d!important;border-bottom:0!important;min-height:56px;box-shadow:0 1px 0 rgba(0,0,0,.2)}
-.wiki-navbar,.wiki-navbar a,.wiki-navbar .nav-link,.wiki-navbar button,.wiki-navbar svg{color:#e6ecef!important;stroke:currentColor}
-.wiki-navbar .navbar-brand img{height:28px!important;width:auto;filter:brightness(0) invert(1)}
-.wiki-navbar .navbar-brand::after{content:"Wiki";font:600 15px "DM Sans",system-ui,sans-serif;color:#fff;margin-left:10px;vertical-align:middle}
-.wiki-navbar input,.wiki-navbar .search-bar,.wiki-navbar .form-control{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.14)!important;color:#fff!important}
-.wiki-content a,.from-markdown a{color:#b20009}
-.dark .wiki-content a,.dark .from-markdown a{color:#ff6b72}
-.sidebar-item.active,.sidebar-item.active > a,.web-sidebar .active{border-left:3px solid #b20009!important;font-weight:600}
-.wiki-content h1,.wiki-content h2,.from-markdown h1,.from-markdown h2{letter-spacing:-.01em}
-.btn-primary{background:#b20009!important;border-color:#b20009!important}
 
 /* ══ Página inicial com análises (22-11-2026, maqueta docs/orbit-interface/inicio/) ═══════════════════════════
    Só com a interface nova (`#orbit-pagina[data-inicio="nova"]`). A faixa e o símbolo do Orbit ficam como estavam:
