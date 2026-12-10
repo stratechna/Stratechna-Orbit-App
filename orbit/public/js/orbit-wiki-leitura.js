@@ -2,7 +2,7 @@
 //  - citações começadas por ℹ️ / 💡 / ⚠️ passam a caixas de nota, dica e atenção;
 //  - o «Onde:» do topo dos artigos de ajuda passa a etiqueta;
 //  - o ❓ à frente dos títulos das páginas de ajuda sai do título, da barra lateral e dos botões anterior/seguinte;
-//  - «last updated …» em português.
+//  - «last updated …» em português («Atualizado ontem»).
 // O Wiki troca o conteúdo sem recarregar a página (barra lateral), por isso volta a correr quando o conteúdo muda.
 (function () {
   "use strict";
@@ -34,7 +34,8 @@
       if (m) {
         var q = m[1].trim(), r = q;
         TEMPO.forEach(function (t) { if (t[0].test(q)) { r = q.replace(t[0], t[1]); } });
-        u.textContent = u.textContent.replace(/last updated .+$/, "Actualizado " + r);
+        var w = document.createTreeWalker(u, NodeFilter.SHOW_TEXT), n;
+        while ((n = w.nextNode())) { if (/last updated/.test(n.nodeValue)) { n.nodeValue = n.nodeValue.replace(/last updated .+$/, "Atualizado " + r); } }
         u.dataset.owPt = "1";
       }
     }

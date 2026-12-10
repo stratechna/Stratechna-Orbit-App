@@ -1535,3 +1535,8 @@ body.orbit-ev-ligado #toggle-btn, body.orbit-ev-ligado #preview-container { disp
 .orbit-ev-emojis { position: absolute; z-index: 2000; display: grid; grid-template-columns: repeat(8, 36px); gap: 2px; padding: 8px; background: var(--o-surface, #fff); border: 1px solid var(--o-line, #e1e6e9); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); }
 .orbit-ev-emojis button { border: 0; background: none; font-size: 20px; width: 36px; height: 36px; border-radius: 6px; cursor: pointer; }
 .orbit-ev-emojis button:hover { background: var(--o-surface-2, #f3f5f6); }
+/* Formulário «Página do Wiki» da secretaria: o editor de texto fica escondido por baixo do visual (wiki_page_form.js) */
+.orbit-ev-desk-ligado > .form-group > .control-input-wrapper,
+.orbit-ev-desk-ligado .control-input-wrapper, .orbit-ev-desk-ligado .markdown-toggle,
+.orbit-ev-desk-ligado .btn-xs.btn-default { display: none !important; }
+.orbit-ev-desk { margin: 6px 0 10px; }

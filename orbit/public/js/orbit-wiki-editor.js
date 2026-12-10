@@ -12,7 +12,7 @@
   "use strict";
   if (window.__orbitWikiEditor) { return; }
   window.__orbitWikiEditor = true;
-  var BASE = "/assets/orbit/editor-visual/", VER = "1";
+  var BASE = "/assets/orbit/editor-visual/", VER = "2";
   var vis = null, ace = null, aEscrever = false, montado = false;
 
   var EMOJIS = ["✅", "❌", "⚠️", "💡", "ℹ️", "📌", "📍", "👉", "➡️", "⭐", "🔔", "📅", "⏱️", "📞", "📧", "💬", "📄", "📁",
@@ -20,8 +20,7 @@
 
   function carregar(cb) {
     if (window.OrbitEditorVisual) { return cb(); }
-    var escuro = document.body.classList.contains("dark");
-    [BASE + "toastui-editor.css"].concat(escuro ? [BASE + "toastui-editor-dark.css"] : []).forEach(function (h) {
+    [BASE + "toastui-editor.css"].concat(escuro() ? [BASE + "toastui-editor-dark.css"] : []).forEach(function (h) {
       var l = document.createElement("link"); l.rel = "stylesheet"; l.href = h + "?v=" + VER; document.head.appendChild(l);
     });
     var s = document.createElement("script"); s.src = BASE + "orbit-editor-visual.js?v=" + VER; s.onload = cb;
@@ -95,19 +94,16 @@
     if (painel && !e.target.closest(".orbit-ev-emojis, .orbit-ev-emoji")) { painel.remove(); painel = null; }
   });
 
-  function montar() {
-    var el = document.getElementById("wiki-editor");
-    ace = el && el.env && el.env.editor;
-    if (!ace || montado) { return; }
-    montado = true;
+  function escuro() {
+    return document.body.classList.contains("dark") || document.documentElement.getAttribute("data-theme") === "dark";
+  }
+  // Cria o editor visual dentro de `caixaEl`; `aoMudar(md)` recebe o Markdown a cada alteração.
+  function criar(caixaEl, md, aoMudar) {
     var E = window.OrbitEditorVisual; linguaPt(E);
-    var caixaEl = document.createElement("div"); caixaEl.id = "orbit-editor-visual";
-    el.parentNode.insertBefore(caixaEl, el);
-    document.body.classList.add("orbit-ev-ligado");
     vis = new E({
       el: caixaEl, height: "70vh", initialEditType: "wysiwyg", previewStyle: "tab", language: "pt-PT",
-      usageStatistics: false, autofocus: false, theme: document.body.classList.contains("dark") ? "dark" : "light",
-      initialValue: ace.getValue() || "", placeholder: "Escreva aqui. Cole imagens ou arraste-as para a página.",
+      usageStatistics: false, autofocus: false, theme: escuro() ? "dark" : "light",
+      initialValue: md || "", placeholder: "Escreva aqui. Cole imagens ou arraste-as para a página.",
       toolbarItems: [
         ["heading", "bold", "italic", "strike"],
         ["ul", "ol", "task", "quote"],
@@ -118,12 +114,22 @@
         ["code", "codeblock"]
       ],
       hooks: { addImageBlobHook: enviarImagem },
-      events: {
-        change: function () {
-          aEscrever = true;
-          try { ace.setValue(vis.getMarkdown(), 1); } finally { aEscrever = false; }
-        }
-      }
+      events: { change: function () { aoMudar(vis.getMarkdown()); } }
+    });
+    return vis;
+  }
+
+  function montar() {
+    var el = document.getElementById("wiki-editor");
+    ace = el && el.env && el.env.editor;
+    if (!ace || montado) { return; }
+    montado = true;
+    var caixaEl = document.createElement("div"); caixaEl.id = "orbit-editor-visual";
+    el.parentNode.insertBefore(caixaEl, el);
+    document.body.classList.add("orbit-ev-ligado");
+    criar(caixaEl, ace.getValue(), function (md) {
+      aEscrever = true;
+      try { ace.setValue(md, 1); } finally { aEscrever = false; }
     });
     // Se o Wiki puser outro texto no editor dele (rascunho guardado, outra página), o visual acompanha.
     ace.session.on("change", function () {
@@ -143,5 +149,7 @@
     new MutationObserver(tentar).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
     tentar();
   }
+  // Para o formulário «Página do Wiki» da secretaria (wiki_page_form.js)
+  window.OrbitWikiEV = { carregar: carregar, criar: criar };
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", vigiar); } else { vigiar(); }
 })();
