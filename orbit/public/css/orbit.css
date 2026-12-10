@@ -1481,3 +1481,57 @@ a.oi-linha:hover { background: var(--bg-color, #f8f9fa); text-decoration: none; 
 .desktop-avatar * {
 	cursor: pointer;
 }
+
+/* ══ Wiki: leitura confortável (10-12-2026, pedido do Vítor: «o tamanho de letra parece-me muito pequeno») ══════
+   Texto a 17 px numa coluna de ~720 px, títulos maiores, «Passos» (listas numeradas) em cartões numerados e
+   citações começadas por ℹ️/💡/⚠️ em caixas de cor (orbit-wiki-leitura.js põe a classe). Só leitura: o editor
+   e as janelas do Wiki ficam como estão. O mesmo desenho vai para os artigos do centro de ajuda dos sites. */
+body:has(.wiki-navbar) .wiki-page-content { max-width: 760px; margin: 0 auto; }
+body:has(.wiki-navbar) .wiki-title { font-size: 34px !important; line-height: 1.2 !important; font-weight: 700 !important; letter-spacing: -.02em; margin: 8px 0 18px !important; color: var(--o-ink); }
+body:has(.wiki-navbar) .wiki-content { font-size: 17px; line-height: 1.7; color: var(--o-ink-2); }
+body:has(.wiki-navbar) .wiki-content :is(p, li) { font-size: 17px; line-height: 1.7; }
+body:has(.wiki-navbar) .wiki-content p { margin: 0 0 18px; }
+body:has(.wiki-navbar) .wiki-content h2 { font-size: 24px; font-weight: 700; margin: 40px 0 14px; color: var(--o-ink); }
+body:has(.wiki-navbar) .wiki-content h3 { font-size: 19px; font-weight: 650; margin: 30px 0 10px; color: var(--o-ink); }
+body:has(.wiki-navbar) .wiki-content img { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--o-line); margin: 8px 0 18px; }
+body:has(.wiki-navbar) .wiki-content table { font-size: 15px; }
+/* Passos: lista numerada em cartões com o número em círculo */
+body:has(.wiki-navbar) .wiki-content ol { list-style: none; counter-reset: ow-passo; padding: 0; margin: 0 0 24px; display: grid; gap: 10px; }
+body:has(.wiki-navbar) .wiki-content ol > li { counter-increment: ow-passo; position: relative; padding: 14px 18px 14px 62px; background: var(--o-surface-2); border: 1px solid var(--o-line); border-radius: 12px; margin: 0; }
+body:has(.wiki-navbar) .wiki-content ol > li::before { content: counter(ow-passo); position: absolute; left: 16px; top: 13px; width: 30px; height: 30px; border-radius: 50%; background: var(--o-acao); color: #fff; font-weight: 700; font-size: 15px; display: grid; place-items: center; line-height: 1; }
+body:has(.wiki-navbar) .wiki-content ul { padding-left: 22px; margin: 0 0 20px; }
+body:has(.wiki-navbar) .wiki-content ul > li { margin: 6px 0; }
+/* Caixas de nota/dica/atenção (blockquote com classe) e citações normais */
+body:has(.wiki-navbar) .wiki-content blockquote { border: 0; border-left: 4px solid var(--o-line); background: var(--o-surface-2); padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 0 0 22px; color: var(--o-ink-2); }
+body:has(.wiki-navbar) .wiki-content blockquote p:last-child { margin-bottom: 0; }
+body:has(.wiki-navbar) .wiki-content blockquote.ow-nota { border-left-color: #2563eb; background: #eef3fe; }
+body:has(.wiki-navbar) .wiki-content blockquote.ow-dica { border-left-color: #15803d; background: #e9f6ee; }
+body:has(.wiki-navbar) .wiki-content blockquote.ow-atencao { border-left-color: #b45309; background: #fef4e6; }
+html body.dark:has(.wiki-navbar) .wiki-content blockquote.ow-nota { background: #1c2b47; border-left-color: #7aa5ff; }
+html body.dark:has(.wiki-navbar) .wiki-content blockquote.ow-dica { background: #16301f; border-left-color: #5cc283; }
+html body.dark:has(.wiki-navbar) .wiki-content blockquote.ow-atencao { background: #352712; border-left-color: #f0a650; }
+/* «Onde:» no topo dos artigos de ajuda, como etiqueta */
+body:has(.wiki-navbar) .wiki-content > p.ow-onde { font-size: 14px; display: inline-block; background: var(--o-surface-2); border: 1px solid var(--o-line); border-radius: 999px; padding: 6px 14px; margin-bottom: 8px; }
+/* Rodapé e índice da página */
+body:has(.wiki-navbar) .wiki-page-meta { font-size: 13px; color: var(--o-ink-3); }
+body:has(.wiki-navbar) .wiki-footer .btn { padding: 14px 18px; border-radius: 12px; }
+body:has(.wiki-navbar) .wiki-footer .btn p:last-child { font-size: 16px; font-weight: 600; white-space: normal; }
+body:has(.wiki-navbar) .page-toc { font-size: 14px; }
+body:has(.wiki-navbar) .page-toc a { font-size: 14px; line-height: 1.45; }
+@media (max-width: 767.98px) {
+	body:has(.wiki-navbar) .wiki-title { font-size: 27px !important; }
+	body:has(.wiki-navbar) .wiki-content :is(p, li) { font-size: 16.5px; }
+	body:has(.wiki-navbar) .wiki-content ol > li { padding-left: 56px; }
+}
+/* Editor visual (orbit-wiki-editor.js): o editor de texto do Wiki fica escondido por baixo, a gravar o mesmo Markdown */
+body.orbit-ev-ligado #wiki-editor { position: absolute !important; left: -9999px !important; width: 10px !important; height: 10px !important; }
+body.orbit-ev-ligado #toggle-btn, body.orbit-ev-ligado #preview-container { display: none !important; }
+#orbit-editor-visual { margin: 8px 0 16px; font-family: var(--font-stack); }
+#orbit-editor-visual .toastui-editor-contents { font-family: var(--font-stack); font-size: 16px; line-height: 1.65; }
+#orbit-editor-visual .toastui-editor-contents :is(p, li) { font-size: 16px; }
+#orbit-editor-visual .toastui-editor-defaultUI { border-radius: 10px; border-color: var(--o-line); }
+#orbit-editor-visual .orbit-ev-bt { width: auto !important; min-width: 32px; padding: 0 6px !important; font-size: 15px; line-height: 32px; color: var(--o-ink-2); border-radius: 6px; }
+#orbit-editor-visual .orbit-ev-passos { font-size: 12px; font-weight: 700; }
+.orbit-ev-emojis { position: absolute; z-index: 2000; display: grid; grid-template-columns: repeat(8, 36px); gap: 2px; padding: 8px; background: var(--o-surface, #fff); border: 1px solid var(--o-line, #e1e6e9); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+.orbit-ev-emojis button { border: 0; background: none; font-size: 20px; width: 36px; height: 36px; border-radius: 6px; cursor: pointer; }
+.orbit-ev-emojis button:hover { background: var(--o-surface-2, #f3f5f6); }

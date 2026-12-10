@@ -1,0 +1,5 @@
+Toast UI Editor 3.2.2 (MIT, NHN Cloud) num só ficheiro (esbuild, IIFE, window.OrbitEditorVisual), com prosemirror e
+DOMPurify lá dentro (licenças no fim do ficheiro). Usado só pelo editor visual do Wiki (orbit/public/js/orbit-wiki-editor.js).
+Refazer: npm i @toast-ui/editor@3.2.2 esbuild; entrada.js = import Editor from '@toast-ui/editor'; window.OrbitEditorVisual = Editor;
+npx esbuild entrada.js --bundle --minify --format=iife --legal-comments=eof --outfile=orbit-editor-visual.js
+Os CSS são os de node_modules/@toast-ui/editor/dist/ (toastui-editor.css e theme/toastui-editor-dark.css).

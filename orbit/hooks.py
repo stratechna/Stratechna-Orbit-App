@@ -17,14 +17,15 @@ app_license = "agpl-3.0"
 # SUBIR ESTE NÚMERO sempre que se mexer no CSS ou no JS.
 # 20-11-2026: «Rever texto» (orbit-corrector.js; corrector.py) — também carregado por www/crm.html e www/helpdesk
 app_include_js = ["/assets/orbit/js/orbit.js?v=41", "/assets/orbit/js/orbit-corrector.js?v=3", "/api/method/orbit.barra.barra_js?app=inicio"]
-app_include_css = "/assets/orbit/css/orbit.css?v=41"
+app_include_css = "/assets/orbit/css/orbit.css?v=42"
 # As cores tambem nas paginas publicas — a entrada e a primeira coisa que
 # alguem ve, e e servida pelo lado do site e nao pela secretaria.
-web_include_css = "/assets/orbit/css/orbit.css?v=41"
+web_include_css = "/assets/orbit/css/orbit.css?v=42"
 # 17-10-2026: na página de entrada, seguir para o portal (entrada única) quando o tenant o tem ligado
 # 10-12-2026 (auditoria #19b): o Wiki segue o claro/escuro do Orbit e tem o cabeçalho da app (orbit-wiki-tema.js)
 # 09-12-2026 (auditoria #19): textos fixos dos modelos da Wiki em português (orbit/public/js/orbit-wiki-pt.js)
-web_include_js = ["/assets/orbit/js/entrada.js?v=10", "/api/method/orbit.barra.barra_js?app=wiki", "/assets/orbit/js/orbit-wiki-pt.js?v=2", "/assets/orbit/js/orbit-wiki-tema.js?v=1"]
+# 10-12-2026: leitura confortável do Wiki (orbit-wiki-leitura.js) e editor visual que grava o mesmo Markdown (orbit-wiki-editor.js)
+web_include_js = ["/assets/orbit/js/entrada.js?v=10", "/api/method/orbit.barra.barra_js?app=wiki", "/assets/orbit/js/orbit-wiki-pt.js?v=2", "/assets/orbit/js/orbit-wiki-tema.js?v=1", "/assets/orbit/js/orbit-wiki-leitura.js?v=1", "/assets/orbit/js/orbit-wiki-editor.js?v=1"]
 
 # Sair do Orbit sai também do portal e do webmail (entrada_unica.ao_sair)
 on_logout = "orbit.entrada_unica.ao_sair"
