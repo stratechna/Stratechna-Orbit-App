@@ -26,6 +26,14 @@ frappe.ui.form.on("Wiki Page", {
         t = setTimeout(() => { if ((frm.doc.content || "") !== md) frm.set_value("content", md || " "); }, 250);
       });
     };
-    frappe.require("/assets/orbit/js/orbit-wiki-editor.js?v=2", () => window.OrbitWikiEV.carregar(montar));
+    // frappe.require não aceita «?v=» (decide o tipo pela terminação): carrega-se por um <script> próprio
+    const seguir = () => window.OrbitWikiEV.carregar(montar);
+    if (window.OrbitWikiEV) return seguir();
+    let s = document.getElementById("orbit-wiki-editor-js");
+    if (!s) {
+      s = document.createElement("script"); s.id = "orbit-wiki-editor-js";
+      s.src = "/assets/orbit/js/orbit-wiki-editor.js?v=2"; document.head.appendChild(s);
+    }
+    s.addEventListener("load", seguir, { once: true });
   },
 });
