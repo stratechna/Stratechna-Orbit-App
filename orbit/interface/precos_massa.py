@@ -1,12 +1,12 @@
 """Stock › Alteração de preços em massa (pedido do Vítor a 09-12-2026).
 
-Uma folha à maneira de uma folha de cálculo com os artigos: Código, SKU, Imagem principal, Título, Descrição e os quatro
+Uma folha à maneira de uma folha de cálculo com os artigos: Código, SKU, Imagem principal, Título, Marca, Fabricante, Descrição e os quatro
 preços (custo, PVP, preço de venda, preço de venda promocional). Só os preços se editam; cada célula grava-se logo.
 
 Filtros como no Excel: em cada coluna, a lista dos valores (com os outros filtros aplicados) para marcar os que ficam.
 
-Fórmulas: uma célula que começa por «=» calcula-se a partir dos preços da MESMA linha — letras das colunas (F custo,
-G PVP, H venda, I promocional) ou nomes entre parêntesis rectos ([Custo], [PVP], [Venda], [Promo]), números com vírgula
+Fórmulas: uma célula que começa por «=» calcula-se a partir dos preços da MESMA linha — letras das colunas (H custo,
+I PVP, J venda, K promocional) ou nomes entre parêntesis rectos ([Custo], [PVP], [Venda], [Promo]), números com vírgula
 ou ponto, + − * / ( ), % e as funções ARRED(x; casas), MIN(…), MAX(…). Grava-se o VALOR que dá (decisão de 09-12: o
 preço não muda sozinho mais tarde). A mesma fórmula pode aplicar-se a todas as linhas filtradas.
 
@@ -32,11 +32,13 @@ COLUNAS = [
     ("sku", "orbit_ref_feed", "SKU", "B", False, None),
     ("imagem", "image", "Imagem principal", "C", False, None),
     ("titulo", "item_name", "Título", "D", False, None),
-    ("descricao", "description", "Descrição", "E", False, None),
-    ("custo", "orbit_custo", "Preço de custo", "F", True, "custo"),
-    ("pvp", "orbit_preco_pvp", "PVP", "G", True, "pvp"),
-    ("venda", "orbit_preco_regular", "Preço de venda", "H", True, "regular"),
-    ("promo", "orbit_preco_promocional", "Preço de venda promocional", "I", True, "promocional"),
+    ("marca", "brand", "Marca", "E", False, None),
+    ("fabricante", "orbit_fabricante", "Fabricante", "F", False, None),
+    ("descricao", "description", "Descrição", "G", False, None),
+    ("custo", "orbit_custo", "Preço de custo", "H", True, "custo"),
+    ("pvp", "orbit_preco_pvp", "PVP", "I", True, "pvp"),
+    ("venda", "orbit_preco_regular", "Preço de venda", "J", True, "regular"),
+    ("promo", "orbit_preco_promocional", "Preço de venda promocional", "K", True, "promocional"),
 ]
 COL = {c[0]: c for c in COLUNAS}
 PRECOS = [c[0] for c in COLUNAS if c[4]]
@@ -121,13 +123,13 @@ def _num(v):
 
 def _linha(r) -> dict:
     return {"name": r.name, "codigo": r.name, "sku": r.get("sku") or "", "imagem": r.get("image") or "",
-            "titulo": r.item_name or "", "descricao": re.sub(r"\s+", " ", strip_html(r.get("description") or "")).strip()[:240],
+            "titulo": r.item_name or "", "marca": r.get("marca") or "", "fabricante": r.get("fabricante") or "", "descricao": re.sub(r"\s+", " ", strip_html(r.get("description") or "")).strip()[:240],
             "custo": _num(r.get("custo")), "pvp": _num(r.get("pvp")), "venda": _num(r.get("venda")), "promo": _num(r.get("promo")),
             "importador": bool(r.get("chave")), "congelado": bool(cint(r.get("congelado"))), "desativado": bool(cint(r.disabled))}
 
 
 def _selecionar(onde, vals, ordem="", limite=""):
-    extra = {"sku": "orbit_ref_feed", "custo": "orbit_custo", "pvp": "orbit_preco_pvp", "venda": "orbit_preco_regular",
+    extra = {"sku": "orbit_ref_feed", "marca": "brand", "fabricante": "orbit_fabricante", "custo": "orbit_custo", "pvp": "orbit_preco_pvp", "venda": "orbit_preco_regular",
              "promo": "orbit_preco_promocional", "chave": "orbit_chave_importador", "congelado": "orbit_preco_congelado"}
     sel = ", ".join(f"`{c}` AS `{k}`" if _tem(c) else f"NULL AS `{k}`" for k, c in extra.items())
     return frappe.db.sql(f"""SELECT `name`, `item_name`, `image`, `description`, `disabled`, {sel}
@@ -207,7 +209,7 @@ def _avaliar(formula: str, linha: dict) -> float:
             elif p in ("ARRED", "ROUND", "ARREDONDAR", "MIN", "MAX"):
                 toks.append(("f", {"ROUND": "ARRED", "ARREDONDAR": "ARRED"}.get(p, p)))
             else:
-                raise ValueError(f"Não percebi «{pal}» — use as letras F, G, H, I ou [Custo], [PVP], [Venda], [Promo].")
+                raise ValueError(f"Não percebi «{pal}» — use as letras H, I, J, K ou [Custo], [PVP], [Venda], [Promo].")
         elif outro.strip():
             if outro not in "+-*/()%;":
                 raise ValueError(f"Símbolo inválido: {outro}")
@@ -271,7 +273,7 @@ def _avaliar(formula: str, linha: dict) -> float:
 
 
 def _valor(entrada, linha):
-    """«12,5» → 12.5; «=F*1,3» → fórmula; vazio → None (artigo do importador: volta à fórmula do fornecedor)."""
+    """«12,5» → 12.5; «=H*1,3» → fórmula; vazio → None (artigo do importador: volta à fórmula do fornecedor)."""
     if entrada is None:
         return None
     t = str(entrada).strip().replace("€", "").replace(" ", "")

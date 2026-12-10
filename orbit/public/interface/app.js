@@ -6544,14 +6544,28 @@ const PrecosMassa = {
       f.a = true; try { const r = await api("precos_massa.aplicar_formula", { coluna: f.coluna, formula: f.formula, filtros: JSON.stringify(filtros.value), q: q.value || undefined }, true);
         if (r) { const erros = Object.values(r.resultado).filter((x) => x.erro).length; toast(`${r.total - erros} preço(s) gravados` + (erros ? ` · ${erros} com erro` : "")); carregar(); } } finally { f.a = false; } };
     const estado = (l, c) => estadoCel.value[chaveCel(l.name, c)] || null;
-    return { cols, pode, linhas, total, pagina, paginas, irPag, filtros, q, ordem, ordenar, a, nFiltros, limparFiltros, abrirFiltro, filtroAberto, procurarValores,
+    // ── larguras das colunas: puxar o bordo direito do cabeçalho; guardadas neste navegador
+    const LARG = { codigo: 110, sku: 160, imagem: 70, titulo: 260, marca: 110, fabricante: 140, descricao: 280, custo: 120, pvp: 120, venda: 120, promo: 150 };
+    const largs = ref((() => { try { return JSON.parse(localStorage.getItem("orbit.pm.larguras") || "{}"); } catch (e) { return {}; } })());
+    const larg = (k) => Math.max(50, largs.value[k] || LARG[k] || 120);
+    const larguraTabela = computed(() => cols.value.reduce((t, c) => t + larg(c.chave), 0));
+    const redimensionar = (c, ev) => {
+      const x0 = ev.clientX, w0 = larg(c.chave);
+      const mover = (e) => { largs.value = { ...largs.value, [c.chave]: Math.max(50, Math.round(w0 + e.clientX - x0)) }; };
+      const largar = () => { window.removeEventListener("mousemove", mover); window.removeEventListener("mouseup", largar); document.body.classList.remove("pm-a-redim");
+        try { localStorage.setItem("orbit.pm.larguras", JSON.stringify(largs.value)); } catch (e) { /* sem armazenamento */ } };
+      document.body.classList.add("pm-a-redim"); window.addEventListener("mousemove", mover); window.addEventListener("mouseup", largar);
+    };
+    const larguraPadrao = (c) => { const n = { ...largs.value }; delete n[c.chave]; largs.value = n;
+      try { localStorage.setItem("orbit.pm.larguras", JSON.stringify(n)); } catch (e) { /* sem armazenamento */ } };
+    return { larg, larguraTabela, redimensionar, larguraPadrao, cols, pode, linhas, total, pagina, paginas, irPag, filtros, q, ordem, ordenar, a, nFiltros, limparFiltros, abrirFiltro, filtroAberto, procurarValores,
       marcar, marcarTudo, aplicarFiltro, tirarFiltro, PRECOS, eur, ativa, editar, texto, naSel, clicar, comecar, teclaEditor, tecla, colar, bloqueada, estado,
       fb, aplicarTodas, tabela, editor, porEditor, irErp, anular, desfazer };
   },
   template: `<div class="pad pm">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px">
       <div><h1>Alteração de preços em massa</h1>
-        <div class="sub">Preços sem IVA. Cada célula grava-se logo. Fórmulas com os preços da mesma linha: <code>=F*1,3</code>, <code>=[Venda]*0,9</code>, <code>=ARRED(G*0,8;0)</code>. Ctrl+Enter aplica a todas as células selecionadas; Ctrl+Z desfaz.</div></div>
+        <div class="sub">Preços sem IVA. Cada célula grava-se logo. Fórmulas com os preços da mesma linha: <code>=H*1,3</code> (H custo, I PVP, J venda, K promocional), <code>=[Venda]*0,9</code>, <code>=ARRED(I*0,8;0)</code>. Ctrl+Enter aplica a todas as células selecionadas; Ctrl+Z desfaz.</div></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <input v-model="q" type="search" placeholder="Procurar código, SKU ou título" style="min-width:240px">
         <button v-if="nFiltros || q" class="btn sm" type="button" @click="limparFiltros">Limpar filtros ({{ nFiltros + (q ? 1 : 0) }})</button>
@@ -6561,17 +6575,19 @@ const PrecosMassa = {
     <div v-if="pode" class="cartao pm-barra">
       <span class="sub">Em todas as {{ total }} linhas filtradas:</span>
       <select v-model="fb.coluna"><option v-for="c in cols.filter(c=>c.editavel)" :key="c.chave" :value="c.chave">{{ c.letra }} · {{ c.rotulo }}</option></select>
-      <input v-model="fb.formula" placeholder="=F*1,3 ou um valor" style="flex:1;min-width:180px" @keydown.enter="aplicarTodas">
+      <input v-model="fb.formula" placeholder="=H*1,3 ou um valor" style="flex:1;min-width:180px" @keydown.enter="aplicarTodas">
       <button class="btn sm prim" type="button" :disabled="fb.a || !fb.formula.trim() || !total" @click="aplicarTodas">{{ fb.a ? 'A aplicar…' : 'Aplicar' }}</button>
     </div>
     <div v-else class="sub" style="margin-bottom:8px">Só de leitura — mudar preços precisa do papel «Gestor de artigos».</div>
     <div class="tabela-wrap pm-folha" ref="tabela" tabindex="0" @keydown="tecla" @paste="colar">
-      <table>
+      <table :style="{width: larguraTabela + 'px'}">
+        <colgroup><col v-for="c in cols" :key="'c'+c.chave" :style="{width: larg(c.chave) + 'px'}"></colgroup>
         <thead>
           <tr class="pm-letras"><th v-for="c in cols" :key="'l'+c.chave">{{ c.letra }}</th></tr>
           <tr><th v-for="c in cols" :key="c.chave" :class="['pm-'+c.chave, {pm_preco: c.editavel}]">
             <span class="pm-cab" @click="ordenar(c.chave)">{{ c.rotulo }}<i v-if="ordem.coluna===c.chave">{{ ordem.desc ? ' ↓' : ' ↑' }}</i></span>
-            <button type="button" class="pm-filtro" :class="{on: filtros[c.chave]}" :title="filtros[c.chave] ? 'Filtrado' : 'Filtrar'" @click.stop="abrirFiltro(c, $event)">▾</button></th></tr>
+            <button type="button" class="pm-filtro" :class="{on: filtros[c.chave]}" :title="filtros[c.chave] ? 'Filtrado' : 'Filtrar'" @click.stop="abrirFiltro(c, $event)">▾</button>
+            <span class="pm-redim" title="Arrastar para mudar a largura (duplo clique repõe)" @mousedown.stop.prevent="redimensionar(c, $event)" @dblclick.stop="larguraPadrao(c)"></span></th></tr>
         </thead>
         <tbody>
           <tr v-for="(l, r) in linhas" :key="l.name" :class="{pm_inativo: l.desativado}">
@@ -6579,6 +6595,8 @@ const PrecosMassa = {
             <td>{{ l.sku }}</td>
             <td class="pm-imagem"><img v-if="l.imagem" :src="l.imagem" loading="lazy" alt=""></td>
             <td class="pm-titulo" :title="l.titulo">{{ l.titulo }}</td>
+            <td class="pm-marca">{{ l.marca }}</td>
+            <td class="pm-fabricante" :title="l.fabricante">{{ l.fabricante }}</td>
             <td class="pm-descricao" :title="l.descricao">{{ l.descricao }}</td>
             <td v-for="c in PRECOS" :key="c" class="pm-celula" :class="{'pm-sel': naSel(r,c), 'pm-ativa': ativa && ativa.r===r && ativa.c===c, 'pm-bloq': bloqueada(l,c),
                 'pm-a': estado(l,c)?.s==='a', 'pm-ok': estado(l,c)?.s==='ok', 'pm-erro': estado(l,c)?.s==='e'}"
