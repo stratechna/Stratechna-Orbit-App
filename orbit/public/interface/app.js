@@ -6570,15 +6570,15 @@ const PrecosMassa = {
       <div><h1>Alteração de preços em massa</h1>
         <div class="sub">Preços sem IVA. Cada célula grava-se logo. Fórmulas com os preços da mesma linha: <code>=H*1,3</code> (H custo, I PVP, J venda, K promocional), <code>=[Venda]*0,9</code>, <code>=ARRED(I*0,8;0)</code>. Ctrl+Enter aplica a todas as células selecionadas; Ctrl+Z desfaz.</div></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input v-model="q" type="search" placeholder="Procurar código, SKU ou título" style="min-width:240px">
+        <input v-model="q" type="search" class="pm-campo" placeholder="Procurar código, SKU ou título" style="min-width:280px">
         <button v-if="nFiltros || q" class="btn sm" type="button" @click="limparFiltros">Limpar filtros ({{ nFiltros + (q ? 1 : 0) }})</button>
         <button class="btn sm" type="button" :disabled="!desfazer.length" @click="anular" title="Ctrl+Z">Desfazer</button>
       </div>
     </div>
     <div v-if="pode" class="cartao pm-barra">
       <span class="sub">Em todas as {{ total }} linhas filtradas:</span>
-      <select v-model="fb.coluna"><option v-for="c in cols.filter(c=>c.editavel)" :key="c.chave" :value="c.chave">{{ c.letra }} · {{ c.rotulo }}</option></select>
-      <input v-model="fb.formula" placeholder="=H*1,3 ou um valor" style="flex:1;min-width:180px" @keydown.enter="aplicarTodas">
+      <select v-model="fb.coluna" class="pm-campo"><option v-for="c in cols.filter(c=>c.editavel)" :key="c.chave" :value="c.chave">{{ c.letra }} · {{ c.rotulo }}</option></select>
+      <input v-model="fb.formula" class="pm-campo" placeholder="=H*1,3 ou um valor" style="flex:1;min-width:180px" @keydown.enter="aplicarTodas">
       <button class="btn sm prim" type="button" :disabled="fb.a || !fb.formula.trim() || !total" @click="aplicarTodas">{{ fb.a ? 'A aplicar…' : 'Aplicar' }}</button>
     </div>
     <div v-else class="sub" style="margin-bottom:8px">Só de leitura — mudar preços precisa do papel «Gestor de artigos».</div>
