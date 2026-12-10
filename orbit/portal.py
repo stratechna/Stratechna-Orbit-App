@@ -803,7 +803,15 @@ def tipos_pedido_publico():
     """Z7: os tipos de pedido activos, para o formulário «Pedir suporte» dos sites."""
     _so_portal()
     from orbit.interface.desk import _tipos
-    return [{"v": t["v"], "r": t["r"], "descricao": t["descricao"]} for t in _tipos(False) if t["v"] != "Unspecified"]
+    return [{"v": t["v"], "r": t["r"], "descricao": t["descricao"], "area": t.get("area") or ""} for t in _tipos(False) if t["v"] != "Unspecified"]
+
+
+@frappe.whitelist()
+def centro_de_ajuda(marca: str = None):
+    """Centro de ajuda dos sites (10-12-2026): áreas da marca com os tipos de pedido de cada uma."""
+    _so_portal()
+    from orbit.interface.desk import centro_de_ajuda as c
+    return c(marca or None)
 
 
 @frappe.whitelist()

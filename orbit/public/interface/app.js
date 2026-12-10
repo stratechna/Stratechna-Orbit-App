@@ -1894,9 +1894,16 @@ const DeskTipos = {
     const d = ref(null); const novo = ref(null);
     const carregar = async () => { d.value = await api("desk.tipos_pedido"); };
     onMounted(carregar);
-    const gravar = async (t) => { d.value = await api("desk.gravar_tipo_pedido", { nome: t.v, descricao: t.descricao, prioridade: t.prioridade, equipa: t.equipa, desligado: t.desligado ? 1 : 0 }, true); toast("Gravado"); };
+    const gravar = async (t) => { d.value = await api("desk.gravar_tipo_pedido", { nome: t.v, descricao: t.descricao, prioridade: t.prioridade, equipa: t.equipa, area: t.area || "", desligado: t.desligado ? 1 : 0 }, true); toast("Gravado"); };
     const criar = async () => { if (!novo.value.v.trim()) return; await gravar(novo.value); novo.value = null; };
-    return { d, novo, gravar, criar };
+    // 10-12-2026 (Centro de ajuda, C0): áreas de pedido, como no Jira — juntam tipos e aparecem nos sites das marcas escolhidas
+    const novaArea = ref(null);
+    const gravarArea = async (a) => { d.value = await api("desk.gravar_area", { nome: a.v, antigo: a.antigo || "", descricao: a.descricao, icone: a.icone, ordem: a.ordem || 0, desligado: a.desligado ? 1 : 0, marcas: JSON.stringify(a.marcas || []) }, true); toast("Gravado"); };
+    const criarArea = async () => { if (!novaArea.value.v.trim()) return; await gravarArea(novaArea.value); novaArea.value = null; };
+    const apagarArea = async (a) => { if (!confirm(`Apagar a área «${a.v}»? Os tipos dela ficam sem área.`)) return; d.value = await api("desk.apagar_area", { nome: a.v }, true); toast("Área apagada"); };
+    const marcaSw = (a, m) => { const l = a.marcas || (a.marcas = []); const i = l.indexOf(m); if (i < 0) l.push(m); else l.splice(i, 1); };
+    const tiposDa = (a) => (d.value?.tipos || []).filter((t) => t.area === a.v && !t.desligado).map((t) => t.r).join(", ");
+    return { d, novo, gravar, criar, novaArea, gravarArea, criarArea, apagarArea, marcaSw, tiposDa };
   },
   template: `<div class="pad" style="max-width:900px"><h1>Tipos de pedido</h1>
     <div class="sub" style="margin-bottom:14px">O primeiro passo de um ticket novo: o tipo traz o departamento, a prioridade e os pontos a resolver (em «Modelos de checklist», com o mesmo tipo). Os prazos vêm dos «Prazos (SLA)».</div>
@@ -1906,13 +1913,30 @@ const DeskTipos = {
         <div class="cresce"><b>{{ t.r }}</b><input class="ed-campo" v-model="t.descricao" placeholder="Descrição curta, vista ao escolher" style="width:100%;margin-top:6px"></div>
         <label class="desk-prop">Departamento<select class="ed-campo" v-model="t.equipa"><option value="">—</option><option v-for="e in d.equipas" :key="e" :value="e">{{ e }}</option></select></label>
         <label class="desk-prop">Prioridade<select class="ed-campo" v-model="t.prioridade"><option value="">—</option><option v-for="p in d.prioridades" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
+        <label class="desk-prop">Área<select class="ed-campo" v-model="t.area"><option value="">—</option><option v-for="a in d.areas" :key="a.v" :value="a.v">{{ a.v }}</option></select></label>
         <label class="desk-prop" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" v-model="t.desligado"> Escondido</label>
         <button class="btn sm" @click="gravar(t)">Gravar</button></div>
       <div v-if="novo" class="cartao tipo-linha"><div class="cresce"><input class="ed-campo" v-model="novo.v" placeholder="Nome do tipo (ex.: Problema no site)" style="width:100%"><input class="ed-campo" v-model="novo.descricao" placeholder="Descrição curta" style="width:100%;margin-top:6px"></div>
         <label class="desk-prop">Departamento<select class="ed-campo" v-model="novo.equipa"><option value="">—</option><option v-for="e in d.equipas" :key="e" :value="e">{{ e }}</option></select></label>
         <label class="desk-prop">Prioridade<select class="ed-campo" v-model="novo.prioridade"><option value="">—</option><option v-for="p in d.prioridades" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
         <button class="btn prim sm" @click="criar">Criar</button></div>
-      <button v-else class="btn" @click="novo={v:'',descricao:'',equipa:'',prioridade:'',desligado:false}">+ Novo tipo de pedido</button>
+      <button v-else class="btn" @click="novo={v:'',descricao:'',equipa:'',prioridade:'',area:'',desligado:false}">+ Novo tipo de pedido</button>
+      <h2 style="margin-top:28px">Áreas do Centro de ajuda</h2>
+      <div class="sub" style="margin-bottom:14px">No Centro de ajuda dos sites, o cliente escolhe primeiro a área e depois o tipo de pedido. Só aparecem as áreas com tipos visíveis; sem marcas, a área aparece em todos os sites.</div>
+      <div v-for="a in d.areas" :key="a.v + (a.antigo||'')" class="cartao tipo-linha" :class="{desligado: a.desligado}" style="flex-wrap:wrap">
+        <div class="cresce"><input class="ed-campo" :value="a.v" @change="a.antigo = a.antigo || a.v; a.v = $event.target.value" style="width:100%;font-weight:600">
+          <input class="ed-campo" v-model="a.descricao" placeholder="Uma linha, vista pelo cliente" style="width:100%;margin-top:6px">
+          <div class="sub" style="margin-top:6px">Tipos: {{ tiposDa(a) || '— nenhum (escolha a área nos tipos acima)' }}</div></div>
+        <label class="desk-prop">Ícone<input class="ed-campo" v-model="a.icone" placeholder="pacote" style="width:110px"></label>
+        <label class="desk-prop">Ordem<input class="ed-campo" type="number" v-model.number="a.ordem" style="width:70px"></label>
+        <label class="desk-prop" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" v-model="a.desligado"> Escondida</label>
+        <div v-if="d.marcas && d.marcas.length > 1" style="flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="sub">Marcas:</span>
+          <label v-for="m in d.marcas" :key="m" style="display:flex;gap:4px;align-items:center"><input type="checkbox" :checked="(a.marcas||[]).includes(m)" @change="marcaSw(a, m)"> {{ m }}</label></div>
+        <div style="display:flex;gap:6px"><button class="btn sm" @click="gravarArea(a)">Gravar</button><button class="btn sm" @click="apagarArea(a)">Apagar</button></div></div>
+      <div v-if="novaArea" class="cartao tipo-linha"><div class="cresce"><input class="ed-campo" v-model="novaArea.v" placeholder="Nome da área (ex.: Encomendas e entregas)" style="width:100%"><input class="ed-campo" v-model="novaArea.descricao" placeholder="Descrição curta" style="width:100%;margin-top:6px"></div>
+        <label class="desk-prop">Ícone<input class="ed-campo" v-model="novaArea.icone" style="width:110px"></label>
+        <button class="btn prim sm" @click="criarArea">Criar</button></div>
+      <button v-else class="btn" @click="novaArea={v:'',descricao:'',icone:'',ordem:(d.areas||[]).length+1,desligado:false,marcas:[]}">+ Nova área</button>
     </template></div>`,
 };
 

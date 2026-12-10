@@ -446,6 +446,8 @@ def instalar():
     ], "HD Ticket Type": [
         # 07-12-2026 (Z5): o departamento por omissão de cada tipo de pedido
         {"fieldname": "orbit_equipa", "label": "Departamento por omissão", "fieldtype": "Link", "options": "HD Team", "insert_after": "priority"},
+        # 10-12-2026 (Centro de ajuda, C0): a área do Centro de ajuda dos sites a que o tipo pertence
+        {"fieldname": "orbit_area", "label": "Área do Centro de ajuda", "fieldtype": "Link", "options": "Area de Suporte", "insert_after": "orbit_equipa"},
     ]}, update=True)
 
 
@@ -678,26 +680,27 @@ def responder_inquerito(t: str, k: str, nota: str = "", comentario: str = "", re
 def _tipos(todos: bool = False) -> list:
     if not frappe.db.exists("DocType", "HD Ticket Type"):
         return []
-    tem_eq = frappe.get_meta("HD Ticket Type").has_field("orbit_equipa")
-    campos = ["name", "description", "priority", "disabled"] + (["orbit_equipa"] if tem_eq else [])
+    meta = frappe.get_meta("HD Ticket Type")
+    campos = ["name", "description", "priority", "disabled"] + [c for c in ("orbit_equipa", "orbit_area") if meta.has_field(c)]
     f = {} if todos else {"disabled": 0}
     modelos = {m.get("tipo"): len(m.get("itens") or []) for m in _modelos() if m.get("tipo")}
     out = []
     for t in frappe.get_all("HD Ticket Type", filters=f, fields=campos, order_by="name asc"):
         out.append({"v": t.name, "r": TIPOS_PT.get(t.name, t.name), "descricao": t.description or "", "prioridade": t.priority or "",
-                    "equipa": t.get("orbit_equipa") or "", "desligado": int(t.disabled or 0), "pontos": modelos.get(t.name, 0)})
+                    "equipa": t.get("orbit_equipa") or "", "area": t.get("orbit_area") or "", "desligado": int(t.disabled or 0), "pontos": modelos.get(t.name, 0)})
     return out
 
 
 @frappe.whitelist()
 def tipos_pedido():
     _guarda()
-    return {"tipos": _tipos(True), "equipas": frappe.get_all("HD Team", pluck="name"),
+    return {"tipos": _tipos(True), "equipas": frappe.get_all("HD Team", pluck="name"), "areas": _areas(True),
+            "marcas": frappe.get_all("Brand", pluck="name", order_by="name asc"),
             "prioridades": [{"v": p, "r": PRIORIDADES_PT.get(p, p)} for p in frappe.get_all("HD Ticket Priority", pluck="name")]}
 
 
 @frappe.whitelist(methods=["POST"])
-def gravar_tipo_pedido(nome: str, descricao: str = "", prioridade: str = "", equipa: str = "", desligado: int = 0):
+def gravar_tipo_pedido(nome: str, descricao: str = "", prioridade: str = "", equipa: str = "", desligado: int = 0, area: str = None):
     _guarda()
     if "System Manager" not in frappe.get_roles() and "Agent Manager" not in frappe.get_roles():
         frappe.throw("Só quem gere o Desk muda os tipos de pedido.", frappe.PermissionError)
@@ -714,11 +717,72 @@ def gravar_tipo_pedido(nome: str, descricao: str = "", prioridade: str = "", equ
     d.disabled = cint(desligado)
     if d.meta.has_field("orbit_equipa"):
         d.orbit_equipa = equipa if equipa and frappe.db.exists("HD Team", equipa) else None
+    if area is not None and d.meta.has_field("orbit_area"):
+        d.orbit_area = area if area and frappe.db.exists("Area de Suporte", area) else None
     if d.is_new():
         d.insert(ignore_permissions=True, set_name=nome)
     else:
         d.save(ignore_permissions=True)
     return tipos_pedido()
+
+
+# ── Centro de ajuda (10-12-2026, C0): áreas de pedido como no Jira — juntam tipos, por marca ─────────────────────────────
+def _areas(todas: bool = False) -> list:
+    if not frappe.db.exists("DocType", "Area de Suporte"):
+        return []
+    f = {} if todas else {"desligado": 0}
+    out = []
+    for a in frappe.get_all("Area de Suporte", filters=f, fields=["name", "descricao", "icone", "ordem", "desligado"], order_by="ordem asc, name asc"):
+        marcas = frappe.get_all("Marca do Contacto", filters={"parent": a.name, "parenttype": "Area de Suporte"}, pluck="marca")
+        out.append({"v": a.name, "descricao": a.descricao or "", "icone": a.icone or "", "ordem": a.ordem or 0,
+                    "desligado": int(a.desligado or 0), "marcas": marcas})
+    return out
+
+
+@frappe.whitelist(methods=["POST"])
+def gravar_area(nome: str, descricao: str = "", icone: str = "", ordem: int = 0, desligado: int = 0, marcas: str = "[]", antigo: str = ""):
+    _guarda()
+    if "System Manager" not in frappe.get_roles() and "Agent Manager" not in frappe.get_roles():
+        frappe.throw("Só quem gere o Desk muda as áreas.", frappe.PermissionError)
+    nome = (nome or "").strip()[:140]
+    if not nome:
+        frappe.throw("Dê um nome à área.")
+    antigo = (antigo or "").strip()
+    if antigo and antigo != nome and frappe.db.exists("Area de Suporte", antigo):
+        frappe.rename_doc("Area de Suporte", antigo, nome, force=True)
+    d = frappe.get_doc("Area de Suporte", nome) if frappe.db.exists("Area de Suporte", nome) else frappe.new_doc("Area de Suporte")
+    d.nome = nome
+    d.descricao = (descricao or "").strip()[:300]
+    d.icone = (icone or "").strip()[:40]
+    d.ordem = cint(ordem)
+    d.desligado = cint(desligado)
+    lista = json.loads(marcas) if isinstance(marcas, str) else (marcas or [])
+    d.set("marcas", [{"marca": m} for m in lista if frappe.db.exists("Brand", m)])
+    d.save(ignore_permissions=True) if not d.is_new() else d.insert(ignore_permissions=True)
+    return tipos_pedido()
+
+
+@frappe.whitelist(methods=["POST"])
+def apagar_area(nome: str):
+    _guarda()
+    if "System Manager" not in frappe.get_roles() and "Agent Manager" not in frappe.get_roles():
+        frappe.throw("Só quem gere o Desk muda as áreas.", frappe.PermissionError)
+    if frappe.db.exists("Area de Suporte", nome):
+        if frappe.get_meta("HD Ticket Type").has_field("orbit_area"):
+            frappe.db.sql("update `tabHD Ticket Type` set orbit_area=null where orbit_area=%s", nome)
+        frappe.delete_doc("Area de Suporte", nome, ignore_permissions=True)
+    return tipos_pedido()
+
+
+def centro_de_ajuda(marca: str = None) -> dict:
+    """As áreas visíveis para a marca, cada uma com os tipos activos dela; os tipos sem área ficam em «outros»."""
+    tipos = [t for t in _tipos(False) if t["v"] != "Unspecified"]
+    areas = [a for a in _areas(False) if not a["marcas"] or not marca or marca in a["marcas"]]
+    ids = {a["v"] for a in areas}
+    for a in areas:
+        a["tipos"] = [{"v": t["v"], "r": t["r"], "descricao": t["descricao"]} for t in tipos if t["area"] == a["v"]]
+    outros = [{"v": t["v"], "r": t["r"], "descricao": t["descricao"]} for t in tipos if t["area"] not in ids and not t["area"]]
+    return {"areas": [a for a in areas if a["tipos"]], "outros": outros}
 
 
 def tipo_por_omissao(doc, method=None):
