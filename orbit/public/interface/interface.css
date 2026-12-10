@@ -968,6 +968,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .chat-h6{display:flex;align-items:center;justify-content:space-between}
 .chat-canal{display:flex;align-items:center}.chat-canal>button:first-child{flex:1;min-width:0}
 .chat-mais{border:0;background:none;color:var(--ink-3,#6b7280);font-size:16px;line-height:1;width:24px;height:24px;border-radius:6px;cursor:pointer;flex:none;padding:0}
+/* 10-12-2026: «.canais button{all:unset;width:100%}» ganhava ao .chat-mais — o «+» e o «⋯» ficavam com a largura toda e o
+   nome do canal com 0 px (só se via o ponto). */
+.chat .canais .chat-mais{width:24px;height:24px;flex:none;justify-content:center;padding:0}
 .chat-mais:hover{background:var(--surface-2,#eef1f3);color:var(--ink,#1d2125)}
 .chat-txt a{color:var(--accent,#b20009);text-decoration:underline}
 .chat-menu{position:relative}.chat-menu-ops{position:absolute;right:0;top:26px;z-index:30;padding:4px;min-width:200px;display:flex;flex-direction:column}
