@@ -21,6 +21,7 @@ import json
 import frappe
 
 PRAZO = 24 * 3600
+PAI = "__orbit_avisos_erro"
 
 
 def _chave_cache(chave: str) -> str:
@@ -31,9 +32,10 @@ def avisar(chave: str, titulo: str, detalhe: str = "", ligacao: str | None = Non
     """Avisa uma vez por `chave` a cada 24 h. Devolve True se avisou."""
     try:
         c = frappe.cache()
-        if c.get_value(_chave_cache(chave)):
+        if c.get_value(_chave_cache(chave)) or _avisado_na_bd(chave):
             return False
         c.set_value(_chave_cache(chave), 1, expires_in_sec=PRAZO)
+        _marcar_na_bd(chave)
         from orbit.fluxos_crm import gestor
         g = gestor()
         if g and g != "Administrator":
@@ -49,9 +51,28 @@ def avisar(chave: str, titulo: str, detalhe: str = "", ligacao: str | None = Non
         return False
 
 
+def _avisado_na_bd(chave: str) -> bool:
+    """10-12-2026: a cache perde-se (o Orbit da JF avisava de hora a hora); a marca das 24 h fica também na BD."""
+    v = frappe.db.sql("select defvalue from `tabDefaultValue` where parent=%s and defkey=%s",
+                      (PAI, _chave_cache(chave)))
+    if not v:
+        return False
+    try:
+        return frappe.utils.time_diff_in_seconds(frappe.utils.now_datetime(), v[0][0]) < PRAZO
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _marcar_na_bd(chave: str) -> None:
+    k = _chave_cache(chave)
+    frappe.db.sql("delete from `tabDefaultValue` where parent=%s and defkey=%s", (PAI, k))
+    frappe.db.add_default(k, str(frappe.utils.now_datetime()), parent=PAI)
+
+
 def resolvido(chave: str) -> None:
     try:
         frappe.cache().delete_value(_chave_cache(chave))
+        frappe.db.sql("delete from `tabDefaultValue` where parent=%s and defkey=%s", (PAI, _chave_cache(chave)))
     except Exception:  # noqa: BLE001
         pass
 

@@ -33,6 +33,13 @@ MAPA = {"item_name": "titulo", "description": "descricao", "orbit_descricao_curt
         "orbit_largura": "largura", "orbit_altura": "altura", "orbit_imagens": "imagens"}
 
 
+def do_importador(chave) -> bool:
+    """10-12-2026: só as chaves «<fornecedor_id>:<ref>» são produtos do importador. Os artigos que vieram de um site da
+    marca («site-jfusados:14689») têm chave mas não têm produto no importador — o portal recusa-os (400 «chave»)."""
+    f, _, ref = str(chave or "").partition(":")
+    return f.isdigit() and bool(ref)
+
+
 def _absoluto(u: str) -> str:
     u = (u or "").strip()
     return frappe.utils.get_url(u) if u.startswith("/files/") else u
@@ -114,7 +121,8 @@ def _do_feed(doc) -> dict:
 
 def depois_de_gravar(doc, method=None):
     """Item.on_update: manda ao importador os campos que uma pessoa mudou e devolve os que saíram da lista manual."""
-    if doc.flags.get("orbit_espelho") or not doc.get("orbit_chave_importador") or not doc.meta.has_field(CAMPO):
+    if doc.flags.get("orbit_espelho") or not do_importador(doc.get("orbit_chave_importador")) \
+            or not doc.meta.has_field(CAMPO):
         return
     antes = doc.get_doc_before_save()
     if not antes:
@@ -151,7 +159,10 @@ def periodico():
         return
     itens = frappe.get_all("Item", filters={CAMPO: ["is", "set"], "orbit_chave_importador": ["is", "set"]},
                            fields=["name", "orbit_chave_importador", CAMPO, "orbit_dados_loja", *MAPA], limit_page_length=0)
+    recusados = []
     for it in itens:
+        if not do_importador(it.orbit_chave_importador):
+            continue
         feed = _do_feed(it)
         campos = {}
         for c in lista(it):
@@ -161,12 +172,19 @@ def periodico():
             continue
         try:
             enviar(it.orbit_chave_importador, campos, quem="orbit:periodico")
-        except Exception:
+        except Exception as e:
             frappe.log_error(title=f"Orbit → importador (periódico): {it.name}", message=frappe.get_traceback())
+            if "recusou (4" in str(e):
+                recusados.append(f"{it.name}: {str(e)[:200]}")
+                continue   # 10-12-2026: um artigo recusado não pára os outros
             from orbit.avisos_erros import avisar   # 09-12-2026 (F3)
             avisar("importador:envio", "Correcções do Orbit para o importador: o envio falhou",
                    f"Artigo {it.name}: {frappe.get_traceback()[-600:]}", f"/app/item/{it.name}", "importador")
             break   # portal em baixo: tenta-se na hora seguinte
+    if recusados:
+        from orbit.avisos_erros import avisar
+        avisar("importador:recusados", f"Correcções do Orbit para o importador: {len(recusados)} artigo(s) recusado(s)",
+               "\n".join(recusados[:20]), "/app/item", "importador")
 
 
 @frappe.whitelist()
@@ -215,7 +233,7 @@ def mudar_categoria(item: str, id: int, nome: str):
     """Categoria da loja escolhida na ficha: fica na ficha (camada manual) e vai ao importador, que a aplica na loja."""
     doc = frappe.get_doc("Item", item)
     doc.check_permission("write")
-    if not doc.get("orbit_chave_importador"):
+    if not do_importador(doc.get("orbit_chave_importador")):
         frappe.throw("Este artigo não vem do importador.")
     r = enviar(doc.orbit_chave_importador, categoria={"id": int(id), "nome": nome})
     if r.get("ok") is False:
