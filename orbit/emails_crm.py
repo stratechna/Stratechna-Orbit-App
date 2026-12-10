@@ -842,7 +842,9 @@ def filtrar_actividades(name: str):
 # A conta «Orbit CRM · <caixa>» ganha a saída: o SMTP do mesmo servidor com a mesma palavra-passe de aplicação, e o
 # Frappe guarda a resposta nos Enviados da caixa (aparece no Orbit Mail e no telemóvel como as outras).
 _SMTP_FORA = {"imap.gmail.com": ("smtp.gmail.com", 587), "imap.googlemail.com": ("smtp.gmail.com", 587),
-              "imap.zoho.eu": ("smtp.zoho.eu", 587), "imap.zoho.com": ("smtp.zoho.com", 587)}
+              "imap.zoho.eu": ("smtp.zoho.eu", 587), "imap.zoho.com": ("smtp.zoho.com", 587),
+              # 10-12-2026: OVH (MX Plan / Roundcube; geral@jfusados.com) — a palavra-passe é a da caixa
+              "ssl0.ovh.net": ("ssl0.ovh.net", 587)}
 
 
 def preparar_saida(nome_conta: str):
