@@ -100,10 +100,23 @@ def _vcard(f, host, prefixo):
     return uid, "\r\n".join(linhas) + "\r\n"
 
 
+def _nome_curto():
+    """O endereço por onde as pessoas entram, quando o site tem outro nome (a casa: orbit.stratechna.com é uma
+    ligação simbólica para stratechna.orbit.stratechna.com) — a sessão é por endereço."""
+    import os
+    base = os.path.abspath(os.path.join(frappe.get_site_path(), ".."))
+    for d in os.listdir(base):
+        p = os.path.join(base, d)
+        if os.path.islink(p) and os.path.basename(os.path.realpath(p)) == frappe.local.site:
+            return d
+    return None
+
+
 def exportar():
     """Para o guião do Apps02 (`bench --site <s> execute orbit.contactos_iphone.exportar`): as pessoas que ligaram a
     opção, as que a desligaram e os cartões do CRM."""
-    host = (frappe.conf.get("host_name") or frappe.local.site).replace("https://", "").replace("http://", "").strip("/")
+    host = (frappe.conf.get("host_name") or _nome_curto() or frappe.local.site)
+    host = host.replace("https://", "").replace("http://", "").strip("/")
     prefixo = hashlib.sha1(frappe.local.site.encode()).hexdigest()[:6]
     ligados, desligados = [], []
     for u in frappe.get_all("User", filters={"enabled": 1, "user_type": "System User", "name": ["not in", ("Administrator", "Guest")]},
