@@ -1,0 +1,30 @@
+{
+ "doctype": "DocType",
+ "name": "Telemovel Orbit",
+ "module": "Orbit",
+ "custom": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "creation": "2026-12-11 15:00:00.000000",
+ "modified": "2026-12-11 15:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "autoname": "hash",
+ "title_field": "aparelho",
+ "description": "Telemóvel Android ligado ao Orbit pela app Stratechna Orbit (docs/PLANO-CHAMADAS-CRM.md §9): envia as chamadas de números do CRM. A chave guarda-se só cifrada; desligar = desactivar.",
+ "fields": [
+  {"fieldname": "utilizador", "fieldtype": "Link", "label": "Pessoa", "options": "User", "reqd": 1, "in_list_view": 1, "in_standard_filter": 1},
+  {"fieldname": "aparelho", "fieldtype": "Data", "label": "Aparelho", "length": 140, "in_list_view": 1},
+  {"fieldname": "ativo", "fieldtype": "Check", "label": "Ligado", "default": "1", "in_list_view": 1},
+  {"fieldname": "token_hash", "fieldtype": "Data", "label": "Chave (cifrada)", "length": 64, "hidden": 1, "read_only": 1, "unique": 1},
+  {"fieldname": "col1", "fieldtype": "Column Break"},
+  {"fieldname": "ultimo_contacto", "fieldtype": "Datetime", "label": "Último contacto", "read_only": 1},
+  {"fieldname": "ultima_chamada", "fieldtype": "Datetime", "label": "Última chamada recebida", "read_only": 1},
+  {"fieldname": "chamadas", "fieldtype": "Int", "label": "Chamadas recebidas", "default": "0", "read_only": 1}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1}
+ ]
+}

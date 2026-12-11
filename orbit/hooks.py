@@ -126,6 +126,9 @@ scheduler_events = {
                "orbit.inventario.correcoes_importador.periodico"],
 }
 
+# 11-12-2026: /.well-known/assetlinks.json da app Android «Stratechna Orbit» (orbit/telemovel.py)
+page_renderer = ["orbit.telemovel.AssetLinks"]
+
 # Esta app não tem nada que valha a pena mostrar no ecrã de apps: é marca e
 # extensões, não é um módulo de trabalho.
 add_to_apps_screen = []

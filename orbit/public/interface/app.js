@@ -2398,6 +2398,14 @@ const Ficha = {
         document.addEventListener("visibilitychange", volta); setTimeout(() => { if (!chamada.value && document.visibilityState === "visible") { document.removeEventListener("visibilitychange", volta); chamada.value = { pendente: nome }; } }, 4000); }
       location.href = "tel:" + num;
     };
+    // 11-12-2026 (docs/PLANO-CHAMADAS-CRM.md §9–10): «…/comentar/<chamada>» vem da notificação da app Android;
+    // «…/ligar» vem do «Ligar pelo Orbit» dos contactos do iPhone — abre a ficha e liga como o botão «Ligar».
+    onMounted(() => {
+      const h = location.hash; const m = h.match(/\/comentar\/([^/?#]+)$/);
+      if (m) { chamada.value = { pendente: decodeURIComponent(m[1]) }; history.replaceState(null, "", h.replace(/\/comentar\/[^/?#]+$/, "")); }
+      else if (/\/ligar$/.test(h)) { history.replaceState(null, "", h.replace(/\/ligar$/, ""));
+        const espera = setInterval(() => { if (f.value) { clearInterval(espera); if (f.value.telefone) ligar(); } }, 200); setTimeout(() => clearInterval(espera), 15000); }
+    });
     const responder = (todos) => { const e = email.value; if (!e) return;
       const eu = (window.__ctx?.utilizador || "").toLowerCase(); const sep = (x) => String(x || "").split(/[,;]/).map((y) => y.trim()).filter(Boolean);
       const para = sep(e.de).concat(todos ? sep(e.para) : []).filter((x) => !eu || !x.toLowerCase().includes(eu));
@@ -3014,7 +3022,7 @@ const Definicoes = {
       const g = {};
       const junta = (grupo, item) => { (g[grupo] = g[grupo] || []).push(item); };
       nat.value.filter((x) => daApp(x.grupo)).forEach((x) => junta(x.grupo, { href: "#/definicoes/" + x.chave, rotulo: x.titulo, n: x.n }));
-      if (daApp("CRM")) { junta("CRM", { href: "#/definicoes/funis", rotulo: "Funis e fases dos negócios" }); junta("CRM", { href: "#/definicoes/fluxos", rotulo: "Fluxos (automatismos)" }); junta("CRM", { href: "#/definicoes/formularios", rotulo: "Formulários (disposição das fichas)" }); junta("CRM", { href: "#/definicoes/campos", rotulo: "Campos personalizados" }); junta("CRM", { href: "#/definicoes/emails-leads", rotulo: "Emails e leads (domínios da casa e fornecedores)" }); }
+      if (daApp("CRM")) { junta("CRM", { href: "#/definicoes/funis", rotulo: "Funis e fases dos negócios" }); junta("CRM", { href: "#/definicoes/fluxos", rotulo: "Fluxos (automatismos)" }); junta("CRM", { href: "#/definicoes/formularios", rotulo: "Formulários (disposição das fichas)" }); junta("CRM", { href: "#/definicoes/campos", rotulo: "Campos personalizados" }); junta("CRM", { href: "#/definicoes/emails-leads", rotulo: "Emails e leads (domínios da casa e fornecedores)" }); junta("CRM", { href: "#/telemovel", rotulo: "Telemóvel: chamadas (Android) e contactos (iPhone)" }); }
       if (daApp("Correio")) junta("Correio", { href: "#/definicoes/caixas", rotulo: "Caixas ligadas ao Orbit" });
       if (!props.gruposApp) junta("Conta e utilizadores", { href: "#/definicoes/utilizadores", rotulo: "Utilizadores do Orbit" });
       if (!props.gruposApp) junta("Conta e utilizadores", { href: "#/definicoes/empresas", rotulo: "Empresas e marcas" });
@@ -5839,6 +5847,48 @@ const NotaForm = {
     </form></div></div>`,
 };
 
+// 11-12-2026: telemóvel Android ligado ao Orbit pela app «Stratechna Orbit» (orbit/telemovel.py, PLANO-CHAMADAS-CRM §9)
+const TelemovelEcra = {
+  setup() {
+    const lista = ref(null); const a = ref(false);
+    const naApp = /[?&]app=1/.test(location.hash) || /android/i.test(navigator.userAgent);
+    const iph = ref(null);
+    const carregar = async () => { lista.value = await api("orbit.telemovel.dispositivos").catch(() => []);
+      iph.value = await api("orbit.contactos_iphone.estado").catch(() => null); };
+    const mudarIph = async () => { iph.value = await api("orbit.contactos_iphone.ligar", { valor: iph.value.ligado ? 0 : 1 }, true);
+      toast(iph.value.ligado ? "Os contactos do CRM chegam ao iPhone dentro de meia hora" : "Os contactos do CRM saem do iPhone dentro de meia hora"); };
+    const ligarEste = async () => { a.value = true;
+      try { const r = await api("orbit.telemovel.ligar_dispositivo", { aparelho: (navigator.userAgentData?.platform || "Android") + " · " + new Date().toLocaleDateString("pt-PT") }, true);
+        location.href = r.ligacao; setTimeout(carregar, 3000); } finally { a.value = false; } };
+    const desligar = async (d) => { if (!confirm("Desligar este telemóvel? As chamadas deixam de ser enviadas ao Orbit.")) return;
+      await api("orbit.telemovel.desligar", { nome: d.name }, true); toast("Telemóvel desligado"); carregar(); };
+    onMounted(carregar);
+    return { lista, a, naApp, ligarEste, desligar, data, iph, mudarIph };
+  },
+  template: `<div class="pagina" style="max-width:720px">
+    <h1>Telemóvel: chamadas e contactos</h1>
+    <div class="bloco-tit">Contactos do CRM no iPhone</div>
+    <div class="cartao" style="padding:14px 16px;margin:0 0 18px" v-if="iph">
+      <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" :checked="iph.ligado" @change="mudarIph" style="margin-top:3px">
+        <span><b>Pôr os contactos do CRM nos Contactos do meu iPhone</b> ({{ iph.contactos }} com telefone, mais as leads com telefone)<br>
+        <span class="sub" style="font-size:13px;line-height:1.5">Entram no livro de endereços do Orbit Mail (o do perfil «Configurar no iPhone»), com a categoria «Orbit CRM». As chamadas recebidas passam a mostrar o nome do cliente. Para a chamada ficar registada no Orbit, abra o contacto e toque em <b>«Ligar pelo Orbit»</b>: abre a ficha, regista a chamada e liga. Tocar directamente no número faz uma chamada normal, que não fica registada (a Apple não deixa nenhuma app vê-la). Ao desligar, os contactos saem do iPhone.</span></span></label>
+    </div>
+    <div class="bloco-tit">Telemóvel Android</div>
+    <p class="sub" style="font-size:14px;line-height:1.5">Com a app <b>Stratechna Orbit</b> instalada no Android, as chamadas feitas e recebidas de números que já estão no CRM ficam registadas na ficha, com a pergunta «Como correu a chamada?». As chamadas de outros números nunca saem do telemóvel. As chamadas perdidas de clientes criam a tarefa «Ligar de volta» para o responsável.</p>
+    <div class="cartao" style="padding:14px 16px;margin:14px 0">
+      <template v-if="naApp"><p style="margin:0 0 10px">Para ligar este telemóvel ao Orbit, toque em baixo. A app pede depois autorização para ler o registo de chamadas.</p>
+        <button class="btn prim" :disabled="a" @click="ligarEste">Ligar este telemóvel</button></template>
+      <p v-else style="margin:0">A app instala-se a partir do portal Stratechna, em «Stratechna Orbit &amp; SaaS › Os seus dispositivos › Instalar no Android». Depois de a abrir, volte a esta página dentro da app e toque em «Ligar este telemóvel». No iPhone a Apple não deixa nenhuma app ler as chamadas: use o botão «Ligar» das fichas.</p>
+    </div>
+    <div class="bloco-tit">Os seus telemóveis ligados</div>
+    <div v-if="lista && !lista.length" class="sub">Nenhum.</div>
+    <div v-for="d in lista || []" :key="d.name" class="linha" style="display:flex;gap:10px;align-items:center">
+      <div class="cresce"><b>{{ d.aparelho }}</b><div class="sub" style="font-size:12px">Ligado {{ data(d.creation) }} · {{ d.chamadas || 0 }} chamadas<span v-if="d.ultima_chamada"> · última {{ data(d.ultima_chamada) }}</span></div></div>
+      <button class="btn sm" @click="desligar(d)">Desligar</button>
+    </div>
+  </div>`,
+};
+
 // «Registar chamada» à mão e «Como correu a chamada?» depois de «Ligar» (orbit/chamadas_crm.py)
 const ChamadaForm = {
   props: ["doctype", "name", "pendente", "numero"], emits: ["fechar", "gravado"],
@@ -7410,7 +7460,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, PrecosMassa, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, TelemovelEcra, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, PrecosMassa, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -7572,6 +7622,7 @@ const App = {
         <Lista v-else-if="['contactos','empresas','negocios','leads'].includes(ecra)" :objeto="ecra" :key="ecra"/>
         <Ficha v-else-if="ROTAS_DT[ecra]" :doctype="ROTAS_DT[ecra]" :name="partes[1]" :key="ecra+partes[1]"/>
         <Funil v-else-if="ecra==='funil'"/>
+        <TelemovelEcra v-else-if="ecra==='telemovel'"/>
         <Caixa v-else-if="ecra==='caixa'" :abrir-id="partes[1]"/>
         <Definicoes v-else-if="ecra==='definicoes' && !partes[1]" :grupos-app="APP.defs" :nome-app="APP.nome"/>
         <DefCampos v-else-if="ecra==='definicoes' && partes[1]==='campos'" key="campos"/>

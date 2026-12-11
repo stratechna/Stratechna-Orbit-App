@@ -68,7 +68,8 @@ def iniciar(chave, numero, doctype, name):
 
 def _minha(nome):
     c = frappe.get_doc("CRM Call Log", nome)
-    if c.caller != frappe.session.user and "System Manager" not in frappe.get_roles():
+    # 11-12-2026: as recebidas pela app Android têm a pessoa em «receiver» (orbit/telemovel.py)
+    if frappe.session.user not in (c.caller, c.receiver) and "System Manager" not in frappe.get_roles():
         frappe.throw("Esta chamada não é sua.", frappe.PermissionError)
     return c
 
@@ -76,12 +77,22 @@ def _minha(nome):
 @frappe.whitelist()
 def por_comentar():
     """As chamadas da pessoa à espera de comentário (últimos 7 dias), da mais recente para a mais antiga."""
+    desde = add_days(now_datetime(), -DIAS_A_PERGUNTAR)
     linhas = frappe.get_all(
         "CRM Call Log",
         filters={"caller": frappe.session.user, "status": "Initiated", "telephony_medium": "Manual",
-                 "start_time": [">=", add_days(now_datetime(), -DIAS_A_PERGUNTAR)]},
+                 "start_time": [">=", desde]},
         fields=["name", "to", "start_time", "reference_doctype", "reference_docname"],
         order_by="start_time desc", limit_page_length=20)
+    # 11-12-2026: chamadas atendidas que a app Android enviou e ainda não foram comentadas (orbit/telemovel.py)
+    from orbit.telemovel import MEIO_POR_COMENTAR
+    for campo in ("caller", "receiver"):
+        linhas += frappe.get_all(
+            "CRM Call Log", filters={campo: frappe.session.user, "medium": MEIO_POR_COMENTAR, "start_time": [">=", desde]},
+            fields=["name", "to", "from", "start_time", "reference_doctype", "reference_docname"],
+            order_by="start_time desc", limit_page_length=20)
+    linhas.sort(key=lambda l: cstr(l.start_time), reverse=True)
+    linhas = linhas[:20]
     for l in linhas:
         l["nome"] = _nome_da_ficha(l.reference_doctype, l.reference_docname) if l.reference_doctype in _FICHAS else ""
         l["start_time"] = cstr(l.start_time)
@@ -95,6 +106,8 @@ def comentar(nome, estado, duracao=0, nota="", tarefa="", tarefa_data=""):
         frappe.throw("Estado inválido.")
     c = _minha(nome)
     duracao = max(0, min(cint(duracao), 6 * 3600)) if estado == "atendida" else 0
+    if c.medium == "App Android · por comentar":
+        c.medium = "App Android"
     c.status = _ESTADOS[estado]
     c.duration = duracao
     c.end_time = add_to_date(get_datetime(c.start_time), seconds=duracao) if c.start_time else now_datetime()
