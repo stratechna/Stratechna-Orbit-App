@@ -77,11 +77,15 @@ def enviar(user: str, titulo: str, texto: str, url: str, etiqueta: str | None = 
         return 0
     from pywebpush import WebPushException, webpush
     v = _chaves()
+    # 11-12-2026 (auditoria, 3.ª ronda): a chave privada fica em PEM no site_config e o pywebpush só lê texto em DER
+    # base64 — todos os envios falhavam («Could not deserialize key data»). Passa-se já o objecto Vapid.
+    from py_vapid import Vapid
+    privada = Vapid.from_pem(v["privada"].encode()) if "BEGIN" in v["privada"] else v["privada"]
     dados = json.dumps({"titulo": titulo[:120], "texto": texto[:240], "url": url, "tag": etiqueta}, ensure_ascii=False)
     ficam, enviados = [], 0
     for s in subs:
         try:
-            webpush(subscription_info=s, data=dados, vapid_private_key=v["privada"],
+            webpush(subscription_info=s, data=dados, vapid_private_key=privada,
                     vapid_claims={"sub": "mailto:it@stratechna.pt"}, ttl=86400, timeout=10)
             enviados += 1
             ficam.append(s)
