@@ -67,7 +67,70 @@ def webhook():
     dados = frappe.local.form_dict
     frappe.set_user("Administrator")
     frappe.local.form_dict = dados
-    return fw.post()
+    # 11-12-2026: um código de verificação do Instagram foi recusado 10 vezes (417) e perdeu-se sem rasto — o
+    # frappe_whatsapp não trata todos os tipos de mensagem e um erro desfazia tudo, também o registo do pedido. Agora
+    # qualquer erro fica no Error Log com o corpo da Meta, a mensagem entra como texto (ou, se nem isso, vai direita ao
+    # Chat) e a Meta recebe sempre «ok»: repetir o mesmo pedido nunca dava outro resultado.
+    try:
+        fw.post()
+    except Exception:  # noqa: BLE001
+        erro = frappe.get_traceback()
+        frappe.db.rollback()
+        frappe.log_error(title="WhatsApp: mensagem da Meta não gravada pelo frappe_whatsapp",
+                         message=f"{erro}\n\nCorpo da Meta:\n{corpo[:20000].decode('utf-8', 'replace')}")
+        frappe.db.commit()
+        _recuperar(dados)
+    return "ok"
+
+
+def _texto_de(m: dict) -> str:
+    """O texto legível de qualquer tipo de mensagem: corpo, legenda, botão, interactiva — senão o tipo."""
+    t = m.get("type") or "desconhecido"
+    v = m.get(t) if isinstance(m.get(t), dict) else {}
+    for chave in ("body", "text", "caption", "title", "emoji"):
+        if isinstance(v.get(chave), str) and v[chave].strip():
+            return v[chave].strip()
+    for sub in v.values():  # interactive.button_reply.title, etc.
+        if isinstance(sub, dict):
+            for chave in ("title", "body", "text", "id"):
+                if isinstance(sub.get(chave), str) and sub[chave].strip():
+                    return sub[chave].strip()
+    erros = "; ".join(e.get("title") or e.get("message") or "" for e in (m.get("errors") or []) if isinstance(e, dict))
+    return f"[mensagem do tipo «{t}»{': ' + erros if erros else ''}]"
+
+
+def _recuperar(dados):
+    """Depois de o frappe_whatsapp falhar: cada mensagem recebida entra como texto; se nem isso, segue para o Chat."""
+    try:
+        valor = dados["entry"][0]["changes"][0]["value"]
+    except Exception:  # noqa: BLE001
+        return
+    mensagens = valor.get("messages") or []
+    if not mensagens:
+        return
+    perfil = next((c.get("profile", {}).get("name") for c in valor.get("contacts") or [] if c.get("profile")), None)
+    phone_id = (valor.get("metadata") or {}).get("phone_number_id")
+    conta = frappe.db.get_value("WhatsApp Account", {"phone_id": phone_id}, "name") if phone_id else None
+    for m in mensagens:
+        texto = _texto_de(m)
+        if m.get("id") and frappe.db.exists("WhatsApp Message", {"message_id": m["id"]}):
+            continue
+        try:
+            frappe.get_doc({
+                "doctype": "WhatsApp Message", "type": "Incoming", "from": m.get("from"), "message": texto,
+                "message_id": m.get("id"), "content_type": "text", "profile_name": perfil, "whatsapp_account": conta,
+            }).insert(ignore_permissions=True)
+            frappe.db.commit()
+        except Exception:  # noqa: BLE001
+            frappe.db.rollback()
+            frappe.log_error(title="WhatsApp: mensagem recuperada não gravada", message=frappe.get_traceback())
+            frappe.db.commit()
+            if (frappe.conf.get("orbit_whatsapp_chat") or {}).get("chave"):
+                quem = perfil or "+" + "".join(c for c in (m.get("from") or "") if c.isdigit())
+                try:
+                    _publicar(quem, f"**{quem}** escreveu no WhatsApp (não ficou no CRM):\n> {texto[:1500]}")
+                except Exception:  # noqa: BLE001
+                    frappe.log_error(title="WhatsApp: aviso no Chat falhou", message=frappe.get_traceback())
 
 
 def _so_estados_desconhecidos(d) -> bool:
