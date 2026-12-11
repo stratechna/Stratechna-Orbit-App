@@ -1387,6 +1387,16 @@ def desassociar(doctype: str, name: str, outro_doctype: str, outro_name: str):
     return {"ok": True}
 
 
+# ── Converter lead só em contacto e empresa (11-12-2026, pedido do Vítor) — sem negócio, como no /crm ──────
+@frappe.whitelist(methods=["POST"])
+def converter_contacto(lead: str):
+    """Cria (ou reaproveita, pelo email e pelo nome da empresa) o contacto e a organização da lead, liga-os e
+    marca a lead como convertida. A mesma função do botão «Converter em contacto e organização» do /crm."""
+    _guarda()
+    from orbit.migracao_zoho import converter_sem_negocio
+    return converter_sem_negocio(lead)
+
+
 # ── Converter lead em negócio (H5, 20-11-2026) — pela função do próprio Frappe CRM ───────────────────────
 @frappe.whitelist()
 def sugestao_conversao(lead: str):

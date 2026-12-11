@@ -2296,6 +2296,14 @@ const Ficha = {
     const converter = async () => { aConverter.value = true;
       try { const r = await api("converter", { lead: props.name, valor: convForm.value.valor || null, fase: convForm.value.fase, contacto: convForm.value.contacto, empresa: convForm.value.empresa, titulo: convForm.value.titulo }, true);
         toast("Lead convertida em negócio"); convForm.value = null; location.hash = link("CRM Deal", r.negocio); } finally { aConverter.value = false; } };
+    // 11-12-2026 (Vítor): converter só em contacto e empresa, sem negócio — como no /crm
+    const converterContacto = async () => {
+      if (!confirm("Converter esta lead em contacto e empresa, sem criar negócio? A lead fica marcada como convertida.")) return;
+      aConverter.value = true;
+      try { const r = await api("converter_contacto", { lead: props.name }, true);
+        toast("Lead convertida em contacto" + (r.organizacao ? " e empresa" : ""));
+        location.hash = r.contacto ? link("Contact", r.contacto) : r.organizacao ? link("CRM Organization", r.organizacao) : location.hash;
+      } finally { aConverter.value = false; } };
     const ASSOC = { "Contact": ["CRM Organization", "CRM Deal"], "CRM Organization": ["Contact", "CRM Deal"], "CRM Deal": ["Contact", "CRM Organization"] };
     const pode = (dt) => !!(f.value && f.value.pode_editar !== false && (ASSOC[props.doctype] || []).includes(dt));
     const assocAberta = ref(null); const assocQ = ref(""); const assocRes = ref([]); let tAssoc;
@@ -2405,7 +2413,7 @@ const Ficha = {
     const trocarFoto = async (ev) => { const fi = ev.target.files?.[0]; if (!fi) return;
       const url = await carregarFicheiro(fi, { doctype: props.doctype, docname: props.name, privado: 0 }); await apiA("imagem", { doctype: props.doctype, name: props.name, url }, true); toast("Imagem gravada"); ev.target.value = ""; carregar(); };
     const tirarFoto = async () => { await apiA("imagem", { doctype: props.doctype, name: props.name, url: "" }, true); toast("Imagem retirada"); carregar(); };
-    return { orcamentoDoEmail, textoChat, tarefaAberta, notaAberta, chamada, resposta, fixadasL, agendadosL, abrirItem, depoisAtividade, ligar, responder, agendadoAcao, novoNegocio, novoContacto, gravarContacto, fotoIn, trocarFoto, tirarFoto, ext, carregarExt, apagarRegisto, orcs, criarOrcamento, COR_ORC, irErp, tornarPrincipal, PAISES_PT, alternarCheck, alternarMarca, edMorada, editarMorada, gravarMorada, novoEmail, conv, convForm, aConverter, abrirConversao, converter, pode, assocAberta, assocQ, assocRes, abrirAssoc, procurarAssoc, ligarAssoc, tirarAssoc, vendas, COR_V, tempo, registarTempo, fmtH, assin, assinar, carregarAssin, COR_EST, docs, verDoc, marcarEmail, f, cron, filtro, ed, valorEd, editar, gravar, notaTxt, tarefaTxt, tarefaData, modo, enviarNota, enviarTarefa, procurar, abrirEmail, email,
+    return { orcamentoDoEmail, textoChat, tarefaAberta, notaAberta, chamada, resposta, fixadasL, agendadosL, abrirItem, depoisAtividade, ligar, responder, agendadoAcao, novoNegocio, novoContacto, gravarContacto, fotoIn, trocarFoto, tirarFoto, ext, carregarExt, apagarRegisto, orcs, criarOrcamento, COR_ORC, irErp, tornarPrincipal, PAISES_PT, alternarCheck, alternarMarca, edMorada, editarMorada, gravarMorada, novoEmail, conv, convForm, aConverter, abrirConversao, converter, converterContacto, pode, assocAberta, assocQ, assocRes, abrirAssoc, procurarAssoc, ligarAssoc, tirarAssoc, vendas, COR_V, tempo, registarTempo, fmtH, assin, assinar, carregarAssin, COR_EST, docs, verDoc, marcarEmail, f, cron, filtro, ed, valorEd, editar, gravar, notaTxt, tarefaTxt, tarefaData, modo, enviarNota, enviarTarefa, procurar, abrirEmail, email,
       grupos, mudarFase, NOMES, tit, sub, link, data, eur, ic, cor, ESTADO_COR };
   },
   template: `
@@ -2430,6 +2438,8 @@ const Ficha = {
       </div>
       <div v-if="doctype==='CRM Lead'" style="margin-top:14px">
         <button class="btn prim" style="width:100%" @click="abrirConversao">{{ conv && conv.negocios && conv.negocios.length ? 'Converter de novo' : 'Converter em negócio' }}</button>
+        <button v-if="conv && !conv.convertida && f.pode_editar !== false" class="btn" style="width:100%;margin-top:6px" :disabled="aConverter" @click="converterContacto">Converter em contacto e empresa</button>
+        <div v-else-if="conv && conv.convertida && !(conv.negocios && conv.negocios.length)" class="sub" style="font-size:12px;margin-top:6px">Já convertida em contacto e empresa.</div>
         <div v-if="conv && conv.negocios && conv.negocios.length" class="sub" style="font-size:12px;margin-top:6px">Já convertida: <a v-for="n in conv.negocios" :key="n" :href="link('CRM Deal',n)" style="margin-right:6px">{{ n }}</a></div>
       </div>
       <div v-if="f.estados.length" style="margin-top:14px">
