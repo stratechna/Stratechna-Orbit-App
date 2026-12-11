@@ -1317,3 +1317,13 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .pm-popover{position:fixed;z-index:51;width:320px;padding:12px;max-height:70vh;display:flex;flex-direction:column}
 .pm-valores{overflow:auto;max-height:46vh;display:flex;flex-direction:column;gap:2px}
 .pm-valores .erp-chk{display:flex;gap:6px;align-items:center}.pm-valores .erp-chk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 11-12-2026 (auditoria, 3.ª ronda): no telemóvel e no tablet nada empurra a página para o lado.
+   Colunas «1fr» de uma grelha crescem até à largura do conteúdo (tabela de artigos, etiqueta comprida) — passam a
+   minmax(0,1fr) e as tabelas rolam dentro da sua caixa; os separadores da ficha (Notas, Chamadas… Histórico) rolam. */
+.separ{overflow-x:auto;scrollbar-width:none}
+.separ::-webkit-scrollbar{display:none}
+.separ button{flex:none;white-space:nowrap}
+.col-meio,.erp-cols>*,.pf-listas>*,.enc-colunas>*{min-width:0}
+@media (max-width:900px){.erp-cols{grid-template-columns:minmax(0,1fr)!important}.pf-listas{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1050px){.enc-colunas{grid-template-columns:minmax(0,1fr)}}
+.enc-nota,.erp-tit h1,.erp-anexo a{overflow-wrap:anywhere;min-width:0}
