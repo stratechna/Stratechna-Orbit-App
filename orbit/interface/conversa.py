@@ -6,7 +6,8 @@ do Frappe (`<span class="mention" data-id="<email>">`). Ao gravar, o próprio Fr
 Log) de cada pessoa mencionada — é o que o sino do Orbit mostra; a notificação no telemóvel sai desse aviso
 (`orbit.interface.push`), e o email só no fim, se ficar por ver (`avisos_por_email`).
 
-Registos: lead, contacto, empresa, negócio, ticket e email registado no CRM (Communication).
+Registos: lead, contacto, empresa, negócio, ticket e email registado no CRM (Communication); desde 11-12-2026 também
+qualquer documento da ficha genérica do ERP que a pessoa possa ler (não as definições únicas nem as linhas de tabelas).
 """
 from __future__ import annotations
 
@@ -24,7 +25,14 @@ def _guarda(doctype, nome, perm="read"):
     from orbit.interface.api import _guarda as g
     g()
     if doctype not in DOCTYPES:
-        frappe.throw("Registo sem conversa.")
+        # 11-12-2026 (auditoria, 3.ª ronda): a ficha genérica do ERP (orçamentos, encomendas, clientes, artigos, equipas
+        # do Desk…) mostra «Comentários» em todos os registos; os Comment do Frappe servem para qualquer documento.
+        # Ficam de fora só os que não são registos: definições únicas e linhas de tabelas.
+        if not frappe.db.exists("DocType", doctype):
+            frappe.throw("Registo sem conversa.")
+        meta = frappe.get_meta(doctype)
+        if meta.issingle or meta.istable:
+            frappe.throw("Registo sem conversa.")
     frappe.get_doc(doctype, nome).check_permission(perm)
 
 
@@ -175,4 +183,6 @@ def ligacao_do_aviso(doctype: str, nome: str) -> str:
         return f"{base}/orbit#/caixa"
     if doctype in ROTAS:
         return f"{base}/orbit#/{ROTAS[doctype]}/{frappe.utils.quote(nome)}"
+    if doctype and nome and frappe.db.exists("DocType", doctype):   # ficha genérica (11-12-2026)
+        return f"{base}/orbit#/erp/{frappe.utils.quote(doctype)}/{frappe.utils.quote(nome)}"
     return f"{base}/orbit"
