@@ -223,13 +223,28 @@ def receber(chamadas=None):
             "reference_doctype": dt, "reference_docname": name,
         })
         log.append("links", {"link_doctype": dt, "link_name": name})
-        log.insert(ignore_permissions=True)
+        try:
+            frappe.db.savepoint("chamada")
+            log.insert(ignore_permissions=True)
+        except Exception:
+            frappe.db.rollback(save_point="chamada")
+            frappe.log_error(title=f"Telemóvel: chamada {chave} não gravada")
+            continue
         gravadas += 1
         if estado == "atendida":
             comentar.append({"chamada": log.name, "nome": _nome(dt, name),
                              "url": f"https://{_host()}/orbit#/{_ECRA[dt]}/{quote(name)}/comentar/{quote(log.name)}"})
         elif not saida:
-            _ligar_de_volta(dt, name, inicio, d.utilizador)
+            # A tarefa é do sistema (a pessoa do telemóvel pode não ter função no CRM); uma falha não perde a chamada.
+            try:
+                frappe.db.savepoint("ligar_de_volta")
+                frappe.set_user("Administrator")
+                _ligar_de_volta(dt, name, inicio, d.utilizador)
+            except Exception:
+                frappe.db.rollback(save_point="ligar_de_volta")
+                frappe.log_error(title="Telemóvel: tarefa «Ligar de volta» falhou")
+            finally:
+                frappe.set_user(d.utilizador)
     if gravadas:
         frappe.db.set_value("Telemovel Orbit", d.name, {"ultima_chamada": now_datetime(),
                             "chamadas": cint(d.chamadas) + gravadas}, update_modified=False)
@@ -239,19 +254,16 @@ def receber(chamadas=None):
 
 # ------------------------------------------------------------------ /.well-known/assetlinks.json
 
-class AssetLinks:
-    """Renderizador do Frappe (hook `page_renderer`) só para este caminho."""
-
-    def __init__(self, path, http_status_code=None):
-        self.path = path
-        self.http_status_code = http_status_code or 200
-
-    def can_render(self):
-        return self.path.strip("/") == ".well-known/assetlinks.json"
-
-    def render(self):
-        corpo = json.dumps([{"relation": ["delegate_permission/common.handle_all_urls"],
-                             "target": {"namespace": "android_app", "package_name": PACOTE,
-                                        "sha256_cert_fingerprints": [SHA256_APP]}}])
-        return Response(corpo, status=200, content_type="application/json",
-                        headers={"Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*"})
+def assetlinks():
+    """Hook `before_request`: o Frappe trata todo o /.well-known/ antes das páginas (frappe.app → handle_wellknown,
+    404 para o que não conhece), por isso responde-se aqui, levantando a resposta pronta (o `except` do Frappe
+    devolve `e.get_response()`). Só este caminho; tudo o resto segue."""
+    r = getattr(frappe.local, "request", None)
+    if not r or r.path != "/.well-known/assetlinks.json" or r.method not in ("GET", "HEAD"):
+        return
+    from werkzeug.exceptions import HTTPException
+    corpo = json.dumps([{"relation": ["delegate_permission/common.handle_all_urls"],
+                         "target": {"namespace": "android_app", "package_name": PACOTE,
+                                    "sha256_cert_fingerprints": [SHA256_APP]}}])
+    raise HTTPException(response=Response(corpo, status=200, content_type="application/json",
+                        headers={"Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*"}))

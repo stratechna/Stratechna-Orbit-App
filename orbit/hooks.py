@@ -126,8 +126,6 @@ scheduler_events = {
                "orbit.inventario.correcoes_importador.periodico"],
 }
 
-# 11-12-2026: /.well-known/assetlinks.json da app Android «Stratechna Orbit» (orbit/telemovel.py)
-page_renderer = ["orbit.telemovel.AssetLinks"]
 
 # Esta app não tem nada que valha a pena mostrar no ecrã de apps: é marca e
 # extensões, não é um módulo de trabalho.
@@ -270,7 +268,7 @@ has_permission = {
 
 # 23-11-2026: os emails enviados pelas caixas ligadas ao CRM entram como «Enviado» (o Frappe deitava-os fora) —
 # remendo aplicado em cada pedido e em cada trabalho de fundo (a recolha do correio corre no agendador).
-before_request = ["orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar", "orbit.remendo_lidos.aplicar"]
+before_request = ["orbit.telemovel.assetlinks", "orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar", "orbit.remendo_lidos.aplicar"]
 before_job = ["orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar", "orbit.remendo_lidos.aplicar"]
 
 # 23-11-2026: o service worker do Orbit (avisos no telemóvel) pode cuidar de /orbit (orbit/interface/push.py)
