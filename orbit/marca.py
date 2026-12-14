@@ -414,3 +414,48 @@ def calar_convites():
     aviso = f"Orbit: convites do fabricante — {calados} calados"
     print(aviso)
     frappe.logger().info(aviso)
+
+
+def wiki_publicada():
+    """O ícone «Wiki» da grelha do Frappe (/desk) abre a Wiki publicada (/wiki), não a área antiga (/app/wiki).
+
+    14-12-2026 (auditoria #19): o ícone vem da app Wiki em ficheiro e o `sincronizar` reimporta-o com
+    `/app/wiki` em cada migrate, por isso corre a seguir a ele (`_POR_DE_PE`). Só muda o endereço.
+    """
+    if "wiki" not in frappe.get_installed_apps() or not frappe.db.exists("DocType", "Desktop Icon"):
+        return
+    mudados = 0
+    for nome in frappe.get_all("Desktop Icon", filters={"label": "Wiki", "link": "/app/wiki"}, pluck="name"):
+        frappe.db.set_value("Desktop Icon", nome, "link", "/wiki", update_modified=False)
+        mudados += 1
+    if mudados:
+        frappe.db.commit()
+        _limpar_cache()
+    print(f"Orbit: ícone Wiki → /wiki ({mudados})")
+
+
+def pagina_pos():
+    """A página do ponto de venda só para quem pode ler as faturas POS.
+
+    14-12-2026 (auditoria #21): onde as permissões das faturas POS foram restringidas (Custom DocPerm, p. ex. na JF
+    os papéis de vendas deixaram de as ler), a página `point-of-sale` continuava permitida a Sales User/Manager — e
+    a ERPNext repõe os papéis da página em cada actualização. Só tira papéis à página, nunca acrescenta; sem
+    permissões próprias nas faturas POS (o padrão) não mexe em nada.
+    """
+    if not frappe.db.exists("Page", "point-of-sale") or not frappe.db.exists("DocType", "POS Invoice"):
+        return
+    if not frappe.db.exists("Custom DocPerm", {"parent": "POS Invoice"}):
+        return
+    podem = set(frappe.get_all("Custom DocPerm", filters={"parent": "POS Invoice", "read": 1, "permlevel": 0},
+                               pluck="role"))
+    if not podem:
+        return
+    tirados = []
+    for r in frappe.get_all("Has Role", filters={"parenttype": "Page", "parent": "point-of-sale"}, fields=["name", "role"]):
+        if r.role not in podem:
+            frappe.db.delete("Has Role", {"name": r.name})
+            tirados.append(r.role)
+    if tirados:
+        frappe.db.commit()
+        frappe.clear_cache()
+    print("Orbit: página do ponto de venda — papéis retirados: " + (", ".join(tirados) or "nenhum"))
