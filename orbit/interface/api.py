@@ -255,6 +255,13 @@ def _apps():
         except (KeyError, IndexError):
             continue
         out.append({"nome": a["nome"], "url": url, "icone": icones.get(a["nome"], "grelha")})
+    # 14-12-2026 (auditoria #21): a Wiki também no seletor de apps (já estava na grelha) — abre a Wiki publicada
+    try:
+        from orbit import apps as A
+        if "wiki" in frappe.get_installed_apps() and "wiki" in A.activas():
+            out.append({"nome": "Wiki", "url": "/wiki", "icone": "livro"})
+    except Exception:  # noqa: BLE001
+        pass
     # 25-11-2026: a «Secretária» (/app) deu lugar ao «Início» (orbit.<domínio>), posto à cabeça pela interface
     return out
 

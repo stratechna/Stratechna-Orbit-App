@@ -51,7 +51,7 @@ def apps_do_tenant() -> list[dict]:
     nova = bool(frappe.conf.get("orbit_interface_nova"))
     itens = [{"chave": "inicio", "nome": "Início", "url": f"{base}/", "icone": icone("orbit")}]
     if nova:
-        for chave, nome, sim, pre in (("crm", "CRM", "crm", "crm"), ("desk", "Desk", "desk", "helpdesk"),
+        for chave, nome, sim, pre in (("crm", "CRM", "crm", "crm"), ("desk", "Desk", "desk", "desk"),
                                       ("projetos", "Projetos", "projetos", None), ("rh", "RH", "rh", None),
                                       ("gestao", "Gestão", "gestao", None), ("operacoes", "Operações", "operacoes", None),
                                       ("marketing", "Marketing", "marketing", "marketing")):
@@ -61,7 +61,7 @@ def apps_do_tenant() -> list[dict]:
     else:
         if ok("crm"):
             itens.append({"chave": "crm", "nome": "CRM", "url": f"{base}/crm", "icone": icone("crm")})
-        if ok("helpdesk"):
+        if ok("desk"):   # 14-12-2026 (auditoria #21): a chave da app é «desk» (orbit.apps), «helpdesk» nunca estava activa
             itens.append({"chave": "desk", "nome": "Desk", "url": f"{base}/helpdesk", "icone": icone("desk")})
     try:
         valores = {"mail": marca._mail_do_tenant(), "docs": marca._docs_do_tenant(), "chat": marca._chat_do_tenant(),
