@@ -450,6 +450,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 tr.erp-grupo td{font-weight:600}
 /* 22-11-2026: seletor de apps (uma app por área) */
 .seletor-apps{position:absolute;top:44px;left:0;z-index:60;width:440px;max-width:92vw;padding:14px}
+@media (max-width:760px){.seletor-apps{position:fixed;top:56px;left:8px;right:8px;width:auto;max-width:none;max-height:calc(100vh - 72px);overflow-y:auto}}   /* 14-12-2026: no telemóvel a caixa saía 16 px do ecrã */
 .seletor-apps h6{margin:2px 4px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3)}
 .seletor-grelha{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .seletor-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:10px;font-size:12.5px;color:var(--ink-2);text-align:center}
