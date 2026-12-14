@@ -7073,7 +7073,7 @@ Outdated POS Opening Entry,Abertura de ponto de venda desatualizada
 Over Billing Allowance exceeded for Purchase Receipt Item {0} ({1}) by {2}%,Tolerância de faturação em excesso excedida para o artigo da receção de compra {0} ({1}) em {2}%
 Over Receipt/Delivery of {0} {1} ignored for item {2} because you have {3} role.,Receção/Entrega excedente de {0} {1} ignorada para o artigo {2} porque tem a função {3}.
 Overbilling of {0} {1} ignored for item {2} because you have {3} role.,A sobrefaturação de {0} {1} do artigo {2} foi ignorada porque você possui a função {3}.
-PO Supplied Item,PO Artigo fornecido
+PO Supplied Item,Artigo fornecido da encomenda de compra
 POS,Ponto de venda
 POS Additional Fields,Campos adicionais de ponto de venda
 POS Closed,Ponto de venda Fechado
@@ -7358,7 +7358,7 @@ Row {0}: Update Stock must be checked for item {1} because it is against Pick Li
 Row {0}: user has not applied the rule {1} on the item {2},Linha {0}: o utilizador não aplicou a regra {1} ao artigo {2}
 Row {0}: {2} Item {1} does not exist in {2} {3},Linha {0}: o artigo {1} de {2} não existe em {2} {3}
 Row {idx}: Asset Naming Series is mandatory for the auto creation of assets for item {item_code}.,Linha {idx}: a Série de nomenclatura de Ativo é obrigatória para a criação automática de ativos para o artigo {item_code}.
-SCO Supplied Item,SCO Artigo fornecido
+SCO Supplied Item,Artigo fornecido da ordem de subcontratação
 Sales Forecast Item,Artigo de previsão de vendas
 Sales Invoice Item,Artigo da Fatura de Venda
 Sales Invoice is not created using POS,A Fatura de venda não foi criada através do ponto de venda
