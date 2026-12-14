@@ -1,23 +1,23 @@
 {
-  "frappe_docker": "27a8dcc3b8452721b131c3404be7a3558ad0a3da",
+  "frappe_docker": "5c39c58db29128e1a0029d0d92dd858cd23f1c67",
   "apps": {
     "frappe": {
       "url": "https://github.com/frappe/frappe",
       "ramo": "version-16",
-      "commit": "59e3fe4c221afe216193aadf8346789840a08e9f",
-      "versao": "16.62.1"
+      "commit": "314dec450f578db4f4cd1987b152563648b32010",
+      "versao": "16.65.0"
     },
     "erpnext": {
       "url": "https://github.com/frappe/erpnext",
       "ramo": "version-16",
-      "commit": "76df2a3f07707d8741862b28f2dfa18078763580",
-      "versao": "16.62.0"
+      "commit": "316a03a7b660b672b40f23c75c920128a924669e",
+      "versao": "16.63.0"
     },
     "hrms": {
       "url": "https://github.com/frappe/hrms",
       "ramo": "version-16",
-      "commit": "c1a2f8a0b0ef946ff11fd5c4c33bb81129574999",
-      "versao": "16.60.1"
+      "commit": "5853ecbd9564134305cd8ea47323f2c273f4840a",
+      "versao": "16.60.3"
     },
     "telephony": {
       "url": "https://github.com/frappe/telephony",
