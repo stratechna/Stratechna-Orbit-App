@@ -349,16 +349,60 @@ def _texto(t: _Tema, c: dict, fundo="#ffffff", alinhar="left") -> str:
                      f'padding="0">{_paragrafos_html(ps)}</mj-text>'), fundo, f"16px {LATERAL}px 4px")
 
 
+# 14-12-2026: estilo de cada botão escolhido no editor (painel «Botão», à maneira do Elementor). O bloco que se está
+# a desenhar fica aqui; o botão cujo texto é o `botao_texto` do bloco usa os campos `bt_*`, o do `botao_texto_2` os
+# `bt2_*` (cor, texto, desenho) e os comuns (tamanho, cantos, largura). Campos vazios = o desenho de sempre.
+_BLOCO_ACTUAL: contextvars.ContextVar = contextvars.ContextVar("orbit_bloco_actual", default=None)
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+TAMANHOS_BOTAO = {"Pequeno": (14, "11px 24px"), "Médio": (16, "15px 34px"), "Grande": (18, "18px 42px")}
+CANTOS_BOTAO = {"Retos": "0px", "Arredondados": "8px", "Pílula": "999px"}
+
+
+def _estilo_botao(texto) -> dict:
+    """Os campos de estilo do botão deste texto no bloco que se está a desenhar ({} fora do editor de blocos)."""
+    b = _BLOCO_ACTUAL.get()
+    if not b or not texto:
+        return {}
+    if texto == b.get("botao_texto_2") and texto != b.get("botao_texto"):
+        p = "bt2_"
+    elif texto == b.get("botao_texto"):
+        p = "bt_"
+    else:
+        return {}
+    return {"desenho": b.get(p + "desenho"), "cor": b.get(p + "cor"), "cor_livre": (b.get(p + "cor_livre") or "").strip(),
+            "cor_texto": (b.get(p + "cor_texto") or "").strip(), "tamanho": b.get("bt_tamanho"),
+            "cantos": b.get("bt_cantos"), "largura": b.get("bt_largura")}
+
+
+def _cor_escolhida(t: _Tema, e: dict, cor):
+    if e.get("cor") == "Marca":
+        return t.primaria
+    if e.get("cor") == "Destaque":
+        return t.acento
+    if e.get("cor") == "Outra" and _HEX.match(e.get("cor_livre") or ""):
+        return e["cor_livre"]
+    return cor
+
+
 def _botao_mj(t: _Tema, texto, url, ir, cor=None, alinhar="left", largura_total=False, contorno=False,
               tamanho=16, padding="0") -> str:
     if not (texto and _url(url)):
         return ""
-    cor = cor or t.primaria
+    e = _estilo_botao(texto)
+    cor = _cor_escolhida(t, e, cor) or t.primaria
+    if e.get("desenho") in ("Cheio", "Contorno"):
+        contorno = e["desenho"] == "Contorno"
+    if e.get("largura") in ("Automática", "Toda a largura"):
+        largura_total = e["largura"] == "Toda a largura"
+    tamanho, interior = TAMANHOS_BOTAO.get(e.get("tamanho"), (tamanho, "15px 34px"))
+    raio = CANTOS_BOTAO.get(e.get("cantos"), "8px")
     fundo, letra = ("transparent", cor) if contorno else (cor, _sobre(cor))
+    if _HEX.match(e.get("cor_texto") or ""):
+        letra = e["cor_texto"]
     borda = f' border="2px solid {cor}"' if contorno else ""
     largura = ' width="100%"' if largura_total else ""
     return (f'<mj-button href="{_e(ir(url))}" background-color="{fundo}" color="{letra}"{borda}{largura} '
-            f'font-size="{tamanho}px" font-weight="700" border-radius="8px" inner-padding="15px 34px" '
+            f'font-size="{tamanho}px" font-weight="700" border-radius="{raio}" inner-padding="{interior}" '
             f'align="{alinhar}" padding="{padding}" font-family="{t.familia(True)}">{_e(texto)}</mj-button>')
 
 
@@ -507,8 +551,11 @@ def _imagem_texto(t: _Tema, b: dict, ir, fundo="#ffffff") -> str:
                 f'font-family="{t.familia(True)}" padding="0 0 10px">{_e(b["titulo"])}</mj-text>' if b.get("titulo") else "")
              + (f'<mj-text font-size="15px" line-height="1.65" color="{t.texto}" padding="0">'
                 f'{_paragrafos_html(_paragrafos(b.get("texto")))}</mj-text>' if b.get("texto") else "")
-             + (f'<mj-text font-size="15px" font-weight="700" padding="4px 0 0"><a href="{_e(ir(b["url"]))}" '
-                f'style="color:{t.acento};text-decoration:none">{_e(b.get("botao_texto") or "Saber mais")} &rarr;</a></mj-text>'
+             + ((_botao_mj(t, b.get("botao_texto") or "Saber mais", b.get("url"), ir, t.acento, padding="8px 0 0")
+                 if b.get("bt_desenho") in ("Cheio", "Contorno") else
+                 f'<mj-text font-size="15px" font-weight="700" padding="4px 0 0"><a href="{_e(ir(b["url"]))}" '
+                 f'style="color:{_cor_escolhida(t, _estilo_botao(b.get("botao_texto")), None) or t.acento};text-decoration:none">'
+                 f'{_e(b.get("botao_texto") or "Saber mais")} &rarr;</a></mj-text>')
                 if _url(b.get("url")) else ""))
     col_texto = f'<mj-column width="{"50%" if src else "100%"}" padding="0 12px" vertical-align="middle">{texto}</mj-column>'
     direita = b.get("posicao") == "Imagem à direita"
@@ -950,7 +997,11 @@ def _bloco(t: _Tema, b: dict, c: dict, ir) -> str:
     livre = _cor_livre(b)
     fundo = livre or _cor_do_fundo(t, b)
     tb = _com_cor(t, livre, b.get("tipo")).no_fundo(fundo)
-    h = _bloco_corpo(tb, b, c, ir, fundo)
+    marca_bloco = _BLOCO_ACTUAL.set(b)
+    try:
+        h = _bloco_corpo(tb, b, c, ir, fundo)
+    finally:
+        _BLOCO_ACTUAL.reset(marca_bloco)
     if not h:
         return ""
     if fundo != "#ffffff":

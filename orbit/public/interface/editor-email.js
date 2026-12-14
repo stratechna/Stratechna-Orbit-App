@@ -32,6 +32,9 @@ html,body{min-height:100%}
 .ob-fmt span:hover{background:#353c43}
 .ob-fmt .dica{cursor:default;opacity:.6;font-size:11px;padding-top:6px}
 .ob-fmt .dica:hover{background:none}
+.ob-btn{cursor:pointer;border-radius:4px}
+.ob:hover .ob-btn{outline:1px dashed rgba(37,99,235,.7);outline-offset:3px}
+.ob-btn.sel-sub{outline:2px solid #2563eb!important;outline-offset:3px}
 .ob-vazio{max-width:600px;margin:18px auto;padding:22px;border:2px dashed #9aa8b0;border-radius:10px;text-align:center;font:14px system-ui,sans-serif;color:#4a5a63;background:#fff}
 `;
 
@@ -150,7 +153,10 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         else { const l = obs(); if (l.length) l[l.length - 1].after(linha); else (d.querySelector(".ob-vazio") || d.querySelector(".ob-rod") || d.body).before(linha); }
       };
       const tirarLinha = () => { if (linha) linha.remove(); };
-      const marcarSel = () => obs().forEach((el) => el.classList.toggle("sel", +el.dataset.n === sel.value));
+      const marcarSel = () => {
+        obs().forEach((el) => el.classList.toggle("sel", +el.dataset.n === sel.value && !sub.value));
+        (doc()?.querySelectorAll(".ob-btn") || []).forEach((a) => a.classList.toggle("sel-sub", +a.dataset.n === sel.value && +a.dataset.qual === sub.value));
+      };
 
       // ── F3: escrever no próprio email (duplo clique num texto da tela) ─────────────────────────────────────
       // Os títulos e botões ficam texto simples; os textos (texto, texto_2) aceitam negrito, itálico e ligação
@@ -262,7 +268,17 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             if (pega) pega.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", "M:" + n); e.dataTransfer.effectAllowed = "move"; el.classList.add("a-mover"); });
             if (pega) pega.addEventListener("dragend", () => { el.classList.remove("a-mover"); tirarLinha(); });
             el.prepend(barra);
-            el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); sel.value = n; marcarSel(); });
+            el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); sub.value = null; sel.value = n; marcarSel(); });
+            if (COM_BOTAO[b.tipo]) el.querySelectorAll('[data-campo$=":botao_texto"],[data-campo$=":botao_texto_2"]').forEach((sp) => {
+              const a = sp.closest("a") || sp; const qual = sp.dataset.campo.endsWith("_2") ? 2 : 1;
+              a.classList.add("ob-btn"); a.dataset.n = n; a.dataset.qual = qual; a.title = "Clique para editar o botão; duplo clique no texto para o escrever";
+              a.addEventListener("click", (e) => {
+                if (sp.isContentEditable) return;
+                e.preventDefault(); e.stopPropagation();
+                if (b.tipo === "Botão") { sub.value = null; sel.value = n; marcarSel(); return; }
+                pelaTela = sel.value !== n; sel.value = n; abrirBotao(qual);
+              });
+            });
           });
           d.addEventListener("click", () => { sel.value = null; marcarSel(); });
           d.addEventListener("dragover", (e) => { e.preventDefault(); mostrarLinha(posicao(e.clientY)); });
@@ -287,14 +303,48 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
 
       // ── painel do bloco escolhido ─────────────────────────────────────────────
       const bloco = computed(() => (sel.value !== null ? blocos()[sel.value] : null));
+      // 14-12-2026: o painel à maneira do Elementor — separadores Conteúdo / Estilo / Avançado, e o botão de um bloco
+      // escolhe-se na tela (ou em «Editar ›») e tem o seu próprio painel (texto e ligação; desenho, cores, tamanho…).
+      const aba = ref("conteudo");     // conteudo | estilo | avancado
+      const sub = ref(null);           // null = o bloco; 1 ou 2 = o 1.º / 2.º botão do bloco
+      let pelaTela = false;
+      watch(sel, () => { aba.value = "conteudo"; if (!pelaTela) sub.value = null; pelaTela = false; });
+      const COM_BOTAO = { "Botão": [1], "Dois botões": [1, 2], "Imagem com título": [1], "Imagem e texto": [1], "Faixa de chamada": [1], "Produto em destaque": [1] };
+      const AVANCADO = ["espaco_cima", "espaco_baixo", "esconder_em", "mostrar_a", "mostrar_modo"];
+      const DO_BOTAO = {
+        1: { conteudo: ["botao_texto", "url"], estilo: ["bt_desenho", "bt_cor", "bt_cor_livre", "bt_cor_texto", "bt_tamanho", "bt_cantos", "bt_largura"] },
+        2: { conteudo: ["botao_texto_2", "url_2"], estilo: ["bt2_desenho", "bt2_cor", "bt2_cor_livre", "bt2_cor_texto", "bt_tamanho", "bt_cantos", "bt_largura"] },
+      };
+      const ROTULOS = { botao_texto: "Texto do botão", botao_texto_2: "Texto do botão", url: "Ligação", url_2: "Ligação", bt_desenho: "Desenho", bt2_desenho: "Desenho",
+        bt_cor: "Cor", bt2_cor: "Cor", bt_cor_livre: "Cor escolhida", bt2_cor_livre: "Cor escolhida", bt_cor_texto: "Cor do texto", bt2_cor_texto: "Cor do texto",
+        bt_tamanho: "Tamanho", bt_cantos: "Cantos", bt_largura: "Largura" };
+      const doBotao = (c) => /^bt2?_/.test(c.campo) || ["botao_texto", "botao_texto_2", "url_2"].includes(c.campo);
+      const abaDe = (c) => (AVANCADO.includes(c.campo) ? "avancado" : /^bt2?_/.test(c.campo) || c.grupo === "Estilo" ? "estilo" : "conteudo");
+      const rotulo = (c) => (sub.value || bloco.value?.tipo === "Botão" ? ROTULOS[c.campo] || c.rotulo : c.rotulo);
+      const comoLigacao = (b) => b.tipo === "Imagem e texto" && !["Cheio", "Contorno"].includes(b.bt_desenho);
+      const botoesDoBloco = computed(() => (bloco.value && bloco.value.tipo !== "Botão" ? COM_BOTAO[bloco.value.tipo] || [] : []));
+      const nomeBotao = (q) => (q === 2 ? "2.º botão" : bloco.value?.tipo === "Dois botões" ? "1.º botão" : bloco.value?.tipo === "Imagem e texto" && comoLigacao(bloco.value) ? "Ligação" : "Botão");
+      const abrirBotao = (q) => { sub.value = q; aba.value = "conteudo"; nextTick(marcarSel); };
+      const voltarAoBloco = () => { sub.value = null; aba.value = "conteudo"; nextTick(marcarSel); };
       const campos = computed(() => {
         const b = bloco.value; if (!b || !cat.value) return [];
-        return cat.value.campos.filter((c) => (c.tipos ? c.tipos.includes(b.tipo) : c.condicao ? avaliarNoBloco(c.condicao, b) : true));
+        const base = cat.value.campos.filter((c) => (c.tipos ? c.tipos.includes(b.tipo) : c.condicao ? avaliarNoBloco(c.condicao, b) : true));
+        if (sub.value) {
+          let nomes = DO_BOTAO[sub.value][aba.value] || [];
+          if (comoLigacao(b)) nomes = nomes.filter((n) => ["botao_texto", "url", "bt_desenho", "bt_cor", "bt_cor_livre"].includes(n));
+          return nomes.map((n) => base.find((c) => c.campo === n)).filter(Boolean);
+        }
+        return base.filter((c) => {
+          if (["Botão", "Dois botões"].includes(b.tipo) && ["variante", "cor_botao"].includes(c.campo)) return false;   // passaram ao estilo do botão
+          if (b.tipo !== "Botão" && COM_BOTAO[b.tipo] && (doBotao(c) || (c.campo === "url" && ["Imagem com título", "Faixa de chamada", "Dois botões"].includes(b.tipo)))) return false;
+          return abaDe(c) === aba.value;
+        });
       });
       // as opções de um Select que valem para este bloco: o «Desenho» do tipo e, nos blocos com cartões, só os fundos claros
       const opcoes = (c) => {
         const b = bloco.value;
         if (c.campo === "variante") return (cat.value?.variantes || {})[b.tipo] || c.opcoes;
+        if (c.campo === "bt_desenho" && b.tipo !== "Imagem e texto") return c.opcoes.filter((o) => o !== "Ligação");
         if (c.campo === "fundo" && (cat.value?.so_fundos_claros || []).includes(b.tipo)) return c.opcoes.filter((o) => ["Branco", "Suave"].includes(o));
         return c.opcoes;
       };
@@ -473,7 +523,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       };
 
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
-      return { aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+      return { aba, sub, botoesDoBloco, nomeBotao, abrirBotao, voltarAoBloco, rotulo, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
         escuro, verComo, publicos, verif, aVerificar, verificar, aReescrever, reescrever, guardadas, usarGuardado, guardarComo, apagarGuardado, versoesAbertas, versoesLista, abrirVersoes, reporVersao, quando,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
@@ -537,11 +587,15 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       </div>
       <aside class="ed-painel" v-if="!ver">
         <template v-if="bloco">
-          <header><b>{{ bloco.tipo }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
-          <div class="ed-accoes" v-if="!fixo(bloco)"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button><button class="btn sm" @click="guardarComo('Secção')" title="Fica na paleta, em «Guardados», para outras campanhas">☆ Guardar como secção</button><button class="btn sm" :disabled="aReescrever" @click="reescrever" title="A IA reescreve os textos deste bloco (gasta créditos de IA da conta)">{{ aReescrever ? 'A reescrever…' : '✨ Reescrever com IA' }}</button></div>
+          <header><b v-if="!sub">{{ bloco.tipo }}</b><b v-else><button class="ed-migalha" @click="voltarAoBloco" title="Voltar às opções do bloco">← {{ bloco.tipo }}</button> › {{ nomeBotao(sub) }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
+          <div class="ed-accoes" v-if="sub"></div>
+          <div class="ed-accoes" v-else-if="!fixo(bloco)"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button><button class="btn sm" @click="guardarComo('Secção')" title="Fica na paleta, em «Guardados», para outras campanhas">☆ Guardar como secção</button><button class="btn sm" :disabled="aReescrever" @click="reescrever" title="A IA reescreve os textos deste bloco (gasta créditos de IA da conta)">{{ aReescrever ? 'A reescrever…' : '✨ Reescrever com IA' }}</button></div>
           <div class="ed-accoes" v-else><span class="sub" style="font-size:12px">Está sempre no email; só se troca o desenho.</span><button class="btn sm" @click="apagar(sel)">Repor o de origem</button></div>
+          <div class="ed-abas" role="tablist"><button role="tab" :class="{ativo: aba==='conteudo'}" @click="aba='conteudo'">Conteúdo</button><button role="tab" :class="{ativo: aba==='estilo'}" @click="aba='estilo'">Estilo</button><button v-if="!sub" role="tab" :class="{ativo: aba==='avancado'}" @click="aba='avancado'">Avançado</button></div>
+          <template v-if="!sub && aba==='conteudo'"><button v-for="q in botoesDoBloco" :key="q" class="ed-botao-ir" @click="abrirBotao(q)"><span><small>{{ nomeBotao(q) }}</small>{{ bloco[q===2 ? 'botao_texto_2' : 'botao_texto'] || '(sem texto)' }}</span><b>Editar ›</b></button></template>
+          <p v-if="sub && bloco.tipo==='Dois botões' && aba==='estilo'" class="sub ed-nota">O tamanho, os cantos e a largura valem para os dois botões.</p>
           <template v-for="(c, ci) in campos" :key="c.campo">
-            <h6 v-if="novoGrupo(ci) && campos.length > 1" class="ed-grupo-campos">{{ c.grupo }}</h6>
+            <h6 v-if="novoGrupo(ci) && campos.length > 1 && !sub && !['Conteúdo','Estilo'].includes(c.grupo)" class="ed-grupo-campos">{{ c.grupo }}</h6>
             <div class="erp-campo" v-if="c.campo==='produtos_ids'">
               <label>Produtos escolhidos</label>
               <div v-for="p in escolhidos" :key="p.id" class="ed-prod"><img :src="p.imagem" alt=""><span>{{ p.nome }}<small>{{ p.preco }}<s v-if="p.preco_antigo"> {{ p.preco_antigo }}</s></small></span><button class="btn sm" title="Tirar" @click="tirar(p)">✕</button></div>
@@ -552,48 +606,48 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
                 <div v-if="!aProcurar && !achados.length" class="sub">Nada encontrado (só aparecem produtos em stock ou sob encomenda).</div></div>
             </div>
             <div class="erp-campo" v-else-if="c.campo==='produtos_categoria'">
-              <label>{{ c.rotulo }}</label>
+              <label>{{ rotulo(c) }}</label>
               <select v-if="cats.length" v-model="bloco.produtos_categoria" @change="mudou"><option value="">— escolher —</option><option v-for="x in cats" :key="x.id" :value="String(x.id)">{{ x.nome }} ({{ x.n }})</option></select>
               <input v-else v-model="bloco.produtos_categoria" @input="mexeu" placeholder="Número da categoria">
             </div>
             <div class="erp-campo" v-else-if="c.campo==='mostrar_a'">
-              <label>{{ c.rotulo }}</label>
+              <label>{{ rotulo(c) }}</label>
               <select v-model="bloco.mostrar_a" @change="mudou"><option value="">Toda a gente</option><option v-for="x in (cat.segmentos || [])" :key="x" :value="x">{{ x }}</option></select>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Link' && c.campo==='loja'">
-              <label>{{ c.rotulo }}</label>
+              <label>{{ rotulo(c) }}</label>
               <select v-model="bloco.loja" @change="mudou"><option value="">A da marca da campanha</option><option v-for="l in cat.lojas" :key="l.name" :value="l.name">{{ l.nome || l.name }}</option></select>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Select'">
-              <label>{{ c.rotulo }}</label>
-              <select :value="bloco[c.campo] || opcoes(c)[0]" @change="bloco[c.campo] = $event.target.value; mudou()"><option v-for="o in opcoes(c)" :key="o" :value="o">{{ o || (['espaco_cima','espaco_baixo'].includes(c.campo) ? 'Como está' : c.campo==='esconder_em' ? 'Nunca' : '—') }}</option></select>
+              <label>{{ rotulo(c) }}</label>
+              <select :value="bloco[c.campo] || opcoes(c)[0]" @change="bloco[c.campo] = $event.target.value; mudou()"><option v-for="o in opcoes(c)" :key="o" :value="o">{{ o || (['espaco_cima','espaco_baixo'].includes(c.campo) || /^bt/.test(c.campo) ? 'Como está' : c.campo==='esconder_em' ? 'Nunca' : '—') }}</option></select>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Color'">
-              <label>{{ c.rotulo }}</label>
+              <label>{{ rotulo(c) }}</label>
               <div class="ed-cor"><input type="color" :value="bloco[c.campo] || '#ffffff'" @input="bloco[c.campo] = $event.target.value; mexeu()">
                 <input v-model="bloco[c.campo]" @input="mexeu" placeholder="Como está (ex.: #012270)">
                 <button v-if="bloco[c.campo]" class="btn sm" title="Tirar a cor" @click="bloco[c.campo] = ''; mudou()">✕</button></div>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Attach Image'">
-              <label>{{ c.rotulo }}</label>
+              <label>{{ rotulo(c) }}</label>
               <div class="ed-imagem"><img v-if="bloco[c.campo]" :src="bloco[c.campo]" alt=""><input v-model="bloco[c.campo]" @input="mexeu" placeholder="Endereço da imagem">
                 <label class="btn sm">{{ aCarregar===c.campo ? 'A carregar…' : 'Carregar' }}<input type="file" accept="image/*" hidden @change="carregarImagem(c,$event)"></label></div>
             </div>
             <div class="erp-campo" v-else-if="['Small Text','Text','Long Text'].includes(c.tipo)">
-              <label>{{ c.rotulo }}</label><textarea v-model="bloco[c.campo]" rows="4" @input="mexeu"></textarea>
+              <label>{{ rotulo(c) }}</label><textarea v-model="bloco[c.campo]" rows="4" @input="mexeu"></textarea>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Int'">
-              <label>{{ c.rotulo }}</label><input type="number" min="1" :max="c.campo==='maximo' ? cat.maximo_produtos : null" v-model.number="bloco[c.campo]" @input="mexeu">
+              <label>{{ rotulo(c) }}</label><input type="number" min="1" :max="c.campo==='maximo' ? cat.maximo_produtos : null" v-model.number="bloco[c.campo]" @input="mexeu">
             </div>
             <div class="erp-campo" v-else>
-              <label>{{ c.rotulo }}</label><input v-model="bloco[c.campo]" @input="mexeu">
+              <label>{{ rotulo(c) }}</label><input v-model="bloco[c.campo]" @input="mexeu">
             </div>
             <small v-if="c.descricao" class="sub ed-desc">{{ c.descricao }}</small>
           </template>
           <p v-if="daLoja" class="sub ed-nota">Os produtos vêm da loja na hora: só os publicados e em stock ou sob encomenda, com as imagens e os preços da loja. O preço confirma-se ao aprovar e outra vez antes de sair.</p>
           <p v-if="['Vantagens em colunas','Números','Lista de artigos','Evento'].includes(bloco.tipo)" class="sub ed-nota">O conteúdo deste bloco vem dos campos da campanha («A mensagem»).</p>
         </template>
-        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Em cada bloco, «Estilo» muda o fundo (só as cores da marca), os espaços e onde aparece.</p><p>No fim, «Guardar» (em cima, à direita).</p></div>
+        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Como no Elementor, cada bloco tem três separadores: <b>Conteúdo</b> (textos, imagens, ligações), <b>Estilo</b> (desenho, fundo, cores) e <b>Avançado</b> (espaços, esconder, quem vê).</p><p><b>Clique num botão</b> da tela para o editar à parte: texto e ligação, desenho, cor, cor do texto, tamanho, cantos e largura.</p><p>No fim, «Guardar» (em cima, à direita).</p></div>
       </aside>
       </div>
     </div>`,
