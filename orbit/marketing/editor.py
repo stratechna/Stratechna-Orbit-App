@@ -152,7 +152,20 @@ def desenhar(doc) -> dict:
     # blocos que o desenhador deixou de fora (ex.: botão sem endereço): o editor lista-os para se poderem escolher
     escondidos = [i for i in range(len(dados.get("blocos") or [])) if f'ob-{i}"' not in html and f"ob-{i} " not in html]
     return {"assunto": r["assunto"], "html": html, "kb": kb, "avisos": avisos, "escondidos": escondidos,
-            **paleta(dados)}
+            **remetente_visto(dados), **paleta(dados)}
+
+
+def remetente_visto(dados: dict) -> dict:
+    """14-12-2026: o «De» como o destinatário o vê (nome da marca e endereço de envio), para a pré-visualização
+    na caixa de correio do editor. Nunca falha: sem remetente, o editor mostra só o nome da marca."""
+    from email.utils import parseaddr
+    try:
+        from orbit.marketing import envio
+        de, _r = envio.de_e_responder(dados)
+        nome, email = parseaddr(de or "")
+        return {"remetente_nome": nome or None, "remetente_email": email or None}
+    except Exception:   # noqa: BLE001
+        return {}
 
 
 def paleta(dados: dict) -> dict:

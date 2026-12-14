@@ -138,7 +138,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       const fixar = (tipo) => {
         const l = blocos(); let k = l.findIndex((b) => b.tipo === tipo);
         if (k < 0) { if (ver.value) return; k = tipo === "Cabeçalho" ? 0 : l.length; l.splice(k, 0, novo(tipo)); registar(); desenhar(0); }
-        sel.value = k; marcarSel();
+        sub.value = null; aba.value = "conteudo"; sel.value = k; marcarSel();
       };
       const duplicar = (i) => { const c = copia(blocos()[i]); c.name = novoNome(); delete c.idx; delete c.produtos_fixados; inserir(i + 1, [c]); };
       const apagar = (i) => { if (ver.value) return; blocos().splice(i, 1); sel.value = null; mudou(); };
@@ -313,7 +313,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           });
           d.addEventListener("keydown", teclas);
         }
-        marcarSel(); altura(); sublinhar(); medir();
+        marcarSel(); altura(); sublinhar(); medir(); medirFixo();
       };
       watch(() => r.value && r.value.html, async (h) => { if (!h) return; await nextTick(); if (ifr.value) { aEscrever = null; ifr.value.srcdoc = h; } });
       watch(vista, altura);
@@ -375,6 +375,26 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         b.estilos = Object.keys(e).length ? JSON.stringify(e) : "";
         aEscrever ? mexeu() : mudou();
       };
+      // cabeçalho e rodapé (14-12-2026): logótipo e cores no mesmo campo `estilos`, por chave («logo», «ligacoes», «texto»)
+      const estK = (k) => (bloco.value ? lerEst(bloco.value)[k] || {} : {});
+      const porEstK = (k, prop, valor) => {
+        const b = bloco.value; if (!b) return;
+        const e = lerEst(b); const x = { ...(e[k] || {}) };
+        if (valor === null || valor === "" || valor === undefined) delete x[prop]; else x[prop] = valor;
+        if (Object.keys(x).length) e[k] = x; else delete e[k];
+        b.estilos = Object.keys(e).length ? JSON.stringify(e) : ""; mudou();
+      };
+      const medidoFixo = ref({});
+      const medirFixo = () => {
+        const d = doc(), n = sel.value, b = bloco.value;
+        if (!d || n === null || !fixo(b)) { medidoFixo.value = {}; return; }
+        const els = [...d.querySelectorAll(`.ob-${n}`)]; if (!els.length) { medidoFixo.value = {}; return; }   // o cabeçalho tem duas partes (filete e logótipo)
+        const todos = (q) => els.flatMap((e) => [...e.querySelectorAll(q)]);
+        const img = todos("img")[0], a = todos("a").find((x) => x.textContent.trim() && !/Deixar de receber/.test(x.textContent));
+        const t = todos("div").find((x) => !x.children.length && /[@·]|\d{3}/.test(x.textContent));
+        medidoFixo.value = { logo: img ? +(img.getAttribute("width") || img.width) || null : null, lig: a ? hexDe(d.defaultView.getComputedStyle(a).color) : "", txt: t ? hexDe(d.defaultView.getComputedStyle(t).color) : "" };
+      };
+      const valFixo = (k, prop) => estK(k)[prop] || (k === "logo" ? medidoFixo.value.logo : "");
       // o que está agora no email (lido na tela), para cada opção mostrar o valor verdadeiro
       const medido = ref({});
       const hexDe = (c) => { const m = String(c || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/); if (!m || (m[4] !== undefined && +m[4] === 0)) return ""; return "#" + [m[1], m[2], m[3]].map((x) => (+x).toString(16).padStart(2, "0")).join("").toUpperCase(); };
@@ -391,6 +411,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           cor_texto: hexDe(cl.color), tamanho: px, fonte: cl.fontFamily.split(",")[0].replace(/['"]/g, "").trim(),
           peso: +cl.fontWeight >= 600 ? "Negrito" : "Normal", italico: cl.fontStyle === "italic" ? 1 : 0,
           tamanho_botao: px <= 14 ? "Pequeno" : px >= 18 ? "Grande" : "Médio",
+          espacamento: cl.letterSpacing === "normal" ? 0 : Math.round((parseFloat(cl.letterSpacing) || 0) * 10) / 10,
           cantos: raio >= 100 ? "Pílula" : raio <= 1 ? "Retos" : "Arredondados",
           largura: tb && (tb.getAttribute("width") === "100%" || tb.style.width === "100%") ? "Toda a largura" : "Automática",
         };
@@ -415,6 +436,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         return l;
       });
       watch(sub, () => nextTick(medir));
+      watch(sel, () => nextTick(medirFixo));
 
       // as opções de um Select que valem para este bloco: o «Desenho» do tipo e, nos blocos com cartões, só os fundos claros
       const opcoes = (c) => {
@@ -502,7 +524,11 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         if (!props.gravar) return;
         if (aEscrever) fecharEscrita(true);
         aGuardar.value = true;
-        try { await props.gravar(); fotoEntrada = foto(); versoesAbertas.value = false; } finally { aGuardar.value = false; }
+        try {
+          await props.gravar(); fotoEntrada = foto(); versoesAbertas.value = false;
+          // 14-12-2026 (pedido da Inês): guardar volta à ficha da campanha
+          aEditar.value = false; sel.value = null; document.body.style.overflow = ""; desenhar(0);
+        } finally { aGuardar.value = false; }
       };
       const fechar = () => {
         if (aEscrever) fecharEscrita(true);
@@ -510,6 +536,33 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         if (foto() !== fotoEntrada) props.doc.blocos = JSON.parse(fotoEntrada);
         aEditar.value = false; sel.value = null; document.body.style.overflow = ""; desenhar(0);
       };
+      // 14-12-2026: «Ver na caixa de correio» — o email dentro de uma caixa de entrada (computador e telemóvel),
+      // com o remetente, o assunto e o pré-cabeçalho da campanha, para se ver como chega a quem o recebe
+      const caixa = ref(false), caixaVista = ref("computador"), ifrCaixa = ref([]);
+      const remetenteNome = computed(() => (r.value && r.value.remetente_nome) || props.doc.marca || "A sua marca");
+      const remetenteEmail = computed(() => props.doc.remetente || (r.value && r.value.remetente_email) || "");
+      const inicial = computed(() => (remetenteNome.value || "?").trim().charAt(0).toUpperCase());
+      const corMarca = computed(() => ((r.value && r.value.paleta) || [])[0]?.cor || "#22303d");
+      const quandoSai = computed(() => {
+        const v = props.doc.agendar_para; if (!v) return "agora";
+        const d = new Date(String(v).replace(" ", "T")); if (isNaN(d)) return v;
+        return d.toLocaleDateString("pt-PT", { day: "numeric", month: "short" }) + ", " + d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+      });
+      const ajustarCaixa = (ev) => {
+        const f = ev.target;
+        try {
+          const d = f.contentDocument, medirA = () => { f.style.height = "10px"; f.style.height = d.documentElement.scrollHeight + "px"; };
+          medirA(); d.querySelectorAll("img").forEach((i) => { if (!i.complete) i.addEventListener("load", medirA, { once: true }); });
+        } catch (e) { /* sem acesso */ }
+      };
+      const assuntoVisto = computed(() => (r.value && r.value.assunto) || props.doc.linha_assunto || "(sem assunto)");
+      // sem pré-cabeçalho, o programa de correio mostra o princípio do texto do email
+      const preVisto = computed(() => {
+        if (props.doc.pre_cabecalho) return props.doc.pre_cabecalho;
+        try { const d = new DOMParser().parseFromString((r.value && r.value.html) || "", "text/html"); d.querySelectorAll("style,script,title").forEach((x) => x.remove()); return (d.body.textContent || "").replace(/[\s\u00a0\u200c\u034f]+/g, " ").trim().slice(0, 140); } catch (e) { return ""; }
+      });
+      const abrirCaixa = () => { if (aEscrever) fecharEscrita(true); caixa.value = true; };
+      const fecharCaixa = () => { caixa.value = false; };
       const porGuardar = computed(() => aEditar.value && passos.atras > 0);
       // ao entrar e ao sair a tela tem de voltar a ser preparada (com ou sem barras e escolhas), mesmo com o mesmo HTML
       watch(aEditar, () => { if (r.value && ifr.value) { aEscrever = null; ifr.value.srcdoc = r.value.html; } });
@@ -598,7 +651,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       };
 
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
-      return { aba, sub, elementosDoBloco, nomeElemento, abrirElemento, voltarAoBloco, rotulo, ehBotao, ehLigacao, LIGACAO_DO, coresNovasJuntar, est, val, porEst, paleta, escolherCor, fontesOpcoes, medido, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+      return { estK, porEstK, medidoFixo, valFixo, caixa, caixaVista, abrirCaixa, assuntoVisto, preVisto, fecharCaixa, ifrCaixa, ajustarCaixa, remetenteNome, remetenteEmail, quandoSai, inicial, corMarca, aba, sub, elementosDoBloco, nomeElemento, abrirElemento, voltarAoBloco, rotulo, ehBotao, ehLigacao, LIGACAO_DO, coresNovasJuntar, est, val, porEst, paleta, escolherCor, fontesOpcoes, medido, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
         escuro, verComo, publicos, verif, aVerificar, verificar, aReescrever, reescrever, guardadas, usarGuardado, guardarComo, apagarGuardado, versoesAbertas, versoesLista, abrirVersoes, reporVersao, quando,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
@@ -617,6 +670,28 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         <button class="btn" @click="guardarComo('Email inteiro')" title="Guarda este email como modelo para as próximas campanhas">Guardar como modelo</button>
         <button class="btn" @click="fechar">Fechar</button>
         <button class="btn prim" :disabled="aGuardar" @click="guardar">{{ aGuardar ? 'A guardar…' : 'Guardar' }}</button>
+      </div>
+      <div v-if="caixa" class="cx-fundo" @click.self="fecharCaixa" @keydown.esc="fecharCaixa">
+        <div class="cx" role="dialog" aria-label="O email na caixa de correio">
+          <div class="cx-topo"><b>Como chega à caixa de correio</b>
+            <div class="ed-vistas"><button :class="{ativo: caixaVista==='computador'}" @click="caixaVista='computador'">Computador</button><button :class="{ativo: caixaVista==='movel'}" @click="caixaVista='movel'">Telemóvel</button></div>
+            <span class="ed-topo-esp"></span><span class="sub" v-if="!doc.linha_assunto">Falta a linha de assunto na campanha.</span><button class="btn" @click="fecharCaixa">Fechar</button></div>
+          <div v-if="caixaVista==='computador'" class="cx-janela">
+            <div class="cx-barra"><i></i><i></i><i></i><span>Caixa de entrada</span></div>
+            <div class="cx-corpo">
+              <div class="cx-lista"><div class="cx-linha ativa"><span class="cx-av" :style="{background: corMarca}">{{ inicial }}</span><div><span class="cx-hora">{{ quandoSai }}</span><b>{{ remetenteNome }}</b><div class="cx-ass">{{ assuntoVisto }}</div><div class="cx-pre">{{ preVisto }}</div></div></div>
+            <div class="cx-linha falsa" v-for="i in 5" :key="i"><span class="cx-av"></span><div><i style="width:42%"></i><i style="width:84%"></i><i style="width:64%"></i></div></div></div>
+              <div class="cx-leitura"><h2>{{ assuntoVisto }}</h2><div class="cx-de"><span class="cx-av" :style="{background: corMarca}">{{ inicial }}</span><div><b>{{ remetenteNome }}</b> <small v-if="remetenteEmail">&lt;{{ remetenteEmail }}&gt;</small><div class="cx-para">para mim · {{ quandoSai }}</div></div></div>
+                <iframe class="cx-ifr" :srcdoc="r ? r.html : ''" @load="ajustarCaixa" title="O email aberto"></iframe></div>
+            </div>
+          </div>
+          <div v-else class="cx-movel">
+            <figure class="cx-tel"><div class="cx-tel-ecra"><div class="cx-tel-topo"><span>9:41</span><span>●●● ▮</span></div><div class="cx-tel-cab">Recebidos</div><div class="cx-linha ativa"><span class="cx-av" :style="{background: corMarca}">{{ inicial }}</span><div><span class="cx-hora">{{ quandoSai }}</span><b>{{ remetenteNome }}</b><div class="cx-ass">{{ assuntoVisto }}</div><div class="cx-pre">{{ preVisto }}</div></div></div>
+            <div class="cx-linha falsa" v-for="i in 5" :key="i"><span class="cx-av"></span><div><i style="width:42%"></i><i style="width:84%"></i><i style="width:64%"></i></div></div></div><figcaption class="sub">Na caixa de entrada</figcaption></figure>
+            <figure class="cx-tel"><div class="cx-tel-ecra"><div class="cx-tel-topo"><span>9:41</span><span>●●● ▮</span></div><div class="cx-tel-cab voltar">‹ Recebidos</div>
+              <div class="cx-tel-msg"><h3>{{ assuntoVisto }}</h3><div class="cx-de"><span class="cx-av" :style="{background: corMarca}">{{ inicial }}</span><div><b>{{ remetenteNome }}</b> <small v-if="remetenteEmail">&lt;{{ remetenteEmail }}&gt;</small><div class="cx-para">para mim · {{ quandoSai }}</div></div></div><iframe class="cx-ifr" :srcdoc="r ? r.html : ''" @load="ajustarCaixa" title="O email aberto no telemóvel"></iframe></div></div><figcaption class="sub">Aberto</figcaption></figure>
+          </div>
+        </div>
       </div>
       <div class="ed" :class="{'sem-paleta': ver || !cat, 'sem-painel': ver}">
       <aside class="ed-paleta" v-if="!ver && cat">
@@ -643,6 +718,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <div class="ed-vistas"><button :class="{ativo: vista==='computador'}" @click="vista='computador'">Computador</button><button :class="{ativo: vista==='movel'}" @click="vista='movel'">Telemóvel</button><button :class="{ativo: escuro}" @click="escuro=!escuro" title="Simula o modo escuro que o Gmail (app) e o Outlook aplicam">Escuro</button></div>
           <select v-if="publicos.length" v-model="verComo" class="ed-ver-como" title="Ver o email como o vê uma pessoa de cada público"><option value="">Ver como: toda a gente</option>
             <template v-for="p in publicos" :key="p"><option :value="'dentro:' + p">Quem está em «{{ p }}»</option><option :value="'fora:' + p">Quem não está em «{{ p }}»</option></template></select>
+          <button class="btn sm" :disabled="!r" @click="abrirCaixa" title="O email dentro de uma caixa de correio, no computador e no telemóvel, com o remetente e o assunto">✉ Ver na caixa de correio</button>
           <button class="btn sm" :disabled="aVerificar" @click="verificar" title="Ligações, imagens sem texto alternativo, contraste, tamanho e palavras de spam">{{ aVerificar ? 'A verificar…' : verif ? 'Fechar a verificação' : 'Verificar' }}</button>
           <template v-if="!ver"><button class="btn sm" :disabled="!passos.atras" title="⌘Z" @click="desfazer">Desfazer</button><button class="btn sm" :disabled="!passos.frente" title="⇧⌘Z" @click="refazer">Refazer</button></template>
           <span class="sub" v-if="r">{{ r.kb }} KB</span>
@@ -665,7 +741,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <header><b v-if="!sub">{{ bloco.tipo }}</b><b v-else><button class="ed-migalha" @click="voltarAoBloco" title="Voltar às opções do bloco">← {{ bloco.tipo }}</button> › {{ nomeElemento(sub) }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
           <div class="ed-accoes" v-if="sub"></div>
           <div class="ed-accoes" v-else-if="!fixo(bloco)"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button><button class="btn sm" @click="guardarComo('Secção')" title="Fica na paleta, em «Guardados», para outras campanhas">☆ Guardar como secção</button><button class="btn sm" :disabled="aReescrever" @click="reescrever" title="A IA reescreve os textos deste bloco (gasta créditos de IA da conta)">{{ aReescrever ? 'A reescrever…' : '✨ Reescrever com IA' }}</button></div>
-          <div class="ed-accoes" v-else><span class="sub" style="font-size:12px">Está sempre no email; só se troca o desenho.</span><button class="btn sm" @click="apagar(sel)">Repor o de origem</button></div>
+          <div class="ed-accoes" v-else><span class="sub" style="font-size:12px">Está sempre no email; muda-se o aspecto.</span><button class="btn sm" @click="apagar(sel)">Repor o de origem</button></div>
           <div class="ed-abas" role="tablist"><button role="tab" :class="{ativo: aba==='conteudo'}" @click="aba='conteudo'">Conteúdo</button><button role="tab" :class="{ativo: aba==='estilo'}" @click="aba='estilo'">Estilo</button><button v-if="!sub" role="tab" :class="{ativo: aba==='avancado'}" @click="aba='avancado'">Avançado</button></div>
           <template v-if="!sub && aba==='conteudo' && elementosDoBloco.length"><h6 class="ed-grupo-campos">Elementos</h6>
             <button v-for="k in elementosDoBloco" :key="k" class="ed-botao-ir" @click="abrirElemento(k)"><span><small>{{ nomeElemento(k) }}</small>{{ bloco[k] ? String(bloco[k]).split('\\n')[0] : '(vazio)' }}</span><b>Editar ›</b></button>
@@ -687,18 +763,31 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             <div class="erp-campo" v-if="!ehBotao(sub)"><label>Tamanho</label>
               <div class="ed-num"><input type="number" min="8" max="96" :value="val('tamanho')" @change="porEst('tamanho', +$event.target.value || null)"><span>px</span>
                 <button v-if="est.tamanho" class="ed-repor" @click="porEst('tamanho', null)">↺ Repor</button></div></div>
-            <div class="erp-campo" v-if="!ehBotao(sub)"><label>Peso</label>
-              <div class="ed-seg"><button v-for="o in ['Normal','Negrito']" :key="o" :class="{ativo: val('peso')===o}" @click="porEst('peso', o)">{{ o }}</button></div></div>
-            <div class="erp-campo" v-if="!ehBotao(sub)"><label>Itálico</label>
-              <div class="ed-seg"><button :class="{ativo: !val('italico')}" @click="porEst('italico', 0)">Não</button><button :class="{ativo: !!val('italico')}" @click="porEst('italico', 1)">Sim</button></div></div>
             <div class="erp-campo" v-if="ehBotao(sub)"><label>Tamanho</label>
               <div class="ed-seg"><button v-for="o in ['Pequeno','Médio','Grande']" :key="o" :class="{ativo: val('tamanho')===o}" @click="porEst('tamanho', o)">{{ o }}</button></div></div>
+            <div class="erp-campo"><label>Peso</label>
+              <div class="ed-seg"><button v-for="o in ['Normal','Negrito']" :key="o" :class="{ativo: val('peso')===o}" @click="porEst('peso', o)">{{ o }}</button></div></div>
+            <div class="erp-campo"><label>Itálico</label>
+              <div class="ed-seg"><button :class="{ativo: !val('italico')}" @click="porEst('italico', 0)">Não</button><button :class="{ativo: !!val('italico')}" @click="porEst('italico', 1)">Sim</button></div></div>
+            <div class="erp-campo"><label>Espaçamento das letras</label>
+              <div class="ed-num"><input type="number" min="-5" max="20" step="0.1" :value="val('espacamento')" @change="porEst('espacamento', $event.target.value === '' ? null : Math.round(+$event.target.value * 10) / 10)"><span>px</span>
+                <button v-if="est.espacamento !== undefined" class="ed-repor" @click="porEst('espacamento', null)">↺ Repor</button></div></div>
             <template v-if="ehBotao(sub) && !ehLigacao(sub)">
               <div class="erp-campo"><label>Cantos</label>
                 <div class="ed-seg"><button v-for="o in ['Retos','Arredondados','Pílula']" :key="o" :class="{ativo: val('cantos')===o}" @click="porEst('cantos', o)">{{ o }}</button></div></div>
               <div class="erp-campo"><label>Largura</label>
                 <div class="ed-seg"><button v-for="o in ['Automática','Toda a largura']" :key="o" :class="{ativo: val('largura')===o}" @click="porEst('largura', o)">{{ o }}</button></div></div>
             </template>
+          </template>
+          <p v-if="!sub && fixo(bloco) && aba==='conteudo'" class="sub ed-nota-fixo">{{ bloco.tipo === 'Rodapé' ? 'O logótipo, as redes, os contactos e a identificação legal vêm da Identidade de Marca no portal. O «Deixar de receber» está sempre lá.' : 'O logótipo e o site vêm da Identidade de Marca no portal.' }}<template v-if="bloco.tipo==='Cabeçalho' && bloco.variante !== 'Logótipo e ligações'"> Para pôr ligações no cabeçalho, escolha em «Estilo» o desenho «Logótipo e ligações».</template> Aspecto (desenho, logótipo, cores) em «Estilo».</p>
+          <template v-if="!sub && fixo(bloco) && aba==='estilo'">
+            <div class="erp-campo" v-if="!(bloco.tipo==='Rodapé' && bloco.variante==='Compacto')"><label>Tamanho do logótipo</label>
+              <div class="ed-num"><input type="number" min="40" max="300" step="5" :value="valFixo('logo','largura')" @change="porEstK('logo', 'largura', +$event.target.value || null)"><span>px de largura</span>
+                <button v-if="estK('logo').largura" class="ed-repor" @click="porEstK('logo', 'largura', null)">↺ Repor</button></div></div>
+            <div class="erp-campo" v-if="bloco.tipo==='Cabeçalho' && bloco.variante !== 'Faixa da marca' && (medidoFixo.lig || estK('ligacoes').cor || bloco.variante === 'Logótipo e ligações')"><label>Cor das ligações</label>
+              <cor-escolha :valor="estK('ligacoes').cor" :atual="medidoFixo.lig" :paleta="paleta" @escolher="(c, n) => { if (n && c) coresNovasJuntar(c); porEstK('ligacoes', 'cor', c); }"></cor-escolha></div>
+            <div class="erp-campo" v-if="bloco.tipo==='Rodapé'"><label>Cor do texto</label>
+              <cor-escolha :valor="estK('texto').cor" :atual="medidoFixo.txt" :paleta="paleta" @escolher="(c, n) => { if (n && c) coresNovasJuntar(c); porEstK('texto', 'cor', c); }"></cor-escolha></div>
           </template>
           <template v-for="(c, ci) in campos" :key="c.campo">
             <h6 v-if="novoGrupo(ci) && campos.length > 1 && !sub && !['Conteúdo','Estilo'].includes(c.grupo)" class="ed-grupo-campos">{{ c.grupo }}</h6>
@@ -751,7 +840,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <p v-if="daLoja" class="sub ed-nota">Os produtos vêm da loja na hora: só os publicados e em stock ou sob encomenda, com as imagens e os preços da loja. O preço confirma-se ao aprovar e outra vez antes de sair.</p>
           <p v-if="['Vantagens em colunas','Números','Lista de artigos','Evento'].includes(bloco.tipo)" class="sub ed-nota">O conteúdo deste bloco vem dos campos da campanha («A mensagem»).</p>
         </template>
-        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Como no Elementor, cada bloco tem três separadores: <b>Conteúdo</b> (textos, imagens, ligações), <b>Estilo</b> (desenho, fundo, cores) e <b>Avançado</b> (espaços, esconder, quem vê).</p><p><b>Clique num título, texto ou botão</b> da tela para o editar à parte: o texto e, em «Estilo», a letra, a cor (as da marca ou outra), o tamanho e — nos botões — os cantos e a largura.</p><p>No fim, «Guardar» (em cima, à direita).</p></div>
+        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para mudar o desenho, o tamanho do logótipo e as cores.</p><p>Como no Elementor, cada bloco tem três separadores: <b>Conteúdo</b> (textos, imagens, ligações), <b>Estilo</b> (desenho, fundo, cores) e <b>Avançado</b> (espaços, esconder, quem vê).</p><p><b>Clique num título, texto ou botão</b> da tela para o editar à parte: o texto e, em «Estilo», a letra, a cor (as da marca ou outra), o tamanho, o peso, o itálico, o espaçamento das letras e — nos botões — os cantos e a largura.</p><p><b>✉ Ver na caixa de correio</b> mostra o email como chega, no computador e no telemóvel.</p><p>No fim, «Guardar» (em cima, à direita) grava e volta à campanha.</p></div>
       </aside>
       </div>
     </div>`,

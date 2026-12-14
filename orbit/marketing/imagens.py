@@ -65,7 +65,7 @@ def _ler(url: str) -> bytes | None:
         return dados
 
 
-def recortar(url: str, largura: int, altura: int | None = None) -> str:
+def recortar(url: str, largura: int, altura: int | None = None, aparar: bool = False) -> str:
     """O endereço público da imagem à medida. Se algo falhar, devolve o
     original — uma imagem por recortar nunca impede uma mensagem de sair."""
     if not url:
@@ -74,7 +74,7 @@ def recortar(url: str, largura: int, altura: int | None = None) -> str:
         return modelos._pexels(url, largura, altura)
     if url.lower().endswith(".svg"):
         return url
-    chave = hashlib.sha1(f"{url}|{largura}|{altura}".encode()).hexdigest()[:32]
+    chave = hashlib.sha1(f"{url}|{largura}|{altura}{'|aparar' if aparar else ''}".encode()).hexdigest()[:32]
     nome = f"{chave}.jpg"
     destino = os.path.join(_pasta(), nome)
     publico = get_url(f"/files/mkt/{nome}")
@@ -96,6 +96,8 @@ def recortar(url: str, largura: int, altura: int | None = None) -> str:
             im = fundo
         else:
             im = im.convert("RGB")
+        if aparar:
+            im = _sem_moldura(im)
         if altura:
             im = ImageOps.fit(im, (largura, altura), Image.LANCZOS, centering=(0.5, 0.45))
         elif im.width > largura:
@@ -105,3 +107,23 @@ def recortar(url: str, largura: int, altura: int | None = None) -> str:
     except Exception:  # noqa: BLE001
         _FALHAS.add(chave)
         return url
+
+
+def _sem_moldura(im):
+    """14-12-2026: tira a moldura lisa (branca ou de outra cor só) à volta de uma imagem de fundo — com ela, o
+    «cover» do bloco mostrava a moldura nas pontas. Só apara se a moldura for de uma cor (a do canto) e deixar
+    pelo menos 60 % da imagem; senão fica como está."""
+    from PIL import ImageChops
+    canto = im.getpixel((0, 0))
+    from PIL import Image
+    fundo = Image.new(im.mode, im.size, canto)
+    dif = ImageChops.difference(im, fundo).convert("L").point(lambda v: 255 if v > 24 else 0)
+    caixa = dif.getbbox()
+    if not caixa or caixa == (0, 0, im.width, im.height):
+        return im
+    l, t, r, b = caixa
+    if (r - l) < 0.6 * im.width or (b - t) < 0.6 * im.height:
+        return im
+    m = 2   # dois píxeis a mais para dentro: a passagem da moldura para a imagem é suave
+    return im.crop((min(l + m, r), min(t + m, b), max(r - m, l), max(b - m, t)))
+

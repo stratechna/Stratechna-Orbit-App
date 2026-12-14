@@ -238,6 +238,20 @@ class _Tema:
             return _pexels(u, w, h)
         return u
 
+    def img_fundo(self, u, w: int) -> str:
+        """A imagem para fundo de bloco (14-12-2026): inteira, sem corte prévio e sem a moldura lisa à volta."""
+        u = _url(u)
+        if not u:
+            return ""
+        if self._img:
+            try:
+                return self._img(u, w, None, aparar=True) or u
+            except TypeError:
+                return self.img(u, w)
+            except Exception:  # noqa: BLE001
+                return u
+        return self.img(u, w)
+
 
 def _sec(conteudo: str, fundo="#ffffff", padding=f"0 {LATERAL}px", extra="") -> str:
     return f'<mj-section background-color="{fundo}" padding="{padding}"{extra}>{conteudo}</mj-section>'
@@ -294,7 +308,7 @@ def _cabecalho(t: _Tema, ident: dict, b: Optional[dict] = None, ir=None) -> str:
     if variante == "Faixa da marca":
         fundo = t.primaria
         logo = t.logo_escuro if _lum(fundo) < 0.35 else t.logo
-        marca = (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="170px" align="center" padding="0" />' if logo else
+        marca = (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="{_logo_largura(b, 140)}px" align="center" padding="0" />' if logo else
                  f'<mj-text align="center" font-size="24px" font-weight="800" color="{_sobre(fundo)}" padding="0" '
                  f'font-family="{t.familia(True)}">{_e(t.nome)}</mj-text>')
         return _sec(_col(marca), fundo, f"34px {LATERAL}px")
@@ -303,7 +317,10 @@ def _cabecalho(t: _Tema, ident: dict, b: Optional[dict] = None, ir=None) -> str:
     fundo = livre or (t.escuro if escuro else "#ffffff")
     logo = t.logo_escuro if escuro else t.logo
     cor_lig = "#c5cad1" if escuro else CINZA_SUAVE
-    marca = (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="150px" align="left" padding="0" />'
+    cor_esc = (_estilos(b).get("ligacoes") or {}).get("cor")   # 14-12-2026: cor das ligações escolhida no editor
+    if _HEX.match(str(cor_esc or "")):
+        cor_lig = cor_esc
+    marca = (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="{_logo_largura(b, 120)}px" align="left" padding="0" />'
              if logo else
              f'<mj-text font-size="22px" font-weight="800" color="{_sobre(fundo) if escuro else t.titulos}" '
              f'padding="0" font-family="{t.familia(True)}">{_e(t.nome)}</mj-text>')
@@ -315,7 +332,7 @@ def _cabecalho(t: _Tema, ident: dict, b: Optional[dict] = None, ir=None) -> str:
         lig = _ligacoes_do_cabecalho(b.get("ligacoes"))
         if lig:
             direita = (f'<mj-text align="right" font-size="14px" font-weight="700" padding="0">'
-                       + " &nbsp;&nbsp; ".join(f'<a href="{_e(ir(u))}" style="color:{_sobre(fundo) if escuro else t.titulos};'
+                       + " &nbsp;&nbsp; ".join(f'<a href="{_e(ir(u))}" style="color:{cor_esc if _HEX.match(str(cor_esc or "")) else _sobre(fundo) if escuro else t.titulos};'
                                                f'text-decoration:none">{_e(r)}</a>' for r, u in lig)
                        + '</mj-text>')
             larg = ("40%", "60%")
@@ -417,7 +434,30 @@ def _css_do_texto(t: "_Tema", e: dict) -> str:
         css.append("font-weight:" + ("700" if e["peso"] == "Negrito" else "400"))
     if e.get("italico") in (1, "1", True):
         css.append("font-style:italic")
+    esp = _espacamento(e)
+    if esp is not None:
+        css.append(f"letter-spacing:{esp}px")
     return ";".join(css)
+
+
+def _espacamento(e: dict):
+    """O espaçamento das letras escolhido no editor (px, de −5 a 20), ou None."""
+    try:
+        v = round(float(str(e.get("espacamento")).replace(",", ".")), 1)
+    except (TypeError, ValueError):
+        return None
+    if not -5 <= v <= 20:
+        return None
+    return int(v) if v == int(v) else v
+
+
+def _logo_largura(b: dict | None, omissao: int) -> int:
+    """A largura do logótipo do cabeçalho/rodapé escolhida no editor (px, de 40 a 300)."""
+    try:
+        v = int(float((_estilos(b or {}).get("logo") or {}).get("largura") or 0))
+    except (TypeError, ValueError):
+        v = 0
+    return v if 40 <= v <= 300 else omissao
 
 
 def _aplicar_estilos(t: "_Tema", b: dict) -> dict:
@@ -470,9 +510,14 @@ def _botao_mj(t: _Tema, texto, url, ir, cor=None, alinhar="left", largura_total=
     borda = f' border="2px solid {cor}"' if contorno else ""
     largura = ' width="100%"' if largura_total else ""
     familia = (_familia_escolhida(t, e.get("fonte")) or t.familia(True)).replace('"', "'")
+    peso = "400" if e.get("peso") == "Normal" else "700"
+    extra = ' font-style="italic"' if e.get("italico") in (1, "1", True) else ""
+    esp = _espacamento(e)
+    if esp is not None:
+        extra += f' letter-spacing="{esp}px"'
     return (f'<mj-button href="{_e(ir(url))}" background-color="{fundo}" color="{letra}"{borda}{largura} '
-            f'font-size="{tamanho}px" font-weight="700" border-radius="{raio}" inner-padding="{interior}" '
-            f'align="{alinhar}" padding="{padding}" font-family="{familia}">{_e(texto)}</mj-button>')
+            f'font-size="{tamanho}px" font-weight="{peso}" border-radius="{raio}" inner-padding="{interior}" '
+            f'align="{alinhar}" padding="{padding}" font-family="{familia}"{extra}>{_e(texto)}</mj-button>')
 
 
 def _botao(t: _Tema, c: dict, ir, cor=None, alinhar="left", fundo="#ffffff") -> str:
@@ -495,9 +540,10 @@ def _imagem(t: _Tema, url, ir, ligar=None, margens=False, altura=None, alt="") -
 
 
 def _heroi(t: _Tema, c: dict, ir) -> str:
-    """Fotografia larga com o título por cima, num painel escuro translúcido —
-    lê-se sobre qualquer fotografia. Sem fotografia, uma faixa na cor da marca."""
-    img = t.img(c.get("imagem_topo"), LARGURA * 2, 920)
+    """Fotografia larga com o título por cima. 14-12-2026 (pedido da Inês): a fotografia cobre sempre o bloco
+    (inteira, sem corte prévio — o corte é o do «cover») e o texto fica directamente sobre ela, sem painel
+    escuro. Sem fotografia, uma faixa na cor da marca."""
+    img = t.img_fundo(c.get("imagem_topo"), LARGURA * 2)
     botao = _botao_mj(t, c.get("cta_texto"), c.get("cta_url"), ir, t.acento, "center", padding="18px 0 0")
     rot = _rotulo(t, c.get("rotulo"), "center", "#ffffff")
     titulo = (f'<mj-text align="center" font-size="38px" font-weight="800" line-height="1.12" letter-spacing="-0.6px" '
@@ -509,10 +555,9 @@ def _heroi(t: _Tema, c: dict, ir) -> str:
         fundo = t.escuro
         return (f'<mj-section background-color="{fundo}" padding="64px {LATERAL}px">'
                 + _col(rot + titulo + sub + botao) + '</mj-section>')
-    painel = (f'<mj-column background-color="rgba(12,14,18,0.62)" padding="34px 30px" border-radius="12px">'
-              f'{rot}{titulo}{sub}{botao}</mj-column>')
     return (f'<mj-section background-url="{_e(img)}" background-size="cover" background-position="center center" '
-            f'background-repeat="no-repeat" background-color="{t.escuro}" padding="90px 46px">{painel}</mj-section>')
+            f'background-repeat="no-repeat" background-color="{t.escuro}" padding="110px 46px">'
+            f'{_col(rot + titulo + sub + botao)}</mj-section>')
 
 
 def _faixa(t: _Tema, c: dict) -> str:
@@ -538,12 +583,11 @@ def _chamada(t: _Tema, c: dict, ir, imagem=None) -> str:
     texto = (f'<mj-text align="center" font-size="16px" line-height="1.6" color="#d9dde3" padding="0">'
              f'{_rico(c.get("texto"))}</mj-text>' if c.get("texto") else "")
     botao = _botao_mj(t, c.get("cta_texto"), c.get("cta_url"), ir, t.acento, "center", padding="22px 0 0")
-    src = t.img(imagem, LARGURA * 2, 700) if imagem else ""
-    if src:
+    src = t.img_fundo(imagem, LARGURA * 2) if imagem else ""
+    if src:   # 14-12-2026: a fotografia cobre o bloco e o texto fica sobre ela, sem painel
         return (f'<mj-section background-url="{_e(src)}" background-size="cover" background-position="center center" '
-                f'background-color="{t.escuro}" padding="64px 46px">'
-                f'<mj-column background-color="rgba(12,14,18,0.6)" padding="30px 26px" border-radius="12px">'
-                f'{titulo}{texto}{botao}</mj-column></mj-section>')
+                f'background-repeat="no-repeat" background-color="{t.escuro}" padding="84px 46px">'
+                f'{_col(titulo + texto + botao)}</mj-section>')
     return (f'<mj-section background-color="{t.escuro}" padding="54px {LATERAL}px">'
             + _col(titulo + texto + botao) + '</mj-section>')
 
@@ -614,8 +658,13 @@ def _ligacao_texto(t: _Tema, b: dict, ir) -> str:
     fam = _familia_escolhida(t, e.get("fonte"))
     if fam:
         css.append("font-family:" + fam.replace('"', "'"))
+    if e.get("italico") in (1, "1", True):
+        css.append("font-style:italic")
+    if _espacamento(e) is not None:
+        css.append(f"letter-spacing:{_espacamento(e)}px")
     px = {"Pequeno": 14, "Grande": 18}.get(e.get("tamanho"))
-    return (f'<mj-text font-size="{px or 15}px" font-weight="700" padding="4px 0 0"><a href="{_e(ir(b["url"]))}" '
+    peso = "400" if e.get("peso") == "Normal" else "700"
+    return (f'<mj-text font-size="{px or 15}px" font-weight="{peso}" padding="4px 0 0"><a href="{_e(ir(b["url"]))}" '
             f'style="{";".join(css)}">{_e(b.get("botao_texto") or "Saber mais")} &rarr;</a></mj-text>')
 
 
@@ -784,28 +833,34 @@ def _rodape(t: _Tema, ident: dict, motivo: str, remover: str, legal_texto: str, 
     """O rodapé legal: a identificação e o «Deixar de receber» estão sempre lá (trancados). F2 (04-12-2026): variante
     «Compacto» — sem logótipo nem redes, só os contactos e a parte legal."""
     compacto = (b or {}).get("variante") == "Compacto"
+    # 14-12-2026: a cor de fundo do bloco passa a contar (era ignorada), e a do texto e o logótipo escolhem-se
+    escuro_f = _cor_livre(b) or t.escuro
+    claro = _lum(escuro_f) >= 0.5
+    cor_txt = (_estilos(b or {}).get("texto") or {}).get("cor")
+    cor_txt = cor_txt if _HEX.match(str(cor_txt or "")) else ("#4a4f57" if claro else "#aab0b9")
+    cor_pil = "#22303d" if claro else "#ffffff"
     redes = {} if compacto else (ident.get("redes") or {})
     pilulas = "&nbsp; ".join(
-        f'<a href="{_e(u)}" style="display:inline-block;color:#ffffff;text-decoration:none;font-weight:700;'
-        f'font-size:12px;letter-spacing:0.5px;border:1px solid #4b525c;border-radius:20px;padding:6px 14px;margin:0 0 6px">{n}</a>'
+        f'<a href="{_e(u)}" style="display:inline-block;color:{cor_pil};text-decoration:none;font-weight:700;'
+        f'font-size:12px;letter-spacing:0.5px;border:1px solid {_misturar(escuro_f, cor_pil, 0.3)};border-radius:20px;padding:6px 14px;margin:0 0 6px">{n}</a>'
         for k, n in _REDES.items() if _url(u := redes.get(k)))
     cont = ident.get("contactos") or {}
     contactos = " &nbsp;·&nbsp; ".join(_e(v) for v in (cont.get("telefone"), cont.get("email"),
                                                         re.sub(r"^https?://(www\.)?", "", cont.get("site") or "").rstrip("/")) if v)
-    logo = t.logo_escuro or ""
-    marca = "" if compacto else (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="120px" padding="0 0 18px" />' if logo else
-             f'<mj-text align="center" font-size="18px" font-weight="800" color="#ffffff" padding="0 0 14px">{_e(t.nome)}</mj-text>')
-    faixa = (f'<mj-section background-color="{t.escuro}" padding="{"26px" if compacto else "40px"} {LATERAL}px {"24px" if compacto else "34px"}">'
+    logo = (t.logo if claro else t.logo_escuro) or ""
+    marca = "" if compacto else (f'<mj-image src="{_e(logo)}" alt="{_e(t.nome)}" width="{_logo_largura(b, 100)}px" padding="0 0 18px" />' if logo else
+             f'<mj-text align="center" font-size="18px" font-weight="800" color="{cor_pil}" padding="0 0 14px">{_e(t.nome)}</mj-text>')
+    faixa = (f'<mj-section background-color="{escuro_f}" padding="{"26px" if compacto else "40px"} {LATERAL}px {"24px" if compacto else "34px"}">'
              + _col(marca
                     + (f'<mj-text align="center" padding="0 0 12px">{pilulas}</mj-text>' if pilulas else "")
-                    + (f'<mj-text align="center" font-size="13px" line-height="1.6" color="#aab0b9" padding="0">{contactos}</mj-text>'
+                    + (f'<mj-text align="center" font-size="13px" line-height="1.6" color="{cor_txt}" padding="0">{contactos}</mj-text>'
                        if contactos else "")
                     # A identificação legal (nome, morada, NIF) fica na faixa da
                     # marca, por baixo de um filete — decisão do utilizador de
                     # 04-10-2026: fora dela fica só o aviso de remoção.
-                    + (f'<mj-divider border-width="1px" border-color="{_misturar(t.escuro, "#ffffff", 0.14)}" '
+                    + (f'<mj-divider border-width="1px" border-color="{_misturar(escuro_f, cor_pil, 0.14)}" '
                        f'padding="20px 60px 16px" />'
-                       f'<mj-text align="center" font-size="12px" line-height="1.7" color="#8f96a0" padding="0">'
+                       f'<mj-text align="center" font-size="12px" line-height="1.7" color="{cor_txt}" padding="0">'
                        f'{_e(legal_texto).replace(chr(10), "<br>")}</mj-text>' if legal_texto else ""))
              + '</mj-section>')
     return (faixa

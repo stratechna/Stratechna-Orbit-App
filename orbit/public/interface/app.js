@@ -1,7 +1,7 @@
 // Stratechna Orbit — interface única (20-11-2026). Vue 3 sem compilação (vendor/vue.esm-browser.prod.js, MIT):
 // não há passo de construção que uma actualização do Frappe possa partir. Fala só com orbit.interface.api.
 import { createApp, reactive, ref, computed, watch, onMounted, onUnmounted, nextTick } from "./vendor/vue.esm-browser.prod.js";
-import { criarMktEditor } from "./editor-email.js?v=151";
+import { criarMktEditor } from "./editor-email.js?v=157";
 import { criarMktResultados, criarMktPainel } from "./resultados.js?v=2";
 
 // ── API ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -6070,8 +6070,22 @@ const ErpFicha = {
     const soLeitura = computed(() => !podeGravar.value || docstatus.value === 2 || (MKT.includes(props.doctype) && !novo.value && doc.value && doc.value.estado && !["Rascunho", "Em preparação"].includes(doc.value.estado)));
     const roCampo = (c) => soLeitura.value || c.read_only || (docstatus.value === 1 && !c.allow_on_submit) || (c.read_only_depends_on && avaliar(c.read_only_depends_on, doc.value));
     const obrig = (c) => c.reqd || (c.mandatory_depends_on && avaliar(c.mandatory_depends_on, doc.value));
+    // 14-12-2026 (pedido da Inês): numa campanha montada em blocos, os campos que só serviam para semear o modelo
+    // (título, texto, botão, imagem de topo…) saem da ficha — os textos estão nos blocos e editam-se no editor.
+    // Ficam o assunto e o pré-cabeçalho, o evento se houver um bloco «Evento», e as listas usadas pelos blocos.
+    const SEMENTES = ["rotulo", "titulo_email", "subtitulo", "texto", "cta_texto", "cta_url", "imagem_topo", "destaque_texto", "destaque_subtexto", "assinatura"];
+    const usaBloco = (...tipos) => (doc.value.blocos || []).some((b) => tipos.includes(b.tipo));
+    const foraDaFicha = (c) => {
+      if (props.doctype !== "Campanha de Marketing" || !editorEmail() || !(doc.value.blocos || []).length) return false;
+      if (c.fieldname === "blocos" || SEMENTES.includes(c.fieldname)) return true;
+      if (/^evento_/.test(c.fieldname)) return !usaBloco("Evento");
+      if (c.fieldname === "itens") return !usaBloco("Vantagens em colunas", "Números", "Lista de artigos");
+      if (c.fieldname === "produtos") return !usaBloco("Produtos", "Produto em destaque");
+      return false;
+    };
+    const rotSec = (s) => (s.label === "A mensagem" && props.doctype === "Campanha de Marketing" && editorEmail() && (doc.value.blocos || []).length ? "Assunto e pré-cabeçalho" : s.label);
     const visivel = (c) => {
-      if (c.hidden || !avaliar(c.depends_on, doc.value)) return false;
+      if (c.hidden || !avaliar(c.depends_on, doc.value) || foraDaFicha(c)) return false;
       if (c.fieldtype === "HTML") return !!c.options;   // HTML preenchido só pelo script do ecrã antigo: nada a mostrar
       if (c.fieldtype === "Image") return !!doc.value[c.options];
       if (SEM_VALOR.includes(c.fieldtype) || FILHAS.includes(c.fieldtype)) return true;
@@ -6158,7 +6172,7 @@ const ErpFicha = {
     const precoArt = (v) => (v || v === 0) && Number(v) > 0 ? moedaEUR(v) : "";
     const temSec = computed(() => !!(meta.value && doc.value && ((meta.value.pode.cancel && docstatus.value===1) || (meta.value.pode.delete && !novo.value && docstatus.value!==1 && !meta.value.single)
       || (meta.value.transacao && pdf.value) || (criarOps.value||[]).length || (bt.value.obter.length && docstatus.value===0 && !soLeitura.value) || bt.value.atualizar_artigos || bt.value.estados.length)));
-    return { maisAc, temSec, fotoSel, lupa, galeriaArtigo, fotoAtual, mudarLupa, precoArt, editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
+    return { rotSec, maisAc, temSec, fotoSel, lupa, galeriaArtigo, fotoAtual, mudarLupa, precoArt, editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
   },
   template: `<div v-if="meta && doc" class="erp-ficha">
     <div class="erp-topo">
@@ -6200,6 +6214,10 @@ const ErpFicha = {
       <div v-if="precisaNome" class="erp-campo" style="max-width:420px;margin-top:10px"><label>Nome do registo<span class="obrig">*</span></label><input v-model="nomeNovo"></div>
       <div class="vistas" v-if="abasBarra.length>1" style="padding:12px 0 0"><button v-for="(t,i) in abasBarra" :key="t.label+i" :class="{ativo: aba===i, inativo: !abaVisivel(t)}" :title="abaVisivel(t) ? '' : condTexto(t.depends_on)" @click="escolherAba(t,i)">{{ t.label }}</button></div>
     </div>
+    <div class="erp-corpo" v-if="doctype==='Campanha de Marketing'">
+      <MktResultados v-if="!novo && ['Enviada','A enviar','Pausada'].includes(doc.estado)" :doc="doc" :key="'mr'+doc.name"/>
+      <section v-if="editorEmail()" class="cartao erp-sec ed-sec"><header><b>A mensagem</b><span class="sub"><template v-if="doc.linha_assunto">Assunto: «{{ doc.linha_assunto }}» · </template>«Editar a mensagem» abre o editor; «Ver na caixa de correio» mostra como chega.</span></header><MktEditor :doc="doc" :ro="soLeitura" :gravar="gravar"/></section>
+      <MktComoFica v-else :doc="doc"/></div>
     <div class="erp-corpo" v-if="abasVis[aba] && abaVisivel(abasVis[aba])">
       <section v-if="doctype==='Item' && doc && !novo && aba===0" class="cartao erp-sec erp-produto">
         <div class="erp-produto-galeria">
@@ -6243,7 +6261,7 @@ const ErpFicha = {
       <template v-for="(s,si) in abasVis[aba].secoes" :key="si">
         <section v-if="!secVisivel(s) && secEscondida(s)" class="cartao erp-sec erp-sec-oculta"><header><b>{{ s.label }}</b><span class="sub">{{ condTexto(s.depends_on) }}</span></header></section>
         <section v-if="secVisivel(s)" class="cartao erp-sec">
-          <header v-if="s.label" @click="s.collapsible && alternar(s,si)" :style="{cursor: s.collapsible?'pointer':'default'}"><b>{{ s.label }}</b><span v-if="s.collapsible" class="sub">{{ aberta(s,si) ? '▾' : '▸' }}</span></header>
+          <header v-if="s.label" @click="s.collapsible && alternar(s,si)" :style="{cursor: s.collapsible?'pointer':'default'}"><b>{{ rotSec(s) }}</b><span v-if="s.collapsible" class="sub">{{ aberta(s,si) ? '▾' : '▸' }}</span></header>
           <div v-show="aberta(s,si)" class="erp-cols" :style="{gridTemplateColumns: 'repeat(' + s.colunas.filter(c=>c.some(visivel)).length + ', minmax(0,1fr))'}">
             <div v-for="(col,ci) in s.colunas.filter(c=>c.some(visivel))" :key="ci">
               <template v-for="c in col" :key="c.fieldname">
@@ -6261,10 +6279,6 @@ const ErpFicha = {
         </section>
       </template>
     </div>
-    <div class="erp-corpo" v-if="doctype==='Campanha de Marketing'">
-      <MktResultados v-if="!novo && ['Enviada','A enviar','Pausada'].includes(doc.estado)" :doc="doc" :key="'mr'+doc.name"/>
-      <section v-if="editorEmail()" class="cartao erp-sec ed-sec"><header><b>A mensagem</b><span class="sub">Como sai o email. «Editar a mensagem» abre o editor de blocos.</span></header><MktEditor :doc="doc" :ro="soLeitura" :gravar="gravar"/></section>
-      <MktComoFica v-else :doc="doc"/></div>
     <div class="erp-corpo" v-if="doctype==='Definicoes de Marketing'"><MktBaseLegal/></div>
     <div v-if="ext && !novo && !meta.single" class="erp-registo">
       <div class="cartao erp-registo-principal">
