@@ -179,9 +179,8 @@ CAMPOS_DO_BLOCO = ("tipo", "rotulo", "titulo", "subtitulo", "texto", "botao_text
                    "url_2", "ligacoes",
                    # F4 (04-12-2026): texto alternativo das imagens e o bloco «Código HTML» (só a equipa o escreve)
                    "alt", "codigo",
-                   # 14-12-2026: estilo de cada botão (painel «Botão» do editor, modelos._estilo_botao)
-                   "bt_desenho", "bt_cor", "bt_cor_livre", "bt_cor_texto", "bt_tamanho", "bt_cantos", "bt_largura",
-                   "bt2_desenho", "bt2_cor", "bt2_cor_livre", "bt2_cor_texto",
+                   # 14-12-2026: estilo de cada título, texto e botão (painel do elemento no editor, modelos._estilos)
+                   "estilos",
                    # F5 (04-12-2026): conteúdo por público (decidido por pessoa ao sair, envio.preparar)
                    "mostrar_a", "mostrar_modo",
                    # 04-12-2026: cor de fundo livre por bloco

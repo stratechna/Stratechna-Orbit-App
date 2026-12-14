@@ -53,6 +53,7 @@ ser a mensagem que sai. Muda-se no Orbit e copia-se para cá — nunca o inverso
 import contextvars
 import copy
 import html
+import json
 import re
 from typing import Callable, Optional
 
@@ -113,6 +114,7 @@ LARGURA = 640
 LATERAL = 40          # margem lateral do conteúdo
 FUNDO_PAGINA = "#eceef1"
 CINZA_TEXTO = "#4a4f57"
+_HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
 CINZA_SUAVE = "#8a9099"
 LINHA = "#e6e8eb"
 FUNDO_CARTAO = "#f5f6f8"
@@ -179,6 +181,10 @@ class _Tema:
         self.primaria = cores.get("primaria") or "#22303d"
         self.acento = cores.get("acento") or cores.get("secundaria") or self.primaria
         self.texto = cores.get("texto") or CINZA_TEXTO
+        # 14-12-2026: a «cor do texto» do portal pode ser a de texto sobre fundo escuro (Arnox: #fcf1d6); num email
+        # de fundo branco não se lia — só se usa se tiver contraste com o branco
+        if not _HEX6.match(self.texto) or _contraste(self.texto, "#ffffff") < 4.5:
+            self.texto = CINZA_TEXTO
         # Os títulos na cor da marca só quando ela é escura o bastante para
         # ser lida como texto; senão, quase preto.
         self.titulos = self.primaria if _lum(self.primaria) < 0.18 else "#16191d"
@@ -190,8 +196,8 @@ class _Tema:
         # for escura, senão um quase-preto.
         self.escuro = self.primaria if _lum(self.primaria) < 0.06 else "#15181c"
         fontes = ident.get("fontes") or {}
-        self.fonte_titulos = fontes.get("titulos")
-        self.fonte_texto = fontes.get("texto")
+        self.fonte_titulos = nome_da_fonte(fontes.get("titulos")) or None
+        self.fonte_texto = nome_da_fonte(fontes.get("texto")) or None
         logos = ident.get("logotipos") or {}
         self.logo = _url(logos.get("claro"))
         self.logo_escuro = _url(logos.get("escuro"))
@@ -349,39 +355,103 @@ def _texto(t: _Tema, c: dict, fundo="#ffffff", alinhar="left") -> str:
                      f'padding="0">{_paragrafos_html(ps)}</mj-text>'), fundo, f"16px {LATERAL}px 4px")
 
 
-# 14-12-2026: estilo de cada botão escolhido no editor (painel «Botão», à maneira do Elementor). O bloco que se está
-# a desenhar fica aqui; o botão cujo texto é o `botao_texto` do bloco usa os campos `bt_*`, o do `botao_texto_2` os
-# `bt2_*` (cor, texto, desenho) e os comuns (tamanho, cantos, largura). Campos vazios = o desenho de sempre.
+# 14-12-2026: estilo de cada elemento escolhido no editor (painel do elemento, à maneira do Elementor). Cada bloco
+# guarda em `estilos` (JSON) um dicionário por elemento — {"titulo": {"cor": "#…", "tamanho": 30, "fonte": "…",
+# "peso": "Negrito", "italico": 1}, "botao_texto": {"cor": "#…", "cor_texto": "#…", "tamanho": "Grande",
+# "cantos": "Pílula", "largura": "Toda a largura", "fonte": "…"}}. Sem estilos = o desenho de sempre.
 _BLOCO_ACTUAL: contextvars.ContextVar = contextvars.ContextVar("orbit_bloco_actual", default=None)
+_CSS_ELEMENTOS: contextvars.ContextVar = contextvars.ContextVar("orbit_css_elementos", default=None)
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 TAMANHOS_BOTAO = {"Pequeno": (14, "11px 24px"), "Médio": (16, "15px 34px"), "Grande": (18, "18px 42px")}
 CANTOS_BOTAO = {"Retos": "0px", "Arredondados": "8px", "Pílula": "999px"}
+FONTES_SEGURAS = {"Arial": "Arial, Helvetica, sans-serif", "Georgia": "Georgia, 'Times New Roman', serif",
+                  "Verdana": "Verdana, Geneva, sans-serif", "Trebuchet MS": "'Trebuchet MS', Arial, sans-serif",
+                  "Times New Roman": "'Times New Roman', Times, serif"}
+ELEMENTOS_TEXTO = ("rotulo", "titulo", "subtitulo", "texto", "titulo_2", "texto_2")
+ELEMENTOS_BOTAO = ("botao_texto", "botao_texto_2")
+_EST_INI, _EST_MEIO, _EST_FIM = "\ue003", "\ue004", "\ue005"
+
+
+def nome_da_fonte(f) -> str:
+    """«Poppins (títulos)» ou «Open Sans (texto) — as do site.» → «Poppins» / «Open Sans» (o portal manda notas)."""
+    return re.split(r"\s*[(—–;,]|\s+-\s+", str(f or "").strip())[0].strip()
+
+
+def _estilos(b: dict | None) -> dict:
+    e = (b or {}).get("estilos")
+    if isinstance(e, str):
+        try:
+            e = json.loads(e) if e.strip() else {}
+        except ValueError:
+            e = {}
+    return e if isinstance(e, dict) else {}
+
+
+def _familia_escolhida(t: "_Tema", nome) -> str | None:
+    nome = (nome or "").strip()
+    if not nome:
+        return None
+    if nome in FONTES_SEGURAS:
+        return FONTES_SEGURAS[nome]
+    if nome == t.fonte_titulos:
+        return t.familia(True)
+    if nome == t.fonte_texto:
+        return t.familia()
+    return None
+
+
+def _css_do_texto(t: "_Tema", e: dict) -> str:
+    css = []
+    if _HEX.match(str(e.get("cor") or "")):
+        css.append(f"color:{e['cor']}")
+    try:
+        px = int(e.get("tamanho") or 0)
+    except (TypeError, ValueError):
+        px = 0
+    if 8 <= px <= 96:
+        css.append(f"font-size:{px}px;line-height:1.3")
+    fam = _familia_escolhida(t, e.get("fonte"))
+    if fam:
+        css.append("font-family:" + fam.replace('"', "'"))
+    if e.get("peso") in ("Normal", "Negrito"):
+        css.append("font-weight:" + ("700" if e["peso"] == "Negrito" else "400"))
+    if e.get("italico") in (1, "1", True):
+        css.append("font-style:italic")
+    return ";".join(css)
+
+
+def _aplicar_estilos(t: "_Tema", b: dict) -> dict:
+    """Envolve cada texto com estilo numa marca de uso privado que no fim vira <span style="…"> (gerar)."""
+    est, lista = _estilos(b), _CSS_ELEMENTOS.get()
+    if not est or lista is None:
+        return b
+    b = dict(b)
+    for campo in ELEMENTOS_TEXTO:
+        css = _css_do_texto(t, est.get(campo) or {}) if b.get(campo) else ""
+        if not css:
+            continue
+        lista.append(css)
+        n = len(lista) - 1
+        b[campo] = "\n\n".join(f"{_EST_INI}{n}{_EST_MEIO}{p}{_EST_FIM}" for p in _paragrafos(b[campo]))
+    return b
 
 
 def _estilo_botao(texto) -> dict:
-    """Os campos de estilo do botão deste texto no bloco que se está a desenhar ({} fora do editor de blocos)."""
+    """O estilo do botão deste texto no bloco que se está a desenhar ({} fora do editor de blocos)."""
     b = _BLOCO_ACTUAL.get()
     if not b or not texto:
         return {}
     if texto == b.get("botao_texto_2") and texto != b.get("botao_texto"):
-        p = "bt2_"
+        campo = "botao_texto_2"
     elif texto == b.get("botao_texto"):
-        p = "bt_"
+        campo = "botao_texto"
     else:
         return {}
-    return {"desenho": b.get(p + "desenho"), "cor": b.get(p + "cor"), "cor_livre": (b.get(p + "cor_livre") or "").strip(),
-            "cor_texto": (b.get(p + "cor_texto") or "").strip(), "tamanho": b.get("bt_tamanho"),
-            "cantos": b.get("bt_cantos"), "largura": b.get("bt_largura")}
+    return dict(_estilos(b).get(campo) or {})
 
 
 def _cor_escolhida(t: _Tema, e: dict, cor):
-    if e.get("cor") == "Marca":
-        return t.primaria
-    if e.get("cor") == "Destaque":
-        return t.acento
-    if e.get("cor") == "Outra" and _HEX.match(e.get("cor_livre") or ""):
-        return e["cor_livre"]
-    return cor
+    return e["cor"] if _HEX.match(str(e.get("cor") or "")) else cor
 
 
 def _botao_mj(t: _Tema, texto, url, ir, cor=None, alinhar="left", largura_total=False, contorno=False,
@@ -390,20 +460,19 @@ def _botao_mj(t: _Tema, texto, url, ir, cor=None, alinhar="left", largura_total=
         return ""
     e = _estilo_botao(texto)
     cor = _cor_escolhida(t, e, cor) or t.primaria
-    if e.get("desenho") in ("Cheio", "Contorno"):
-        contorno = e["desenho"] == "Contorno"
     if e.get("largura") in ("Automática", "Toda a largura"):
         largura_total = e["largura"] == "Toda a largura"
     tamanho, interior = TAMANHOS_BOTAO.get(e.get("tamanho"), (tamanho, "15px 34px"))
     raio = CANTOS_BOTAO.get(e.get("cantos"), "8px")
     fundo, letra = ("transparent", cor) if contorno else (cor, _sobre(cor))
-    if _HEX.match(e.get("cor_texto") or ""):
+    if _HEX.match(str(e.get("cor_texto") or "")):
         letra = e["cor_texto"]
     borda = f' border="2px solid {cor}"' if contorno else ""
     largura = ' width="100%"' if largura_total else ""
+    familia = (_familia_escolhida(t, e.get("fonte")) or t.familia(True)).replace('"', "'")
     return (f'<mj-button href="{_e(ir(url))}" background-color="{fundo}" color="{letra}"{borda}{largura} '
             f'font-size="{tamanho}px" font-weight="700" border-radius="{raio}" inner-padding="{interior}" '
-            f'align="{alinhar}" padding="{padding}" font-family="{t.familia(True)}">{_e(texto)}</mj-button>')
+            f'align="{alinhar}" padding="{padding}" font-family="{familia}">{_e(texto)}</mj-button>')
 
 
 def _botao(t: _Tema, c: dict, ir, cor=None, alinhar="left", fundo="#ffffff") -> str:
@@ -538,6 +607,18 @@ def _destaque_produto(t: _Tema, p: dict, c: dict, ir) -> str:
             f'<mj-column width="50%" padding="0 12px" vertical-align="middle">{texto}</mj-column></mj-section>')
 
 
+def _ligacao_texto(t: _Tema, b: dict, ir) -> str:
+    """A ligação «Saber mais →» da «Imagem e texto», com o estilo escolhido para ela no editor (cor, letra, tamanho)."""
+    e = _estilo_botao(b.get("botao_texto")) if b.get("botao_texto") else dict(_estilos(_BLOCO_ACTUAL.get()).get("botao_texto") or {})
+    css = [f"color:{_cor_escolhida(t, e, None) or t.acento}", "text-decoration:none"]
+    fam = _familia_escolhida(t, e.get("fonte"))
+    if fam:
+        css.append("font-family:" + fam.replace('"', "'"))
+    px = {"Pequeno": 14, "Grande": 18}.get(e.get("tamanho"))
+    return (f'<mj-text font-size="{px or 15}px" font-weight="700" padding="4px 0 0"><a href="{_e(ir(b["url"]))}" '
+            f'style="{";".join(css)}">{_e(b.get("botao_texto") or "Saber mais")} &rarr;</a></mj-text>')
+
+
 def _imagem_texto(t: _Tema, b: dict, ir, fundo="#ffffff") -> str:
     """Imagem de um lado e texto do outro — o bloco de duas colunas das páginas."""
     src = t.img(b.get("imagem"), 540, 440)
@@ -551,12 +632,7 @@ def _imagem_texto(t: _Tema, b: dict, ir, fundo="#ffffff") -> str:
                 f'font-family="{t.familia(True)}" padding="0 0 10px">{_e(b["titulo"])}</mj-text>' if b.get("titulo") else "")
              + (f'<mj-text font-size="15px" line-height="1.65" color="{t.texto}" padding="0">'
                 f'{_paragrafos_html(_paragrafos(b.get("texto")))}</mj-text>' if b.get("texto") else "")
-             + ((_botao_mj(t, b.get("botao_texto") or "Saber mais", b.get("url"), ir, t.acento, padding="8px 0 0")
-                 if b.get("bt_desenho") in ("Cheio", "Contorno") else
-                 f'<mj-text font-size="15px" font-weight="700" padding="4px 0 0"><a href="{_e(ir(b["url"]))}" '
-                 f'style="color:{_cor_escolhida(t, _estilo_botao(b.get("botao_texto")), None) or t.acento};text-decoration:none">'
-                 f'{_e(b.get("botao_texto") or "Saber mais")} &rarr;</a></mj-text>')
-                if _url(b.get("url")) else ""))
+             + (_ligacao_texto(t, b, ir) if _url(b.get("url")) else ""))
     col_texto = f'<mj-column width="{"50%" if src else "100%"}" padding="0 12px" vertical-align="middle">{texto}</mj-column>'
     direita = b.get("posicao") == "Imagem à direita"
     direccao = ' direction="rtl"' if direita and src else ""
@@ -997,6 +1073,7 @@ def _bloco(t: _Tema, b: dict, c: dict, ir) -> str:
     livre = _cor_livre(b)
     fundo = livre or _cor_do_fundo(t, b)
     tb = _com_cor(t, livre, b.get("tipo")).no_fundo(fundo)
+    b = _aplicar_estilos(tb, b)
     marca_bloco = _BLOCO_ACTUAL.set(b)
     try:
         h = _bloco_corpo(tb, b, c, ir, fundo)
@@ -1179,6 +1256,8 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
     from mjml import mjml2html
     t = _Tema(ident, img)
     _IR.set(ir)
+    css_elementos = []
+    marca_css = _CSS_ELEMENTOS.set(css_elementos)
     if edicao and conteudo.get("blocos"):
         conteudo = {**conteudo, "blocos": [_marcar_campos(i, b) for i, b in enumerate(conteudo["blocos"])]}
     chave = conteudo.get("modelo") if conteudo.get("modelo") in MODELOS else "relacao"
@@ -1219,12 +1298,20 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
         f'<mj-wrapper padding="28px 0 0" background-color="{t.fundo_pagina}">'
         + cab + corpo + _espaco(12) + rod
         + f'</mj-wrapper>{rastos}</mj-body></mjml>')
+    _CSS_ELEMENTOS.reset(marca_css)
     resultado = mjml2html(fonte_mjml)
     h = resultado if isinstance(resultado, str) else getattr(resultado, "html", str(resultado))
+    if css_elementos:
+        # marcas que tenham ido parar a um atributo (alt, title…) saem sem estilo; as do texto viram <span style>
+        h = re.sub(r"<[^>]*>", lambda m: re.sub(f"[{_EST_INI}{_EST_FIM}]|{_EST_INI}?[0-9]+{_EST_MEIO}", "", m.group(0))
+                   if _EST_MEIO in m.group(0) or _EST_FIM in m.group(0) else m.group(0), h)
+        h = re.sub(_EST_INI + "([0-9]+)" + _EST_MEIO,
+                   lambda m: f'<span style="{html.escape(css_elementos[int(m.group(1))], quote=True)}">', h)
+        h = h.replace(_EST_FIM, "</span>")
     if edicao:
         h = _desmarcar(h)
     # um texto marcado que tenha ido parar a um atributo (nunca devia) não pode deixar as marcas no HTML
-    return h.replace(_INI, "").replace(_MEIO, "").replace(_FIM, "")
+    return h.replace(_INI, "").replace(_MEIO, "").replace(_FIM, "").replace(_EST_INI, "").replace(_EST_MEIO, "").replace(_EST_FIM, "")
 
 
 def ligacoes(conteudo: dict) -> list:

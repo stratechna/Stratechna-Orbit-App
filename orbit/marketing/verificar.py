@@ -75,12 +75,14 @@ def avaliar(c, html: str | None = None, ligacoes: bool = True) -> list:
             if modelos._contraste(cor, modelos._sobre(cor)) < 4.5:
                 out.append({"nivel": "aviso", "texto": f"{n}: a cor do botão ({cor}) tem pouco contraste com o texto "
                                                        "— escolha uma cor mais escura ou mais clara."})
-        # 14-12-2026: as cores escolhidas no painel do botão (cor livre e cor do texto)
-        for p, qual in (("bt_", "do botão"), ("bt2_", "do 2.º botão")):
-            fundo = (b.get(p + "cor_livre") or "").strip() if b.get(p + "cor") == "Outra" else ""
-            letra = (b.get(p + "cor_texto") or "").strip()
-            if not re.match(r"^#[0-9a-fA-F]{6}$", fundo) or b.get(p + "desenho") == "Contorno":
+        # 14-12-2026: as cores escolhidas no painel de cada botão (cor e cor do texto)
+        for campo, qual in (("botao_texto", "do botão"), ("botao_texto_2", "do 2.º botão")):
+            e = modelos._estilos(b).get(campo) or {}
+            fundo, letra = str(e.get("cor") or ""), str(e.get("cor_texto") or "")
+            if not (re.match(r"^#[0-9a-fA-F]{6}$", fundo) or re.match(r"^#[0-9a-fA-F]{6}$", letra)):
                 continue
+            if not re.match(r"^#[0-9a-fA-F]{6}$", fundo):
+                fundo = "#22303d"
             letra = letra if re.match(r"^#[0-9a-fA-F]{6}$", letra) else modelos._sobre(fundo)
             if modelos._contraste(fundo, letra) < 4.5:
                 out.append({"nivel": "aviso", "texto": f"{n}: o texto {qual} ({letra}) lê-se mal sobre a cor {fundo} — "

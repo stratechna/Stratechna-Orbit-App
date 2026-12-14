@@ -184,79 +184,12 @@
    "idx": 14
   },
   {
-   "fieldname": "bt_desenho",
-   "fieldtype": "Select",
-   "label": "Desenho do botão",
-   "options": "\nCheio\nContorno\nLigação",
-   "depends_on": "eval:[\"Botão\", \"Dois botões\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Produto em destaque\"].includes(doc.tipo)",
-   "description": "Vazio = o desenho de sempre deste bloco."
-  },
-  {
-   "fieldname": "bt_cor",
-   "fieldtype": "Select",
-   "label": "Cor do botão",
-   "options": "\nMarca\nDestaque\nOutra",
-   "depends_on": "eval:[\"Botão\", \"Dois botões\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Produto em destaque\"].includes(doc.tipo)"
-  },
-  {
-   "fieldname": "bt_cor_livre",
-   "fieldtype": "Color",
-   "label": "Cor escolhida",
-   "depends_on": "eval:doc.bt_cor === \"Outra\""
-  },
-  {
-   "fieldname": "bt_cor_texto",
-   "fieldtype": "Color",
-   "label": "Cor do texto do botão",
-   "depends_on": "eval:[\"Botão\", \"Dois botões\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Produto em destaque\"].includes(doc.tipo)",
-   "description": "Vazio = branco ou escuro, o que se ler melhor."
-  },
-  {
-   "fieldname": "bt_tamanho",
-   "fieldtype": "Select",
-   "label": "Tamanho do botão",
-   "options": "\nPequeno\nMédio\nGrande",
-   "depends_on": "eval:[\"Botão\", \"Dois botões\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Produto em destaque\"].includes(doc.tipo)"
-  },
-  {
-   "fieldname": "bt_cantos",
-   "fieldtype": "Select",
-   "label": "Cantos do botão",
-   "options": "\nRetos\nArredondados\nPílula",
-   "depends_on": "eval:[\"Botão\", \"Dois botões\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Produto em destaque\"].includes(doc.tipo)"
-  },
-  {
-   "fieldname": "bt_largura",
-   "fieldtype": "Select",
-   "label": "Largura do botão",
-   "options": "\nAutomática\nToda a largura",
-   "depends_on": "eval:[\"Botão\", \"Dois botões\", \"Imagem com título\", \"Imagem e texto\", \"Faixa de chamada\", \"Produto em destaque\"].includes(doc.tipo)"
-  },
-  {
-   "fieldname": "bt2_desenho",
-   "fieldtype": "Select",
-   "label": "Desenho do 2.º botão",
-   "options": "\nCheio\nContorno",
-   "depends_on": "eval:[\"Dois botões\"].includes(doc.tipo)"
-  },
-  {
-   "fieldname": "bt2_cor",
-   "fieldtype": "Select",
-   "label": "Cor do 2.º botão",
-   "options": "\nMarca\nDestaque\nOutra",
-   "depends_on": "eval:[\"Dois botões\"].includes(doc.tipo)"
-  },
-  {
-   "fieldname": "bt2_cor_livre",
-   "fieldtype": "Color",
-   "label": "Cor escolhida (2.º botão)",
-   "depends_on": "eval:doc.bt2_cor === \"Outra\""
-  },
-  {
-   "fieldname": "bt2_cor_texto",
-   "fieldtype": "Color",
-   "label": "Cor do texto do 2.º botão",
-   "depends_on": "eval:[\"Dois botões\"].includes(doc.tipo)"
+   "fieldname": "estilos",
+   "fieldtype": "Code",
+   "label": "Estilo dos elementos",
+   "options": "JSON",
+   "hidden": 1,
+   "description": "Escrito pelo editor: o estilo de cada título, texto e botão do bloco."
   },
   {
    "fieldname": "posicao",
@@ -387,7 +320,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-12-14 15:30:00.000000",
+ "modified": "2026-12-14 17:30:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "idx": 0,

@@ -9,6 +9,7 @@ da campanha mostra a tabela de blocos de sempre.
 """
 
 import json
+import re
 
 import frappe
 from frappe.utils import cint
@@ -150,7 +151,33 @@ def desenhar(doc) -> dict:
             avisos.append(f"O bloco {i + 1} está escondido no computador — no Outlook do Windows aparece na mesma.")
     # blocos que o desenhador deixou de fora (ex.: botão sem endereço): o editor lista-os para se poderem escolher
     escondidos = [i for i in range(len(dados.get("blocos") or [])) if f'ob-{i}"' not in html and f"ob-{i} " not in html]
-    return {"assunto": r["assunto"], "html": html, "kb": kb, "avisos": avisos, "escondidos": escondidos}
+    return {"assunto": r["assunto"], "html": html, "kb": kb, "avisos": avisos, "escondidos": escondidos,
+            **paleta(dados)}
+
+
+def paleta(dados: dict) -> dict:
+    """14-12-2026: as cores e as letras da marca da campanha (identidade vinda do portal, Identidade(s) de Marca),
+    para o painel de estilo de cada elemento do editor."""
+    from orbit.marketing import modelos
+    try:
+        ident = mensagem.identidade(None, dados.get("marca"), dados.get("dominio"))
+    except Exception:
+        ident = {}
+    nomes = {"primaria": "Primária", "secundaria": "Secundária", "acento": "Destaque", "texto": "Texto", "fundo": "Fundo"}
+    cores, vistas = [], set()
+    ordem = ["primaria", "secundaria", "acento", "texto", "fundo"]
+    for k, v in sorted((ident.get("cores") or {}).items(), key=lambda kv: ordem.index(kv[0]) if kv[0] in ordem else 9):
+        v = str(v or "").strip()
+        if re.match(r"^#[0-9a-fA-F]{6}$", v) and v.lower() not in vistas:
+            vistas.add(v.lower())
+            cores.append({"nome": nomes.get(k, k.capitalize()), "cor": v.upper()})
+    for v, nome in (("#FFFFFF", "Branco"), ("#16191D", "Quase preto")):
+        if v.lower() not in vistas:
+            cores.append({"nome": nome, "cor": v})
+    fontes = ident.get("fontes") or {}
+    return {"paleta": cores, "fontes": {"titulos": modelos.nome_da_fonte(fontes.get("titulos")) or None,
+                                        "texto": modelos.nome_da_fonte(fontes.get("texto")) or None,
+                                        "seguras": list(modelos.FONTES_SEGURAS)}}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -32,9 +32,9 @@ html,body{min-height:100%}
 .ob-fmt span:hover{background:#353c43}
 .ob-fmt .dica{cursor:default;opacity:.6;font-size:11px;padding-top:6px}
 .ob-fmt .dica:hover{background:none}
-.ob-btn{cursor:pointer;border-radius:4px}
-.ob:hover .ob-btn{outline:1px dashed rgba(37,99,235,.7);outline-offset:3px}
-.ob-btn.sel-sub{outline:2px solid #2563eb!important;outline-offset:3px}
+.ob-el{cursor:pointer}
+.ob:hover .ob-el{outline:1px dashed rgba(37,99,235,.7);outline-offset:3px}
+.ob-el.sel-sub{outline:2px solid #2563eb!important;outline-offset:3px;box-shadow:none}
 .ob-vazio{max-width:600px;margin:18px auto;padding:22px;border:2px dashed #9aa8b0;border-radius:10px;text-align:center;font:14px system-ui,sans-serif;color:#4a5a63;background:#fff}
 `;
 
@@ -48,11 +48,30 @@ function avaliarNoBloco(expr, b) {
 
 let CATALOGO = null;   // um por página: os campos e as secções não mudam enquanto se trabalha
 
+// 14-12-2026: escolher uma cor como no Elementor — as cores da marca (vindas do portal, Identidade(s) de Marca) em
+// amostras, «+» para juntar outra, e o valor que está agora no email (nunca «como está»).
+const igualCor = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+const CorEscolha = {
+  props: ["valor", "atual", "paleta"],
+  emits: ["escolher"],
+  computed: {
+    efectiva() { return this.valor || this.atual || ""; },
+    nome() { const p = (this.paleta || []).find((x) => igualCor(x.cor, this.efectiva)); return p ? p.nome : this.valor ? "cor própria" : this.efectiva ? "a do desenho" : "sem cor"; },
+  },
+  methods: { igualCor },
+  template: `<div class="ed-cores">
+      <button v-for="p in paleta" :key="p.cor" type="button" class="ed-amostra" :class="{ativa: igualCor(efectiva, p.cor)}" :style="{background: p.cor}" :title="p.nome + ' · ' + p.cor" :aria-label="p.nome + ' ' + p.cor" @click="$emit('escolher', p.cor)"></button>
+      <label class="ed-amostra ed-mais" title="Juntar outra cor">+<input type="color" :value="efectiva || '#000000'" @change="$emit('escolher', $event.target.value.toUpperCase(), true)"></label>
+    </div>
+    <div class="ed-cor-atual"><i :style="{background: efectiva || 'transparent'}"></i><span>{{ efectiva || '—' }}</span><small>{{ nome }}</small><button v-if="valor" type="button" class="ed-repor" title="Voltar à cor do desenho" @click="$emit('escolher', null)">↺ Repor</button></div>`,
+};
+
 export function criarMktEditor({ api, toast, carregarFicheiro }) {
   const ed = (m, a = {}, post = false) => api("orbit.marketing.editor." + m, a, post);
   const lp = (m, a = {}) => api("orbit.marketing.loja_produtos." + m, a);
 
   return {
+    components: { CorEscolha },
     props: ["doc", "ro", "gravar"],
     setup(props) {
       // 04-12-2026 (pedido do Vítor): na ficha só se VÊ o email; «Editar» abre o editor no ecrã inteiro (como o
@@ -155,7 +174,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       const tirarLinha = () => { if (linha) linha.remove(); };
       const marcarSel = () => {
         obs().forEach((el) => el.classList.toggle("sel", +el.dataset.n === sel.value && !sub.value));
-        (doc()?.querySelectorAll(".ob-btn") || []).forEach((a) => a.classList.toggle("sel-sub", +a.dataset.n === sel.value && +a.dataset.qual === sub.value));
+        (doc()?.querySelectorAll(".ob-el") || []).forEach((a) => a.classList.toggle("sel-sub", +a.dataset.n === sel.value && a.dataset.el === sub.value));
       };
 
       // ── F3: escrever no próprio email (duplo clique num texto da tela) ─────────────────────────────────────
@@ -269,14 +288,15 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             if (pega) pega.addEventListener("dragend", () => { el.classList.remove("a-mover"); tirarLinha(); });
             el.prepend(barra);
             el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); sub.value = null; sel.value = n; marcarSel(); });
-            if (COM_BOTAO[b.tipo]) el.querySelectorAll('[data-campo$=":botao_texto"],[data-campo$=":botao_texto_2"]').forEach((sp) => {
-              const a = sp.closest("a") || sp; const qual = sp.dataset.campo.endsWith("_2") ? 2 : 1;
-              a.classList.add("ob-btn"); a.dataset.n = n; a.dataset.qual = qual; a.title = "Clique para editar o botão; duplo clique no texto para o escrever";
-              a.addEventListener("click", (e) => {
+            el.querySelectorAll("[data-campo]").forEach((sp) => {
+              const [nn, campo] = sp.dataset.campo.split(":"); if (+nn !== n || !ELEMENTOS.includes(campo)) return;
+              const alvo = ehBotao(campo) ? (sp.closest("a") || sp) : sp;
+              alvo.classList.add("ob-el"); alvo.dataset.el = campo; alvo.dataset.n = n;
+              alvo.title = "Clique para editar este elemento; duplo clique para escrever aqui";
+              alvo.addEventListener("click", (e) => {
                 if (sp.isContentEditable) return;
                 e.preventDefault(); e.stopPropagation();
-                if (b.tipo === "Botão") { sub.value = null; sel.value = n; marcarSel(); return; }
-                pelaTela = sel.value !== n; sel.value = n; abrirBotao(qual);
+                pelaTela = sel.value !== n; sel.value = n; abrirElemento(campo);
               });
             });
           });
@@ -293,7 +313,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           });
           d.addEventListener("keydown", teclas);
         }
-        marcarSel(); altura(); sublinhar();
+        marcarSel(); altura(); sublinhar(); medir();
       };
       watch(() => r.value && r.value.html, async (h) => { if (!h) return; await nextTick(); if (ifr.value) { aEscrever = null; ifr.value.srcdoc = h; } });
       watch(vista, altura);
@@ -303,48 +323,103 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
 
       // ── painel do bloco escolhido ─────────────────────────────────────────────
       const bloco = computed(() => (sel.value !== null ? blocos()[sel.value] : null));
-      // 14-12-2026: o painel à maneira do Elementor — separadores Conteúdo / Estilo / Avançado, e o botão de um bloco
-      // escolhe-se na tela (ou em «Editar ›») e tem o seu próprio painel (texto e ligação; desenho, cores, tamanho…).
+      // 14-12-2026: o painel à maneira do Elementor — o bloco tem Conteúdo / Estilo / Avançado, e cada elemento dele
+      // (sobretítulo, título, subtítulo, texto, botão) escolhe-se na tela ou na lista «Elementos» e tem o seu próprio
+      // painel: Conteúdo (texto, ligação) e Estilo (letra, cor, tamanho…; nos botões também cantos e largura).
+      // O estilo fica no campo `estilos` do bloco (JSON por elemento; orbit/marketing/modelos.py::_estilos).
       const aba = ref("conteudo");     // conteudo | estilo | avancado
-      const sub = ref(null);           // null = o bloco; 1 ou 2 = o 1.º / 2.º botão do bloco
+      const sub = ref(null);           // null = o bloco; senão o elemento («titulo», «texto», «botao_texto»…)
       let pelaTela = false;
       watch(sel, () => { aba.value = "conteudo"; if (!pelaTela) sub.value = null; pelaTela = false; });
-      const COM_BOTAO = { "Botão": [1], "Dois botões": [1, 2], "Imagem com título": [1], "Imagem e texto": [1], "Faixa de chamada": [1], "Produto em destaque": [1] };
       const AVANCADO = ["espaco_cima", "espaco_baixo", "esconder_em", "mostrar_a", "mostrar_modo"];
-      const DO_BOTAO = {
-        1: { conteudo: ["botao_texto", "url"], estilo: ["bt_desenho", "bt_cor", "bt_cor_livre", "bt_cor_texto", "bt_tamanho", "bt_cantos", "bt_largura"] },
-        2: { conteudo: ["botao_texto_2", "url_2"], estilo: ["bt2_desenho", "bt2_cor", "bt2_cor_livre", "bt2_cor_texto", "bt_tamanho", "bt_cantos", "bt_largura"] },
-      };
-      const ROTULOS = { botao_texto: "Texto do botão", botao_texto_2: "Texto do botão", url: "Ligação", url_2: "Ligação", bt_desenho: "Desenho", bt2_desenho: "Desenho",
-        bt_cor: "Cor", bt2_cor: "Cor", bt_cor_livre: "Cor escolhida", bt2_cor_livre: "Cor escolhida", bt_cor_texto: "Cor do texto", bt2_cor_texto: "Cor do texto",
-        bt_tamanho: "Tamanho", bt_cantos: "Cantos", bt_largura: "Largura" };
-      const doBotao = (c) => /^bt2?_/.test(c.campo) || ["botao_texto", "botao_texto_2", "url_2"].includes(c.campo);
-      const abaDe = (c) => (AVANCADO.includes(c.campo) ? "avancado" : /^bt2?_/.test(c.campo) || c.grupo === "Estilo" ? "estilo" : "conteudo");
-      const rotulo = (c) => (sub.value || bloco.value?.tipo === "Botão" ? ROTULOS[c.campo] || c.rotulo : c.rotulo);
-      const comoLigacao = (b) => b.tipo === "Imagem e texto" && !["Cheio", "Contorno"].includes(b.bt_desenho);
-      const botoesDoBloco = computed(() => (bloco.value && bloco.value.tipo !== "Botão" ? COM_BOTAO[bloco.value.tipo] || [] : []));
-      const nomeBotao = (q) => (q === 2 ? "2.º botão" : bloco.value?.tipo === "Dois botões" ? "1.º botão" : bloco.value?.tipo === "Imagem e texto" && comoLigacao(bloco.value) ? "Ligação" : "Botão");
-      const abrirBotao = (q) => { sub.value = q; aba.value = "conteudo"; nextTick(marcarSel); };
-      const voltarAoBloco = () => { sub.value = null; aba.value = "conteudo"; nextTick(marcarSel); };
-      const campos = computed(() => {
+      const TEXTOS_EL = ["rotulo", "titulo", "subtitulo", "texto", "titulo_2", "texto_2"];
+      const BOTOES_EL = ["botao_texto", "botao_texto_2"];
+      const ELEMENTOS = [...TEXTOS_EL, ...BOTOES_EL];
+      const LIGACAO_DO = { botao_texto: "url", botao_texto_2: "url_2" };
+      const LIGACAO_SO_DO_BOTAO = ["Botão", "Dois botões", "Imagem com título", "Faixa de chamada", "Imagem e texto"];
+      const ehBotao = (k) => BOTOES_EL.includes(k);
+      const ehLigacao = (k) => k === "botao_texto" && bloco.value?.tipo === "Imagem e texto";
+      const camposBase = computed(() => {
         const b = bloco.value; if (!b || !cat.value) return [];
-        const base = cat.value.campos.filter((c) => (c.tipos ? c.tipos.includes(b.tipo) : c.condicao ? avaliarNoBloco(c.condicao, b) : true));
-        if (sub.value) {
-          let nomes = DO_BOTAO[sub.value][aba.value] || [];
-          if (comoLigacao(b)) nomes = nomes.filter((n) => ["botao_texto", "url", "bt_desenho", "bt_cor", "bt_cor_livre"].includes(n));
-          return nomes.map((n) => base.find((c) => c.campo === n)).filter(Boolean);
-        }
-        return base.filter((c) => {
-          if (["Botão", "Dois botões"].includes(b.tipo) && ["variante", "cor_botao"].includes(c.campo)) return false;   // passaram ao estilo do botão
-          if (b.tipo !== "Botão" && COM_BOTAO[b.tipo] && (doBotao(c) || (c.campo === "url" && ["Imagem com título", "Faixa de chamada", "Dois botões"].includes(b.tipo)))) return false;
-          return abaDe(c) === aba.value;
-        });
+        return cat.value.campos.filter((c) => (c.tipos ? c.tipos.includes(b.tipo) : c.condicao ? avaliarNoBloco(c.condicao, b) : true));
       });
+      const elementosDoBloco = computed(() => { const n = new Set(camposBase.value.map((c) => c.campo)); return ELEMENTOS.filter((k) => n.has(k)); });
+      const nomeElemento = (k) => {
+        const t = bloco.value?.tipo;
+        if (k === "botao_texto") return t === "Dois botões" ? "1.º botão" : t === "Imagem e texto" ? "Ligação" : "Botão";
+        if (k === "botao_texto_2") return "2.º botão";
+        return (camposBase.value.find((c) => c.campo === k) || {}).rotulo || k;
+      };
+      const abrirElemento = (k) => { sub.value = k; aba.value = "conteudo"; nextTick(() => { marcarSel(); medir(); }); };
+      const voltarAoBloco = () => { sub.value = null; aba.value = "conteudo"; nextTick(marcarSel); };
+      const abaDe = (c) => (AVANCADO.includes(c.campo) ? "avancado" : c.grupo === "Estilo" ? "estilo" : "conteudo");
+      const rotulo = (c) => c.rotulo;
+      const campos = computed(() => {
+        const b = bloco.value; if (!b || sub.value) return [];
+        const fora = new Set(elementosDoBloco.value);
+        if (elementosDoBloco.value.some(ehBotao)) fora.add("url_2");
+        if (LIGACAO_SO_DO_BOTAO.includes(b.tipo)) fora.add("url");
+        fora.add("cor_botao");                                   // passou à cor do próprio botão
+        if (b.tipo === "Botão") fora.add("variante");            // cheio/contorno/toda a largura: agora no botão
+        return camposBase.value.filter((c) => !fora.has(c.campo) && abaDe(c) === aba.value);
+      });
+
+      // o estilo de cada elemento
+      const lerEst = (b) => { try { const e = typeof b?.estilos === "string" ? JSON.parse(b.estilos || "{}") : (b?.estilos || {}); return e && typeof e === "object" ? e : {}; } catch (e) { return {}; } };
+      const est = computed(() => (bloco.value && sub.value ? lerEst(bloco.value)[sub.value] || {} : {}));
+      const porEst = (prop, valor, aEscrever = false) => {
+        const b = bloco.value, k = sub.value; if (!b || !k) return;
+        const e = lerEst(b); const x = { ...(e[k] || {}) };
+        if (valor === null || valor === "" || valor === undefined) delete x[prop]; else x[prop] = valor;
+        if (Object.keys(x).length) e[k] = x; else delete e[k];
+        b.estilos = Object.keys(e).length ? JSON.stringify(e) : "";
+        aEscrever ? mexeu() : mudou();
+      };
+      // o que está agora no email (lido na tela), para cada opção mostrar o valor verdadeiro
+      const medido = ref({});
+      const hexDe = (c) => { const m = String(c || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/); if (!m || (m[4] !== undefined && +m[4] === 0)) return ""; return "#" + [m[1], m[2], m[3]].map((x) => (+x).toString(16).padStart(2, "0")).join("").toUpperCase(); };
+      const medir = () => {
+        const d = doc(), k = sub.value, n = sel.value;
+        if (!d || !k || n === null) { medido.value = {}; return; }
+        const sp = d.querySelector(`[data-campo="${n}:${k}"]`) || d.querySelector(`[data-campo="${n}:${k}:0"]`);
+        if (!sp) { medido.value = {}; return; }
+        const a = ehBotao(k) ? sp.closest("a") || sp : sp;
+        const cs = d.defaultView.getComputedStyle(a), cl = d.defaultView.getComputedStyle(sp);
+        const px = Math.round(parseFloat(cl.fontSize) || 0), raio = parseFloat(cs.borderTopLeftRadius) || 0, tb = a.closest("table");
+        medido.value = {
+          cor: ehBotao(k) && !ehLigacao(k) ? hexDe(cs.backgroundColor) || hexDe(cs.borderTopColor) : hexDe(cl.color),
+          cor_texto: hexDe(cl.color), tamanho: px, fonte: cl.fontFamily.split(",")[0].replace(/['"]/g, "").trim(),
+          peso: +cl.fontWeight >= 600 ? "Negrito" : "Normal", italico: cl.fontStyle === "italic" ? 1 : 0,
+          tamanho_botao: px <= 14 ? "Pequeno" : px >= 18 ? "Grande" : "Médio",
+          cantos: raio >= 100 ? "Pílula" : raio <= 1 ? "Retos" : "Arredondados",
+          largura: tb && (tb.getAttribute("width") === "100%" || tb.style.width === "100%") ? "Toda a largura" : "Automática",
+        };
+      };
+      const val = (prop) => { const v = est.value[prop]; return v !== undefined && v !== "" ? v : medido.value[prop === "tamanho" && ehBotao(sub.value) ? "tamanho_botao" : prop]; };
+      const coresNovas = ref([]);
+      const paleta = computed(() => {
+        const l = [...((r.value && r.value.paleta) || [])];
+        const junta = (cor, nome) => { if (cor && /^#[0-9a-f]{6}$/i.test(cor) && !l.some((x) => igualCor(x.cor, cor))) l.push({ nome, cor: cor.toUpperCase() }); };
+        blocos().forEach((b) => { Object.values(lerEst(b)).forEach((e) => { junta(e.cor, "usada nesta mensagem"); junta(e.cor_texto, "usada nesta mensagem"); }); junta(b.cor_fundo, "usada nesta mensagem"); });
+        coresNovas.value.forEach((c) => junta(c, "cor própria"));
+        return l;
+      });
+      const coresNovasJuntar = (c) => { coresNovas.value = [...coresNovas.value, c]; };
+      const escolherCor = (prop, cor, nova) => { if (nova && cor) coresNovasJuntar(cor); porEst(prop, cor); };
+      const fontesOpcoes = computed(() => {
+        const f = (r.value && r.value.fontes) || {}, l = [];
+        if (f.titulos) l.push({ v: f.titulos, l: `${f.titulos} — títulos da marca` });
+        if (f.texto && f.texto !== f.titulos) l.push({ v: f.texto, l: `${f.texto} — texto da marca` });
+        (f.seguras || []).forEach((x) => l.push({ v: x, l: x }));
+        const agora = val("fonte"); if (agora && !l.some((x) => x.v === agora)) l.unshift({ v: agora, l: `${agora} — a de agora` });
+        return l;
+      });
+      watch(sub, () => nextTick(medir));
+
       // as opções de um Select que valem para este bloco: o «Desenho» do tipo e, nos blocos com cartões, só os fundos claros
       const opcoes = (c) => {
         const b = bloco.value;
         if (c.campo === "variante") return (cat.value?.variantes || {})[b.tipo] || c.opcoes;
-        if (c.campo === "bt_desenho" && b.tipo !== "Imagem e texto") return c.opcoes.filter((o) => o !== "Ligação");
         if (c.campo === "fundo" && (cat.value?.so_fundos_claros || []).includes(b.tipo)) return c.opcoes.filter((o) => ["Branco", "Suave"].includes(o));
         return c.opcoes;
       };
@@ -523,7 +598,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       };
 
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
-      return { aba, sub, botoesDoBloco, nomeBotao, abrirBotao, voltarAoBloco, rotulo, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+      return { aba, sub, elementosDoBloco, nomeElemento, abrirElemento, voltarAoBloco, rotulo, ehBotao, ehLigacao, LIGACAO_DO, coresNovasJuntar, est, val, porEst, paleta, escolherCor, fontesOpcoes, medido, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
         escuro, verComo, publicos, verif, aVerificar, verificar, aReescrever, reescrever, guardadas, usarGuardado, guardarComo, apagarGuardado, versoesAbertas, versoesLista, abrirVersoes, reporVersao, quando,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
@@ -587,13 +662,44 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       </div>
       <aside class="ed-painel" v-if="!ver">
         <template v-if="bloco">
-          <header><b v-if="!sub">{{ bloco.tipo }}</b><b v-else><button class="ed-migalha" @click="voltarAoBloco" title="Voltar às opções do bloco">← {{ bloco.tipo }}</button> › {{ nomeBotao(sub) }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
+          <header><b v-if="!sub">{{ bloco.tipo }}</b><b v-else><button class="ed-migalha" @click="voltarAoBloco" title="Voltar às opções do bloco">← {{ bloco.tipo }}</button> › {{ nomeElemento(sub) }}</b><span class="sub">bloco {{ sel + 1 }} de {{ blocos().length }}</span></header>
           <div class="ed-accoes" v-if="sub"></div>
           <div class="ed-accoes" v-else-if="!fixo(bloco)"><button class="btn sm" @click="subir(sel)" :disabled="sel===0">↑ Subir</button><button class="btn sm" @click="descer(sel)" :disabled="sel===blocos().length-1">↓ Descer</button><button class="btn sm" @click="duplicar(sel)">⧉ Duplicar</button><button class="btn sm" @click="apagar(sel)">✕ Apagar</button><button class="btn sm" @click="guardarComo('Secção')" title="Fica na paleta, em «Guardados», para outras campanhas">☆ Guardar como secção</button><button class="btn sm" :disabled="aReescrever" @click="reescrever" title="A IA reescreve os textos deste bloco (gasta créditos de IA da conta)">{{ aReescrever ? 'A reescrever…' : '✨ Reescrever com IA' }}</button></div>
           <div class="ed-accoes" v-else><span class="sub" style="font-size:12px">Está sempre no email; só se troca o desenho.</span><button class="btn sm" @click="apagar(sel)">Repor o de origem</button></div>
           <div class="ed-abas" role="tablist"><button role="tab" :class="{ativo: aba==='conteudo'}" @click="aba='conteudo'">Conteúdo</button><button role="tab" :class="{ativo: aba==='estilo'}" @click="aba='estilo'">Estilo</button><button v-if="!sub" role="tab" :class="{ativo: aba==='avancado'}" @click="aba='avancado'">Avançado</button></div>
-          <template v-if="!sub && aba==='conteudo'"><button v-for="q in botoesDoBloco" :key="q" class="ed-botao-ir" @click="abrirBotao(q)"><span><small>{{ nomeBotao(q) }}</small>{{ bloco[q===2 ? 'botao_texto_2' : 'botao_texto'] || '(sem texto)' }}</span><b>Editar ›</b></button></template>
-          <p v-if="sub && bloco.tipo==='Dois botões' && aba==='estilo'" class="sub ed-nota">O tamanho, os cantos e a largura valem para os dois botões.</p>
+          <template v-if="!sub && aba==='conteudo' && elementosDoBloco.length"><h6 class="ed-grupo-campos">Elementos</h6>
+            <button v-for="k in elementosDoBloco" :key="k" class="ed-botao-ir" @click="abrirElemento(k)"><span><small>{{ nomeElemento(k) }}</small>{{ bloco[k] ? String(bloco[k]).split('\\n')[0] : '(vazio)' }}</span><b>Editar ›</b></button>
+            <h6 v-if="campos.length" class="ed-grupo-campos">Bloco</h6></template>
+          <template v-if="sub && aba==='conteudo'">
+            <div class="erp-campo"><label>{{ ehBotao(sub) ? 'Texto do botão' : 'Texto' }}</label>
+              <textarea v-if="['texto','texto_2'].includes(sub)" v-model="bloco[sub]" rows="6" @input="mexeu"></textarea>
+              <input v-else v-model="bloco[sub]" @input="mexeu"></div>
+            <div class="erp-campo" v-if="LIGACAO_DO[sub]"><label>Ligação</label><input v-model="bloco[LIGACAO_DO[sub]]" @input="mexeu" placeholder="https://…"></div>
+          </template>
+          <template v-if="sub && aba==='estilo'">
+            <div class="erp-campo"><label>{{ ehBotao(sub) && !ehLigacao(sub) ? 'Cor do botão' : 'Cor' }}</label>
+              <cor-escolha :valor="est.cor" :atual="medido.cor" :paleta="paleta" @escolher="(c, n) => escolherCor('cor', c, n)"></cor-escolha></div>
+            <div class="erp-campo" v-if="ehBotao(sub) && !ehLigacao(sub)"><label>Cor do texto</label>
+              <cor-escolha :valor="est.cor_texto" :atual="medido.cor_texto" :paleta="paleta" @escolher="(c, n) => escolherCor('cor_texto', c, n)"></cor-escolha></div>
+            <div class="erp-campo"><label>Letra</label>
+              <select :value="val('fonte')" @change="porEst('fonte', $event.target.value)"><option v-for="f in fontesOpcoes" :key="f.v" :value="f.v">{{ f.l }}</option></select>
+              <button v-if="est.fonte" class="ed-repor" @click="porEst('fonte', null)">↺ Repor</button></div>
+            <div class="erp-campo" v-if="!ehBotao(sub)"><label>Tamanho</label>
+              <div class="ed-num"><input type="number" min="8" max="96" :value="val('tamanho')" @change="porEst('tamanho', +$event.target.value || null)"><span>px</span>
+                <button v-if="est.tamanho" class="ed-repor" @click="porEst('tamanho', null)">↺ Repor</button></div></div>
+            <div class="erp-campo" v-if="!ehBotao(sub)"><label>Peso</label>
+              <div class="ed-seg"><button v-for="o in ['Normal','Negrito']" :key="o" :class="{ativo: val('peso')===o}" @click="porEst('peso', o)">{{ o }}</button></div></div>
+            <div class="erp-campo" v-if="!ehBotao(sub)"><label>Itálico</label>
+              <div class="ed-seg"><button :class="{ativo: !val('italico')}" @click="porEst('italico', 0)">Não</button><button :class="{ativo: !!val('italico')}" @click="porEst('italico', 1)">Sim</button></div></div>
+            <div class="erp-campo" v-if="ehBotao(sub)"><label>Tamanho</label>
+              <div class="ed-seg"><button v-for="o in ['Pequeno','Médio','Grande']" :key="o" :class="{ativo: val('tamanho')===o}" @click="porEst('tamanho', o)">{{ o }}</button></div></div>
+            <template v-if="ehBotao(sub) && !ehLigacao(sub)">
+              <div class="erp-campo"><label>Cantos</label>
+                <div class="ed-seg"><button v-for="o in ['Retos','Arredondados','Pílula']" :key="o" :class="{ativo: val('cantos')===o}" @click="porEst('cantos', o)">{{ o }}</button></div></div>
+              <div class="erp-campo"><label>Largura</label>
+                <div class="ed-seg"><button v-for="o in ['Automática','Toda a largura']" :key="o" :class="{ativo: val('largura')===o}" @click="porEst('largura', o)">{{ o }}</button></div></div>
+            </template>
+          </template>
           <template v-for="(c, ci) in campos" :key="c.campo">
             <h6 v-if="novoGrupo(ci) && campos.length > 1 && !sub && !['Conteúdo','Estilo'].includes(c.grupo)" class="ed-grupo-campos">{{ c.grupo }}</h6>
             <div class="erp-campo" v-if="c.campo==='produtos_ids'">
@@ -620,13 +726,11 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Select'">
               <label>{{ rotulo(c) }}</label>
-              <select :value="bloco[c.campo] || opcoes(c)[0]" @change="bloco[c.campo] = $event.target.value; mudou()"><option v-for="o in opcoes(c)" :key="o" :value="o">{{ o || (['espaco_cima','espaco_baixo'].includes(c.campo) || /^bt/.test(c.campo) ? 'Como está' : c.campo==='esconder_em' ? 'Nunca' : '—') }}</option></select>
+              <select :value="bloco[c.campo] || opcoes(c)[0]" @change="bloco[c.campo] = $event.target.value; mudou()"><option v-for="o in opcoes(c)" :key="o" :value="o">{{ o || (['espaco_cima','espaco_baixo'].includes(c.campo) ? 'Normal' : c.campo==='esconder_em' ? 'Nunca' : '—') }}</option></select>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Color'">
               <label>{{ rotulo(c) }}</label>
-              <div class="ed-cor"><input type="color" :value="bloco[c.campo] || '#ffffff'" @input="bloco[c.campo] = $event.target.value; mexeu()">
-                <input v-model="bloco[c.campo]" @input="mexeu" placeholder="Como está (ex.: #012270)">
-                <button v-if="bloco[c.campo]" class="btn sm" title="Tirar a cor" @click="bloco[c.campo] = ''; mudou()">✕</button></div>
+              <cor-escolha :valor="bloco[c.campo]" :atual="''" :paleta="paleta" @escolher="(x, n) => { if (n && x) coresNovasJuntar(x); bloco[c.campo] = x || ''; mudou(); }"></cor-escolha>
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Attach Image'">
               <label>{{ rotulo(c) }}</label>
@@ -647,7 +751,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <p v-if="daLoja" class="sub ed-nota">Os produtos vêm da loja na hora: só os publicados e em stock ou sob encomenda, com as imagens e os preços da loja. O preço confirma-se ao aprovar e outra vez antes de sair.</p>
           <p v-if="['Vantagens em colunas','Números','Lista de artigos','Evento'].includes(bloco.tipo)" class="sub ed-nota">O conteúdo deste bloco vem dos campos da campanha («A mensagem»).</p>
         </template>
-        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Como no Elementor, cada bloco tem três separadores: <b>Conteúdo</b> (textos, imagens, ligações), <b>Estilo</b> (desenho, fundo, cores) e <b>Avançado</b> (espaços, esconder, quem vê).</p><p><b>Clique num botão</b> da tela para o editar à parte: texto e ligação, desenho, cor, cor do texto, tamanho, cantos e largura.</p><p>No fim, «Guardar» (em cima, à direita).</p></div>
+        <div v-else class="ed-dica"><b>Como se monta</b><p>Arraste uma secção ou um bloco da esquerda para a tela, ou clique nele para o pôr a seguir ao escolhido.</p><p>Clique num bloco da tela para o editar aqui. ⠿ arrasta, ⧉ duplica, ✕ apaga.</p><p><b>Duplo clique num texto</b> para escrever no próprio email; nos textos há negrito, itálico e ligação. <code v-pre>{{nome|Cliente}}</code> põe o nome da pessoa (ou «Cliente» se não houver).</p><p>O cabeçalho e o rodapé legal são da marca e estão sempre lá: clique neles para trocar o desenho.</p><p>Como no Elementor, cada bloco tem três separadores: <b>Conteúdo</b> (textos, imagens, ligações), <b>Estilo</b> (desenho, fundo, cores) e <b>Avançado</b> (espaços, esconder, quem vê).</p><p><b>Clique num título, texto ou botão</b> da tela para o editar à parte: o texto e, em «Estilo», a letra, a cor (as da marca ou outra), o tamanho e — nos botões — os cantos e a largura.</p><p>No fim, «Guardar» (em cima, à direita).</p></div>
       </aside>
       </div>
     </div>`,
