@@ -1042,6 +1042,21 @@ def _desmarcar(h: str) -> str:
 FIXOS = ("Cabeçalho", "Rodapé")
 
 
+def _vazio_na_tela(t: _Tema, b: dict) -> str:
+    """Só no editor: o lugar de um bloco que não aparece no email, com o motivo. Nunca no email que sai."""
+    tipo = b.get("tipo") or "Bloco"
+    if tipo == "Redes sociais":
+        porque = "Sem endereços das redes na Identidade de Marca (portal). Assim que houver, aparecem aqui."
+    elif tipo in ("Produtos", "Produto em destaque"):
+        porque = "Sem produtos para mostrar com esta escolha."
+    else:
+        porque = "Falta preencher — não aparece no email."
+    return _sec(_col(f'<mj-text align="center" padding="0"><div style="border:2px dashed #b8c2cc;border-radius:10px;'
+                     f'padding:10px 14px;color:#6b7280;font-size:13px;line-height:1.4;background:#f7f9fa">'
+                     f'<b style="color:#374151">{_e(tipo)}</b><br>{_e(porque)}</div></mj-text>'),
+                "#ffffff", f"6px {LATERAL}px")
+
+
 def _desenhar(t: _Tema, blocos: list, c: dict, ir, edicao: bool = False) -> str:
     """Os blocos pela ordem. Depois de um «Produto em destaque», as grelhas
     seguintes deixam de fora o produto que ele já mostrou."""
@@ -1054,6 +1069,10 @@ def _desenhar(t: _Tema, blocos: list, c: dict, ir, edicao: bool = False) -> str:
         if b.get("_produtos") is not None:
             b = {**b, "_produtos": [p for p in b["_produtos"] if p.get("url") not in mostrados]}
         h = _bloco(t, b, c, ir)
+        if edicao and not h.strip():
+            # 14-12-2026: na tela, um bloco que não sai no email (falta preencher) fica à vista, para se escolher
+            saida.append(_marcar(_vazio_na_tela(t, b), f"ob ob-{i} ob-falta"))
+            continue
         saida.append(_marcar(h, f"ob ob-{i}") if edicao else h)
         if b.get("_produtos") is not None:
             usados = b["_produtos"][:1] if b.get("tipo") == "Produto em destaque" else b["_produtos"][:int(b.get("maximo") or 6)]
@@ -1351,7 +1370,9 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
         f'{{ width:100% !important; max-width:100% !important; }} }} {esconder}</mj-style>'
         f'</mj-head><mj-body background-color="{t.fundo_pagina}" width="{LARGURA}px">'
         f'<mj-wrapper padding="28px 0 0" background-color="{t.fundo_pagina}">'
-        + cab + corpo + _espaco(12) + rod
+        # 14-12-2026: no editor de blocos o espaço antes do rodapé é o do último bloco («Espaço» ou «Avançado»); a faixa
+        # branca de 12 px aparecia como um intervalo sem dono entre o último bloco e o rodapé
+        + cab + corpo + ("" if conteudo.get("blocos") else _espaco(12)) + rod
         + f'</mj-wrapper>{rastos}</mj-body></mjml>')
     _CSS_ELEMENTOS.reset(marca_css)
     resultado = mjml2html(fonte_mjml)

@@ -138,19 +138,22 @@ def desenhar(doc) -> dict:
         avisos.append(f"O email tem ≈ {kb} KB. A partir de 102 KB o Gmail corta-o e esconde o fim (e a ligação de "
                       "remover). Tire blocos ou produtos.")
     dados = json.loads(doc) if isinstance(doc, str) else dict(doc)
+
+    def na_tela(i):   # 14-12-2026: os blocos vazios têm um lugar na tela (ob-falta), mas não saem no email
+        return (f'ob-{i}"' in html or f"ob-{i} " in html) and f"ob-{i} ob-falta" not in html
     for i, b in enumerate(dados.get("blocos") or []):
         if b.get("tipo") in ("Produtos", "Produto em destaque") and (b.get("produtos_fonte") or "Montra da campanha") != "Montra da campanha":
-            if f'ob-{i}"' not in html:
+            if not na_tela(i):
                 avisos.append(f"O bloco {i + 1} («{b['tipo']}») não encontrou produtos na loja com essa regra — não aparece no email.")
         elif b.get("tipo") in ("Produtos", "Produto em destaque") and not (dados.get("produtos") or []):
             avisos.append(f"O bloco {i + 1} («{b['tipo']}») segue a montra da campanha, que está vazia — escolha «Que produtos».")
-        elif b.get("tipo") == "Redes sociais" and f'ob-{i}"' not in html and f"ob-{i} " not in html:
+        elif b.get("tipo") == "Redes sociais" and not na_tela(i):
             avisos.append(f"O bloco {i + 1} («Redes sociais») não tem redes para mostrar: a identidade da marca não "
                           "tem endereços das redes.")
         if b.get("esconder_em") == "No computador":
             avisos.append(f"O bloco {i + 1} está escondido no computador — no Outlook do Windows aparece na mesma.")
     # blocos que o desenhador deixou de fora (ex.: botão sem endereço): o editor lista-os para se poderem escolher
-    escondidos = [i for i in range(len(dados.get("blocos") or [])) if f'ob-{i}"' not in html and f"ob-{i} " not in html]
+    escondidos = [i for i in range(len(dados.get("blocos") or [])) if not na_tela(i)]
     return {"assunto": r["assunto"], "html": html, "kb": kb, "avisos": avisos, "escondidos": escondidos,
             **remetente_visto(dados), **paleta(dados)}
 

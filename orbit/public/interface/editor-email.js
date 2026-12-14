@@ -66,12 +66,24 @@ const CorEscolha = {
     <div class="ed-cor-atual"><i :style="{background: efectiva || 'transparent'}"></i><span>{{ efectiva || '—' }}</span><small>{{ nome }}</small><button v-if="valor" type="button" class="ed-repor" title="Voltar à cor do desenho" @click="$emit('escolher', null)">↺ Repor</button></div>`,
 };
 
+// 14-12-2026: número com − e + próprios (as setas do navegador não davam passos fiáveis no painel); escreve-se também à mão.
+const NumPasso = {
+  props: ["valor", "min", "max", "passo", "unidade"],
+  emits: ["mudar"],
+  methods: {
+    limpo(v) { const n = Math.round(v * 10) / 10; return Math.min(+this.max, Math.max(+this.min, n)); },
+    somar(d) { const b = this.valor === "" || this.valor === null || this.valor === undefined || isNaN(+this.valor) ? 0 : +this.valor; this.$emit("mudar", this.limpo(b + d * (+this.passo || 1))); },
+    escrito(e) { const t = String(e.target.value).replace(",", ".").trim(); if (t === "") { this.$emit("mudar", null); return; } const n = parseFloat(t); if (isNaN(n)) { e.target.value = this.valor ?? ""; return; } this.$emit("mudar", this.limpo(n)); },
+  },
+  template: `<div class="ed-num"><div class="ed-passo"><button type="button" aria-label="Menos" @click="somar(-1)">−</button><input type="text" inputmode="decimal" :value="valor ?? ''" @change="escrito" @keydown.up.prevent="somar(1)" @keydown.down.prevent="somar(-1)"><button type="button" aria-label="Mais" @click="somar(1)">+</button></div><span>{{ unidade }}</span><slot></slot></div>`,
+};
+
 export function criarMktEditor({ api, toast, carregarFicheiro }) {
   const ed = (m, a = {}, post = false) => api("orbit.marketing.editor." + m, a, post);
   const lp = (m, a = {}) => api("orbit.marketing.loja_produtos." + m, a);
 
   return {
-    components: { CorEscolha },
+    components: { CorEscolha, NumPasso },
     props: ["doc", "ro", "gravar"],
     setup(props) {
       // 04-12-2026 (pedido do Vítor): na ficha só se VÊ o email; «Editar» abre o editor no ecrã inteiro (como o
@@ -172,6 +184,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         else { const l = obs(); if (l.length) l[l.length - 1].after(linha); else (d.querySelector(".ob-vazio") || d.querySelector(".ob-rod") || d.body).before(linha); }
       };
       const tirarLinha = () => { if (linha) linha.remove(); };
+      // 14-12-2026: escolher um bloco na lista do topo leva a tela até ele (fica com a borda azul, como na tela)
+      const irPara = (i) => { sel.value = i; sub.value = null; nextTick(() => { const el = obs().find((e) => +e.dataset.n === i); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }); };
       const marcarSel = () => {
         obs().forEach((el) => el.classList.toggle("sel", +el.dataset.n === sel.value && !sub.value));
         (doc()?.querySelectorAll(".ob-el") || []).forEach((a) => a.classList.toggle("sel-sub", +a.dataset.n === sel.value && a.dataset.el === sub.value));
@@ -330,7 +344,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       const aba = ref("conteudo");     // conteudo | estilo | avancado
       const sub = ref(null);           // null = o bloco; senão o elemento («titulo», «texto», «botao_texto»…)
       let pelaTela = false;
-      watch(sel, () => { aba.value = "conteudo"; if (!pelaTela) sub.value = null; pelaTela = false; });
+      watch(sel, () => { aba.value = "conteudo"; if (!pelaTela) sub.value = null; pelaTela = false; nextTick(marcarSel); });   // 14-12-2026: a borda azul também quando se escolhe fora da tela (lista do topo, subir, descer)
       const AVANCADO = ["espaco_cima", "espaco_baixo", "esconder_em", "mostrar_a", "mostrar_modo"];
       const TEXTOS_EL = ["rotulo", "titulo", "subtitulo", "texto", "titulo_2", "texto_2"];
       const BOTOES_EL = ["botao_texto", "botao_texto_2"];
@@ -651,7 +665,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       };
 
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
-      return { estK, porEstK, medidoFixo, valFixo, caixa, caixaVista, abrirCaixa, assuntoVisto, preVisto, fecharCaixa, ifrCaixa, ajustarCaixa, remetenteNome, remetenteEmail, quandoSai, inicial, corMarca, aba, sub, elementosDoBloco, nomeElemento, abrirElemento, voltarAoBloco, rotulo, ehBotao, ehLigacao, LIGACAO_DO, coresNovasJuntar, est, val, porEst, paleta, escolherCor, fontesOpcoes, medido, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+      return { irPara, estK, porEstK, medidoFixo, valFixo, caixa, caixaVista, abrirCaixa, assuntoVisto, preVisto, fecharCaixa, ifrCaixa, ajustarCaixa, remetenteNome, remetenteEmail, quandoSai, inicial, corMarca, aba, sub, elementosDoBloco, nomeElemento, abrirElemento, voltarAoBloco, rotulo, ehBotao, ehLigacao, LIGACAO_DO, coresNovasJuntar, est, val, porEst, paleta, escolherCor, fontesOpcoes, medido, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
         escuro, verComo, publicos, verif, aVerificar, verificar, aReescrever, reescrever, guardadas, usarGuardado, guardarComo, apagarGuardado, versoesAbertas, versoesLista, abrirVersoes, reporVersao, quando,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
@@ -727,7 +741,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <button v-if="!ro && !aEditar" class="btn prim ed-editar" :disabled="aAbrir" @click="editar">{{ aAbrir ? 'A abrir…' : '✎ Editar a mensagem' }}</button>
         </div>
         <div v-if="!ver && r && r.escondidos && r.escondidos.length" class="ed-escondidos"><span class="sub">Não aparecem no email (falta preencher):</span>
-          <button v-for="i in r.escondidos.filter(i => blocos()[i])" :key="i" class="reg-chip" :class="{ativo: sel===i}" @click="sel = i">{{ blocos()[i].tipo }} · bloco {{ i + 1 }}</button></div>
+          <button v-for="i in r.escondidos.filter(i => blocos()[i])" :key="i" class="reg-chip" :class="{ativo: sel===i}" @click="irPara(i)">{{ blocos()[i].tipo }} · bloco {{ i + 1 }}</button></div>
         <div v-if="verif" :class="['ed-verif', !verif.length ? 'ok' : verif.some((v) => v.nivel === 'erro') ? 'erro' : 'aviso']"><b v-if="!verif.length">✓ Está tudo bem: ligações a abrir, imagens descritas, contraste, tamanho, assunto e sem palavras de spam.</b>
           <div v-for="(v,i) in verif" :key="i" :class="['ed-verif-l', v.nivel]">{{ v.nivel === 'erro' ? '✕' : '•' }} {{ v.texto }}</div></div>
         <div v-if="r && r.avisos && r.avisos.length" class="ed-avisos"><div v-for="a in r.avisos" :key="a" class="aviso">{{ a }}</div></div>
@@ -761,8 +775,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
               <select :value="val('fonte')" @change="porEst('fonte', $event.target.value)"><option v-for="f in fontesOpcoes" :key="f.v" :value="f.v">{{ f.l }}</option></select>
               <button v-if="est.fonte" class="ed-repor" @click="porEst('fonte', null)">↺ Repor</button></div>
             <div class="erp-campo" v-if="!ehBotao(sub)"><label>Tamanho</label>
-              <div class="ed-num"><input type="number" min="8" max="96" :value="val('tamanho')" @change="porEst('tamanho', +$event.target.value || null)"><span>px</span>
-                <button v-if="est.tamanho" class="ed-repor" @click="porEst('tamanho', null)">↺ Repor</button></div></div>
+              <num-passo :valor="val('tamanho')" min="8" max="96" passo="1" unidade="px" @mudar="(v) => porEst('tamanho', v)">
+                <button v-if="est.tamanho" class="ed-repor" @click="porEst('tamanho', null)">↺ Repor</button></num-passo></div>
             <div class="erp-campo" v-if="ehBotao(sub)"><label>Tamanho</label>
               <div class="ed-seg"><button v-for="o in ['Pequeno','Médio','Grande']" :key="o" :class="{ativo: val('tamanho')===o}" @click="porEst('tamanho', o)">{{ o }}</button></div></div>
             <div class="erp-campo"><label>Peso</label>
@@ -770,8 +784,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             <div class="erp-campo"><label>Itálico</label>
               <div class="ed-seg"><button :class="{ativo: !val('italico')}" @click="porEst('italico', 0)">Não</button><button :class="{ativo: !!val('italico')}" @click="porEst('italico', 1)">Sim</button></div></div>
             <div class="erp-campo"><label>Espaçamento das letras</label>
-              <div class="ed-num"><input type="number" min="-5" max="20" step="0.1" :value="val('espacamento')" @change="porEst('espacamento', $event.target.value === '' ? null : Math.round(+$event.target.value * 10) / 10)"><span>px</span>
-                <button v-if="est.espacamento !== undefined" class="ed-repor" @click="porEst('espacamento', null)">↺ Repor</button></div></div>
+              <num-passo :valor="val('espacamento')" min="-5" max="20" passo="0.5" unidade="px" @mudar="(v) => porEst('espacamento', v)">
+                <button v-if="est.espacamento !== undefined" class="ed-repor" @click="porEst('espacamento', null)">↺ Repor</button></num-passo></div>
             <template v-if="ehBotao(sub) && !ehLigacao(sub)">
               <div class="erp-campo"><label>Cantos</label>
                 <div class="ed-seg"><button v-for="o in ['Retos','Arredondados','Pílula']" :key="o" :class="{ativo: val('cantos')===o}" @click="porEst('cantos', o)">{{ o }}</button></div></div>
@@ -782,8 +796,8 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <p v-if="!sub && fixo(bloco) && aba==='conteudo'" class="sub ed-nota-fixo">{{ bloco.tipo === 'Rodapé' ? 'O logótipo, as redes, os contactos e a identificação legal vêm da Identidade de Marca no portal. O «Deixar de receber» está sempre lá.' : 'O logótipo e o site vêm da Identidade de Marca no portal.' }}<template v-if="bloco.tipo==='Cabeçalho' && bloco.variante !== 'Logótipo e ligações'"> Para pôr ligações no cabeçalho, escolha em «Estilo» o desenho «Logótipo e ligações».</template> Aspecto (desenho, logótipo, cores) em «Estilo».</p>
           <template v-if="!sub && fixo(bloco) && aba==='estilo'">
             <div class="erp-campo" v-if="!(bloco.tipo==='Rodapé' && bloco.variante==='Compacto')"><label>Tamanho do logótipo</label>
-              <div class="ed-num"><input type="number" min="40" max="300" step="5" :value="valFixo('logo','largura')" @change="porEstK('logo', 'largura', +$event.target.value || null)"><span>px de largura</span>
-                <button v-if="estK('logo').largura" class="ed-repor" @click="porEstK('logo', 'largura', null)">↺ Repor</button></div></div>
+              <num-passo :valor="valFixo('logo','largura')" min="40" max="300" passo="5" unidade="px de largura" @mudar="(v) => porEstK('logo', 'largura', v)">
+                <button v-if="estK('logo').largura" class="ed-repor" @click="porEstK('logo', 'largura', null)">↺ Repor</button></num-passo></div>
             <div class="erp-campo" v-if="bloco.tipo==='Cabeçalho' && bloco.variante !== 'Faixa da marca' && (medidoFixo.lig || estK('ligacoes').cor || bloco.variante === 'Logótipo e ligações')"><label>Cor das ligações</label>
               <cor-escolha :valor="estK('ligacoes').cor" :atual="medidoFixo.lig" :paleta="paleta" @escolher="(c, n) => { if (n && c) coresNovasJuntar(c); porEstK('ligacoes', 'cor', c); }"></cor-escolha></div>
             <div class="erp-campo" v-if="bloco.tipo==='Rodapé'"><label>Cor do texto</label>
