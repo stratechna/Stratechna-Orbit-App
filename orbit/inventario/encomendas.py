@@ -6,7 +6,7 @@ quando a loja da encomenda é um **Canal de Venda** deste tenant. Uma falha aqui
 | Loja | Orbit (ERPNext) |
 |---|---|
 | comprador | **Customer** (pelo NIF, depois pelo email da loja); criado se não existir |
-| encomenda | **Sales Order** «<site>#<número>» (idempotente), preços SEM IVA — a fatura é do programa certificado |
+| encomenda | **Sales Order** «<site>#<número>» (idempotente), preços SEM IVA + uma linha com o IVA cobrado na loja — a fatura é do programa certificado |
 | linha com stock próprio nos armazéns do canal | linha do armazém → ao submeter **reserva** o stock |
 | linha sem stock próprio, com oferta de fornecedor | linha **entregue pelo fornecedor** (venda directa) → **Purchase Order em rascunho** ao fornecedor |
 | portes | linha «PORTES-LOJA» (sem stock) |
@@ -215,6 +215,39 @@ def _entregar(so) -> str | None:
         return f"{dn.name} (rascunho: {str(frappe.get_traceback())[-160:].strip()})"
 
 
+def _conta_iva(empresa: str):
+    """Conta de IVA da empresa: a do modelo de impostos de venda dela, senão a conta «VAT - <sigla>»."""
+    conta = frappe.db.sql("""select t.account_head from `tabSales Taxes and Charges` t
+                             join `tabSales Taxes and Charges Template` m on m.name=t.parent
+                             where t.parenttype='Sales Taxes and Charges Template' and m.company=%s and m.disabled=0
+                               and t.account_head like 'VAT - %%' order by m.is_default desc, m.name limit 1""", empresa)
+    if conta:
+        return conta[0][0]
+    return frappe.db.get_value("Account", {"company": empresa, "account_type": "Tax", "is_group": 0,
+                                           "name": ["like", "VAT - %"]}, "name")
+
+
+def _iva_da_loja(so, p: dict) -> None:
+    """11-12-2026 (auditoria, 3.ª ronda #3): a encomenda chegava só com os preços sem IVA e ficava abaixo do pago.
+    Uma linha «Actual» com o IVA da loja (total pago − líquido calculado, por isso também o cêntimo do arredondamento);
+    sem IVA na loja (intracomunitária, exportação) não leva linha. Nunca impede o registo."""
+    iva = round(flt(p.get("total")) - flt(so.net_total), 2)
+    if iva <= 0.005 or so.get("taxes"):
+        return
+    conta = _conta_iva(so.company)
+    if not conta:
+        return
+    frappe.db.savepoint("orbit_iva_loja")
+    try:
+        so.append("taxes", {"charge_type": "Actual", "account_head": conta, "tax_amount": iva,
+                            "description": "IVA cobrado na loja online"})
+        so.save()
+    except Exception:  # noqa: BLE001 — a encomenda fica como antes, sem a linha
+        frappe.db.rollback(save_point="orbit_iva_loja")
+        so.reload()
+        frappe.log_error(title="Orbit: IVA da encomenda da loja", message=frappe.get_traceback())
+
+
 def registar(p: dict) -> dict | None:
     """None quando a loja não é um canal deste tenant (nada a fazer)."""
     canal = canal_do_site(p.get("site") or "")
@@ -238,11 +271,12 @@ def registar(p: dict) -> dict | None:
                    "transaction_date": data, "delivery_date": entrega, "order_type": "Sales",
                    "selling_price_list": canal.lista_precos, "ignore_pricing_rule": 1, "currency": "EUR",
                    "po_no": ref, "po_date": data,
-                   "remarks": "Encomenda da loja online. Preços sem IVA — a fatura é emitida pelo programa certificado."})
+                   "remarks": "Encomenda da loja online. Preços sem IVA e o IVA cobrado na loja numa linha — a fatura é emitida pelo programa certificado."})
         for linha in _linhas(p, canal, entrega):
             so.append("items", linha)
         so.flags.ignore_permissions = True
         so.insert()
+        _iva_da_loja(so, p)
     out = {"venda": so.name, "estado": "rascunho"}
     if estado in PAGAS and so.docstatus == 0:
         so.submit()
