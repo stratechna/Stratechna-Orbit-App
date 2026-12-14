@@ -750,7 +750,8 @@ div.desk-prop{flex-direction:row;justify-content:space-between;color:var(--ink)}
   .so-movel{display:inline-flex}
   .acoes-sec{display:none}
   .acoes-lista.abertas .acoes-sec{display:flex;flex-direction:column;gap:4px;position:absolute;top:100%;right:0;margin-top:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px;z-index:25;box-shadow:0 8px 24px rgba(0,0,0,.12);min-width:170px}
-  .acoes-lista.abertas .acoes-sec .btn{justify-content:flex-start;border:0;width:100%;box-sizing:border-box}
+  .acoes-lista.abertas .acoes-sec .btn{justify-content:flex-start;text-align:left;border:0;width:100%;box-sizing:border-box}
+  .acoes-lista.abertas .acoes-sec{max-height:70vh;overflow-y:auto}
   .filtros .filtro[style*="min-width"]{min-width:0!important;flex:1 1 100%}
   /* listas em cartões */
   .cartoes-movel{overflow:visible}

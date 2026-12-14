@@ -5975,6 +5975,9 @@ const ErpFicha = {
       try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: a[1], filtros: [[a[2], "=", doc.value.name]] })); } catch (e) {} location.hash = irErp(a[1]); };
     // lote 5 (25-11): «Obter artigos de», estados (Fechar/Em espera/Reabrir/Parar), «Atualizar artigos», fluxo de aprovação
     const bt = ref({ obter: [], estados: [], atualizar_artigos: false, fluxo: null }); const obterM = ref(null); const atualM = ref(null); const menuObter = ref(false);
+    // 3.ª ronda #6 (14-12): no telemóvel os botões secundários vão para «Ações ▾»
+    const maisAc = ref(false); const fecharAc = () => { maisAc.value = false; };
+    onMounted(() => document.addEventListener("click", fecharAc)); onUnmounted(() => document.removeEventListener("click", fecharAc));
     const carregarBt = async () => { bt.value = await api("documentos_erp.botoes", { doctype: props.doctype, name: props.name === "novo" ? null : props.name }).catch(() => bt.value); };
     onMounted(carregarBt);
     const PARTE = { "Sales Invoice": "customer", "Delivery Note": "customer", "Sales Order": "customer", "Purchase Invoice": "supplier", "Purchase Receipt": "supplier", "Purchase Order": "supplier", "Supplier Quotation": "supplier" };
@@ -6153,7 +6156,9 @@ const ErpFicha = {
     const tecLupa = (e) => { if (lupa.value === null) return; if (e.key === "Escape") lupa.value = null; else if (e.key === "ArrowRight") mudarLupa(1); else if (e.key === "ArrowLeft") mudarLupa(-1); };
     onMounted(() => window.addEventListener("keydown", tecLupa)); onUnmounted(() => window.removeEventListener("keydown", tecLupa));
     const precoArt = (v) => (v || v === 0) && Number(v) > 0 ? moedaEUR(v) : "";
-    return { fotoSel, lupa, galeriaArtigo, fotoAtual, mudarLupa, precoArt, editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
+    const temSec = computed(() => !!(meta.value && doc.value && ((meta.value.pode.cancel && docstatus.value===1) || (meta.value.pode.delete && !novo.value && docstatus.value!==1 && !meta.value.single)
+      || (meta.value.transacao && pdf.value) || (criarOps.value||[]).length || (bt.value.obter.length && docstatus.value===0 && !soLeitura.value) || bt.value.atualizar_artigos || bt.value.estados.length)));
+    return { maisAc, temSec, fotoSel, lupa, galeriaArtigo, fotoAtual, mudarLupa, precoArt, editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
   },
   template: `<div v-if="meta && doc" class="erp-ficha">
     <div class="erp-topo">
@@ -6164,9 +6169,10 @@ const ErpFicha = {
         <span v-if="meta.submetivel && !novo" class="etq" :class="ESTADO_DOC[docstatus][1]">{{ doc.status ? statusPt(doc.status) : ESTADO_DOC[docstatus][0] }}</span>
         <span v-if="sujo" class="etq ambar">Por gravar</span>
         <span v-if="bt.fluxo && bt.fluxo.estado" class="etq azul" title="Estado do fluxo de aprovação">{{ bt.fluxo.estado }}</span>
-        <div class="erp-accoes">
+        <div class="erp-accoes acoes-lista" :class="{abertas: maisAc}" @click.stop>
           <button v-if="!soLeitura && (novo || sujo)" class="btn prim" :disabled="a" @click="gravar">Gravar</button>
           <button v-if="meta.pode.submit && docstatus===0 && !novo && !sujo" class="btn" :disabled="a" @click="accao('submeter', ['Sales Invoice','Purchase Invoice'].includes(doctype) ? 'Submeter esta fatura? O documento fiscal certificado é emitido pelo programa de faturação ligado (o Orbit nunca o emite). Depois de submetida só se altera cancelando.' : 'Submeter este documento? Depois de submetido só se altera cancelando.')">Submeter</button>
+          <span class="acoes-sec" @click="maisAc=false">
           <button v-if="meta.pode.cancel && docstatus===1" class="btn" :disabled="a" @click="accao('cancelar','Cancelar este documento?')">Cancelar</button>
           <button v-if="meta.pode.delete && !novo && docstatus!==1 && !meta.single" class="btn" :disabled="a" @click="accao('apagar','Apagar definitivamente este registo?')">Apagar</button>
           <a v-if="meta.transacao && pdf" class="btn" :href="pdf" target="_blank">PDF</a>
@@ -6175,7 +6181,9 @@ const ErpFicha = {
             <div v-if="menuObter" class="cartao reg-menu-lista"><button v-for="o in bt.obter" :key="o.doctype" @click="abrirObter(o)">{{ o.rotulo }}</button></div></span>
           <button v-if="bt.atualizar_artigos" class="btn" @click="abrirAtual">Atualizar artigos</button>
           <button v-for="e in bt.estados" :key="e.valor" class="btn" @click="mudarEstadoDoc(e)">{{ e.rotulo }}</button>
+          </span>
           <button v-for="x in (bt.fluxo && bt.fluxo.acoes) || []" :key="x.acao" class="btn prim" @click="fluxo(x)">{{ x.acao }}</button>
+          <button v-if="temSec" class="btn so-movel" @click="maisAc=!maisAc" aria-label="Mais ações do documento">Ações ▾</button>
           <RegistoMenu v-if="ext && !novo && !meta.single" :doctype="doctype" :name="doc.name" :ext="ext" @recarregar="carregarExt"/>
         </div>
       </div>
