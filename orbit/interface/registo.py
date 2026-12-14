@@ -327,6 +327,8 @@ def renomear(doctype: str, name: str, novo: str, juntar: int = 0):
 def vizinhos(doctype: str, name: str):
     """Anterior e seguinte pela ordem da lista (última alteração primeiro)."""
     _guarda(doctype, name)
+    if frappe.get_meta(doctype).issingle:
+        return {"anterior": None, "seguinte": None}
     mod = frappe.db.get_value(doctype, name, "modified")
     ant = frappe.get_list(doctype, filters={"modified": [">", mod]}, order_by="modified asc", limit=1, pluck="name")
     seg = frappe.get_list(doctype, filters={"modified": ["<", mod]}, order_by="modified desc", limit=1, pluck="name")
