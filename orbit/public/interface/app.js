@@ -135,7 +135,7 @@ img{max-width:100%;height:auto}table{max-width:100%}p{margin:0 0 .8em}a{color:#2
 // 15-12-2026: no tema escuro as mensagens deixam de aparecer em caixas brancas — o texto segue o tema (como o Gmail
 // em modo escuro); as imagens ficam como vieram. Acompanha a troca de tema sem recarregar.
 const EST_EMAIL_ESCURO = `<style>html,body{background:transparent!important;color:#e3e7ea!important}
-*:not(img):not(svg):not(video){color:inherit!important;background-color:transparent!important;border-color:#3a464d!important}
+body *:not(img):not(svg):not(video){color:inherit!important;background-color:transparent!important;border-color:#3a464d!important}
 a,a *{color:#ff8a8f!important}blockquote{color:#b5bfc5!important}</style>`;
 const temaEscuro = ref(false);
 const lerTema = () => { const r = document.documentElement; temaEscuro.value = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
