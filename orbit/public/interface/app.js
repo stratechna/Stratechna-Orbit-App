@@ -1865,6 +1865,13 @@ const CronTicket = {
       <button v-if="!c" class="btn prim sm" @click="iniciar">▶ Iniciar cronómetro</button>
       <template v-else><button class="btn prim sm" @click="abrirParar">■ Parar e registar</button><button class="btn sm" @click="pausar">{{ c.a_correr ? 'Pausa' : 'Continuar' }}</button></template>
       <button class="btn sm" @click="abrirManual">+ Registar à mão</button></div>
+    <!-- 15-12-2026: a janela de registo faltava aqui (o «+ Registar à mão» e o «Parar e registar» não abriam nada) -->
+    <Teleport to="body"><div class="modal-fundo" v-if="parar" @click.self="parar=null"><div class="modal" style="max-width:460px"><header><b>{{ parar.manual ? 'Registar tempo' : 'Parar o cronómetro' }}</b><button class="btn sm" @click="parar=null">Cancelar</button></header>
+      <div style="padding:16px 20px"><label class="desk-prop">Horas<input class="ed-campo" type="number" step="0.05" min="0.05" max="16" v-model.number="parar.horas" style="width:110px"></label>
+        <textarea class="ed-campo" v-model="parar.descricao" rows="3" style="width:100%;box-sizing:border-box;margin-top:8px" placeholder="O que foi feito…"></textarea>
+        <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" :checked="!!parar.faturavel" @change="parar.faturavel = $event.target.checked ? 1 : 0"> Faturável</label>
+        <p class="sub" style="font-size:12px;margin:6px 0 0">Fica no Tempo do Orbit, ligado a este ticket e ao cliente.</p>
+        <div style="display:flex;justify-content:space-between;margin-top:10px"><button v-if="!parar.manual" class="btn sm" @click="descartar">Descartar</button><span v-else></span><button class="btn prim" @click="registar" :disabled="!parar.descricao.trim()">Registar</button></div></div></div></div></Teleport>
   </div>`,
 };
 
