@@ -5,7 +5,7 @@ uma tarefa. Por isso sobrevive a fechar o browser e é o MESMO no Desk do /orbit
 Stratechna Timer (que chega pelo portal, `ponte`). Só um corre de cada vez por pessoa: iniciar outro põe os restantes em
 pausa (como no Zoho Desk).
 
-Ao parar, a pessoa confirma as horas (sugeridas ao quarto de hora mais próximo), a descrição e se é faturável; nasce uma
+Ao parar, a pessoa confirma as horas (o tempo medido ao minuto, desde 15-12-2026), a descrição e se é faturável; nasce uma
 linha da Folha de horas pelo mesmo `orbit.interface.tempo.registar` do resto do Orbit, e a folha segue para o livro de
 horas do cliente no portal (`orbit.portal.tempo_submetido`). Sem ticket nem projeto não há cronómetro; um ticket sem
 cliente não regista (o tempo não teria a quem contar).
@@ -34,8 +34,8 @@ def segundos(c) -> int:
 
 
 def horas_sugeridas(seg: int) -> float:
-    """Ao quarto de hora mais próximo, nunca menos de um quarto de hora."""
-    return max(0.25, round(seg / 900) / 4)
+    """15-12-2026: o tempo medido ao minuto (antes ao quarto de hora), nunca menos de um minuto."""
+    return round(max(1, round(seg / 60)) / 60, 4)
 
 
 def titulo(dt: str, nm: str) -> str:
@@ -155,7 +155,7 @@ def parar(nome: str, horas: float = None, descricao: str = "", faturavel: int = 
     if not descricao:
         frappe.throw("Descreva o que foi feito.")
     from orbit.interface.tempo import registar
-    args = {"data": str(getdate(c.inicio)), "horas": h, "descricao": descricao, "faturavel": cint(faturavel)}
+    args = {"data": str(getdate(c.inicio)), "horas": h, "descricao": descricao, "faturavel": cint(faturavel), "inicio": str(c.inicio)}
     if c.ref_doctype == "HD Ticket":
         from orbit.desk_clientes import exigir_cliente
         exigir_cliente(c.ref_name)

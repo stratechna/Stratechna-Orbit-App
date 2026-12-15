@@ -69,7 +69,7 @@ def tarefas_do_projeto(projeto: str):
 
 @frappe.whitelist(methods=["POST"])
 def registar(data: str, horas: float, descricao: str = "", cliente: str = None, projeto: str = None, tarefa: str = None,
-             ticket: str = None, atividade: str = None, faturavel: int = 1):
+             ticket: str = None, atividade: str = None, faturavel: int = 1, inicio: str = None):
     _guarda()
     h = flt(horas)
     if h <= 0 or h > 16:
@@ -86,10 +86,13 @@ def registar(data: str, horas: float, descricao: str = "", cliente: str = None, 
     if not (cliente or projeto or ticket):
         frappe.throw("Escolha o cliente, o projeto ou o ticket.")
     atividade = atividade if atividade and frappe.db.exists("Activity Type", atividade) else ("Apoio ao cliente" if ticket else "Execution")
-    inicio = get_datetime(f"{getdate(data)} 09:00:00")
-    ja = frappe.db.sql("""select ifnull(sum(d.hours),0) from tabTimesheet t join `tabTimesheet Detail` d on d.parent=t.name
-        where t.docstatus<2 and t.user=%s and date(d.from_time)=%s""", (frappe.session.user, getdate(data)))[0][0]
-    inicio = add_to_date(inicio, seconds=int(flt(ja) * 3600))       # linhas seguidas no dia, sem sobreposições
+    if inicio:   # 15-12-2026: com cronómetro, a linha começa quando o cronómetro começou
+        inicio = get_datetime(inicio).replace(microsecond=0)
+    else:
+        inicio = get_datetime(f"{getdate(data)} 09:00:00")
+        ja = frappe.db.sql("""select ifnull(sum(d.hours),0) from tabTimesheet t join `tabTimesheet Detail` d on d.parent=t.name
+            where t.docstatus<2 and t.user=%s and date(d.from_time)=%s""", (frappe.session.user, getdate(data)))[0][0]
+        inicio = add_to_date(inicio, seconds=int(flt(ja) * 3600))       # linhas seguidas no dia, sem sobreposições
     ts = frappe.get_doc({"doctype": "Timesheet", "company": frappe.defaults.get_user_default("Company") or frappe.get_all("Company", pluck="name")[0],
                          "customer": cliente, "parent_project": projeto, "custom_hd_ticket": ticket, "user": frappe.session.user,
                          "time_logs": [{"activity_type": atividade, "from_time": inicio, "hours": h,

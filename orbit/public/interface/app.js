@@ -1844,12 +1844,15 @@ const CronTicket = {
     const c = computed(() => ((estado.cron && estado.cron.cronometros) || []).find((x) => x.ref_doctype === "HD Ticket" && x.ref_name === props.ticket));
     const iniciar = async () => { await accaoCron("iniciar", { ref_name: props.ticket }); toast("Cronómetro a contar — os outros ficaram em pausa"); };
     const pausar = async () => { await accaoCron(c.value.a_correr ? "pausar" : "retomar", { nome: c.value.nome }); };
-    const abrirParar = () => { const s = segCron(c.value, Date.now()); parar.value = { horas: Math.max(0.25, Math.round(s / 900) / 4), descricao: c.value.descricao || "", faturavel: 1, seg: s }; };
-    const abrirManual = () => { parar.value = { horas: 0.25, descricao: "", faturavel: 1, manual: true }; };
+    // 15-12-2026: o tempo medido ao minuto (já não ao quarto de hora) e escrito em horas e minutos
+    const abrirParar = () => { const s = segCron(c.value, Date.now()); const m = Math.max(1, Math.round(s / 60)); parar.value = { h: Math.floor(m / 60), m: m % 60, descricao: c.value.descricao || "", faturavel: 1, seg: s }; };
+    const abrirManual = () => { parar.value = { h: 0, m: 15, descricao: "", faturavel: 1, manual: true }; };
     const registar = async () => {
       const p = parar.value; if (!p.descricao.trim()) { toast("Descreva o que foi feito"); return; }
-      if (p.manual) await api("desk.registar_tempo", { nome: props.ticket, horas: p.horas, descricao: p.descricao, faturavel: p.faturavel }, true);
-      else await accaoCron("parar", { nome: c.value.nome, horas: p.horas, descricao: p.descricao, faturavel: p.faturavel });
+      const min = Math.round(Number(p.h || 0) * 60 + Number(p.m || 0)); if (min < 1 || min > 960) { toast("Indique entre 1 minuto e 16 horas"); return; }
+      const horas = Math.round(min / 60 * 10000) / 10000;
+      if (p.manual) await api("desk.registar_tempo", { nome: props.ticket, horas, descricao: p.descricao, faturavel: p.faturavel }, true);
+      else await accaoCron("parar", { nome: c.value.nome, horas, descricao: p.descricao, faturavel: p.faturavel });
       parar.value = null; toast("Tempo registado no ticket"); emit("registado");
     };
     const descartar = async () => { if (!confirm("Descartar este cronómetro sem registar o tempo?")) return; await accaoCron("descartar", { nome: c.value.nome }); parar.value = null; };
@@ -1867,7 +1870,7 @@ const CronTicket = {
       <button class="btn sm" @click="abrirManual">+ Registar à mão</button></div>
     <!-- 15-12-2026: a janela de registo faltava aqui (o «+ Registar à mão» e o «Parar e registar» não abriam nada) -->
     <Teleport to="body"><div class="modal-fundo" v-if="parar" @click.self="parar=null"><div class="modal" style="max-width:460px"><header><b>{{ parar.manual ? 'Registar tempo' : 'Parar o cronómetro' }}</b><button class="btn sm" @click="parar=null">Cancelar</button></header>
-      <div style="padding:16px 20px"><label class="desk-prop">Horas<input class="ed-campo" type="number" step="0.05" min="0.05" max="16" v-model.number="parar.horas" style="width:110px"></label>
+      <div style="padding:16px 20px"><div style="display:flex;gap:12px;align-items:flex-end"><label class="desk-prop">Horas<input class="ed-campo" type="number" step="1" min="0" max="16" v-model.number="parar.h" style="width:80px"></label><label class="desk-prop">Minutos<input class="ed-campo" type="number" step="1" min="0" max="59" v-model.number="parar.m" style="width:80px"></label><span v-if="!parar.manual" class="sub" style="font-size:12px;padding-bottom:8px">medido: {{ fmtH(parar.seg / 3600) }}</span></div>
         <textarea class="ed-campo" v-model="parar.descricao" rows="3" style="width:100%;box-sizing:border-box;margin-top:8px" placeholder="O que foi feito…"></textarea>
         <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" :checked="!!parar.faturavel" @change="parar.faturavel = $event.target.checked ? 1 : 0"> Faturável</label>
         <p class="sub" style="font-size:12px;margin:6px 0 0">Fica no Tempo do Orbit, ligado a este ticket e ao cliente.</p>
@@ -2178,7 +2181,7 @@ const DeskTicket = {
         <textarea class="ed-campo" v-model="resolver.nota" rows="5" style="width:100%;box-sizing:border-box" placeholder="O que foi feito para resolver…"></textarea>
         <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn prim" @click="confirmarResolver" :disabled="!resolver.nota.trim()">Marcar como {{ (meta.estados.find(e=>e.v===resolver.estado)||{}).r || 'resolvido' }}</button></div></div></div></div>
     <div class="modal-fundo" v-if="parar" @click.self="parar=null"><div class="modal" style="max-width:460px"><header><b>{{ parar.manual ? 'Registar tempo' : 'Parar o cronómetro' }}</b><button class="btn sm" @click="parar=null">Cancelar</button></header>
-      <div style="padding:16px 20px"><label class="desk-prop">Horas<input class="ed-campo" type="number" step="0.05" min="0.05" max="16" v-model.number="parar.horas" style="width:110px"></label>
+      <div style="padding:16px 20px"><div style="display:flex;gap:12px;align-items:flex-end"><label class="desk-prop">Horas<input class="ed-campo" type="number" step="1" min="0" max="16" v-model.number="parar.h" style="width:80px"></label><label class="desk-prop">Minutos<input class="ed-campo" type="number" step="1" min="0" max="59" v-model.number="parar.m" style="width:80px"></label><span v-if="!parar.manual" class="sub" style="font-size:12px;padding-bottom:8px">medido: {{ fmtH(parar.seg / 3600) }}</span></div>
         <textarea class="ed-campo" v-model="parar.descricao" rows="3" style="width:100%;box-sizing:border-box;margin-top:8px" placeholder="O que foi feito…"></textarea>
         <p class="sub" style="font-size:12px;margin:6px 0 0">Fica no Tempo do Orbit, ligado a este ticket e ao cliente.</p>
         <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn prim" @click="registar(parar.manual)" :disabled="!parar.descricao.trim()">Registar</button></div></div></div></div>
