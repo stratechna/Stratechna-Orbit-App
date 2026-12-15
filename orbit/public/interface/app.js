@@ -132,12 +132,22 @@ function separarCitacao(html) {
 }
 const EST_EMAIL = `<style>html,body{margin:0;padding:0;background:#fff}body{font:14px/1.55 "DM Sans",system-ui,-apple-system,sans-serif;color:#1c2a31;overflow-wrap:anywhere;word-break:break-word}
 img{max-width:100%;height:auto}table{max-width:100%}p{margin:0 0 .8em}a{color:#2b3b44}blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid #e1e6e9;color:#4a5a63}pre{white-space:pre-wrap}</style><base target="_blank">`;
+// 15-12-2026: no tema escuro as mensagens deixam de aparecer em caixas brancas — o texto segue o tema (como o Gmail
+// em modo escuro); as imagens ficam como vieram. Acompanha a troca de tema sem recarregar.
+const EST_EMAIL_ESCURO = `<style>html,body{background:transparent!important;color:#e3e7ea!important}
+*:not(img):not(svg):not(video){color:inherit!important;background-color:transparent!important;border-color:#3a464d!important}
+a,a *{color:#ff8a8f!important}blockquote{color:#b5bfc5!important}</style>`;
+const temaEscuro = ref(false);
+const lerTema = () => { const r = document.documentElement; temaEscuro.value = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+lerTema();
+new MutationObserver(lerTema).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", lerTema); } catch (e) {}
 const EmailCorpo = {
   props: ["html"],
   setup(props) {
     const partes = computed(() => separarCitacao(props.html));
     const verAnterior = ref(false);
-    const fonte = computed(() => EST_EMAIL + partes.value[0] + (verAnterior.value ? '<div style="margin-top:12px">' + partes.value[1] + "</div>" : ""));
+    const fonte = computed(() => EST_EMAIL + (temaEscuro.value ? EST_EMAIL_ESCURO : "") + partes.value[0] + (verAnterior.value ? '<div style="margin-top:12px">' + partes.value[1] + "</div>" : ""));
     const quadro = ref(null);
     const medir = () => { try { const d = quadro.value.contentDocument; quadro.value.style.height = Math.min(Math.max(d.documentElement.scrollHeight, 40), 4000) + "px"; } catch (e) {} };
     return { partes, verAnterior, fonte, quadro, medir };
@@ -1966,7 +1976,7 @@ const DeskTicket = {
       try { const corpo = r3.value.html + (r3.value.citar ? `<br><blockquote type="cite">${r3.value.citar}</blockquote>` : "");
         const r = await api("desk_mais.responder", { nome: props.nome, html: corpo, para: r3.value.para || null, cc: cc.value, bcc: r3.value.bcc, conta: r3.value.conta || null,
           anexos: r3.value.anexos.length ? JSON.stringify(r3.value.anexos.map((x) => x.id)) : null, acoes: r3.value.acoes.length ? JSON.stringify(r3.value.acoes) : null }, true);
-        toast("Resposta enviada ao cliente" + (r.acoes && r.acoes.erro ? " — as ações do modelo falharam" : "")); r3.value = { ...r3.value, html: "", anexos: [], acoes: [], citar: null, para: "", bcc: "" }; cc.value = "";
+        toast("Resposta enviada ao cliente" + (r.acoes && r.acoes.erro ? " — as ações do modelo falharam" : "")); r3.value = { ...r3.value, html: "", anexos: [], acoes: [], citar: null, para: (t.value && t.value.email) || "", bcc: "" }; cc.value = "";
         try { localStorage.removeItem(chaveR()); } catch (e) {} carregar(); carregarExt3(); }
       catch (e) {} finally { aEnviar.value = false; } };
     const juntarAnexos3 = async (ev) => { for (const fi of [...(ev.target.files || [])]) {
@@ -1990,7 +2000,8 @@ const DeskTicket = {
     const copiar3 = async () => { try { await navigator.clipboard.writeText(location.href); toast("Ligação copiada"); } catch (e) { toast(location.href); } };
     const ck = ref({ itens: [], modelos: [] }); const novoPonto = ref(""); const tm = ref({ total: 0, linhas: [] });
     const resolver = ref(null); const parar = ref(null); const agora = ref(Date.now()); let rel;
-    const carregar = async () => { t.value = await api("desk.ticket", { nome: props.nome }); nextTick(() => { const m = document.querySelector(".desk-linha"); if (m) m.scrollTop = m.scrollHeight; }); };
+    // 15-12-2026: a conversa mostra-se inteira (sem caixa com scroll); o «Para» vem já com o email do cliente do ticket.
+    const carregar = async () => { t.value = await api("desk.ticket", { nome: props.nome }); if (!r3.value.para && t.value && t.value.email) r3.value.para = t.value.email; };
     const carregarCk = async () => { ck.value = await api("desk.checklist", { nome: props.nome }); };
     const carregarTm = async () => { tm.value = await api("desk.tempo", { nome: props.nome }); };
     onMounted(async () => { meta.value = await api("desk.metadados"); carregar(); carregarCk(); carregarTm(); rel = setInterval(() => (agora.value = Date.now()), 1000); });
@@ -2113,7 +2124,7 @@ const DeskTicket = {
           <template v-if="modo==='responder'">
             <div class="desk-env">
               <label v-if="contas.length > 1">De<select v-model="r3.conta"><option v-for="c in contas" :key="c.conta" :value="c.conta">{{ c.email }}</option></select></label>
-              <label>Para<input v-model="r3.para" :placeholder="t.email + ' (o cliente do ticket)'"></label>
+              <label>Para<input v-model="r3.para" placeholder="Email do cliente"></label>
               <a v-if="!r3.verMais" href="javascript:void 0" class="sub" style="font-size:12px" @click="r3.verMais=true">+ Cc / Bcc</a>
               <template v-else><label>Cc<input v-model="cc"></label><label>Bcc<input v-model="r3.bcc"></label></template>
             </div>
