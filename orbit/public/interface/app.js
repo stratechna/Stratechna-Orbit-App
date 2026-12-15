@@ -1977,7 +1977,11 @@ const DeskTicket = {
     try { const g = JSON.parse(localStorage.getItem(chaveR()) || "null"); if (g) Object.assign(r3.value, g); } catch (e) {}
     watch(() => [r3.value.html, r3.value.para, r3.value.bcc, cc.value], () => { try { if (String(r3.value.html || "").replace(/<[^>]+>/g, "").trim()) localStorage.setItem(chaveR(), JSON.stringify({ html: r3.value.html, para: r3.value.para, bcc: r3.value.bcc })); else localStorage.removeItem(chaveR()); } catch (e) {} });
     const carregarExt3 = async () => { ext3.value = await api("desk_mais.extra", { nome: props.nome }).catch(() => null); extR.value = await apiR("extras", { doctype: "HD Ticket", name: props.nome }).catch(() => null); };
-    onMounted(async () => { contas.value = await api("desk_mais.contas_envio").catch(() => []); r3.value.conta = r3.value.conta || (contas.value[0] || {}).conta || ""; carregarExt3(); });
+    // 15-12-2026: o «De» é a caixa da marca do ticket e acompanha a marca quando muda (salvo se o agente escolheu outra)
+    const contaManual = ref(false);
+    const lerContas = async () => { contas.value = await api("desk_mais.contas_envio", { nome: props.nome }).catch(() => []); if (!contaManual.value) r3.value.conta = (contas.value[0] || {}).conta || ""; };
+    onMounted(async () => { await lerContas(); carregarExt3(); });
+    watch(() => t.value && t.value.orbit_marca, (n, a) => { if (a !== undefined && n !== a) lerContas(); });
     const enviar3 = async () => {
       const txt = String(r3.value.html || "").replace(/<[^>]+>/g, "").trim(); if (!txt || aEnviar.value) return; aEnviar.value = true;
       try { const corpo = r3.value.html + (r3.value.citar ? `<br><blockquote type="cite">${r3.value.citar}</blockquote>` : "");
@@ -2060,7 +2064,7 @@ const DeskTicket = {
     const ordemEstado = (v) => (meta.value?.estados || []).findIndex((e) => e.v === v);
     const corEstado = (e) => ({ Open: "azul", Replied: "roxo", Paused: "ambar", Resolved: "verde", Closed: "" })[e] || "";
     const estrelas = (r) => r == null ? "" : r >= 0.9 ? "Bom" : r >= 0.5 ? "Razoável" : "Mau";
-    return { r3, contas, ext3, extR, separ, edAssunto, fundir, anexoIn3, enviar3, juntarAnexos3, responderA, dividir, fazerFundir, apagarTicket, gravarAssunto, mudar3, linhaVis, menu3, copiar3, carregarExt3,
+    return { r3, contas, contaManual, ext3, extR, separ, edAssunto, fundir, anexoIn3, enviar3, juntarAnexos3, responderA, dividir, fazerFundir, apagarTicket, gravarAssunto, mudar3, linhaVis, menu3, copiar3, carregarExt3,
       t, meta, modo, texto, cc, aEnviar, enviar, mudar, mudarEstado, resolver, confirmarResolver, atribuir, modelo, data, link,
       ck, novoPonto, marcarPonto, juntarPonto, tirarPonto, aplicarModelo, feitos, inicio, decorrido, iniciar, pararCron, parar, registar, tm, fmtH, corEstado, estrelas, catDe,
       cronDeste, cronCab, ordemEstado, segCron, fmtSeg, agora, carregarTm };
@@ -2130,7 +2134,7 @@ const DeskTicket = {
             <select v-if="modo==='responder' && meta.respostas.length" class="btn sm" style="margin-left:auto" @change="modelo($event.target.value); $event.target.value=''"><option value="">Resposta-modelo…</option><option v-for="r in meta.respostas" :key="r.name" :value="r.name">{{ r.title || r.name }}</option></select></div>
           <template v-if="modo==='responder'">
             <div class="desk-env">
-              <label v-if="contas.length > 1">De<select v-model="r3.conta"><option v-for="c in contas" :key="c.conta" :value="c.conta">{{ c.email }}</option></select></label>
+              <label v-if="contas.length > 1">De<select v-model="r3.conta" @change="contaManual = true"><option v-for="c in contas" :key="c.conta" :value="c.conta">{{ c.email }}</option></select></label>
               <label>Para<input v-model="r3.para" placeholder="Email do cliente"></label>
               <a v-if="!r3.verMais" href="javascript:void 0" class="sub" style="font-size:12px" @click="r3.verMais=true">+ Cc / Bcc</a>
               <template v-else><label>Cc<input v-model="cc"></label><label>Bcc<input v-model="r3.bcc"></label></template>

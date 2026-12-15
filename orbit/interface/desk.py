@@ -602,22 +602,43 @@ def lingua_cliente(email: str | None) -> str:
     return _TLD.get(e.rsplit(".", 1)[-1], "pt")
 
 
-def remetente_do_ticket(t) -> str | None:
-    """A caixa por onde o ticket entrou (se envia), senão a caixa de envio da marca; com o nome da marca à frente."""
+CAMPO_DESK = "orbit_email_desk"
+
+
+def conta_do_ticket(t) -> str | None:
+    """15-12-2026: a caixa (Email Account) de onde o Desk responde a este ticket, em qualquer tenant — 1.º a caixa do Desk da
+    marca do ticket (`Brand.orbit_email_desk`), depois a caixa por onde o ticket entrou, depois a caixa das propostas da marca
+    (`orbit_email_envio`). Só caixas com envio ligado. None = a conta de saída por omissão."""
     marca = t.get("orbit_marca")
-    contas = []
+    meta = frappe.get_meta("Brand")
+    emails, contas = [], []
+    if marca and meta.has_field(CAMPO_DESK):
+        emails.append(frappe.db.get_value("Brand", marca, CAMPO_DESK))
     if t.get("email_account"):
         contas.append(t.email_account)
-    if marca and frappe.get_meta("Brand").has_field("orbit_email_envio"):
-        em = frappe.db.get_value("Brand", marca, "orbit_email_envio")
+    if marca and meta.has_field("orbit_email_envio"):
+        emails.append(frappe.db.get_value("Brand", marca, "orbit_email_envio"))
+    ordem = []
+    if emails[:1] and emails[0]:
+        ordem += frappe.get_all("Email Account", filters={"email_id": emails[0], "enable_outgoing": 1}, pluck="name")
+    ordem += contas
+    for em in emails[1:]:
         if em:
-            contas += frappe.get_all("Email Account", filters={"email_id": em, "enable_outgoing": 1}, pluck="name")
-    for c in contas:
+            ordem += frappe.get_all("Email Account", filters={"email_id": em, "enable_outgoing": 1}, pluck="name")
+    for c in ordem:
         v = frappe.db.get_value("Email Account", c, ["email_id", "enable_outgoing"], as_dict=True)
         if v and v.enable_outgoing and v.email_id:
-            nome = marca or frappe.db.get_value("Email Account", c, "name")
-            return f"{nome} <{v.email_id}>"
-    return None   # a conta de saída por omissão
+            return c
+    return None
+
+
+def remetente_do_ticket(t) -> str | None:
+    """A caixa de `conta_do_ticket`, com o nome da marca à frente."""
+    c = conta_do_ticket(t)
+    if not c:
+        return None   # a conta de saída por omissão
+    email = frappe.db.get_value("Email Account", c, "email_id")
+    return f"{t.get('orbit_marca') or c} <{email}>"
 
 
 def enviar_inqueritos():

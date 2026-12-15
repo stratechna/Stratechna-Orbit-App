@@ -33,6 +33,11 @@ def garantir():
                              "label": "Responsável pelas leads novas", "insert_after": "orbit_email_envio",
                              "description": "Quem fica com as leads e os negócios desta marca que chegam sem responsável. "
                                             "Vazio: o gestor comercial do Orbit."}]}
+        # 15-12-2026: a caixa de onde o Desk responde aos tickets da marca (orbit/interface/desk.conta_do_ticket)
+        campos["Brand"].append({"fieldname": "orbit_email_desk", "fieldtype": "Data", "options": "Email",
+                                "label": "Responder aos tickets a partir de", "insert_after": CAMPO_MARCA,
+                                "description": "Caixa do Orbit (com envio) de onde saem as respostas do Desk aos tickets desta marca. "
+                                               "Vazio: a caixa por onde o ticket entrou, senão a das propostas."})
         for dt in DONO:
             if frappe.db.exists("DocType", dt):
                 campos[dt] = [{"fieldname": CAMPO_AUTO, "fieldtype": "Check", "label": "Responsável escolhido automaticamente",

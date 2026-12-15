@@ -25,12 +25,19 @@ def _t(nome, perm="write"):
 
 
 @frappe.whitelist()
-def contas_envio():
-    """As caixas de onde o agente pode responder («De», como no Helpdesk)."""
+def contas_envio(nome: str = None):
+    """As caixas de onde o agente pode responder («De», como no Helpdesk). Com o ticket, a caixa da marca dele vem primeiro
+    (`desk.conta_do_ticket`, 15-12-2026)."""
     _guarda()
     contas = frappe.get_all("Email Account", filters={"enable_outgoing": 1}, fields=["name", "email_id", "default_outgoing"],
                             order_by="default_outgoing desc, email_id asc")
-    return [{"conta": c.name, "email": c.email_id, "padrao": cint(c.default_outgoing)} for c in contas if c.email_id]
+    lista = [{"conta": c.name, "email": c.email_id, "padrao": cint(c.default_outgoing)} for c in contas if c.email_id]
+    if nome:
+        from orbit.interface.desk import conta_do_ticket
+        c = conta_do_ticket(_t(nome, "read"))
+        if c:
+            lista.sort(key=lambda x: x["conta"] != c)
+    return lista
 
 
 @frappe.whitelist(methods=["POST"])
