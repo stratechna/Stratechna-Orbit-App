@@ -195,6 +195,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       // Os títulos e botões ficam texto simples; os textos (texto, texto_2) aceitam negrito, itálico e ligação
       // (D5 = a). O servidor limpa tudo ao desenhar (orbit/marketing/rico.py), por isso aqui basta arrumar.
       const RICOS = ["texto", "texto_2"];
+      const COM_QUEBRA = ["rotulo", "titulo", "subtitulo", "titulo_2"];   // 15-12-2026: títulos com Enter = mudar de linha (modelos.CAMPOS_COM_QUEBRA)
       const paraTexto = (sp) => {
         const c = sp.cloneNode(true);
         c.querySelectorAll("br").forEach((x) => x.replaceWith("\n"));
@@ -213,7 +214,9 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         e.sp.removeAttribute("contenteditable");
         if (!gravar) { desenhar(0); return; }
         const [n, campo, k] = e.sp.dataset.campo.split(":"); const b = blocos()[+n]; if (!b) return;
-        let valor = RICOS.includes(campo) ? paraTexto(e.sp) : e.sp.innerText.replace(/\s+/g, " ").trim();
+        let valor = RICOS.includes(campo) ? paraTexto(e.sp)
+          : COM_QUEBRA.includes(campo) ? e.sp.innerText.replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n").trim()
+          : e.sp.innerText.replace(/\s+/g, " ").trim();
         if (k !== undefined) {
           const ps = String(b[campo] || "").split(/\n\n+/).map((x) => x.trim()).filter(Boolean);
           const partes = valor.split(/\n\n+/).map((x) => x.trim()).filter(Boolean);   // um Enter duplo abre parágrafo novo
@@ -244,6 +247,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
         aEscrever = { sp, barra };
         sp.addEventListener("keydown", (ev) => {
           if (ev.key === "Escape") { ev.preventDefault(); fecharEscrita(false); }
+          else if (ev.key === "Enter" && COM_QUEBRA.includes(campo)) { ev.preventDefault(); d.execCommand("insertLineBreak"); }   // 15-12-2026: quebra de linha escolhida
           else if (ev.key === "Enter" && !RICOS.includes(campo)) { ev.preventDefault(); sp.blur(); }
           else if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); d.execCommand("insertLineBreak"); }
         });
@@ -665,7 +669,7 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
       };
 
       const visiveis = (s) => !s.loja || (cat.value?.lojas || []).length;
-      return { irPara, estK, porEstK, medidoFixo, valFixo, caixa, caixaVista, abrirCaixa, assuntoVisto, preVisto, fecharCaixa, ifrCaixa, ajustarCaixa, remetenteNome, remetenteEmail, quandoSai, inicial, corMarca, aba, sub, elementosDoBloco, nomeElemento, abrirElemento, voltarAoBloco, rotulo, ehBotao, ehLigacao, LIGACAO_DO, coresNovasJuntar, est, val, porEst, paleta, escolherCor, fontesOpcoes, medido, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
+      return { COM_QUEBRA, irPara, estK, porEstK, medidoFixo, valFixo, caixa, caixaVista, abrirCaixa, assuntoVisto, preVisto, fecharCaixa, ifrCaixa, ajustarCaixa, remetenteNome, remetenteEmail, quandoSai, inicial, corMarca, aba, sub, elementosDoBloco, nomeElemento, abrirElemento, voltarAoBloco, rotulo, ehBotao, ehLigacao, LIGACAO_DO, coresNovasJuntar, est, val, porEst, paleta, escolherCor, fontesOpcoes, medido, aEditar, ver, editar, guardar, fechar, aAbrir, aGuardar, porGuardar, fixo, fixar, opcoes, novoGrupo, cat, ifr, r, aDesenhar, sel, vista, grupoAberto, passos, bloco, campos, daLoja, aCarregar, cats, procura, achados, escolhidos, aProcurar,
         escuro, verComo, publicos, verif, aVerificar, verificar, aReescrever, reescrever, guardadas, usarGuardado, guardarComo, apagarGuardado, versoesAbertas, versoesLista, abrirVersoes, reporVersao, quando,
         preparar, arrastar, novo, noFim, daSeccao, desfazer, refazer, mexeu, mudou, carregarImagem, procurar, juntar, tirar, duplicar, apagar, subir, descer, visiveis, blocos };
     },
@@ -763,7 +767,9 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
           <template v-if="sub && aba==='conteudo'">
             <div class="erp-campo"><label>{{ ehBotao(sub) ? 'Texto do botão' : 'Texto' }}</label>
               <textarea v-if="['texto','texto_2'].includes(sub)" v-model="bloco[sub]" rows="6" @input="mexeu"></textarea>
-              <input v-else v-model="bloco[sub]" @input="mexeu"></div>
+              <textarea v-else-if="COM_QUEBRA.includes(sub)" v-model="bloco[sub]" rows="2" class="ed-titulo-area" @input="mexeu"></textarea>
+              <input v-else v-model="bloco[sub]" @input="mexeu">
+              <small v-if="COM_QUEBRA.includes(sub)" class="sub">Enter muda de linha onde quiser.</small></div>
             <div class="erp-campo" v-if="LIGACAO_DO[sub]"><label>Ligação</label><input v-model="bloco[LIGACAO_DO[sub]]" @input="mexeu" placeholder="https://…"></div>
           </template>
           <template v-if="sub && aba==='estilo'">
@@ -845,6 +851,9 @@ export function criarMktEditor({ api, toast, carregarFicheiro }) {
             </div>
             <div class="erp-campo" v-else-if="c.tipo==='Int'">
               <label>{{ rotulo(c) }}</label><input type="number" min="1" :max="c.campo==='maximo' ? cat.maximo_produtos : null" v-model.number="bloco[c.campo]" @input="mexeu">
+            </div>
+            <div class="erp-campo" v-else-if="COM_QUEBRA.includes(c.campo)">
+              <label>{{ rotulo(c) }}</label><textarea v-model="bloco[c.campo]" rows="2" class="ed-titulo-area" @input="mexeu"></textarea>
             </div>
             <div class="erp-campo" v-else>
               <label>{{ rotulo(c) }}</label><input v-model="bloco[c.campo]" @input="mexeu">

@@ -1067,6 +1067,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ed-seg button.ativo{background:var(--surface-2);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .ed-num{display:flex;align-items:center;gap:6px}
 .ed-num>input{width:84px}
+.ed-titulo-area{resize:vertical;min-height:52px}
 .ed-num span{color:var(--ink-3);font-size:12.5px}
 .ed-num .ed-repor{white-space:nowrap}
 .ed-passo{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}

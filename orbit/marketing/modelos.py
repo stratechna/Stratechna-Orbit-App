@@ -1021,6 +1021,21 @@ CAMPOS_NO_SITIO = ("rotulo", "titulo", "subtitulo", "botao_texto", "titulo_2", "
 TEXTOS_NO_SITIO = ("texto", "texto_2")
 
 
+_QUEBRA = "\ue006"
+CAMPOS_COM_QUEBRA = ("rotulo", "titulo", "subtitulo", "titulo_2")
+
+
+def _quebras(b: dict) -> dict:
+    """15-12-2026: quebras de linha nos títulos (Enter no editor). Atravessam o MJML como um carácter de uso privado."""
+    if not any("\n" in str(b.get(c) or "") for c in CAMPOS_COM_QUEBRA):
+        return b
+    b = dict(b)
+    for c in CAMPOS_COM_QUEBRA:
+        if b.get(c) and "\n" in str(b[c]):
+            b[c] = _QUEBRA.join(x.strip() for x in str(b[c]).split("\n") if x.strip())
+    return b
+
+
 def _marcar_campos(i: int, b: dict) -> dict:
     b = dict(b)
     for campo in CAMPOS_NO_SITIO:
@@ -1332,6 +1347,9 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
     _IR.set(ir)
     css_elementos = []
     marca_css = _CSS_ELEMENTOS.set(css_elementos)
+    if conteudo.get("blocos"):
+        # 15-12-2026: nos títulos, um Enter é quebra de linha escolhida por quem escreve (vira <br> no fim)
+        conteudo = {**conteudo, "blocos": [_quebras(b) for b in conteudo["blocos"]]}
     if edicao and conteudo.get("blocos"):
         conteudo = {**conteudo, "blocos": [_marcar_campos(i, b) for i, b in enumerate(conteudo["blocos"])]}
     chave = conteudo.get("modelo") if conteudo.get("modelo") in MODELOS else "relacao"
@@ -1384,10 +1402,12 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
         h = re.sub(_EST_INI + "([0-9]+)" + _EST_MEIO,
                    lambda m: f'<span style="{html.escape(css_elementos[int(m.group(1))], quote=True)}">', h)
         h = h.replace(_EST_FIM, "</span>")
+    if _QUEBRA in h:   # dentro de uma etiqueta (alt, title) a quebra é um espaço; no texto é <br>
+        h = re.sub(r"<[^>]*>", lambda m: m.group(0).replace(_QUEBRA, " "), h).replace(_QUEBRA, "<br>")
     if edicao:
         h = _desmarcar(h)
     # um texto marcado que tenha ido parar a um atributo (nunca devia) não pode deixar as marcas no HTML
-    return h.replace(_INI, "").replace(_MEIO, "").replace(_FIM, "").replace(_EST_INI, "").replace(_EST_MEIO, "").replace(_EST_FIM, "")
+    return h.replace(_INI, "").replace(_MEIO, "").replace(_FIM, "").replace(_EST_INI, "").replace(_EST_MEIO, "").replace(_EST_FIM, "").replace(_QUEBRA, " ")
 
 
 def ligacoes(conteudo: dict) -> list:
