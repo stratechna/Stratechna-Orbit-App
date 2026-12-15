@@ -748,6 +748,37 @@ def bilhete(id_bilhete: str):
     return d
 
 
+def _contacto_do_pedido(email: str, d: dict, id_conta, cust) -> str | None:
+    """15-12-2026: quem abre um pedido sem ficha no CRM ganha uma (o #0203 da Coopsintra ficou sem contacto).
+    Procura também nos emails secundários; liga a ficha à organização e ao cliente do Desk."""
+    e = email.strip().lower()
+    nome = (frappe.get_all("Contact Email", filters={"email_id": e, "parenttype": "Contact"}, pluck="parent", limit=1)
+            or frappe.get_all("Contact", filters={"email_id": e}, pluck="name", limit=1))
+    try:
+        if nome:
+            c = frappe.get_doc("Contact", nome[0])
+            if cust and not any(l.link_doctype == "HD Customer" and l.link_name == cust for l in c.links or []):
+                c.append("links", {"link_doctype": "HD Customer", "link_name": cust})
+                c.save(ignore_permissions=True)
+            return c.name
+        contexto = d.get("contexto") or {}
+        completo = (_limpo(d.get("nome")) or _limpo(contexto.get("Nome")) or "").strip()
+        partes = completo.split()
+        dados = {"Email": e, "id_conta": id_conta,
+                 "First_Name": partes[0] if partes else None,
+                 "Last_Name": " ".join(partes[1:]) or None if len(partes) > 1 else None,
+                 "Mobile": _limpo(d.get("telefone")) or _limpo(contexto.get("Telefone"))}
+        c = frappe.new_doc("Contact")
+        _aplicar_contacto(c, dados)
+        if cust:
+            c.append("links", {"link_doctype": "HD Customer", "link_name": cust})
+        c.insert(ignore_permissions=True)
+        return c.name
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), "criar_bilhete: contacto do pedido")
+        return nome[0] if nome else None
+
+
 @frappe.whitelist()
 def criar_bilhete(dados):
     """Abre um bilhete em nome do cliente. Equipa pela marca (`equipa`), senão o Desk decide (Triagem)."""
@@ -765,9 +796,7 @@ def criar_bilhete(dados):
                 nome = f"{nome} ({id_conta[-4:]})"
             cust = frappe.get_doc({"doctype": "HD Customer", "customer_name": nome, "crm_account_id": id_conta}).insert(ignore_permissions=True).name
     email = _limpo(d.get("email"))
-    cont = None
-    if email:
-        cont = frappe.db.get_value("Contact", {"email_id": email.lower()})
+    cont = _contacto_do_pedido(email, d, id_conta, cust) if email else None
     equipa = SLUG_EQUIPA.get(d.get("equipa") or "", d.get("equipa"))
     # 07-12-2026 (Z7): tipo de pedido do Desk e origem («Pedir suporte» nos sites)
     tipo = _limpo(d.get("tipo"))
