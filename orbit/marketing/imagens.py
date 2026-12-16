@@ -65,6 +65,28 @@ def _ler(url: str) -> bytes | None:
         return dados
 
 
+def dimensoes(url: str) -> tuple[int, int] | None:
+    """16-12-2026: largura × altura reais de uma imagem (cache de 7 dias). Servem para escrever a altura em píxeis
+    nos logótipos: sem ela o Outlook, ao reencaminhar ou responder, mostra a imagem no tamanho original."""
+    if not url or url.lower().split("?")[0].endswith(".svg"):
+        return None
+    chave = "orbit_mkt_dim:" + hashlib.sha1(url.encode()).hexdigest()
+    guardado = frappe.cache.get_value(chave)
+    if guardado:
+        return tuple(guardado) if guardado != "x" else None
+    medidas = None
+    try:
+        dados = _ler(url)
+        if dados:
+            from PIL import Image
+            with Image.open(io.BytesIO(dados)) as im:
+                medidas = im.size
+    except Exception:  # noqa: BLE001 — sem medidas a imagem sai como antes
+        medidas = None
+    frappe.cache.set_value(chave, list(medidas) if medidas else "x", expires_in_sec=7 * 86400)
+    return medidas
+
+
 def recortar(url: str, largura: int, altura: int | None = None, aparar: bool = False) -> str:
     """O endereço público da imagem à medida. Se algo falhar, devolve o
     original — uma imagem por recortar nunca impede uma mensagem de sair."""

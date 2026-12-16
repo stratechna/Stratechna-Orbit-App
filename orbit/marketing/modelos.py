@@ -1404,10 +1404,56 @@ def gerar(conteudo: dict, ident: dict, *, ir: Callable[[str], str], remover: str
         h = h.replace(_EST_FIM, "</span>")
     if _QUEBRA in h:   # dentro de uma etiqueta (alt, title) a quebra é um espaço; no texto é <br>
         h = re.sub(r"<[^>]*>", lambda m: m.group(0).replace(_QUEBRA, " "), h).replace(_QUEBRA, "<br>")
+    h = _medidas_imagens(h, medir=not edicao)
     if edicao:
         h = _desmarcar(h)
     # um texto marcado que tenha ido parar a um atributo (nunca devia) não pode deixar as marcas no HTML
     return h.replace(_INI, "").replace(_MEIO, "").replace(_FIM, "").replace(_EST_INI, "").replace(_EST_MEIO, "").replace(_EST_FIM, "").replace(_QUEBRA, " ")
+
+
+# 16-12-2026: o Frappe passa o HTML pelo premailer antes de o pôr na fila, e o premailer copia o «width:100%» do
+# estilo da imagem para o atributo — o logótipo da Arnox (1451 px) saiu com width="100%" dentro de uma célula de 90 px.
+# Ao reencaminhar ou responder, o Outlook deita fora a célula e a imagem fica no tamanho original. Por isso a largura
+# vai em píxeis no estilo (com max-width:100% para o telemóvel) e, nas imagens pequenas, também a altura.
+PEQUENA = 240
+
+
+def _medidas_imagens(h: str, medir: bool = True) -> str:
+    def medidas(url):
+        if not medir:
+            return None
+        try:
+            from orbit.marketing import imagens
+            return imagens.dimensoes(html.unescape(url))
+        except Exception:  # noqa: BLE001 — fora do Frappe (ensaios) ou sem rede: só a largura
+            return None
+
+    def uma(m):
+        tag = m.group(0)
+        w = re.search(r'\swidth="(\d+)"', tag)
+        if not w or 'style="' not in tag:
+            return tag
+        largura = int(w.group(1))
+        if largura <= 1:
+            return tag
+        altura = None
+        if largura <= PEQUENA:
+            src = re.search(r'\ssrc="([^"]+)"', tag)
+            dim = medidas(src.group(1)) if src else None
+            if dim and dim[0] > 0:
+                altura = max(1, round(largura * dim[1] / dim[0]))
+
+        def estilo(e):
+            css = e.group(1)
+            css = re.sub(r"(^|;)\s*width\s*:\s*100%\s*", rf"\1width:{largura}px;max-width:100%", css)
+            if altura:
+                css = re.sub(r"(^|;)\s*height\s*:\s*auto\s*", rf"\1height:{altura}px", css)
+            return f'style="{css}"'
+        tag = re.sub(r'style="([^"]*)"', estilo, tag, count=1)
+        if altura:
+            tag = re.sub(r'\sheight="auto"', f' height="{altura}"', tag, count=1)
+        return tag
+    return re.sub(r"<img\b[^>]*>", uma, h)
 
 
 def ligacoes(conteudo: dict) -> list:
