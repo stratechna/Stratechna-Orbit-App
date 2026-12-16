@@ -228,15 +228,15 @@ body:has(#orbit-pagina) .desktop-container {
 	flex: none;
 	display: flex;
 	align-items: center;
-	padding-right: 28px;
+	padding-right: 20px;
 	border-right: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .orbit-saudacao-cliente img {
 	display: block;
-	height: 72px;   /* os logótipos trazem margem à volta: assim a parte desenhada fica à altura da marca da direita */
+	height: 52px;
 	width: auto;
-	max-width: 240px;
+	max-width: 180px;
 	object-fit: contain;
 }
 
@@ -251,7 +251,7 @@ body:has(#orbit-pagina) .desktop-container {
 	/* No telemóvel o logótipo fica por cima da saudação, numa linha só dele. */
 	#orbit-saudacao { flex-wrap: wrap; row-gap: 12px; }
 	.orbit-saudacao-cliente { flex: 0 0 100%; padding-right: 0; border-right: 0; }
-	.orbit-saudacao-cliente img { height: 48px; max-width: 180px; }
+	.orbit-saudacao-cliente img { height: 38px; max-width: 150px; }
 }
 
 .orbit-saudacao-pontos span {
