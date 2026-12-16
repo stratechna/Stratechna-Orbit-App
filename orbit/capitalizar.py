@@ -17,6 +17,8 @@ import frappe
 # minúscula — só nas palavras escritas TODAS em maiúsculas ou todas em minúsculas.
 # Cada palavra: maiúscula no início (também depois de hífen, barra, ponto, «&», parêntese), o resto em
 # minúscula — só nas palavras escritas TODAS em maiúsculas ou todas em minúsculas.
+# Cada palavra: maiúscula no início (também depois de hífen, barra, ponto, «&», parêntese), o resto em
+# minúscula — só nas palavras escritas TODAS em maiúsculas ou todas em minúsculas.
 _INICIO = re.compile(r"(^|[\-‐–—/.(\"«&])(\w)", re.UNICODE)
 # Apóstrofo: só depois de uma letra sozinha no início («D'Emoções», «O'Neill»); «Capelo's», «Sushi'n» ficam.
 _APOSTROFO = re.compile(r"(^|[^\w])(\w)(['’])(\w)(?=\w)", re.UNICODE)
@@ -89,7 +91,7 @@ def capitalizar(v, pessoa: bool = False):
         pessoa = False                                 # empresa guardada num campo de pessoa («— MOMI Lda»)
     letras = [c for c in v if c.isalpha() and c not in "ºª"]   # «º»/«ª» não contam
     tudo = bool(letras) and all(c.isupper() for c in letras)   # como vem do VIES
-    if tudo and not pessoa and " " not in v and len(letras) <= 5:
+    if tudo and " " not in v and len(letras) <= (3 if pessoa else 5):
         return v                                       # uma só palavra curta em maiúsculas é sigla: «REPA», «UDEX»
     out, primeira = [], True
     for p in v.split(" "):
