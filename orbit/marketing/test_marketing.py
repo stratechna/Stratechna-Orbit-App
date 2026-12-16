@@ -269,6 +269,17 @@ class TestMarketing(IntegrationTestCase):
         a.reload()
         self.assertEqual(a.estado, "Pausada")
 
+    def test_marca_por_onde_o_contacto_entrou(self):
+        """16-12-2026: JFusados à nascença, Arnox minutos depois por emails antigos → as boas-vindas são da JFusados."""
+        from orbit.marketing.destinatarios import _marca_origem
+        c = frappe._dict(creation="2026-12-16 10:10:14")
+        a_nascenca = frappe._dict(marca="JFusados", creation="2026-12-16 10:10:14")
+        depois = frappe._dict(marca="Arnox", creation="2026-12-16 10:11:53")
+        self.assertEqual(_marca_origem(c, a_nascenca, "Arnox"), "JFusados")
+        self.assertEqual(_marca_origem(c, depois, "JFusados"), "JFusados")
+        self.assertEqual(_marca_origem(c, depois, None), "Arnox")
+        self.assertIsNone(_marca_origem(c, None, None))
+
     def test_automacao_fora_do_plano(self):
         from orbit.marketing import ponte
         ponte.definicoes({"plano_automacoes": "boas_vindas"})

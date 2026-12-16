@@ -17,7 +17,7 @@ duas vezes era escrever-lhe duas vezes.
 from datetime import timedelta
 
 import frappe
-from frappe.utils import add_days, cint, flt, now_datetime, nowdate
+from frappe.utils import add_days, cint, flt, get_datetime, now_datetime, nowdate
 
 from orbit.marketing.consentimento import NOMES
 
@@ -56,6 +56,7 @@ def _registos(todos: bool = False) -> list[dict]:
                 "nome": l.first_name, "apelido": l.last_name, "organizacao": l.organization,
                 "estado_lead": l.status, "unsubscribed": 0, **{k: l.get(k) for k in NOMES},
                 "marcas": {m for m in (l.get("marca"), o.get("marca")) if m},
+                "marca_origem": l.get("marca") or o.get("marca"),
                 "marcadores": _marcadores(l.get("_user_tags")) | _marcadores(o.get("_user_tags")),
                 "ciclo": "Lead", "responsavel": l.get("lead_owner"), "origem": l.get("source"),
                 "setor": l.get("industry") or o.get("industry"), "territorio": l.get("territory") or o.get("territory"),
@@ -64,13 +65,15 @@ def _registos(todos: bool = False) -> list[dict]:
                 "cliente_erp": o.get("customer"), "org_crm": l.organization if l.organization in orgs else None,
                 "tipo_conta": o.get("tipo_conta")}
     if _tem("Contact", "mkt_estado"):
-        cols = ["name", "email_id", "first_name", "last_name", "company_name", "unsubscribed", "_user_tags"] + NOMES
+        cols = ["name", "creation", "email_id", "first_name", "last_name", "company_name", "unsubscribed", "_user_tags"] + NOMES
         cols += [c for c in ("orbit_ciclo", "orbit_responsavel", "orbit_ultima_atividade") if _tem("Contact", c)]
         marcas: dict = {}
+        primeira: dict = {}
         if frappe.db.exists("DocType", "Marca do Contacto"):
-            for r in frappe.get_all("Marca do Contacto", filters={"parenttype": "Contact"}, fields=["parent", "marca"],
-                                    limit_page_length=0):
+            for r in frappe.get_all("Marca do Contacto", filters={"parenttype": "Contact"}, fields=["parent", "marca", "creation"],
+                                    order_by="idx asc, creation asc", limit_page_length=0):
                 marcas.setdefault(r.parent, set()).add(r.marca)
+                primeira.setdefault(r.parent, r)
         clientes = {}
         for r in frappe.get_all("Dynamic Link", filters={"parenttype": "Contact", "link_doctype": "Customer"},
                                 fields=["parent", "link_name"], limit_page_length=0):
@@ -82,6 +85,7 @@ def _registos(todos: bool = False) -> list[dict]:
                 "nome": c.first_name, "apelido": c.last_name, "organizacao": c.company_name,
                 "estado_lead": None, "unsubscribed": cint(c.unsubscribed), **{k: c.get(k) for k in NOMES},
                 "marcas": marcas.get(c.name, set()) | ({o["marca"]} if o.get("marca") else set()),
+                "marca_origem": _marca_origem(c, primeira.get(c.name), o.get("marca")),
                 "marcadores": _marcadores(c.get("_user_tags")) | _marcadores(o.get("_user_tags")),
                 "ciclo": c.get("orbit_ciclo") or o.get("orbit_ciclo"),
                 "responsavel": c.get("orbit_responsavel") or o.get("orbit_responsavel"), "origem": None,
@@ -90,6 +94,14 @@ def _registos(todos: bool = False) -> list[dict]:
                 "nif": o.get("nipc"), "cliente_erp": clientes.get(c.name) or o.get("customer"),
                 "org_crm": c.company_name if c.company_name in orgs else None, "tipo_conta": o.get("tipo_conta")}
     return list(saida.values())
+
+
+def _marca_origem(contacto, primeira, da_empresa: str | None) -> str | None:
+    """A marca por onde o contacto entrou (16-12-2026): a que trazia ao ser criado; senão a da empresa dele; senão a
+    primeira que ganhou. As outras marcas podem vir só de emails antigos encontrados depois (emails_crm.recuperar)."""
+    if primeira and abs((get_datetime(primeira.creation) - get_datetime(contacto.creation)).total_seconds()) <= 5:
+        return primeira.marca
+    return da_empresa or (primeira.marca if primeira else None)
 
 
 def _sairam(assunto: str | None) -> tuple[set, set]:

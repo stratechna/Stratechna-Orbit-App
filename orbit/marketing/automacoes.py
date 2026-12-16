@@ -68,8 +68,11 @@ def _candidatos(a) -> list[tuple]:
     desde = get_datetime(a.activa_desde)
     saida = []
     if a.tipo == "Boas-vindas":
-        # Quem passou a poder receber depois de a automação ser ligada.
+        # Quem passou a poder receber depois de a automação ser ligada — e só quem entrou pela marca dela
+        # (16-12-2026: clientes importados da JFusados iam receber as boas-vindas da Arnox por emails antigos).
         for r in base.values():
+            if a.get("marca") and r.get("marca_origem") and r["marca_origem"] != a.marca:
+                continue
             data = r.get("mkt_data")
             if data and getdate(data) >= desde.date():
                 saida.append((r, "boas_vindas", {}))
