@@ -97,9 +97,24 @@ def atribuir(doc, method=None):
         if not agente:
             return
         user = frappe.db.get_value("HD Agent", agente, "user") or agente
-        from frappe.desk.form.assign_to import add
-        add({"assign_to": [user], "doctype": "HD Ticket", "name": doc.name,
-             "description": f"Suporte fixo do cliente ({porque})"}, ignore_permissions=True)
+        from frappe.desk.form import assign_to
+        args = {"assign_to": [user], "doctype": "HD Ticket", "name": doc.name,
+                "description": f"Suporte fixo do cliente ({porque})"}
+        # Frappe 16: só o `_add` aceita ignore_permissions (o pedido pode nascer de um email, sem sessão de agente)
+        # A rotação da equipa pode já ter atribuído o pedido a outra pessoa (o Helpdesk corre-a antes deste
+        # gancho): no modo fixo essa atribuição automática sai.
+        for t in frappe.get_all("ToDo", filters={"reference_type": "HD Ticket", "reference_name": doc.name,
+                                                  "status": "Open", "allocated_to": ["!=", user]},
+                                fields=["name", "allocated_to"]):
+            frappe.db.set_value("ToDo", t.name, "status", "Cancelled")
+        if not frappe.db.exists("ToDo", {"reference_type": "HD Ticket", "reference_name": doc.name,
+                                          "status": "Open", "allocated_to": user}):
+            if hasattr(assign_to, "_add"):
+                assign_to._add(args, ignore_permissions=True)
+            else:
+                assign_to.add(args)
+        frappe.db.set_value("HD Ticket", doc.name, "_assign", frappe.as_json([user]), update_modified=False)
+        doc._assign = frappe.as_json([user])
     except Exception:  # noqa: BLE001 — nunca impedir a criação do pedido
         frappe.log_error(title=f"Orbit: suporte fixo do ticket {doc.name}")
 
