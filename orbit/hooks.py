@@ -292,3 +292,10 @@ for _dt in ("CRM Deal", "CRM Lead", "CRM Task", "Task", "HD Ticket"):
     _ev = doc_events.setdefault(_dt, {})
     _on = _ev.get("on_update") or []
     _ev["on_update"] = ([_on] if isinstance(_on, str) else list(_on)) + ["orbit.todos_fecho.ao_gravar"]
+
+# 16-12-2026: nomes, empresas e moradas com maiúscula só no início de cada palavra, também o que se escreve
+# directamente no Orbit (orbit/capitalizar.py; o portal usa a mesma regra em app/capitalizar.py)
+for _dt in ("CRM Organization", "Address", "Contact", "CRM Lead", "Customer"):
+    _ev = doc_events.setdefault(_dt, {})
+    _bv = _ev.get("before_validate") or []
+    _ev["before_validate"] = ([_bv] if isinstance(_bv, str) else list(_bv)) + ["orbit.capitalizar.antes_de_validar"]
