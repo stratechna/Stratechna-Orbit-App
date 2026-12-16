@@ -5999,10 +5999,11 @@ const ChamadaForm = {
         else await apiA("chamada_registar", { doctype: props.doctype, name: props.name, sentido: c.value.sentido, estado: c.value.estado, inicio: c.value.inicio.replace("T", " ") + ":00", duracao_min: c.value.duracao, numero: c.value.numero, nota: c.value.nota }, true);
         toast("Chamada registada"); emit("gravado"); emit("fechar"); } finally { a.value = false; } };
     const naoLiguei = async () => { await api("orbit.chamadas_crm.anular", { nome: props.pendente }, true).catch(() => {}); emit("fechar"); };
-    return { c, a, gravar, naoLiguei };
+    const tx = (x) => (typeof window.__ === 'function' ? window.__(x) : x);   // 16-12: na língua da pessoa (translations/*.csv)
+    return { c, a, gravar, naoLiguei, tx };
   },
   template: `<div class="modal-fundo"><div class="modal" style="max-width:520px">
-    <header><b>{{ pendente ? 'Como correu a chamada?' : 'Registar chamada' }}</b><button v-if="!pendente" class="btn sm" @click="$emit('fechar')">Fechar</button></header>
+    <header><b>{{ pendente ? tx('Como correu a chamada?') : 'Registar chamada' }}</b><button v-if="!pendente" class="btn sm" @click="$emit('fechar')">Fechar</button></header>
     <form class="reg-form" @submit.prevent="gravar">
       <template v-if="pendente">
         <div class="reg-chips"><label v-for="e in [['atendida','Atendeu'],['nao_atendeu','Não atendeu'],['ocupado','Ocupado'],['numero_errado','Número errado']]" :key="e[0]" class="reg-chip" :class="{ativo: c.estado===e[0]}"><input type="radio" v-model="c.estado" :value="e[0]" style="display:none">{{ e[1] }}</label></div>
