@@ -13,6 +13,8 @@ import frappe
 
 # Cada palavra: maiúscula no início (também depois de hífen, barra, ponto, «&», parêntese), o resto em
 # minúscula — só nas palavras escritas TODAS em maiúsculas ou todas em minúsculas.
+# Cada palavra: maiúscula no início (também depois de hífen, barra, ponto, «&», parêntese), o resto em
+# minúscula — só nas palavras escritas TODAS em maiúsculas ou todas em minúsculas.
 _INICIO = re.compile(r"(^|[\-‐–—/.(\"«&])(\w)", re.UNICODE)
 # Apóstrofo: só depois de uma letra sozinha no início («D'Emoções», «O'Neill»); «Capelo's», «Sushi'n» ficam.
 _APOSTROFO = re.compile(r"(^|[^\w])(\w)(['’])(\w)(?=\w)", re.UNICODE)
@@ -38,7 +40,7 @@ def _maiuscula(p: str) -> str:
     return _APOSTROFO.sub(lambda m: m.group(1) + m.group(2) + m.group(3) + m.group(4).upper(), p)
 
 
-def _palavra(p: str, primeira: bool, tudo_maiusculas: bool) -> str:
+def _palavra(p: str, primeira: bool, tudo_maiusculas: bool, pessoa: bool = False) -> str:
     if not p:
         return p
     letras = [c for c in p if c.isalpha() and c not in "ºª"]
@@ -49,7 +51,7 @@ def _palavra(p: str, primeira: bool, tudo_maiusculas: bool) -> str:
         return p                                       # «R/c», «rc/esq»: abreviaturas de andar como escritas
     pre = p[:len(p) - len(p.lstrip("(«\"'"))]          # «(do Mercado)»: a palavra conta sem o parêntese
     if pre and p[len(pre):]:
-        return pre + _palavra(p[len(pre):], True, tudo_maiusculas)   # dentro do parêntese é 1.ª palavra
+        return pre + _palavra(p[len(pre):], True, tudo_maiusculas, pessoa)   # dentro do parêntese é 1.ª palavra
     if baixo in PARTICULAS or baixo in ARTIGOS:
         if primeira:
             # «de Oliveira Soares» (apelido) fica em minúscula; «DE …» do VIES ou «de» isolado passa a maiúscula
@@ -62,6 +64,8 @@ def _palavra(p: str, primeira: bool, tudo_maiusculas: bool) -> str:
     if len(letras) <= 2 and letras and all(c.isupper() for c in letras):
         return p                                       # siglas curtas e iniciais: «WP», «SA», «TT», «F»
     if letras and all(c.isupper() for c in letras):
+        if pessoa:
+            return p if len(letras) <= 3 else _maiuscula(p)   # nome de pessoa: «da SILVA» → «da Silva»; «TIC» fica
         if not tudo_maiusculas:
             return p                                   # sigla num nome normal: «Grupo SDM», «Rank Math SEO»
         if not (set(baixo) & _VOGAIS):
@@ -71,20 +75,20 @@ def _palavra(p: str, primeira: bool, tudo_maiusculas: bool) -> str:
     return _maiuscula(p)
 
 
-def capitalizar(v):
+def capitalizar(v, pessoa: bool = False):
+    """`pessoa`: campos de nome de pessoa — palavras em maiúsculas com mais de 3 letras não são siglas."""
     if not isinstance(v, str) or not v.strip():
         return v
     v = " ".join(v.split())
     letras = [c for c in v if c.isalpha() and c not in "ºª"]   # «º»/«ª» não contam
     tudo = bool(letras) and all(c.isupper() for c in letras)   # como vem do VIES
-    if tudo and " " not in v and len(letras) <= 5:
+    if tudo and " " not in v and len(letras) <= (3 if pessoa else 5):
         return v                                       # uma só palavra curta em maiúsculas é sigla: «REPA», «UDEX»
     out, primeira = [], True
     for p in v.split(" "):
-        out.append(_palavra(p, primeira, tudo))
+        out.append(_palavra(p, primeira, tudo, pessoa))
         primeira = not any(c.isalnum() for c in p)     # depois de «—», «-», «(» volta a ser primeira
     return " ".join(out)
-
 
 ALVOS = {
     "CRM Organization": ("organization_name", "morada_notificacoes"),
@@ -94,6 +98,8 @@ ALVOS = {
     "Customer": ("customer_name",),
 }
 _TIPOS_TEXTO = ("Data", "Small Text", "Text")
+# Nomes de pessoa: palavras em maiúsculas com mais de 3 letras não são siglas («da SILVA» → «da Silva»)
+_PESSOA = {"first_name", "middle_name", "last_name", "lead_name"}
 
 
 def antes_de_validar(doc, method=None):
@@ -105,7 +111,7 @@ def antes_de_validar(doc, method=None):
             if not f or f.fieldtype not in _TIPOS_TEXTO:
                 continue
             v = doc.get(campo)
-            novo = capitalizar(v)
+            novo = capitalizar(v, pessoa=campo in _PESSOA)
             if novo != v:
                 doc.set(campo, novo)
     except Exception:  # noqa: BLE001 — nunca impedir a gravação
