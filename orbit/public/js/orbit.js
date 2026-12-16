@@ -404,6 +404,18 @@ try { if (window.self !== window.top && window.top.location.pathname.indexOf("/o
 			`</div>`;
 		el.querySelector(".orbit-saudacao-titulo").textContent = s.titulo;
 		el.querySelector(".orbit-saudacao-frase").textContent = s.frase;
+		// 16-12-2026 (Inês): o logótipo da marca deste Orbit ao lado da saudação (orbit.apps._marca_do_orbit).
+		const marca = frappe.boot && frappe.boot.orbit_apps && frappe.boot.orbit_apps.marca;
+		if (marca && marca.logo) {
+			const caixa = document.createElement("div");
+			caixa.className = "orbit-saudacao-cliente" + (marca.placa ? " orbit-com-placa" : "");
+			const img = document.createElement("img");
+			img.alt = marca.nome;
+			img.onerror = () => caixa.remove();
+			img.src = marca.logo;
+			caixa.appendChild(img);
+			el.prepend(caixa);
+		}
 		return el;
 	}
 

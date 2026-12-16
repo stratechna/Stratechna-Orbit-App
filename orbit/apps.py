@@ -80,6 +80,29 @@ def _por_rotulo() -> dict:
     return {d["rotulo"]: nome for nome, d in APPS.items()}
 
 
+def _marca_do_orbit() -> dict | None:
+    """16-12-2026 (Inês): o logótipo da marca principal deste Orbit, para o lado da saudação da página inicial.
+
+    É o da Identidade de Marca do portal (chega às Definições de Marketing com as outras definições). A faixa é
+    escura: primeiro o logótipo para fundo escuro; só com o de fundo claro, o ecrã assenta-o numa placa branca.
+    Na casa não se repete — a marca da Stratechna já está à direita da faixa."""
+    try:
+        from orbit.marketing.mensagem import definicoes, entrada_da_marca
+
+        d = definicoes()
+        nome = (d.marca_nome or "").strip()
+        if not nome or nome.lower() == "stratechna":
+            return None
+        logos = (entrada_da_marca(nome, d) or {}).get("logotipos") or {}
+        url = logos.get("escuro") or logos.get("claro") or d.logo_url
+        if not url:
+            return None
+        return {"nome": nome, "logo": url, "placa": not logos.get("escuro")}
+    except Exception:
+        frappe.log_error(title="Orbit: logótipo da marca na página inicial")
+        return None
+
+
 def acrescentar_ao_boot(bootinfo) -> None:
     """Põe no arranque o que o ecrã precisa de saber para pintar a cinzento.
 
@@ -104,4 +127,5 @@ def acrescentar_ao_boot(bootinfo) -> None:
         "portal": PORTAL,
         # 22-11-2026: com a interface nova, a grelha abre as apps do /orbit (uma app por separador).
         "interface_nova": bool(frappe.conf.get("orbit_interface_nova")),
+        "marca": _marca_do_orbit(),
     }

@@ -223,6 +223,37 @@ body:has(#orbit-pagina) .desktop-container {
 	text-decoration: underline;
 }
 
+/* O logótipo da marca deste Orbit, à esquerda da saudação, com um traço a separar. */
+.orbit-saudacao-cliente {
+	flex: none;
+	display: flex;
+	align-items: center;
+	padding-right: 28px;
+	border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.orbit-saudacao-cliente img {
+	display: block;
+	height: 72px;   /* os logótipos trazem margem à volta: assim a parte desenhada fica à altura da marca da direita */
+	width: auto;
+	max-width: 240px;
+	object-fit: contain;
+}
+
+.orbit-saudacao-cliente.orbit-com-placa img {
+	box-sizing: border-box;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: #fff;
+}
+
+@media (max-width: 767px) {
+	/* No telemóvel o logótipo fica por cima da saudação, numa linha só dele. */
+	#orbit-saudacao { flex-wrap: wrap; row-gap: 12px; }
+	.orbit-saudacao-cliente { flex: 0 0 100%; padding-right: 0; border-right: 0; }
+	.orbit-saudacao-cliente img { height: 48px; max-width: 180px; }
+}
+
 .orbit-saudacao-pontos span {
 	width: 7px;
 	height: 7px;
