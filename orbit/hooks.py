@@ -91,7 +91,7 @@ _FATURACAO = ["orbit.faturacao.instalar.garantir", "orbit.faturacao.isencao_arti
 _BOOKING = ["orbit.booking.garantir"]   # O1/I1, 06-11-2026: negócio do CRM ligado à marcação do Booking
 # 10-11-2026: propostas comerciais por cima do Orçamento (orbit/propostas; docs/PLANO-PROPOSTAS-ORBIT.md)
 _PROPOSTAS = ["orbit.propostas.instalar.garantir", "orbit.propostas.versoes.garantir_indices", "orbit.marcas_artigos.garantir", "orbit.inventario.campos.garantir", "orbit.propostas.servicos.garantir", "orbit.propostas.subscricao.garantir", "orbit.inventario.encomendas.garantir", "orbit.inventario.encomendas_loja.garantir", "orbit.inventario.armazens.instalar"]
-after_migrate = _FATURACAO + _BOOKING + _PROPOSTAS + _POR_DE_PE + _MARKETING + _MARCACAO + _CAIXAS + _ORGANIZACAO + _MIGRACAO + _ENTRADA + _LINGUA + _EMAILS_CRM + _INTERFACE + _NOTAS + ["orbit.generos.acertar", "orbit.notificacoes_pt.acertar", "orbit.territorios.acertar", "orbit.listas_pt.acertar", "orbit.configuracao_pt.acertar", "orbit.compras.preparar.tudo", "orbit.compras.rascunho.garantir_campos", "orbit.snc.arrumar_novas", "orbit.empresas.garantir", "orbit.empresas.contabilidade_inicial", "orbit.interface.emitir.garantir", "orbit.interface.emitir.garantir_proforma", "orbit.faturacao.sincronizacao.garantir"]
+after_migrate = _FATURACAO + _BOOKING + _PROPOSTAS + _POR_DE_PE + _MARKETING + _MARCACAO + _CAIXAS + _ORGANIZACAO + _MIGRACAO + _ENTRADA + _LINGUA + _EMAILS_CRM + _INTERFACE + _NOTAS + ["orbit.generos.acertar", "orbit.notificacoes_pt.acertar", "orbit.territorios.acertar", "orbit.listas_pt.acertar", "orbit.configuracao_pt.acertar", "orbit.compras.preparar.tudo", "orbit.compras.rascunho.garantir_campos", "orbit.snc.arrumar_novas", "orbit.empresas.garantir", "orbit.desk_suporte.garantir", "orbit.empresas.contabilidade_inicial", "orbit.interface.emitir.garantir", "orbit.interface.emitir.garantir_proforma", "orbit.faturacao.sincronizacao.garantir"]
 after_install = _POR_DE_PE + _MARKETING + _MARCACAO + _ORGANIZACAO + ["orbit.remetentes.garantir"] + _LINGUA + _NOTAS + ["orbit.generos.acertar", "orbit.notificacoes_pt.acertar", "orbit.territorios.acertar", "orbit.listas_pt.acertar", "orbit.configuracao_pt.acertar"]
 
 # Email marketing: a saída das campanhas corre ao minuto (o ritmo por hora
@@ -148,12 +148,14 @@ doc_events = {
     # 23-11-2026 (plano do Desk): checklist do tipo, resposta fora da janela de 14 dias, inquérito e aviso de reaberto
     # 07-12-2026: tipo de pedido → departamento; cliente do ticket preenchido sozinho (orbit/desk_clientes.py)
     "HD Ticket": {"before_insert": ["orbit.interface.desk.tipo_por_omissao", "orbit.organizacao.ticket_equipa",
-                                    "orbit.interface.desk.checklist_automatica", "orbit.desk_clientes.preencher"],
+                                    "orbit.interface.desk.checklist_automatica", "orbit.desk_clientes.preencher",
+                                    # 16-12-2026 (S1–S2): equipa e responsável fixo do cliente (orbit/desk_suporte.py)
+                                    "orbit.desk_suporte.equipa"],
                   "validate": ["orbit.interface.desk.checklist_automatica", "orbit.interface.desk.ticket_antes",
                                "orbit.desk_clientes.preencher"],
                   "on_update": "orbit.interface.desk.ticket_gravado",
                   # 09-12-2026 (F6): confirmação de pedido recebido na língua do cliente (orbit/desk_avisos.py)
-                  "after_insert": "orbit.desk_avisos.ao_criar_ticket"},
+                  "after_insert": ["orbit.desk_avisos.ao_criar_ticket", "orbit.desk_suporte.atribuir"]},
     # 23-11-2026: a @menção também vai para o telemóvel (Orbit instalado como app; orbit/interface/push.py)
     "Notification Log": {"after_insert": "orbit.interface.push.aviso_criado"},
     "Communication": {"after_insert": ["orbit.organizacao.ticket_por_destinatario", "orbit.emails_crm.filtrar",

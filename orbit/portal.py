@@ -689,10 +689,15 @@ def _bilhete_resumo(t) -> dict:
 
 
 @frappe.whitelist()
-def bilhetes(id_conta: str = None, equipa: str = None, estado: str = None, limite: int = 50, pagina: int = 1):
-    """Sem conta: todos (aba Suporte do admin). Com conta: só os dessa conta."""
+def bilhetes(id_conta: str = None, equipa: str = None, estado: str = None, limite: int = 50, pagina: int = 1,
+             emails=None):
+    """Sem conta: todos (aba Suporte do admin). Com conta: só os dessa conta. Com `emails` (16-12-2026, S3):
+    só os pedidos feitos por esses endereços — quem não tem a função «Suporte» vê só os seus."""
     _so_portal()
     f = {}
+    emails = [e.strip().lower() for e in (_dados(emails) or []) if e and "@" in e]
+    if emails:
+        f["raised_by"] = ["in", emails]
     if id_conta:
         cust = frappe.db.get_value("HD Customer", {"crm_account_id": str(id_conta)})
         f_or = {"crm_account_id": str(id_conta)}
@@ -1745,3 +1750,23 @@ def _motivo_perda(neg, d):
     if mudou:
         deal.flags.ignore_permissions = True
         deal.save()
+
+
+# ── Suporte por conta (16-12-2026, S1–S2; orbit/desk_suporte.py) ─────────────
+
+@frappe.whitelist()
+def suporte_da_conta(id_conta: str):
+    _so_portal()
+    from orbit import desk_suporte
+    return desk_suporte.da_conta(id_conta)
+
+
+@frappe.whitelist()
+def definir_suporte(id_conta: str, modo: str, responsavel: str = None, substituto: str = None,
+                    equipa: str = None, nome: str = None):
+    _so_portal()
+    from orbit import desk_suporte
+    r = desk_suporte.definir(id_conta, modo, responsavel, substituto, equipa, nome)
+    frappe.db.commit()
+    return r
+
