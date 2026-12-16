@@ -244,6 +244,18 @@ def pausar(campanha, razao: str) -> None:
                         "subject": f"«{campanha.get('titulo') or campanha.name}» parada: {razao}"}).insert(ignore_permissions=True)
 
 
+def lote_por_passagem(d) -> int:
+    """Quantos envios saem em cada passagem do `processar` para cumprir o limite por hora.
+
+    O `processar` está marcado para cada minuto, mas o agendador do Frappe só acorda de
+    `scheduler_tick_interval` em `scheduler_tick_interval` segundos (4 min por omissão desde a
+    v15). Dividir o limite por 60 dava um quarto do ritmo: 200/hora saía a 60/hora (16-12-2026,
+    Boas Festas da Arnox). O lote conta-se pelo intervalo real entre passagens."""
+    from frappe.utils.scheduler import get_scheduler_tick
+    intervalo = max(60, cint(get_scheduler_tick()) or 60)
+    return max(1, math.ceil(cint(d.limite_hora or 200) * intervalo / 3600))
+
+
 def despachar(campanha, lote: int | None = None) -> None:
     """Faz sair um lote de uma campanha ou de uma automação. Para uma
     automação a fila não acaba — volta a encher na corrida seguinte — e a
@@ -257,7 +269,7 @@ def despachar(campanha, lote: int | None = None) -> None:
         actualizar_contagens(campanha.name, chave)   # o teste A/B segura o resto da lista até ao vencedor
         return
     d = mensagem.definicoes()
-    lote = lote or max(1, math.ceil(cint(d.limite_hora or 200) / 60))
+    lote = lote or lote_por_passagem(d)
     # E8: quem tem hora habitual só sai a partir dela (`enviar_apos`)
     fila = frappe.db.sql(f"""SELECT name FROM `tabEnvio de Marketing` WHERE {chave} = %s AND estado = 'Na fila'
         AND (enviar_apos IS NULL OR enviar_apos <= %s) ORDER BY creation LIMIT %s""",
