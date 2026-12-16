@@ -12,32 +12,28 @@
    "options": "Campanha de Marketing",
    "reqd": 0,
    "in_list_view": 1,
-   "in_standard_filter": 1,
-   "idx": 1
+   "in_standard_filter": 1
   },
   {
    "fieldname": "automacao",
    "fieldtype": "Link",
    "label": "Automação",
    "options": "Automacao de Marketing",
-   "in_standard_filter": 1,
-   "idx": 2
+   "in_standard_filter": 1
   },
   {
    "fieldname": "ref",
    "fieldtype": "Data",
    "label": "Motivo",
    "search_index": 1,
-   "description": "O que levou a este envio (uma encomenda, a entrada…)",
-   "idx": 3
+   "description": "O que levou a este envio (uma encomenda, a entrada…)"
   },
   {
    "fieldname": "dados",
    "fieldtype": "Code",
    "label": "Conteúdo próprio",
    "options": "JSON",
-   "read_only": 1,
-   "idx": 4
+   "read_only": 1
   },
   {
    "fieldname": "email",
@@ -45,8 +41,7 @@
    "label": "Email",
    "options": "Email",
    "reqd": 1,
-   "in_list_view": 1,
-   "idx": 5
+   "in_list_view": 1
   },
   {
    "fieldname": "estado",
@@ -55,28 +50,24 @@
    "options": "Na fila\nEm espera\nEnviado\nSimulado\nFalhou\nDevolvido\nQueixa\nSaltado\nCancelado",
    "default": "Na fila",
    "in_list_view": 1,
-   "in_standard_filter": 1,
-   "idx": 6
+   "in_standard_filter": 1
   },
   {
    "fieldname": "referencia_doctype",
    "fieldtype": "Link",
    "label": "Registo — tipo",
-   "options": "DocType",
-   "idx": 7
+   "options": "DocType"
   },
   {
    "fieldname": "referencia_nome",
    "fieldtype": "Dynamic Link",
    "label": "Registo",
-   "options": "referencia_doctype",
-   "idx": 8
+   "options": "referencia_doctype"
   },
   {
    "fieldname": "nome_destinatario",
    "fieldtype": "Data",
-   "label": "Nome",
-   "idx": 9
+   "label": "Nome"
   },
   {
    "fieldname": "token",
@@ -84,8 +75,7 @@
    "label": "Token",
    "unique": 1,
    "read_only": 1,
-   "hidden": 1,
-   "idx": 10
+   "hidden": 1
   },
   {
    "fieldname": "variante",
@@ -106,27 +96,23 @@
    "fieldtype": "Link",
    "label": "Fila de email",
    "options": "Email Queue",
-   "read_only": 1,
-   "idx": 11
+   "read_only": 1
   },
   {
    "fieldname": "erro",
    "fieldtype": "Small Text",
    "label": "Erro",
-   "read_only": 1,
-   "idx": 12
+   "read_only": 1
   },
   {
    "fieldname": "cb",
-   "fieldtype": "Column Break",
-   "idx": 13
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "enviado_em",
    "fieldtype": "Datetime",
    "label": "Enviado em",
-   "read_only": 1,
-   "idx": 14
+   "read_only": 1
   },
   {
    "fieldname": "entregue_em",
@@ -139,36 +125,31 @@
    "fieldname": "aberto_em",
    "fieldtype": "Datetime",
    "label": "Aberto em",
-   "read_only": 1,
-   "idx": 15
+   "read_only": 1
   },
   {
    "fieldname": "aberturas",
    "fieldtype": "Int",
    "label": "Aberturas",
-   "read_only": 1,
-   "idx": 16
+   "read_only": 1
   },
   {
    "fieldname": "clicado_em",
    "fieldtype": "Datetime",
    "label": "Clicado em",
-   "read_only": 1,
-   "idx": 17
+   "read_only": 1
   },
   {
    "fieldname": "cliques",
    "fieldtype": "Int",
    "label": "Cliques",
-   "read_only": 1,
-   "idx": 18
+   "read_only": 1
   },
   {
    "fieldname": "saiu_em",
    "fieldtype": "Datetime",
    "label": "Saiu em",
-   "read_only": 1,
-   "idx": 19
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -194,6 +175,5 @@
  "modified": "2026-12-04 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
- "idx": 0,
  "in_create": 1
 }
