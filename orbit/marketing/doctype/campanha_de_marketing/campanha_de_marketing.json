@@ -12,8 +12,7 @@
    "options": "MKT-.YYYY.-",
    "default": "MKT-.YYYY.-",
    "hidden": 1,
-   "reqd": 1,
-   "idx": 1
+   "reqd": 1
   },
   {
    "fieldname": "titulo",
@@ -21,8 +20,7 @@
    "label": "Nome interno",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "Só para nós — o destinatário não o vê.",
-   "idx": 2
+   "description": "Só para nós — o destinatário não o vê."
   },
   {
    "fieldname": "estado",
@@ -33,8 +31,7 @@
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "allow_on_submit": 0,
-   "idx": 3
+   "allow_on_submit": 0
   },
   {
    "fieldname": "origem",
@@ -42,8 +39,7 @@
    "label": "Origem",
    "options": "Orbit\nPortal",
    "default": "Orbit",
-   "read_only": 1,
-   "idx": 4
+   "read_only": 1
   },
   {
    "fieldname": "portal_ref",
@@ -52,13 +48,11 @@
    "read_only": 1,
    "search_index": 1,
    "no_copy": 1,
-   "depends_on": "eval:doc.origem=='Portal'",
-   "idx": 5
+   "depends_on": "eval:doc.origem=='Portal'"
   },
   {
    "fieldname": "cb_topo",
-   "fieldtype": "Column Break",
-   "idx": 6
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "modelo",
@@ -67,15 +61,13 @@
    "options": "Newsletter\nNovidades\nPromoção\nProduto em destaque\nCatálogo\nCampanha sazonal\nConvite ou evento\nComunicado\nServiços\nArtigos\nBoas-vindas\nRelação com o cliente\nBoas Festas\nNatal\nAno Novo\nPáscoa\nBlack Friday\nLançamento\nO que há de novo\nCaso de cliente\nDicas e guias\nDepois do evento\nReativação\nPedido de avaliação",
    "default": "Novidades",
    "reqd": 1,
-   "in_list_view": 1,
-   "idx": 7
+   "in_list_view": 1
   },
   {
    "fieldname": "assunto_marketing",
    "fieldtype": "Link",
    "label": "Assunto (de onde o destinatário pode sair)",
-   "options": "Assunto de Marketing",
-   "idx": 8
+   "options": "Assunto de Marketing"
   },
   {
    "fieldname": "marca",
@@ -101,8 +93,7 @@
   {
    "fieldname": "agendar_para",
    "fieldtype": "Datetime",
-   "label": "Sair em",
-   "idx": 12
+   "label": "Sair em"
   },
   {
    "fieldname": "sec_ab",
@@ -190,22 +181,19 @@
   {
    "fieldname": "sec_quem",
    "fieldtype": "Section Break",
-   "label": "A quem",
-   "idx": 13
+   "label": "A quem"
   },
   {
    "fieldname": "segmentos",
    "fieldtype": "Table MultiSelect",
    "label": "Segmentos",
-   "options": "Segmento da Campanha",
-   "idx": 14
+   "options": "Segmento da Campanha"
   },
   {
    "fieldname": "destinatarios",
    "fieldtype": "Int",
    "label": "Destinatários",
-   "read_only": 1,
-   "idx": 15
+   "read_only": 1
   },
   {
    "fieldname": "sec_editor",
@@ -222,23 +210,20 @@
   {
    "fieldname": "sec_mensagem",
    "fieldtype": "Section Break",
-   "label": "A mensagem",
-   "idx": 18
+   "label": "A mensagem"
   },
   {
    "fieldname": "linha_assunto",
    "fieldtype": "Data",
    "label": "Linha de assunto",
    "reqd": 1,
-   "length": 140,
-   "idx": 19
+   "length": 140
   },
   {
    "fieldname": "pre_cabecalho",
    "fieldtype": "Data",
    "label": "Pré-cabeçalho",
-   "length": 160,
-   "idx": 20
+   "length": 160
   },
   {
    "fieldname": "rotulo",
@@ -251,14 +236,12 @@
    "fieldname": "titulo_email",
    "fieldtype": "Data",
    "label": "Título",
-   "idx": 22,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
    "fieldname": "subtitulo",
    "fieldtype": "Data",
    "label": "Subtítulo",
-   "idx": 23,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
@@ -266,33 +249,28 @@
    "fieldtype": "Long Text",
    "label": "Texto",
    "description": "Um parágrafo por bloco, separados por uma linha em branco. {{nome}} é o nome do destinatário.",
-   "idx": 24,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
    "fieldname": "cta_texto",
    "fieldtype": "Data",
    "label": "Botão — texto",
-   "idx": 25,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
    "fieldname": "cta_url",
    "fieldtype": "Data",
    "label": "Botão — endereço",
-   "idx": 26,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
    "fieldname": "cb_mensagem",
-   "fieldtype": "Column Break",
-   "idx": 27
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "imagem_topo",
    "fieldtype": "Attach Image",
    "label": "Imagem de topo",
-   "idx": 28,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
@@ -300,60 +278,51 @@
    "fieldtype": "Data",
    "label": "Destaque (ex.: −30%)",
    "description": "Só o que é verdade.",
-   "idx": 29,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
    "fieldname": "destaque_subtexto",
    "fieldtype": "Data",
    "label": "Destaque — complemento",
-   "idx": 30,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
    "fieldname": "evento_data",
    "fieldtype": "Data",
-   "label": "Evento — data",
-   "idx": 31
+   "label": "Evento — data"
   },
   {
    "fieldname": "evento_hora",
    "fieldtype": "Data",
-   "label": "Evento — hora",
-   "idx": 32
+   "label": "Evento — hora"
   },
   {
    "fieldname": "evento_local",
    "fieldtype": "Data",
-   "label": "Evento — local",
-   "idx": 33
+   "label": "Evento — local"
   },
   {
    "fieldname": "assinatura",
    "fieldtype": "Small Text",
    "label": "Assinatura",
-   "idx": 34,
    "depends_on": "eval:!(doc.blocos || []).length"
   },
   {
    "fieldname": "sec_blocos",
    "fieldtype": "Section Break",
-   "label": "Blocos",
-   "idx": 35
+   "label": "Blocos"
   },
   {
    "fieldname": "itens",
    "fieldtype": "Table",
    "label": "Vantagens, serviços ou artigos",
-   "options": "Item de Campanha",
-   "idx": 36
+   "options": "Item de Campanha"
   },
   {
    "fieldname": "produtos",
    "fieldtype": "Table",
    "label": "Produtos",
-   "options": "Produto de Campanha",
-   "idx": 37
+   "options": "Produto de Campanha"
   },
   {
    "fieldname": "sec_como_fica",
@@ -370,84 +339,72 @@
    "fieldname": "sec_resultados",
    "fieldtype": "Section Break",
    "label": "Resultados",
-   "collapsible": 1,
-   "idx": 40
+   "collapsible": 1
   },
   {
    "fieldname": "simulada",
    "fieldtype": "Check",
    "label": "Simulação (nada saiu)",
-   "read_only": 1,
-   "idx": 41
+   "read_only": 1
   },
   {
    "fieldname": "enviados",
    "fieldtype": "Int",
    "label": "Enviados",
-   "read_only": 1,
-   "idx": 42
+   "read_only": 1
   },
   {
    "fieldname": "aberturas",
    "fieldtype": "Int",
    "label": "Abriram",
-   "read_only": 1,
-   "idx": 43
+   "read_only": 1
   },
   {
    "fieldname": "cb_res",
-   "fieldtype": "Column Break",
-   "idx": 44
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "cliques",
    "fieldtype": "Int",
    "label": "Clicaram",
-   "read_only": 1,
-   "idx": 45
+   "read_only": 1
   },
   {
    "fieldname": "saidas",
    "fieldtype": "Int",
    "label": "Saíram",
-   "read_only": 1,
-   "idx": 46
+   "read_only": 1
   },
   {
    "fieldname": "falhas",
    "fieldtype": "Int",
    "label": "Falharam ou devolveram",
-   "read_only": 1,
-   "idx": 47
+   "read_only": 1
   },
   {
    "fieldname": "sec_aprovacao",
    "fieldtype": "Section Break",
    "label": "Aprovação",
-   "collapsible": 1,
-   "idx": 48
+   "collapsible": 1
   },
   {
    "fieldname": "aprovada_por",
    "fieldtype": "Link",
    "label": "Aprovada por",
    "options": "User",
-   "read_only": 1,
-   "idx": 49
+   "read_only": 1
   },
   {
    "fieldname": "aprovada_em",
    "fieldtype": "Datetime",
    "label": "Aprovada em",
-   "read_only": 1,
-   "idx": 50
+   "read_only": 1
   },
   {
    "fieldname": "enviada_em",
    "fieldtype": "Datetime",
    "label": "Enviada em",
-   "read_only": 1,
-   "idx": 51
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -487,7 +444,6 @@
  "modified": "2026-12-04 17:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
- "idx": 0,
  "autoname": "naming_series:",
  "title_field": "titulo",
  "show_title_field_in_link": 1,
