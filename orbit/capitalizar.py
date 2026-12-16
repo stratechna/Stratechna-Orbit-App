@@ -15,6 +15,8 @@ import frappe
 # minúscula — só nas palavras escritas TODAS em maiúsculas ou todas em minúsculas.
 # Cada palavra: maiúscula no início (também depois de hífen, barra, ponto, «&», parêntese), o resto em
 # minúscula — só nas palavras escritas TODAS em maiúsculas ou todas em minúsculas.
+# Cada palavra: maiúscula no início (também depois de hífen, barra, ponto, «&», parêntese), o resto em
+# minúscula — só nas palavras escritas TODAS em maiúsculas ou todas em minúsculas.
 _INICIO = re.compile(r"(^|[\-‐–—/.(\"«&])(\w)", re.UNICODE)
 # Apóstrofo: só depois de uma letra sozinha no início («D'Emoções», «O'Neill»); «Capelo's», «Sushi'n» ficam.
 _APOSTROFO = re.compile(r"(^|[^\w])(\w)(['’])(\w)(?=\w)", re.UNICODE)
@@ -32,6 +34,7 @@ _ABREV_NUMERO = re.compile(r"^n\.?[º°]", re.I)   # «nº 9», «n.º 22» fica
 # excepto estas palavras comuns:
 _CURTAS_COMUNS = {"lda", "rua", "são", "sao", "bar", "pão", "pao", "mar", "sol", "luz", "paz", "chá", "cha",
                   "sul", "lar", "via", "rei", "sá", "sa.", "ind", "av", "av.", "dr", "dr.", "dra", "eng"}
+_EMPRESA = re.compile(r"(?i)\b(lda|ltd|unip|unipessoal|s\.?\s?a|sarl|gmbh|s\.?l)\b\.?|[—(]")
 _VOGAIS = set("aeiouáàâãéêíóôõúy")
 
 
@@ -64,8 +67,10 @@ def _palavra(p: str, primeira: bool, tudo_maiusculas: bool, pessoa: bool = False
     if len(letras) <= 2 and letras and all(c.isupper() for c in letras):
         return p                                       # siglas curtas e iniciais: «WP», «SA», «TT», «F»
     if letras and all(c.isupper() for c in letras):
-        if pessoa:
-            return p if len(letras) <= 3 else _maiuscula(p)   # nome de pessoa: «da SILVA» → «da Silva»; «TIC» fica
+        if pessoa:   # nome de pessoa: «da SILVA», «MARIA JOSÉ» → «Silva», «Maria José»; «SGHK» e, num nome
+            if not (set(baixo) & _VOGAIS):            # misto, siglas até 4 letras («TIC Silva») ficam
+                return p
+            return p if (not tudo_maiusculas and len(letras) <= 4) else _maiuscula(p)
         if not tudo_maiusculas:
             return p                                   # sigla num nome normal: «Grupo SDM», «Rank Math SEO»
         if not (set(baixo) & _VOGAIS):
@@ -80,9 +85,11 @@ def capitalizar(v, pessoa: bool = False):
     if not isinstance(v, str) or not v.strip():
         return v
     v = " ".join(v.split())
+    if pessoa and _EMPRESA.search(v):
+        pessoa = False                                 # empresa guardada num campo de pessoa («— MOMI Lda»)
     letras = [c for c in v if c.isalpha() and c not in "ºª"]   # «º»/«ª» não contam
     tudo = bool(letras) and all(c.isupper() for c in letras)   # como vem do VIES
-    if tudo and " " not in v and len(letras) <= (3 if pessoa else 5):
+    if tudo and not pessoa and " " not in v and len(letras) <= 5:
         return v                                       # uma só palavra curta em maiúsculas é sigla: «REPA», «UDEX»
     out, primeira = [], True
     for p in v.split(" "):
