@@ -4018,27 +4018,46 @@ const MktCiclo = {
     const teste = () => { const p = prompt("Enviar o teste para (email)", window.__ctx?.utilizador || ""); if (p) passo("enviar_teste", { para: p }, "Teste enviado"); };
     const montar = () => { if ((props.doc.blocos || []).length && !confirm("Os blocos atuais são substituídos pelos do modelo. Continuar?")) return; passo("montar_blocos", {}, "Blocos montados a partir do modelo"); };
     const COR = { Rascunho: "", "Em preparação": "ambar", "Para aprovação": "ambar", Aprovada: "azul", "A enviar": "ambar", Pausada: "ambar", Enviada: "verde", Cancelada: "", Activa: "verde" };
-    return { campanha, vol, prev, a, passo, previsualizar, quantos, rejeitar, agendar, teste, montar, COR };
+    const mais = ref(false); const fecharMais = () => { mais.value = false; };
+    onMounted(() => document.addEventListener("click", fecharMais)); onUnmounted(() => document.removeEventListener("click", fecharMais));
+    const cancelar = () => { if (confirm("Cancelar a campanha? Depois não se pode retomar.")) passo("cancelar", null, "Cancelada"); };
+    return { campanha, vol, prev, a, passo, previsualizar, quantos, rejeitar, agendar, teste, montar, COR, mais, cancelar };
   },
   template: `<div class="mkt-ciclo"><span class="etq" :class="COR[doc.estado]">{{ doc.estado }}</span>
     <span v-if="vol && vol.limite" class="sub" style="font-size:12px">Envios este mês: {{ vol.usado }} de {{ vol.limite }}</span>
     <span class="mkt-botoes">
       <button class="btn sm" @click="previsualizar">Pré-visualizar</button>
-      <template v-if="campanha"><button class="btn sm" @click="quantos">Quantos recebem</button>
-        <button v-if="['Rascunho','Em preparação'].includes(doc.estado)" class="btn sm" @click="montar">Montar a partir do modelo</button>
-        <button v-if="doc.estado==='Em preparação'" class="btn sm" @click="teste">Enviar teste</button>
-        <template v-if="['Rascunho','Para aprovação','Aprovada'].includes(doc.estado)"><button class="btn sm" @click="teste">Enviar teste</button><button class="btn sm" @click="agendar">Marcar a saída</button></template></template>
+      <button v-if="campanha && ['Rascunho','Em preparação','Para aprovação','Aprovada'].includes(doc.estado)" class="btn sm" @click="teste">Enviar teste</button>
       <button v-if="doc.estado==='Rascunho'" class="btn sm prim" :disabled="a" @click="passo('submeter',null,'Enviada para aprovação')">Enviar para aprovação</button>
       <button v-if="doc.estado==='Para aprovação'" class="btn sm prim" :disabled="a" @click="passo('aprovar',null, campanha ? 'Aprovada' : 'Activa')">{{ campanha ? 'Aprovar' : 'Aprovar e ativar' }}</button>
       <button v-if="(campanha ? ['Para aprovação','Aprovada'] : ['Para aprovação']).includes(doc.estado)" class="btn sm" @click="rejeitar">Rejeitar</button>
       <button v-if="!campanha && doc.estado==='Activa'" class="btn sm" @click="passo('pausar',null,'Pausada')">Pausar</button>
       <button v-if="doc.estado==='Pausada'" class="btn sm" @click="passo('retomar',null,'Retomada')">Retomar</button>
       <button v-if="!campanha && doc.estado==='Pausada'" class="btn sm" @click="passo('editar')">Devolver a rascunho</button>
-      <button v-if="campanha && !['Enviada','Cancelada','Em preparação'].includes(doc.estado)" class="btn sm" @click="confirm('Cancelar a campanha?') && passo('cancelar',null,'Cancelada')">Cancelar</button></span>
+      <button v-if="campanha && ['A enviar','Pausada'].includes(doc.estado)" class="btn sm" @click="cancelar">Cancelar</button>
+      <span v-if="campanha && !['Enviada','Cancelada'].includes(doc.estado)" class="reg-menu" @click.stop><button class="btn sm" :aria-expanded="mais" @click="mais=!mais">Mais ▾</button>
+        <div v-if="mais" class="cartao reg-menu-lista" @click="mais=false"><button @click="quantos">Quantos recebem</button>
+          <button v-if="['Rascunho','Em preparação'].includes(doc.estado)" @click="montar">Montar a partir do modelo</button>
+          <button v-if="['Rascunho','Para aprovação','Aprovada'].includes(doc.estado)" @click="agendar">Marcar a saída</button>
+          <button v-if="['Rascunho','Para aprovação','Aprovada'].includes(doc.estado)" class="perigo" @click="cancelar">Cancelar a campanha</button></div></span></span>
     <div v-if="doc.estado==='Em preparação'" class="aviso" style="flex-basis:100%;margin-top:8px">Proposta da Stratechna em preparação: o cliente ainda não a vê. Monte-a aqui e grave; a aprovação (a nossa e a do cliente), a data e as listas tratam-se no portal.</div>
     <div v-if="prev" class="modal-fundo" @click.self="prev=null"><div class="modal" style="max-width:760px"><header><b>{{ prev.assunto || 'Sem linha de assunto' }}</b><button class="btn sm" @click="prev=null">Fechar</button></header>
       <div v-if="prev.simula" class="aviso" style="margin:10px 16px">Em simulação: nada sai.<template v-if="prev.falta && prev.falta.length"> Falta: {{ prev.falta.join('; ') }}.</template></div>
       <iframe sandbox="" :srcdoc="prev.html" style="width:100%;height:72vh;border:0;background:#f2f2f0"></iframe></div></div></div>`,
+};
+// 16-12-2026: quantas pessoas recebem, com a marca e os segmentos que estão no ecrã (gravados ou não)
+const MktQuantos = {
+  props: ["doc", "ro"],
+  setup(props) { const n = ref(null), aContar = ref(false); let t, p = 0;
+    const contar = () => { clearTimeout(t); const meu = ++p; if (props.ro || !(props.doc.segmentos || []).length) { n.value = null; aContar.value = false; return; } aContar.value = true;
+      t = setTimeout(async () => { const r = await api("orbit.marketing.destinatarios.contar_rascunho", { marca: props.doc.marca || "", assunto: props.doc.assunto_marketing || "", segmentos: JSON.stringify((props.doc.segmentos || []).map((s) => s.segmento)) }).catch(() => null); if (meu === p) { n.value = r; aContar.value = false; } }, 400); };
+    onMounted(contar); onUnmounted(() => clearTimeout(t)); watch(() => [props.ro, props.doc.marca, props.doc.assunto_marketing, (props.doc.segmentos || []).map((s) => s.segmento).join("|")].join("#"), contar);
+    return { n, aContar }; },
+  template: `<div v-if="!ro" class="mkt-quantos" aria-live="polite">
+    <template v-if="!(doc.segmentos||[]).length">Escolha pelo menos um segmento. Sem ele, ninguém recebe.</template>
+    <template v-else-if="aContar">A contar…</template>
+    <template v-else-if="n && n.sem_marca">Escolha primeiro a marca. Sem ela, ninguém recebe.</template>
+    <template v-else-if="n"><b>{{ n.total }}</b> {{ n.total===1 ? 'pessoa recebe' : 'pessoas recebem' }} esta campanha<template v-if="doc.marca"> da {{ doc.marca }}</template>.</template></div>`,
 };
 // A mensagem a desenhar-se enquanto se escreve (como o «Como fica» do ecrã antigo)
 const MktComoFica = {
@@ -4454,6 +4473,7 @@ const ErpLigacao = {
   props: ["modelValue", "alvo", "ro", "filtros"],
   emits: ["update:modelValue"],
   setup(props, { emit }) {
+    const foco = ref(false);
     const txt = ref(props.modelValue || ""); const ops = ref([]); const aberto = ref(false); const campo = ref(null); const pos = ref({}); let tq;
     watch(() => props.modelValue, (v) => { if (v !== txt.value) txt.value = v || ""; });
     // a lista flutua por cima da página (dentro de uma tabela com deslocamento ficava cortada)
@@ -4461,16 +4481,18 @@ const ErpLigacao = {
     const posicionar = () => { const r = campo.value?.getBoundingClientRect(); if (!r) return; const w = Math.min(Math.max(r.width, 260), window.innerWidth - 16);
       const esq = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)); const baixo = window.innerHeight - r.bottom < 240 && r.top > 240;
       pos.value = { position: "fixed", left: esq + "px", width: w + "px", right: "auto", ...(baixo ? { top: "auto", bottom: (window.innerHeight - r.top + 4) + "px" } : { top: (r.bottom + 4) + "px" }) }; };
-    const procurar = () => { clearTimeout(tq); tq = setTimeout(async () => { if (!props.alvo) return; ops.value = await api("erp.procurar", props.filtros ? { doctype: props.alvo, txt: txt.value, filtros: props.filtros } : { doctype: props.alvo, txt: txt.value }); posicionar(); aberto.value = true; }, 200); };
+    // 16-12-2026 (Inês): ao entrar no campo mostram-se todas as opções — com o valor já escolhido como pesquisa só aparecia ele próprio
+    const procurar = (tudo) => { const q = tudo === true ? "" : txt.value; clearTimeout(tq); tq = setTimeout(async () => { if (!props.alvo || !foco.value) return; ops.value = await api("erp.procurar", props.filtros ? { doctype: props.alvo, txt: q, filtros: props.filtros } : { doctype: props.alvo, txt: q }); if (!foco.value) return; posicionar(); aberto.value = true; }, tudo === true ? 0 : 200); };
+    const seta = () => { if (aberto.value) { aberto.value = false; return; } if (foco.value) procurar(true); else campo.value?.focus(); };
     const escolher = (o) => { txt.value = o.v; emit("update:modelValue", o.v); aberto.value = false; };
     const sair = () => setTimeout(() => { aberto.value = false; if (txt.value !== (props.modelValue || "")) emit("update:modelValue", txt.value || null); }, 150);
-    const foco = ref(false);
-    return { txt, ops, aberto, procurar, escolher, sair, irErp, campo, pos, foco, tr };
+    return { txt, ops, aberto, procurar, escolher, sair, irErp, campo, pos, foco, tr, seta };
   },
-  template: `<div class="erp-ligacao">
-    <input ref="campo" :value="foco ? txt : tr(alvo, txt)" :disabled="ro" @focus="foco=true; procurar()" @input="txt=$event.target.value; procurar()" @blur="foco=false; sair()" autocomplete="off">
+  template: `<div class="erp-ligacao" :class="{'com-seta': !ro}">
+    <input ref="campo" :value="foco ? txt : tr(alvo, txt)" :disabled="ro" :placeholder="ro ? '' : 'Escolher…'" @focus="foco=true; procurar(true)" @input="txt=$event.target.value; procurar()" @blur="foco=false; sair()" autocomplete="off">
     <a v-if="modelValue && alvo" class="ir" :href="irErp(alvo, modelValue)" title="Abrir">↗</a>
-    <div v-if="aberto && ops.length" class="cartao erp-ops" :style="pos"><div v-for="o in ops" :key="o.v" class="linha" @mousedown.prevent="escolher(o)"><div class="cresce">{{ o.r }}<small v-if="o.d || o.r!==o.v">{{ o.r!==o.v ? o.v : '' }} {{ o.d }}</small></div></div></div>
+    <button v-if="!ro" type="button" class="erp-seta" :class="{aberta: aberto}" tabindex="-1" aria-label="Ver opções" @mousedown.prevent="seta"></button>
+    <div v-if="aberto && ops.length" class="cartao erp-ops" :style="pos"><div v-for="o in ops" :key="o.v" class="linha" :class="{atual: o.v===modelValue}" @mousedown.prevent="escolher(o)"><div class="cresce">{{ o.r }}<small v-if="o.d || o.r!==o.v">{{ o.r!==o.v ? o.v : '' }} {{ o.d }}</small></div></div></div>
   </div>`,
 };
 
@@ -4567,24 +4589,74 @@ const ErpCampo = {
 };
 
 // Tabela de escolha múltipla (Table MultiSelect): cada linha da tabela-filha guarda uma ligação; mostra-se como etiquetas.
+// 16-12-2026 (pedido da Inês): parece e funciona como uma lista de escolha — seta, «Escolher…», lista que fica aberta com
+// vistos, e nomes «Grupo · Nome» juntos por grupo (nos segmentos, a marca da campanha vem primeiro).
 const ErpMulti = {
-  components: { ErpLigacao },
   props: ["c", "doc", "filha", "ro"],
   setup(props) {
-    const linhas = computed(() => props.doc[props.c.fieldname] || (props.doc[props.c.fieldname] = []));
     const campoLig = computed(() => (props.filha?.campos || []).find((x) => x.fieldtype === "Link"));
-    const novo = ref("");
-    watch(novo, (x) => {
-      if (!x || !campoLig.value) return;
-      if (!linhas.value.some((l) => l[campoLig.value.fieldname] === x)) linhas.value.push({ doctype: props.c.options, [campoLig.value.fieldname]: x });
-      nextTick(() => { novo.value = ""; });
+    const linhas = computed(() => props.doc[props.c.fieldname] || []);
+    const valor = (l) => l[campoLig.value?.fieldname];
+    const tem = (v) => linhas.value.some((l) => valor(l) === v);
+    const alternar = (v) => {
+      if (props.ro || !campoLig.value) return;
+      if (!Array.isArray(props.doc[props.c.fieldname])) props.doc[props.c.fieldname] = [];
+      const ls = props.doc[props.c.fieldname]; const i = ls.findIndex((l) => valor(l) === v);
+      if (i >= 0) ls.splice(i, 1); else ls.push({ doctype: props.c.options, [campoLig.value.fieldname]: v });
+      nextTick(posicionar);
+    };
+    const caixa = ref(null), campo = ref(null), lista = ref(null), txt = ref(""), ops = ref(null), aberto = ref(false), pos = ref({}), ativo = ref(-1); let tq, pedido = 0;
+    const idL = "ml-" + Math.random().toString(36).slice(2);
+    const posicionar = () => { const r = caixa.value?.getBoundingClientRect(); if (!r) return; const w = Math.min(Math.max(r.width, 260), window.innerWidth - 16);
+      const esq = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)); const cima = window.innerHeight - r.bottom < 300 && r.top > window.innerHeight - r.bottom;
+      const alt = Math.max(140, Math.min(360, (cima ? r.top : window.innerHeight - r.bottom) - 16));
+      pos.value = { left: esq + "px", width: w + "px", maxHeight: alt + "px", ...(cima ? { bottom: (window.innerHeight - r.top + 4) + "px" } : { top: (r.bottom + 4) + "px" }) }; };
+    const procurar = async () => { const n = ++pedido; const r = await api("erp.procurar", { doctype: campoLig.value.options, txt: txt.value, limite: 40 }).catch(() => []); if (n === pedido) { ops.value = r; ativo.value = -1; } };
+    const abrir = () => { if (props.ro || !campoLig.value || aberto.value) return; aberto.value = true; posicionar(); procurar(); };
+    const fechar = () => { aberto.value = false; ativo.value = -1; outros.value = false; clearTimeout(tq); if (txt.value) { txt.value = ""; ops.value = null; } };
+    const clicar = (e) => { if (props.ro || e.target.closest("button.tirar")) return; if (e.target === campo.value) { abrir(); return; } if (aberto.value) fechar(); else { campo.value?.focus(); abrir(); } };
+    const escrever = () => { if (!aberto.value) abrir(); clearTimeout(tq); tq = setTimeout(procurar, 200); };
+    const outros = ref(false), escondidos = ref(0);
+    const grupos = computed(() => {
+      const l = ops.value || []; const chave = (o) => { const i = o.r.indexOf(" · "); return i > 0 ? o.r.slice(0, i) : ""; };
+      const conta = {}; l.forEach((o) => { const k = chave(o); if (k) conta[k] = (conta[k] || 0) + 1; });
+      const usar = Object.keys(conta).length > 0 && l.length > 1; const m = new Map();
+      for (const o of l) { const k = usar ? chave(o) : ""; if (!m.has(k)) m.set(k, []); m.get(k).push({ ...o, curto: k ? o.r.slice(k.length + 3) : o.r, sub: [o.r !== o.v ? o.v : "", o.d !== o.r && o.d !== o.v ? o.d : ""].filter(Boolean).join(" · ") }); }
+      const marca = props.doc.marca || ""; const g = [...m].map(([nome, itens]) => ({ nome, itens }));
+      // com a marca escolhida, só os dela (e os que não são de marca nenhuma); os outros ficam atrás de «Ver também»
+      const daMarca = g.some((x) => x.nome === marca);
+      const v = daMarca && !outros.value && !txt.value ? g.filter((x) => !x.nome || x.nome === marca || x.itens.some((o) => tem(o.v))) : g;
+      escondidos.value = g.length - v.length; if (marca) v.sort((x, y) => (y.nome === marca) - (x.nome === marca));
+      let i = 0; v.forEach((x) => x.itens.forEach((o) => { o.i = i++; })); return v;
     });
-    const tirar = (i) => linhas.value.splice(i, 1);
-    return { linhas, campoLig, novo, tirar, tr };
+    const planas = computed(() => grupos.value.flatMap((g) => g.itens));
+    const tecla = (e) => {
+      if (e.key === "Escape" && aberto.value) { e.preventDefault(); e.stopPropagation(); fechar(); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!aberto.value) { abrir(); return; } const n = planas.value.length; if (!n) return;
+        ativo.value = e.key === "ArrowDown" ? (ativo.value + 1) % n : (ativo.value <= 0 ? n - 1 : ativo.value - 1);
+        nextTick(() => lista.value?.querySelector(".foco")?.scrollIntoView({ block: "nearest" })); }
+      else if (e.key === "Enter") { e.preventDefault(); if (!aberto.value) abrir(); else { const o = planas.value[ativo.value] || (planas.value.length === 1 ? planas.value[0] : null); if (o) alternar(o.v); } }
+      else if (e.key === "Backspace" && !txt.value && linhas.value.length) alternar(valor(linhas.value[linhas.value.length - 1]));
+    };
+    const fora = (e) => { if (aberto.value && !caixa.value?.contains(e.target) && !lista.value?.contains(e.target)) fechar(); };
+    const mexeu = (e) => { if (aberto.value && !lista.value?.contains(e.target)) posicionar(); };
+    onMounted(() => { document.addEventListener("pointerdown", fora); window.addEventListener("scroll", mexeu, true); window.addEventListener("resize", posicionar); });
+    onUnmounted(() => { document.removeEventListener("pointerdown", fora); window.removeEventListener("scroll", mexeu, true); window.removeEventListener("resize", posicionar); clearTimeout(tq); });
+    return { linhas, campoLig, valor, tem, alternar, tr, caixa, campo, lista, txt, ops, aberto, pos, ativo, idL, clicar, abrir, fechar, escrever, grupos, tecla, outros, escondidos };
   },
-  template: `<div class="erp-multi">
-    <span v-for="(l,i) in linhas" :key="i" class="etq">{{ campoLig ? tr(campoLig.options, l[campoLig.fieldname]) : '' }}<button v-if="!ro" type="button" @click="tirar(i)" title="Tirar">×</button></span>
-    <ErpLigacao v-if="!ro && campoLig" v-model="novo" :alvo="campoLig.options"/>
+  template: `<div class="erp-multi" :class="{ro, aberta: aberto}" ref="caixa" @click="clicar">
+    <span v-for="l in linhas" :key="valor(l)" class="etq">{{ campoLig ? tr(campoLig.options, valor(l)) : '' }}<button v-if="!ro" type="button" class="tirar" @click="alternar(valor(l))" :aria-label="'Tirar ' + valor(l)">×</button></span>
+    <span v-if="ro && !linhas.length" class="sub">—</span>
+    <template v-if="!ro && campoLig">
+      <input ref="campo" v-model="txt" class="erp-multi-txt" role="combobox" aria-autocomplete="list" :aria-expanded="aberto" :aria-controls="idL" :aria-label="c.label" :placeholder="linhas.length ? 'Juntar…' : 'Escolher…'" autocomplete="off" @input="escrever" @keydown="tecla" @keydown.tab="fechar">
+      <span class="erp-seta" :class="{aberta: aberto}" aria-hidden="true"></span>
+    </template>
+    <div v-if="aberto" ref="lista" :id="idL" role="listbox" aria-multiselectable="true" class="cartao erp-multi-lista" :style="pos" @click.stop @mousedown.prevent>
+      <div v-if="ops===null" class="nada">A procurar…</div><div v-else-if="!ops.length" class="nada">Nada encontrado<template v-if="txt"> com «{{ txt }}»</template>.</div>
+      <div v-for="g in grupos" :key="g.nome" role="group" :aria-label="g.nome || c.label"><div v-if="g.nome" class="grupo">{{ g.nome }}</div>
+        <div v-for="o in g.itens" :key="o.v" role="option" :aria-selected="tem(o.v)" class="op" :class="{foco: o.i===ativo, sim: tem(o.v)}" @click="alternar(o.v)"><i aria-hidden="true"></i><span>{{ o.curto }}<small v-if="o.sub">{{ o.sub }}</small></span></div></div>
+      <button v-if="escondidos" type="button" class="mais" @click="outros=true">Ver também os das outras marcas</button>
+    </div>
   </div>`,
 };
 
@@ -5973,7 +6045,7 @@ const RegistoArea = {
 };
 
 const ErpFicha = {
-  components: { ErpCampo, ErpTabela, ErpMulti, MktEditor },
+  components: { ErpCampo, ErpTabela, ErpMulti, MktQuantos, MktEditor },
   props: ["doctype", "name"],
   setup(props) {
     const meta = ref(null); const doc = ref(null); const novo = ref(false); const podeGravar = ref(true); const sujo = ref(false); const a = ref(false);
@@ -6101,15 +6173,16 @@ const ErpFicha = {
     const SEMENTES = ["rotulo", "titulo_email", "subtitulo", "texto", "cta_texto", "cta_url", "imagem_topo", "destaque_texto", "destaque_subtexto", "assinatura"];
     const usaBloco = (...tipos) => (doc.value.blocos || []).some((b) => tipos.includes(b.tipo));
     const foraDaFicha = (c) => {
-      if (props.doctype !== "Campanha de Marketing" || !editorEmail() || !(doc.value.blocos || []).length) return false;
+      if (!doc.value || props.doctype !== "Campanha de Marketing" || !editorEmail() || !(doc.value.blocos || []).length) return false;
       if (c.fieldname === "blocos" || SEMENTES.includes(c.fieldname)) return true;
       if (/^evento_/.test(c.fieldname)) return !usaBloco("Evento");
       if (c.fieldname === "itens") return !usaBloco("Vantagens em colunas", "Números", "Lista de artigos");
       if (c.fieldname === "produtos") return !usaBloco("Produtos", "Produto em destaque");
       return false;
     };
-    const rotSec = (s) => (s.label === "A mensagem" && props.doctype === "Campanha de Marketing" && editorEmail() && (doc.value.blocos || []).length ? "Assunto e pré-cabeçalho" : s.label);
+    const rotSec = (s) => s.label;
     const visivel = (c) => {
+      if (c.fieldname === "destinatarios" && props.doctype === "Campanha de Marketing" && !soLeitura.value) return false;   // em rascunho vale a contagem ao vivo (MktQuantos)
       if (c.hidden || !avaliar(c.depends_on, doc.value) || foraDaFicha(c)) return false;
       if (c.fieldtype === "HTML") return !!c.options;   // HTML preenchido só pelo script do ecrã antigo: nada a mostrar
       if (c.fieldtype === "Image") return !!doc.value[c.options];
@@ -6173,8 +6246,15 @@ const ErpFicha = {
         carregarBt(); carregarExt(); doc.value = r.doc; await nextTick(); limpo(); toast(m === "submeter" ? "Submetido" : "Cancelado");
       } finally { a.value = false; }
     };
-    const aberta = (s, i) => !(s.collapsible && !fechadas.value[i + ":" + s.label]);
-    const alternar = (s, i) => { fechadas.value[i + ":" + s.label] = !fechadas.value[i + ":" + s.label]; };
+    // 16-12-2026 (Inês: opções a mais assustam): a secção recolhida diz o que tem dentro; abre-se sozinha se lá dentro
+    // faltar um campo obrigatório. Sem o editor de blocos o «Texto de partida» é a própria mensagem: nasce aberto.
+    const camposSec = (s) => s.colunas.flat().filter((c) => c.label && visivel(c));
+    const abertaBase = (s) => !s.collapsible || (s.label === "Texto de partida" && props.doctype === "Campanha de Marketing" && !editorEmail()) || camposSec(s).some((c) => obrig(c) && vazioV(doc.value[c.fieldname]) && !roCampo(c));
+    const aberta = (s, i) => { const k = fechadas.value[i + ":" + s.label]; return k === undefined ? abertaBase(s) : k; };
+    const alternar = (s, i) => { fechadas.value[i + ":" + s.label] = !aberta(s, i); };
+    const resumoSec = (s) => { const n = camposSec(s).map((c) => c.label.replace(/\s*\(.*\)\s*$/, "")); return n.slice(0, 3).join(" · ") + (n.length > 3 ? " · …" : ""); };
+    const secMensagem = (s) => props.doctype === "Campanha de Marketing" && s.colunas.some((col) => col.some((c) => c.fieldname === "linha_assunto"));
+    const secQuem = (s) => props.doctype === "Campanha de Marketing" && s.colunas.some((col) => col.some((c) => c.fieldname === "segmentos"));
     // 09-12-2026 (Vítor): galeria do artigo à maneira do WooCommerce no topo de «Detalhes» — imagem grande, miniaturas
     // por baixo e ampliação com setas. A cópia guardada no Orbit quando existe, senão o endereço de origem.
     const fotoSel = ref(0); const lupa = ref(null);
@@ -6197,7 +6277,7 @@ const ErpFicha = {
     const precoArt = (v) => (v || v === 0) && Number(v) > 0 ? moedaEUR(v) : "";
     const temSec = computed(() => !!(meta.value && doc.value && ((meta.value.pode.cancel && docstatus.value===1) || (meta.value.pode.delete && !novo.value && docstatus.value!==1 && !meta.value.single)
       || (meta.value.transacao && pdf.value) || (criarOps.value||[]).length || (bt.value.obter.length && docstatus.value===0 && !soLeitura.value) || bt.value.atualizar_artigos || bt.value.estados.length)));
-    return { rotSec, maisAc, temSec, fotoSel, lupa, galeriaArtigo, fotoAtual, mudarLupa, precoArt, editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
+    return { rotSec, resumoSec, secMensagem, secQuem, maisAc, temSec, fotoSel, lupa, galeriaArtigo, fotoAtual, mudarLupa, precoArt, editorEmail, atalhos, irAtalho, bt, obterM, atualM, menuObter, abrirObter, procurarObter, fazerObter, mudarEstadoDoc, abrirAtual, gravarAtual, fluxo, ext, viz, separador, carregarExt, statusPt, meta, doc, novo, sujo, a, aba, abasVis, abasBarra, abaVisivel, escolherAba, condTexto, secEscondida, botao, visivel, roCampo, obrig, secVisivel, tituloDoc, gravar, accao, docstatus, soLeitura, aberta, alternar, ESTADO_DOC, irErp, precisaNome, nomeNovo, cor, ini, criarOps, criarDe, moeda, pdf, aviso, tr };
   },
   template: `<div v-if="meta && doc" class="erp-ficha">
     <div class="erp-topo">
@@ -6239,10 +6319,8 @@ const ErpFicha = {
       <div v-if="precisaNome" class="erp-campo" style="max-width:420px;margin-top:10px"><label>Nome do registo<span class="obrig">*</span></label><input v-model="nomeNovo"></div>
       <div class="vistas" v-if="abasBarra.length>1" style="padding:12px 0 0"><button v-for="(t,i) in abasBarra" :key="t.label+i" :class="{ativo: aba===i, inativo: !abaVisivel(t)}" :title="abaVisivel(t) ? '' : condTexto(t.depends_on)" @click="escolherAba(t,i)">{{ t.label }}</button></div>
     </div>
-    <div class="erp-corpo" v-if="doctype==='Campanha de Marketing'">
-      <MktResultados v-if="!novo && ['Enviada','A enviar','Pausada'].includes(doc.estado)" :doc="doc" :key="'mr'+doc.name"/>
-      <section v-if="editorEmail()" class="cartao erp-sec ed-sec"><header><b>A mensagem</b><span class="sub"><template v-if="doc.linha_assunto">Assunto: «{{ doc.linha_assunto }}» · </template>«Editar a mensagem» abre o editor; «Ver na caixa de correio» mostra como chega.</span></header><MktEditor :doc="doc" :ro="soLeitura" :gravar="gravar"/></section>
-      <MktComoFica v-else :doc="doc"/></div>
+    <div class="erp-corpo" v-if="doctype==='Campanha de Marketing' && !novo && ['Enviada','A enviar','Pausada'].includes(doc.estado)">
+      <MktResultados :doc="doc" :key="'mr'+doc.name"/></div>
     <div class="erp-corpo" v-if="abasVis[aba] && abaVisivel(abasVis[aba])">
       <section v-if="doctype==='Item' && doc && !novo && aba===0" class="cartao erp-sec erp-produto">
         <div class="erp-produto-galeria">
@@ -6285,8 +6363,9 @@ const ErpFicha = {
       </div>
       <template v-for="(s,si) in abasVis[aba].secoes" :key="si">
         <section v-if="!secVisivel(s) && secEscondida(s)" class="cartao erp-sec erp-sec-oculta"><header><b>{{ s.label }}</b><span class="sub">{{ condTexto(s.depends_on) }}</span></header></section>
-        <section v-if="secVisivel(s)" class="cartao erp-sec">
-          <header v-if="s.label" @click="s.collapsible && alternar(s,si)" :style="{cursor: s.collapsible?'pointer':'default'}"><b>{{ rotSec(s) }}</b><span v-if="s.collapsible" class="sub">{{ aberta(s,si) ? '▾' : '▸' }}</span></header>
+        <section v-if="secVisivel(s)" class="cartao erp-sec" :class="{'ed-sec': secMensagem(s)}">
+          <header v-if="s.label && !s.collapsible"><b>{{ rotSec(s) }}</b></header>
+          <header v-else-if="s.label" class="erp-sec-abre" role="button" tabindex="0" :aria-expanded="aberta(s,si)" @click="alternar(s,si)" @keydown.enter.prevent="alternar(s,si)" @keydown.space.prevent="alternar(s,si)"><b>{{ rotSec(s) }}</b><span v-if="!aberta(s,si)" class="sub resumo">{{ resumoSec(s) }}</span><i class="erp-seta" :class="{aberta: aberta(s,si)}" aria-hidden="true"></i></header>
           <div v-show="aberta(s,si)" class="erp-cols" :style="{gridTemplateColumns: 'repeat(' + s.colunas.filter(c=>c.some(visivel)).length + ', minmax(0,1fr))'}">
             <div v-for="(col,ci) in s.colunas.filter(c=>c.some(visivel))" :key="ci">
               <template v-for="c in col" :key="c.fieldname">
@@ -6301,7 +6380,10 @@ const ErpFicha = {
               </template>
             </div>
           </div>
+          <MktQuantos v-if="secQuem(s)" :doc="doc" :ro="soLeitura"/>
+          <MktEditor v-if="secMensagem(s) && editorEmail()" :doc="doc" :ro="soLeitura" :gravar="gravar"/>
         </section>
+        <MktComoFica v-if="secMensagem(s) && !editorEmail()" :doc="doc"/>
       </template>
     </div>
     <div class="erp-corpo" v-if="doctype==='Definicoes de Marketing'"><MktBaseLegal/></div>

@@ -415,6 +415,17 @@ def da_campanha(campanha) -> list[dict]:
     return saida
 
 
+@frappe.whitelist()
+def contar_rascunho(marca: str = "", assunto: str = "", segmentos: str = "[]") -> dict:
+    """Quantas pessoas recebem com o que está escolhido na ficha da campanha, gravado ou não (16-12-2026)."""
+    frappe.has_permission("Campanha de Marketing", "read", throw=True)
+    if not marca and len(marcas_da_conta()) > 1:
+        return {"total": 0, "sem_marca": 1}
+    c = frappe._dict(marca=marca or None, assunto_marketing=assunto or None,
+                     segmentos=[frappe._dict(segmento=s) for s in frappe.parse_json(segmentos) or []])
+    return {"total": len(da_campanha(c)), "sem_marca": 0}
+
+
 def contagem(regras: list, logica: str = "Todas", marca: str | None = None, assunto: str | None = None,
              amostra: int = 20) -> dict:
     """Para o ecrã do segmento: quantos cumprem as regras, quantos podem receber e porque ficam os outros de fora."""

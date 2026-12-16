@@ -23,32 +23,11 @@
    "description": "Só para nós — o destinatário não o vê."
   },
   {
-   "fieldname": "estado",
-   "fieldtype": "Select",
-   "label": "Estado",
-   "options": "Rascunho\nEm preparação\nPara aprovação\nAprovada\nA enviar\nPausada\nEnviada\nCancelada",
-   "default": "Rascunho",
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "allow_on_submit": 0
-  },
-  {
-   "fieldname": "origem",
-   "fieldtype": "Select",
-   "label": "Origem",
-   "options": "Orbit\nPortal",
-   "default": "Orbit",
-   "read_only": 1
-  },
-  {
-   "fieldname": "portal_ref",
-   "fieldtype": "Data",
-   "label": "Referência no portal",
-   "read_only": 1,
-   "search_index": 1,
-   "no_copy": 1,
-   "depends_on": "eval:doc.origem=='Portal'"
+   "fieldname": "marca",
+   "fieldtype": "Link",
+   "options": "Brand",
+   "label": "Marca",
+   "description": "Numa conta com várias marcas só recebe quem é desta marca"
   },
   {
    "fieldname": "cb_topo",
@@ -64,24 +43,192 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "sec_quem",
+   "fieldtype": "Section Break",
+   "label": "A quem"
+  },
+  {
+   "fieldname": "segmentos",
+   "fieldtype": "Table MultiSelect",
+   "label": "Segmentos",
+   "options": "Segmento da Campanha",
+   "description": "Pode escolher vários. Cada pessoa recebe uma só vez."
+  },
+  {
+   "fieldname": "destinatarios",
+   "fieldtype": "Int",
+   "label": "Destinatários",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_mensagem",
+   "fieldtype": "Section Break",
+   "label": "A mensagem"
+  },
+  {
+   "fieldname": "linha_assunto",
+   "fieldtype": "Data",
+   "label": "Linha de assunto",
+   "reqd": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "pre_cabecalho",
+   "fieldtype": "Data",
+   "label": "Pré-cabeçalho",
+   "length": 160
+  },
+  {
+   "fieldname": "sec_texto",
+   "fieldtype": "Section Break",
+   "label": "Texto de partida",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "rotulo",
+   "fieldtype": "Data",
+   "label": "Sobretítulo",
+   "description": "A linha pequena em maiúsculas por cima do título (ex.: «Só esta semana»).",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "titulo_email",
+   "fieldtype": "Data",
+   "label": "Título",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "subtitulo",
+   "fieldtype": "Data",
+   "label": "Subtítulo",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "texto",
+   "fieldtype": "Long Text",
+   "label": "Texto",
+   "description": "Um parágrafo por bloco, separados por uma linha em branco. {{nome}} é o nome do destinatário.",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "cta_texto",
+   "fieldtype": "Data",
+   "label": "Botão — texto",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "cta_url",
+   "fieldtype": "Data",
+   "label": "Botão — endereço",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "cb_mensagem",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "imagem_topo",
+   "fieldtype": "Attach Image",
+   "label": "Imagem de topo",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "destaque_texto",
+   "fieldtype": "Data",
+   "label": "Destaque (ex.: −30%)",
+   "description": "Só o que é verdade.",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "destaque_subtexto",
+   "fieldtype": "Data",
+   "label": "Destaque — complemento",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "evento_data",
+   "fieldtype": "Data",
+   "label": "Evento — data"
+  },
+  {
+   "fieldname": "evento_hora",
+   "fieldtype": "Data",
+   "label": "Evento — hora"
+  },
+  {
+   "fieldname": "evento_local",
+   "fieldtype": "Data",
+   "label": "Evento — local"
+  },
+  {
+   "fieldname": "assinatura",
+   "fieldtype": "Small Text",
+   "label": "Assinatura",
+   "depends_on": "eval:!(doc.blocos || []).length"
+  },
+  {
+   "fieldname": "sec_editor",
+   "fieldtype": "Section Break",
+   "label": "Blocos da mensagem",
+   "description": "Opcional. Sem blocos, a mensagem segue o modelo escolhido. Com blocos, sai pela ordem desta lista — acrescente, tire ou arraste para reordenar. «Montar a partir do modelo» preenche-a com o modelo e o texto que já tem."
+  },
+  {
+   "fieldname": "blocos",
+   "fieldtype": "Table",
+   "label": "Blocos",
+   "options": "Bloco de Campanha"
+  },
+  {
+   "fieldname": "sec_blocos",
+   "fieldtype": "Section Break",
+   "label": "Listas e produtos",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "itens",
+   "fieldtype": "Table",
+   "label": "Vantagens, serviços ou artigos",
+   "options": "Item de Campanha"
+  },
+  {
+   "fieldname": "produtos",
+   "fieldtype": "Table",
+   "label": "Produtos",
+   "options": "Produto de Campanha"
+  },
+  {
+   "fieldname": "sec_como_fica",
+   "fieldtype": "Section Break",
+   "label": "Como fica",
+   "description": "Actualiza-se enquanto escreve, com a marca das Definições e um destinatário de exemplo."
+  },
+  {
+   "fieldname": "como_fica",
+   "fieldtype": "HTML",
+   "label": "Como fica"
+  },
+  {
+   "fieldname": "sec_quando",
+   "fieldtype": "Section Break",
+   "label": "Quando sai"
+  },
+  {
+   "fieldname": "agendar_para",
+   "fieldtype": "Datetime",
+   "label": "Sair em",
+   "description": "Vazio: começa a sair logo depois de aprovada."
+  },
+  {
+   "fieldname": "sec_mais",
+   "fieldtype": "Section Break",
+   "label": "Mais opções",
+   "collapsible": 1
+  },
+  {
    "fieldname": "assunto_marketing",
    "fieldtype": "Link",
    "label": "Assunto (de onde o destinatário pode sair)",
    "options": "Assunto de Marketing"
-  },
-  {
-   "fieldname": "marca",
-   "fieldtype": "Link",
-   "options": "Brand",
-   "label": "Marca",
-   "description": "Numa conta com várias marcas só recebe quem é desta marca"
-  },
-  {
-   "fieldname": "dominio",
-   "fieldtype": "Data",
-   "label": "Site da campanha",
-   "depends_on": "marca",
-   "description": "O site da marca de que a campanha fala (ex.: stratechna.com nos serviços, stratechna.pt nos produtos): dá a ligação e os contactos do cabeçalho e do rodapé. Vazio: o site da ficha da Marca."
   },
   {
    "fieldname": "remetente",
@@ -91,9 +238,15 @@
    "description": "Vazio = o endereço de envio da marca da campanha (ou o das Definições). Tem de ser uma conta de envio do Orbit."
   },
   {
-   "fieldname": "agendar_para",
-   "fieldtype": "Datetime",
-   "label": "Sair em"
+   "fieldname": "cb_mais",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "dominio",
+   "fieldtype": "Data",
+   "label": "Site da campanha",
+   "depends_on": "marca",
+   "description": "O site da marca de que a campanha fala (ex.: stratechna.com nos serviços, stratechna.pt nos produtos): dá a ligação e os contactos do cabeçalho e do rodapé. Vazio: o site da ficha da Marca."
   },
   {
    "fieldname": "sec_ab",
@@ -179,167 +332,11 @@
    "depends_on": "ab_resultado"
   },
   {
-   "fieldname": "sec_quem",
-   "fieldtype": "Section Break",
-   "label": "A quem"
-  },
-  {
-   "fieldname": "segmentos",
-   "fieldtype": "Table MultiSelect",
-   "label": "Segmentos",
-   "options": "Segmento da Campanha"
-  },
-  {
-   "fieldname": "destinatarios",
-   "fieldtype": "Int",
-   "label": "Destinatários",
-   "read_only": 1
-  },
-  {
-   "fieldname": "sec_editor",
-   "fieldtype": "Section Break",
-   "label": "Blocos da mensagem",
-   "description": "Opcional. Sem blocos, a mensagem segue o modelo escolhido. Com blocos, sai pela ordem desta lista — acrescente, tire ou arraste para reordenar. «Montar a partir do modelo» preenche-a com o modelo e o texto que já tem."
-  },
-  {
-   "fieldname": "blocos",
-   "fieldtype": "Table",
-   "label": "Blocos",
-   "options": "Bloco de Campanha"
-  },
-  {
-   "fieldname": "sec_mensagem",
-   "fieldtype": "Section Break",
-   "label": "A mensagem"
-  },
-  {
-   "fieldname": "linha_assunto",
-   "fieldtype": "Data",
-   "label": "Linha de assunto",
-   "reqd": 1,
-   "length": 140
-  },
-  {
-   "fieldname": "pre_cabecalho",
-   "fieldtype": "Data",
-   "label": "Pré-cabeçalho",
-   "length": 160
-  },
-  {
-   "fieldname": "rotulo",
-   "fieldtype": "Data",
-   "label": "Sobretítulo",
-   "description": "A linha pequena em maiúsculas por cima do título (ex.: «Só esta semana»).",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "titulo_email",
-   "fieldtype": "Data",
-   "label": "Título",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "subtitulo",
-   "fieldtype": "Data",
-   "label": "Subtítulo",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "texto",
-   "fieldtype": "Long Text",
-   "label": "Texto",
-   "description": "Um parágrafo por bloco, separados por uma linha em branco. {{nome}} é o nome do destinatário.",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "cta_texto",
-   "fieldtype": "Data",
-   "label": "Botão — texto",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "cta_url",
-   "fieldtype": "Data",
-   "label": "Botão — endereço",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "cb_mensagem",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "imagem_topo",
-   "fieldtype": "Attach Image",
-   "label": "Imagem de topo",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "destaque_texto",
-   "fieldtype": "Data",
-   "label": "Destaque (ex.: −30%)",
-   "description": "Só o que é verdade.",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "destaque_subtexto",
-   "fieldtype": "Data",
-   "label": "Destaque — complemento",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "evento_data",
-   "fieldtype": "Data",
-   "label": "Evento — data"
-  },
-  {
-   "fieldname": "evento_hora",
-   "fieldtype": "Data",
-   "label": "Evento — hora"
-  },
-  {
-   "fieldname": "evento_local",
-   "fieldtype": "Data",
-   "label": "Evento — local"
-  },
-  {
-   "fieldname": "assinatura",
-   "fieldtype": "Small Text",
-   "label": "Assinatura",
-   "depends_on": "eval:!(doc.blocos || []).length"
-  },
-  {
-   "fieldname": "sec_blocos",
-   "fieldtype": "Section Break",
-   "label": "Blocos"
-  },
-  {
-   "fieldname": "itens",
-   "fieldtype": "Table",
-   "label": "Vantagens, serviços ou artigos",
-   "options": "Item de Campanha"
-  },
-  {
-   "fieldname": "produtos",
-   "fieldtype": "Table",
-   "label": "Produtos",
-   "options": "Produto de Campanha"
-  },
-  {
-   "fieldname": "sec_como_fica",
-   "fieldtype": "Section Break",
-   "label": "Como fica",
-   "description": "Actualiza-se enquanto escreve, com a marca das Definições e um destinatário de exemplo."
-  },
-  {
-   "fieldname": "como_fica",
-   "fieldtype": "HTML",
-   "label": "Como fica"
-  },
-  {
    "fieldname": "sec_resultados",
    "fieldtype": "Section Break",
    "label": "Resultados",
-   "collapsible": 1
+   "collapsible": 1,
+   "depends_on": "eval:['A enviar','Pausada','Enviada'].includes(doc.estado)"
   },
   {
    "fieldname": "simulada",
@@ -384,8 +381,40 @@
   {
    "fieldname": "sec_aprovacao",
    "fieldtype": "Section Break",
-   "label": "Aprovação",
+   "label": "Aprovação e histórico",
    "collapsible": 1
+  },
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Estado",
+   "options": "Rascunho\nEm preparação\nPara aprovação\nAprovada\nA enviar\nPausada\nEnviada\nCancelada",
+   "default": "Rascunho",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "allow_on_submit": 0
+  },
+  {
+   "fieldname": "origem",
+   "fieldtype": "Select",
+   "label": "Origem",
+   "options": "Orbit\nPortal",
+   "default": "Orbit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "portal_ref",
+   "fieldtype": "Data",
+   "label": "Referência no portal",
+   "read_only": 1,
+   "search_index": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.origem=='Portal'"
+  },
+  {
+   "fieldname": "cb_aprov",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "aprovada_por",
@@ -441,7 +470,7 @@
  "states": [],
  "links": [],
  "creation": "2026-10-03 10:00:00.000000",
- "modified": "2026-12-04 17:00:00.000000",
+ "modified": "2026-12-16 13:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "autoname": "naming_series:",
@@ -450,36 +479,16 @@
  "field_order": [
   "naming_series",
   "titulo",
-  "estado",
-  "origem",
-  "portal_ref",
+  "marca",
   "cb_topo",
   "modelo",
-  "assunto_marketing",
-  "marca",
-  "dominio",
-  "remetente",
-  "agendar_para",
-  "sec_ab",
-  "ab_activo",
-  "ab_assunto_b",
-  "ab_percentagem",
-  "ab_horas",
-  "ab_criterio",
-  "col_ab",
-  "melhor_hora",
-  "ab_estado",
-  "ab_decidir_em",
-  "ab_vencedor",
-  "ab_resultado",
   "sec_quem",
   "segmentos",
   "destinatarios",
-  "sec_editor",
-  "blocos",
   "sec_mensagem",
   "linha_assunto",
   "pre_cabecalho",
+  "sec_texto",
   "rotulo",
   "titulo_email",
   "subtitulo",
@@ -494,11 +503,32 @@
   "evento_hora",
   "evento_local",
   "assinatura",
+  "sec_editor",
+  "blocos",
   "sec_blocos",
   "itens",
   "produtos",
   "sec_como_fica",
   "como_fica",
+  "sec_quando",
+  "agendar_para",
+  "sec_mais",
+  "assunto_marketing",
+  "remetente",
+  "cb_mais",
+  "dominio",
+  "sec_ab",
+  "ab_activo",
+  "ab_assunto_b",
+  "ab_percentagem",
+  "ab_horas",
+  "ab_criterio",
+  "col_ab",
+  "melhor_hora",
+  "ab_estado",
+  "ab_decidir_em",
+  "ab_vencedor",
+  "ab_resultado",
   "sec_resultados",
   "simulada",
   "enviados",
@@ -508,6 +538,10 @@
   "saidas",
   "falhas",
   "sec_aprovacao",
+  "estado",
+  "origem",
+  "portal_ref",
+  "cb_aprov",
   "aprovada_por",
   "aprovada_em",
   "enviada_em"

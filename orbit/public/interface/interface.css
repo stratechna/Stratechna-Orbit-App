@@ -721,9 +721,39 @@ div.desk-prop{flex-direction:row;justify-content:space-between;color:var(--ink)}
 .erp-assinatura canvas{border:1px dashed var(--line);border-radius:7px;background:#fff;max-width:100%;touch-action:none;display:block}
 .erp-assinatura > div{display:flex;align-items:center;gap:8px;margin-top:6px}
 .erp-ass-atual{height:40px;border:1px solid var(--line);border-radius:4px;background:#fff}
-.erp-multi{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.erp-multi .etq button{all:unset;cursor:pointer;margin-left:6px}
-.erp-multi .erp-ligacao{flex:1;min-width:180px}
+/* 16-12-2026: escolha múltipla e ligações com a seta de lista — vê-se que há opções */
+.erp-multi{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:38px;box-sizing:border-box;padding:5px 34px 5px 8px;background:var(--surface);border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.erp-multi.ro{padding:5px 8px;background:var(--surface-2);cursor:default}
+.erp-multi:not(.ro):hover{border-color:var(--ink-3)}
+.erp-multi.aberta,.erp-multi:focus-within{outline:2px solid var(--acao);outline-offset:-1px}
+.erp-multi .etq button{all:unset;cursor:pointer;margin-left:2px;padding:0 4px;font-size:14px;line-height:1}
+.erp-multi .etq button:hover{color:var(--acao)}
+.erp-campo .erp-multi input.erp-multi-txt:not([type=checkbox]):not([type=color]),.erp-multi input.erp-multi-txt{flex:1;width:auto;min-width:90px;border:0;outline:0;background:none;padding:3px 2px;cursor:pointer;color:var(--ink);font:inherit}
+.erp-multi input.erp-multi-txt::placeholder,.erp-ligacao input::placeholder{color:var(--ink-3);opacity:1}
+.erp-seta{all:unset;flex:none;width:30px;height:100%;cursor:pointer;display:grid;place-items:center}
+.erp-seta::after{content:"";width:7px;height:7px;margin-top:-4px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:rotate(45deg);transition:transform .15s}
+.erp-seta.aberta::after{transform:rotate(225deg);margin-top:4px}
+.erp-multi>.erp-seta,.erp-ligacao>.erp-seta{position:absolute;right:0;top:0;bottom:0}
+.erp-campo .erp-ligacao.com-seta input:not([type=checkbox]),.erp-ligacao.com-seta input{padding-right:32px;text-overflow:ellipsis}
+.erp-ligacao.com-seta:has(.ir) input:not([type=checkbox]):not([type=color]){padding-right:52px}
+.erp-ligacao.com-seta .ir{right:32px}
+.erp-ops .linha.atual{font-weight:600}
+.erp-multi-lista{position:fixed;z-index:60;overflow:auto;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.14);cursor:default}
+.erp-multi-lista .grupo{padding:8px 10px 4px;font-size:12px;font-weight:600;color:var(--ink-3)}
+.erp-multi-lista .op{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;cursor:pointer}
+.erp-multi-lista .op:hover,.erp-multi-lista .op.foco{background:var(--surface-2)}
+.erp-multi-lista .op i{flex:none;width:16px;height:16px;border:1.5px solid var(--ink-3);border-radius:4px;display:grid;place-items:center}
+.erp-multi-lista .op.sim i{background:var(--acao);border-color:var(--acao)}
+.erp-multi-lista .op.sim i::after{content:"";width:4px;height:8px;margin-top:-2px;border-right:2px solid var(--acao-ink);border-bottom:2px solid var(--acao-ink);transform:rotate(45deg)}
+.erp-multi-lista .op small{display:block;color:var(--ink-3);font-size:12px}
+.erp-multi-lista .mais{all:unset;box-sizing:border-box;width:100%;cursor:pointer;padding:9px 10px;margin-top:4px;border-top:1px solid var(--line);font-size:13px;color:var(--link);text-decoration:underline}
+.erp-multi-lista .nada{padding:10px;color:var(--ink-3)}
+.erp-sec>header.erp-sec-abre{cursor:pointer;gap:12px}
+.erp-sec-abre .resumo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+.erp-sec-abre .erp-seta{height:20px;margin-left:auto}
+.erp-sec-abre:focus-visible{outline:2px solid var(--acao);outline-offset:-2px;border-radius:10px}
+.mkt-quantos{padding:0 16px 14px;margin-top:-6px;font-size:13.5px;color:var(--ink-2)}
+@media (pointer:coarse){.erp-multi{min-height:44px}.erp-multi-lista .op{padding:12px 10px}}
 .erp-linha-aberta td{background:var(--surface-2)}
 .erp-linha-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px;padding:6px 2px}
 
@@ -1088,6 +1118,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ed-ecra .ed-paleta,.ed-ecra .ed-painel{max-height:calc(100vh - 80px)}
 .ed-ecra .ed-centro{height:100%;overflow:auto}
 .ed-topo{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.ed-sec>div:not(.ed-ecra):not(.erp-cols){padding:0 16px 14px}
 .ed-topo .sub{font-size:13px}
 .ed-topo-esp{flex:1}
 .ed-editar{margin-left:auto}

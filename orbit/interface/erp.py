@@ -348,13 +348,13 @@ def traducoes():
 
 
 @frappe.whitelist()
-def procurar(doctype: str, txt: str = "", filtros: str = None):
+def procurar(doctype: str, txt: str = "", filtros: str = None, limite: int = 12):
     """A pesquisa de um campo de ligação, a mesma do ERPNext (respeita as permissões e os filtros por omissão)."""
     _guarda()
     if not frappe.db.exists("DocType", doctype):
         return []
     from frappe.desk.search import search_link
-    r = search_link(doctype, txt or "", filters=json.loads(filtros) if filtros else None, page_length=12)
+    r = search_link(doctype, txt or "", filters=json.loads(filtros) if filtros else None, page_length=min(max(int(limite or 12), 1), 50))
     return [{"v": x.get("value"), "r": x.get("label") or x.get("value"), "d": x.get("description") or ""} for x in (r or [])]
 
 
