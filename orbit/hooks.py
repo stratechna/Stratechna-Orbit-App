@@ -169,11 +169,16 @@ doc_events = {
     "Event": {"after_insert": "orbit.interface.ciclo.atividade"},
     # 09-12-2026 (auditoria #6): a empresa do CRM cria/actualiza o cliente de vendas e a cópia no Desk (orbit/clientes.py)
     "CRM Organization": {"after_insert": "orbit.interface.ciclo.empresa_gravada",
-                         "on_update": ["orbit.interface.ciclo.empresa_gravada", "orbit.clientes.garantir_cliente"]},
+                         "on_update": ["orbit.interface.ciclo.empresa_gravada", "orbit.clientes.garantir_cliente",
+                                       # 16-12-2026 (U4): mudada no Orbit da casa → o portal relê (orbit/ficha_portal.py)
+                                       "orbit.ficha_portal.empresa_gravada"]},
+    "Address": {"on_update": "orbit.ficha_portal.morada_gravada"},
     # 20-11-2026: um endereço novo no CRM vai buscar às caixas ligadas o que já se trocou com ele (emails_crm.py)
     "Contact": {"after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.contacto_gravado",
-                                 "orbit.marketing.base_legal.ao_criar"],
-                "on_update": ["orbit.emails_crm.ao_gravar_registo", "orbit.clientes.contacto_gravado"]},
+                                 "orbit.marketing.base_legal.ao_criar", "orbit.ficha_portal.contacto_gravado"],
+                "on_update": ["orbit.emails_crm.ao_gravar_registo", "orbit.clientes.contacto_gravado",
+                              "orbit.ficha_portal.contacto_gravado"],
+                "on_trash": "orbit.ficha_portal.contacto_apagado"},
     # 09-12-2026 (F1 do levantamento dos fluxos): sem responsável → o da marca, senão o gestor (orbit/responsavel.py)
     "CRM Lead": {"before_insert": "orbit.responsavel.antes_de_inserir",
                  "after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.marketing.base_legal.ao_criar",
