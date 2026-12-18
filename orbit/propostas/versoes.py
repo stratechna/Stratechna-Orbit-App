@@ -610,3 +610,14 @@ def garantir_indices():
                 frappe.db.add_index("Item", [campo])
             except Exception:  # noqa: BLE001
                 frappe.log_error(title=f"Orbit: índice de {campo}")
+
+
+@frappe.whitelist()
+def fabricantes(codigos):
+    """18-12-2026 (Vítor): {referência: marca} das linhas do orçamento, para o ecrã mostrar «Ref. X · Marca»."""
+    frappe.has_permission("Quotation", "read", throw=True)
+    codigos = [c for c in (frappe.parse_json(codigos) if isinstance(codigos, str) else codigos or []) if c][:200]
+    if not codigos or not frappe.get_meta("Item").has_field("orbit_fabricante"):
+        return {}
+    return {r.name: r.orbit_fabricante for r in frappe.get_all("Item", filters={"name": ["in", codigos]},
+                                                               fields=["name", "orbit_fabricante"]) if r.orbit_fabricante}

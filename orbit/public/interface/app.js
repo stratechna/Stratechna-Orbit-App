@@ -5288,6 +5288,15 @@ const ErpProposta = {
     const marcas = ref([]); const versoes = ref([]); const podeGravar = ref(true);
     const q = ref(""); const sug = ref([]); const procurando = ref(false); const fab = ref(""); let tq;
     const abertas = ref({}); const envio = ref(null); const editorEnvio = ref(null);
+    // 18-12-2026 (Vítor): a marca (fabricante) à frente da referência em cada linha
+    const fabs = reactive({});
+    watch(() => (doc.value?.items || []).map((i) => i.item_code).join("|"), async () => {
+      const falta = [...new Set((doc.value?.items || []).map((i) => i.item_code).filter((c) => c && !(c in fabs)))];
+      if (!falta.length) return;
+      falta.forEach((c) => { fabs[c] = ""; });
+      const r = await apiP("versoes.fabricantes", { codigos: JSON.stringify(falta) }).catch(() => ({}));
+      falta.forEach((c) => { fabs[c] = (r || {})[c] || ""; });
+    });
     const carregar = async () => {
       const [r, ms] = await Promise.all([api("erp.documento", { doctype: "Quotation", name: props.name === "novo" ? undefined : props.name }), apiP("versoes.marcas")]);
       marcas.value = ms || []; doc.value = r.doc; novo.value = r.novo; podeGravar.value = r.novo ? true : r.pode_gravar;
@@ -5519,7 +5528,7 @@ const ErpProposta = {
       return { tem, unico, hoje, total, meses: meses || 12, taxa, totalIva: total * (1 + taxa),
         ciclos: Object.keys(CICLOS).filter((k) => ciclos[k]).map((k) => ({ ciclo: k, por: POR[k], valor: ciclos[k] })) };
     });
-    return { NA_PROPOSTA, NA_LINHA, linhaMais, aSugerir, sugDe, fab, rever, eUrl, lerPagina, lerComIa, depoisDeCriar, statusPt, link, doc, novo, sujo, a, aviso, marcas, versoes, ro, linhas, docstatus, moeda, totais, marcaSel, corMarca, q, sug, procurando, acrescentar, internet, remover,
+    return { fabs, NA_PROPOSTA, NA_LINHA, linhaMais, aSugerir, sugDe, fab, rever, eUrl, lerPagina, lerComIa, depoisDeCriar, statusPt, link, doc, novo, sujo, a, aviso, marcas, versoes, ro, linhas, docstatus, moeda, totais, marcaSel, corMarca, q, sug, procurando, acrescentar, internet, remover,
       gravar, alternativa, submeter, encomenda, pdf, envio, abrirEnvio, enviar, linhasServ, passarServicos, titulo, curtas, nCaract, abertas, irErp, ESTADO_DOC, imgFalha, origemImg, textoDesc, htmlDesc, valorDesc, escreverDesc,
       CICLOS, POR, porCiclo, subs, linhasVista, pos, mover, pega, arrastada, alvo, inicioArrastar, fimArrastar, largar, precoBase, porPreco, porDesconto, editorEnvio };
   },
@@ -5575,7 +5584,7 @@ const ErpProposta = {
               <button type="button" class="prop-mover" :disabled="pos(l) === linhas.length" title="Descer (mais para o fim do orçamento)" aria-label="Descer" @click="mover(l, 1)">↓</button></template></div>
             <div class="prop-img"><img v-if="l.image && !imgFalha[l.image]" :src="l.image" :alt="l.item_name" @error="imgFalha[l.image] = true"><span v-else-if="l.image" class="prop-img-falha">Imagem indisponível<small>{{ origemImg(l.image) }} não responde</small></span><span v-else>Sem imagem</span></div>
             <div class="prop-info">
-              <div class="prop-ref" :style="{color: corMarca(marcaSel)}">Ref. {{ l.item_code }}<span v-if="l.is_alternative" class="etq ambar" style="margin-left:6px">alternativa antiga</span></div>
+              <div class="prop-ref" :style="{color: corMarca(marcaSel)}">Ref. {{ l.item_code }}<template v-if="fabs[l.item_code]"> · {{ fabs[l.item_code] }}</template><span v-if="l.is_alternative" class="etq ambar" style="margin-left:6px">alternativa antiga</span></div>
               <input class="prop-nome" v-model="l.item_name" :disabled="ro" aria-label="Designação">
               <label class="prop-desc"><span class="so-leitor">Descrição breve</span><textarea rows="5" :value="valorDesc(l)" @input="escreverDesc(l, $event.target.value)" :disabled="ro" placeholder="Descrição breve — sai no orçamento por baixo do nome"></textarea></label>
               <div v-if="curtas(l).length" class="prop-specs"><div v-for="c in curtas(l)" :key="c.k"><small>{{ c.k }}</small><b>{{ c.v }}</b></div></div>

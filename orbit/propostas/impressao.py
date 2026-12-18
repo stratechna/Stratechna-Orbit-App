@@ -581,10 +581,20 @@ def _resposta(doc):
 
 
 def _ao_cuidado(doc):
-    """«Ilda Neves — Serviços Administrativos»: o nome do contacto e o cargo/departamento dele."""
+    """«Exma. Senhora Ilda Neves — Serviços Administrativos»: o tratamento, o nome do contacto e o cargo dele.
+    18-12-2026 (Vítor): «A/C Exmo. Senhor/a», como na saudação; o nome também vem do contacto quando o ecrã
+    novo não preencheu o contact_display (ORC-ARX-2026-00002 saía sem ninguém ao cuidado)."""
     nome = (doc.get("contact_display") or "").strip()
-    if not nome or nome == (doc.customer_name or doc.party_name):
+    if not nome and doc.get("contact_person") and frappe.db.exists("Contact", doc.contact_person):
+        nome = " ".join(x for x in frappe.db.get_value("Contact", doc.contact_person, ["first_name", "last_name"]) or [] if x).strip()
+    if not nome or nome == (doc.customer_name or doc.party_name) or "@" in nome:
         return ""
+    try:
+        from orbit.propostas.versoes import _caixa_que_envia, _do_portal
+        g = _do_portal(nome.split()[0], _caixa_que_envia(doc)).get("genero")
+    except Exception:  # noqa: BLE001
+        g = None
+    nome = {"m": "Exmo. Senhor ", "f": "Exma. Senhora "}.get(g, "Exmo(a). Senhor(a) ") + nome
     if doc.get("contact_person"):
         cargo = frappe.db.get_value("Contact", doc.contact_person, "designation")
         if cargo and cargo not in nome:

@@ -207,7 +207,7 @@
       <div class="op-rot">PARA</div>
       <div class="op-quem">{{ doc.customer_name or doc.party_name or "" }}</div>
       <div class="op-mais">
-        {%- if p.ao_cuidado %}Ao cuidado de {{ p.ao_cuidado }}<br>{% endif -%}
+        {%- if p.ao_cuidado %}A/C {{ p.ao_cuidado }}<br>{% endif -%}
         {{- contactos(m.ligacoes, m.ligacoes.ic, tels=p.cliente_tels, email=doc.contact_email, site=False, wa=False, sep="&nbsp;&nbsp;") -}}
         {%- if doc.address_display %}<br><a class="op-ct op-ct-morada" href="{{ p.cliente_morada_href }}"><img class="op-ic" src="{{ m.ligacoes.ic.morada }}">{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}</a>{% endif %}
       </div>
@@ -237,7 +237,7 @@
     {% for l in p.linhas %}
       <tr class="{{ 'alt' if l.alternativa else '' }}"><td class="n">{{ l.numero }}</td>
         {% if p.ha_imagens %}<td class="mini">{% if l.imagem %}<img src="{{ l.imagem }}" alt="">{% endif %}</td>{% endif %}
-        <td>{% if l.referencia not in ("MONTAGEM", "TRANSPORTE") %}<div class="ref">Ref. {{ l.referencia }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}</div>{% endif %}
+        <td>{% if l.referencia not in ("MONTAGEM", "TRANSPORTE") and l.fabricante %}<div class="ref">{{ l.fabricante }}</div>{% endif %}
           <div class="nome">{{ l.nome }}</div>
           {% if l.alternativa %}<div class="sub"><span class="op-selo">Alternativa à linha {{ l.de }}</span> — não incluída no total</div>
           {% elif l.resumo %}<div class="sub">{{ l.resumo }}</div>{% endif %}
@@ -336,7 +336,7 @@
   <table class="rz-ficha{% if loop.last %} ultima{% endif %}"><tr>
     <td class="f">{% if l.imagem %}<div><img src="{{ l.imagem }}"></div>{% endif %}</td>
     <td>
-      <div class="ref">{{ l.numero }} · Ref. {{ l.referencia }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}{% if l.alternativa %} · alternativa à linha {{ l.de }}{% endif %}</div>
+      <div class="ref">{{ l.numero }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}{% if l.alternativa %} · alternativa à linha {{ l.de }}{% endif %}</div>
       <h3>{{ l.nome }}</h3>
       {%- set f = l.ficha -%}
       {% if f and (f.texto or f.grupos or f.destaques) %}
@@ -363,7 +363,7 @@
       <div class="op-rot">PARA</div>
       <div class="op-quem">{{ doc.customer_name or doc.party_name or "" }}</div>
       <div class="op-mais">
-        {%- if doc.contact_display and doc.contact_display != (doc.customer_name or doc.party_name) %}Ao cuidado de {{ doc.contact_display }}<br>{% endif -%}
+        {%- if p.ao_cuidado %}A/C {{ p.ao_cuidado }}<br>{% endif -%}
         {{- contactos(m.ligacoes, m.ligacoes.ic, tels=p.cliente_tels, email=doc.contact_email, site=False, wa=False, sep="&nbsp;&nbsp;") -}}
         {%- if doc.address_display %}<br><a class="op-ct op-ct-morada" href="{{ p.cliente_morada_href }}"><img class="op-ic" src="{{ m.ligacoes.ic.morada }}">{{ doc.address_display | replace("<br>\n", ", ") | replace("<br>", ", ") | striptags | truncate(150) }}</a>{% endif %}
       </div>
@@ -392,7 +392,7 @@
     {% if l.servico %}
     <table class="op-serv{% if loop.last %} ultimo{% endif %}"><tr>
       <td>
-        <div class="op-ref">{{ l.numero }} · {{ "Serviço" if l.referencia in ("MONTAGEM", "TRANSPORTE") else "Ref. " ~ l.referencia }}</div>
+        <div class="op-ref">{{ l.numero }}{% if l.referencia in ("MONTAGEM", "TRANSPORTE") %} · Serviço{% elif l.fabricante %} · {{ l.fabricante }}{% endif %}</div>
         <div class="op-desig">{{ l.nome }}</div>
         {% if l.descricao %}<div class="op-texto">{{ l.descricao }}</div>{% endif %}
         {% if l.observacoes %}<div style="margin-top:5px"><span class="op-nota">Nota: {{ l.observacoes }}</span></div>{% endif %}
@@ -406,7 +406,7 @@
         <table class="op-cima"><tr>
           <td class="nm" style="vertical-align:top">
             {% if l.alternativa %}<span class="op-selo">Alternativa à linha {{ l.de }}</span><br>{% endif %}
-            <div class="op-ref">{{ l.numero }} · Ref. {{ l.referencia }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}</div>
+            <div class="op-ref">{{ l.numero }}{% if l.fabricante %} · {{ l.fabricante }}{% endif %}</div>
             <div class="op-desig">{{ l.nome }}</div>
             {% if l.descricao %}<div class="op-texto">{{ l.descricao }}</div>{% endif %}
           </td>
