@@ -32,10 +32,43 @@ def _jsonld(pagina):
     return None
 
 
+# 18-12-2026: aceita atributos sem aspas (HTML minificado, ex.: olitrem.com: <meta name=description content=...>)
+_VAL = r'(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))'
+
+
 def _meta(pagina, prop):
-    m = re.search(r'<meta[^>]+(?:property|name)=["\']' + re.escape(prop) + r'["\'][^>]+content=["\']([^"\']*)', pagina, re.I) or \
-        re.search(r'<meta[^>]+content=["\']([^"\']*)["\'][^>]+(?:property|name)=["\']' + re.escape(prop), pagina, re.I)
-    return H.unescape(m.group(1)).strip() if m else ""
+    p = r'["\']?' + re.escape(prop) + r'["\']?(?=[\s>/])'
+    m = re.search(r'<meta[^>]+(?:property|name)=' + p + r'[^>]*?\scontent=' + _VAL, pagina, re.I) or \
+        re.search(r'<meta[^>]+\scontent=' + _VAL + r'[^>]*?(?:property|name)=' + p, pagina, re.I)
+    return H.unescape(next((g for g in m.groups() if g is not None), "")).strip() if m else ""
+
+
+def _visivel(pagina):
+    """O texto do corpo da página, sem scripts nem estilos (para procurar a referência)."""
+    corpo = pagina[pagina.lower().find("<body"):] if "<body" in pagina.lower() else pagina
+    return _limpo(re.sub(r"<(script|style|noscript)\b.*?</\1>", " ", corpo, flags=re.S | re.I))
+
+
+def _descricao_loja(pagina):
+    """Descrição curta das lojas WooCommerce (e temas que a copiam): parágrafos e pontos da lista."""
+    m = re.search(r'<div[^>]+class=["\']?[^>]*short-description[^>]*>(.*?)</div>', pagina, re.S | re.I) or \
+        re.search(r'<div[^>]+itemprop=["\']?description[^>]*>(.*?)</div>', pagina, re.S | re.I)
+    if not m:
+        return ""
+    itens = [_limpo(x) for x in re.findall(r"<li[^>]*>(.*?)</li>", m.group(1), re.S | re.I)]
+    itens = [x for x in itens if x]
+    return ("; ".join(itens) + ".") if itens else _limpo(m.group(1))
+
+
+def _imagens_loja(pagina):
+    """Galeria WooCommerce: data-large_image / ligação da imagem da galeria (sem os modelos {{...}})."""
+    out = []
+    for u in re.findall(r'data-large_image=' + _VAL, pagina, re.I) + \
+            re.findall(r'woocommerce-product-gallery__image[^>]*>\s*<a[^>]+href=' + _VAL, pagina, re.I):
+        u = next((g for g in u if g), "")
+        if u and "{{" not in u and u not in out:
+            out.append(H.unescape(u))
+    return out
 
 
 def _especificacoes(pagina):
@@ -50,6 +83,12 @@ def _especificacoes(pagina):
             a, b = _limpo(a), _limpo(b)
             if a and b:
                 out.append([a.rstrip(":"), b])
+    if not out:
+        # 18-12-2026: fichas em parágrafos ou listas «<strong>Largura | mm:</strong> 1200» (ex.: olitrem.com)
+        for a, b in re.findall(r"<(?:p|li)[^>]*>\s*<(?:strong|b)[^>]*>(.*?)</(?:strong|b)>(.*?)</(?:p|li)>", pagina, re.S | re.I)[:60]:
+            a, b = _limpo(a), _limpo(b)
+            if a.endswith(":") and b and len(a) < 60 and len(b) < 200:
+                out.append([a.rstrip(":").strip(), b])
     return out[:30]
 
 
@@ -79,14 +118,19 @@ def ler(url: str):
     og_img = _meta(pagina, "og:image")
     if og_img and og_img not in imagens:
         imagens.append(og_img)
+    for i in _imagens_loja(pagina):
+        if i not in imagens:
+            imagens.append(i)
     h1 = re.search(r"<h1[^>]*>(.*?)</h1>", pagina, re.S | re.I)
     titulo = p.get("name") or _meta(pagina, "og:title") or (_limpo(h1.group(1)) if h1 else "")
-    descricao = _limpo(p.get("description") or _meta(pagina, "og:description") or _meta(pagina, "description"))
+    descricao = _limpo(p.get("description") or _descricao_loja(pagina) or _meta(pagina, "og:description") or _meta(pagina, "description"))
     caract = [[x.get("name", ""), str(x.get("value", ""))] for x in (p.get("additionalProperty") or []) if isinstance(x, dict)] or _especificacoes(pagina)
     preco = flt(oferta.get("price") or oferta.get("lowPrice") or _meta(pagina, "product:price:amount")) or None
     ref = p.get("sku") or p.get("mpn") or ""
-    if not ref:
-        m = re.search(r"(?:Ref(?:er[eê]ncia)?|SKU|C[oó]d(?:igo)?)\.?\s*[:#]?\s*([A-Z0-9][A-Z0-9._/-]{2,30})", _limpo(pagina), re.I)
+    if not ref:   # 18-12-2026: primeiro a ficha técnica («Código», «Referência», «SKU»)
+        ref = next((v for n, v in caract if re.fullmatch(r"(?:Ref(?:er[eê]ncia)?|SKU|C[oó]d(?:igo)?|Código do artigo)\.?", n.strip(), re.I)), "")
+    if not ref:   # só o texto visível: os estilos e scripts traziam «cod…» de outros sítios
+        m = re.search(r"(?:Ref(?:er[eê]ncia)?|SKU|C[oó]d(?:igo)?)\.?\s*[:#]?\s*([A-Z0-9][A-Z0-9._/-]{2,30})", _visivel(pagina), re.I)
         ref = m.group(1) if m else ""
     from urllib.parse import urljoin
     imagens = [urljoin(url, i) for i in imagens if i][:6]
