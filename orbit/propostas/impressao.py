@@ -196,9 +196,44 @@ def _nome_completo(l):
 def _imagem(url):
     if not url:
         return None
+    if re.search(r"\.webp(?:$|\?)", url, re.I):
+        return _webp_em_jpeg(url)
     if url.startswith("/"):
         return frappe.utils.get_url(url)
     return url if _responde(url) else None
+
+
+def _webp_em_jpeg(url):
+    """18-12-2026: o wkhtmltopdf não desenha WebP (a caixa da imagem saía vazia). Ficheiro do Orbit ou de fora,
+    converte-se para JPEG e vai embutido; a conversão fica 1 dia em cache."""
+    import base64
+    import hashlib
+    c = frappe.cache()
+    chave = "orbit:pdf-webp:" + hashlib.sha1(url.encode()).hexdigest()
+    feito = c.get_value(chave)
+    if feito:
+        return feito
+    try:
+        if url.startswith("/files/"):
+            with open(frappe.get_site_path("public", url.split("?")[0].lstrip("/")), "rb") as f:
+                dados = f.read()
+        elif url.startswith("/"):
+            return None   # privados não vão para o PDF
+        else:
+            if not _responde(url):
+                return None
+            import requests
+            r = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0 (compatible; StratechnaOrbit/1.0)"})
+            if not r.ok:
+                return None
+            dados = r.content
+        from orbit.inventario.imagens import webp_para_jpeg
+        uri = "data:image/jpeg;base64," + base64.b64encode(webp_para_jpeg(dados)).decode()
+    except Exception:
+        frappe.log_error(title="orbit.propostas.imagem-webp")
+        return None
+    c.set_value(chave, uri, expires_in_sec=86400)
+    return uri
 
 
 def _responde(url) -> bool:

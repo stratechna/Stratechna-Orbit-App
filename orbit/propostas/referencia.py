@@ -241,8 +241,12 @@ def _guardar_imagem(url: str, artigo: str) -> str | None:
             return None
         ext = {"image/png": "png", "image/webp": "webp", "image/gif": "gif"}.get(
             r.headers["content-type"].split(";")[0], "jpg")
+        conteudo = r.content
+        if ext == "webp" or conteudo[8:12] == b"WEBP":   # 18-12-2026: o PDF não desenha WebP
+            from orbit.inventario.imagens import webp_para_jpeg
+            conteudo, ext = webp_para_jpeg(conteudo), "jpg"
         f = frappe.get_doc({"doctype": "File", "file_name": f"{re.sub(r'[^A-Za-z0-9_-]', '-', artigo)}.{ext}",
-                            "content": r.content, "is_private": 0, "attached_to_doctype": "Item",
+                            "content": conteudo, "is_private": 0, "attached_to_doctype": "Item",
                             "attached_to_name": artigo})
         f.save(ignore_permissions=True)
         return f.file_url

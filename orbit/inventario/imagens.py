@@ -55,6 +55,21 @@ def _descarregar(url):
     return dados, tipo
 
 
+def webp_para_jpeg(dados: bytes) -> bytes:
+    """18-12-2026: o PDF dos orçamentos (wkhtmltopdf) não desenha WebP — a imagem saía em branco.
+    Transparência sobre branco, como as fotografias de produto."""
+    from PIL import Image
+    im = Image.open(io.BytesIO(dados))
+    if im.mode in ("RGBA", "LA", "P"):
+        im = im.convert("RGBA")
+        fundo = Image.new("RGB", im.size, (255, 255, 255))
+        fundo.paste(im, mask=im.split()[-1])
+        im = fundo
+    out = io.BytesIO()
+    im.convert("RGB").save(out, "JPEG", quality=88, optimize=True)
+    return out.getvalue()
+
+
 def _preparar(dados, tipo):
     """(bytes, extensão). Reduz as maiores que MAX_LADO; SVG e GIF ficam como estão."""
     if tipo == "image/svg+xml" or dados[:5] == b"<?xml" or b"<svg" in dados[:400]:
@@ -67,6 +82,11 @@ def _preparar(dados, tipo):
     ext = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}.get(fmt)
     if not ext:
         raise ValueError(f"formato não suportado: {fmt or tipo}")
+    if fmt == "WEBP":   # 18-12-2026: o PDF não desenha WebP; grava-se em JPEG
+        if max(im.size) > MAX_LADO:
+            im.thumbnail((MAX_LADO, MAX_LADO))
+            b = io.BytesIO(); im.save(b, "WEBP"); dados = b.getvalue()
+        return webp_para_jpeg(dados), "jpg"
     if max(im.size) <= MAX_LADO:
         return dados, ext
     im.thumbnail((MAX_LADO, MAX_LADO))
