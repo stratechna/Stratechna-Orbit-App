@@ -28,6 +28,8 @@ CAMPOS = {
         {"fieldname": "orbit_numero_certificado", "fieldtype": "Data", "label": "N.º no programa certificado",
          "read_only": 1, "no_copy": 1, "allow_on_submit": 1, "in_list_view": 1,
          "insert_after": "orbit_documento_certificado"},
+        {"fieldname": "orbit_atcud", "fieldtype": "Data", "label": "ATCUD", "read_only": 1, "no_copy": 1,
+         "allow_on_submit": 1, "insert_after": "orbit_numero_certificado"},   # 21-12-2026 (L5)
     ],
     "Quotation": [MOTIVO],
     "Sales Order": [MOTIVO],

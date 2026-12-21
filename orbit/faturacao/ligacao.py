@@ -104,3 +104,46 @@ def ensaiar(ligacao: str) -> dict:
         frappe.throw(f"Ensaio falhou: {e}<br>Passos: {passos}")
     lig.db_set({"ultimo_ensaio_ok": now_datetime(), "ultimo_erro": ""}, update_modified=False)
     return {"ok": True, **passos}
+
+
+def documentos_do_ensaio(lig) -> list:
+    """21-12-2026 (L3): documentos submetidos no Orbit durante o Ensaio (ficaram «Ensaio concluído» e nunca foram
+    emitidos), por ordem de data — guias, faturas, notas de crédito e recibos."""
+    from orbit.faturacao.emissao import DC, ORDEM_TIPO
+    out = []
+    for d in frappe.get_all(DC, filters={"company": lig.company, "estado": "Ensaio concluído"},
+                            fields=["name", "documento_tipo", "documento", "tipo"]):
+        if frappe.db.get_value(d.documento_tipo, d.documento, "docstatus") != 1:
+            continue   # cancelado no Orbit: era um teste
+        data = frappe.db.get_value(d.documento_tipo, d.documento, "posting_date")
+        out.append({**d, "data": str(data)})
+    return sorted(out, key=lambda x: (x["data"], ORDEM_TIPO.get(x["tipo"], 9), x["documento"]))
+
+
+@frappe.whitelist()
+def ver_documentos_do_ensaio(ligacao: str) -> dict:
+    lig = frappe.get_doc(DT, ligacao)
+    lig.check_permission("read")
+    docs = documentos_do_ensaio(lig)
+    return {"quantos": len(docs), "documentos": [f"{d['data']} {d['documento']} ({d['tipo']})" for d in docs[:100]]}
+
+
+@frappe.whitelist(methods=["POST"])
+def emitir_documentos_do_ensaio(ligacao: str) -> dict:
+    """Emite no programa, já em modo Real, os documentos submetidos durante o Ensaio que ainda valem (os que eram
+    testes cancelam-se antes no Orbit). Um a um, por ordem de data; pára no primeiro que falhe."""
+    lig = frappe.get_doc(DT, ligacao)
+    lig.check_permission("write")
+    if not (lig.activa and lig.modo == "Real"):
+        frappe.throw("Só depois de a ligação estar activa e em modo Real.")
+    docs = documentos_do_ensaio(lig)
+    if not docs:
+        return {"quantos": 0}
+    from orbit.faturacao.emissao import DC
+    for d in docs:
+        frappe.db.set_value(DC, d["name"], {"estado": "Por emitir", "tentativas": 0, "modo": "Real", "erro": "",
+                                             "id_externo": "", "numero": "", "atcud": ""}, update_modified=False)
+    frappe.db.commit()
+    frappe.enqueue("orbit.faturacao.emissao.emitir_em_ordem", queue="long", nomes=[d["name"] for d in docs],
+                   enqueue_after_commit=True)
+    return {"quantos": len(docs), "primeiro": docs[0]["documento"], "ultimo": docs[-1]["documento"]}

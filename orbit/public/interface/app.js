@@ -4957,7 +4957,10 @@ const ErpEmitir = {
     const devol = computed(() => !!doc.value?.is_return);
     const titulo = computed(() => { const t = devol.value ? (fatura ? "Nota de crédito" : "Guia de devolução") : (fatura ? "Fatura" : "Guia de transporte");
       return novo.value ? (devol.value ? "Nova " + t.toLowerCase() : (fatura ? "Nova fatura" : "Nova guia de transporte")) : t + " " + (doc.value?.orbit_numero_certificado || doc.value?.name); });
-    const pdf = computed(() => doc.value && !novo.value ? `/api/method/frappe.utils.print_format.download_pdf?doctype=${encodeURIComponent(props.dt)}&name=${encodeURIComponent(doc.value.name)}` : "");
+    // 21-12-2026 (L7): emitida no programa certificado → o PDF é o dele
+    const pdf = computed(() => doc.value && !novo.value ? (doc.value.orbit_documento_certificado && doc.value.docstatus === 1
+      ? `/api/method/orbit.faturacao.pdf.pdf_certificado?doctype=${encodeURIComponent(props.dt)}&name=${encodeURIComponent(doc.value.name)}`
+      : `/api/method/frappe.utils.print_format.download_pdf?doctype=${encodeURIComponent(props.dt)}&name=${encodeURIComponent(doc.value.name)}`) : "");
     // números de série e lotes: pedidos na linha quando o artigo os exige
     const sl = ref({});
     const nSeries = (l) => (l.serial_no || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean).length;
@@ -5051,6 +5054,7 @@ const ErpEmitir = {
         <section class="cartao" aria-label="Programa certificado">
           <h2>{{ fatura ? 'Documento certificado' : 'Comunicação à AT' }}</h2>
           <div class="prop-tot"><span>N.º certificado</span><span>{{ doc.orbit_numero_certificado || '—' }}</span></div>
+          <div class="prop-tot" v-if="fatura"><span>ATCUD</span><span>{{ doc.orbit_atcud || '—' }}</span></div>
           <div class="prop-tot" v-if="!fatura"><span>Código AT</span><span>{{ doc.orbit_codigo_at || '—' }}</span></div>
           <div class="prop-tot"><span>Estado</span><b>{{ doc.orbit_documento_certificado ? 'Enviado ao programa' : (docstatus===1 ? 'Sem programa certificado ligado' : 'Por emitir') }}</b></div>
           <p class="sub" style="margin:4px 0 0;font-size:12px">{{ fatura ? 'Ao emitir, o número, o ATCUD e o PDF vêm do programa certificado.' : 'O programa certificado comunica a guia à AT; o código AT fica aqui e sai no PDF que acompanha a mercadoria.' }}</p>

@@ -85,6 +85,18 @@ def validar_fatura(doc, method=None):
             if _taxa(doc, it) == 0 and not motivo_da_linha(it):
                 frappe.throw(f"A linha «{it.item_name}» está sem IVA: indique o motivo de isenção (M01…M99) no "
                              f"campo «Motivo de isenção» — o programa certificado não emite sem ele.")
+    if doc.docstatus == 1:   # 21-12-2026: as regras da AT antes de submeter (regras_at.py)
+        from orbit.faturacao.regras_at import validar_fatura as regras
+        regras(doc, lig)
+
+
+def validar_guia(doc, method=None):
+    if doc.docstatus != 1:
+        return
+    lig = da_empresa(doc.company)
+    if lig:
+        from orbit.faturacao.regras_at import validar_guia as regras
+        regras(doc, lig)
 
 
 def ao_submeter_fatura(doc, method=None):
@@ -163,6 +175,9 @@ def emitir(documento: str):
         return
     ad = adaptador_de(lig)
     ensaio = lig.modo != "Real"
+    if frappe.db.get_value(dc.documento_tipo, dc.documento, "docstatus") != 1:
+        _cancelado_antes(dc, ad, lig)   # 21-12-2026 (L1): cancelado no Orbit enquanto esperava — não se emite
+        return
     try:
         if dc.tipo == "recibo":
             res = _emitir_recibo(dc, ad, ensaio)
@@ -186,10 +201,16 @@ def emitir(documento: str):
             dc.estado = "Ensaio concluído"
         else:
             dc.estado = "Anulado" if res.estado == "anulado" else "Emitido"
+            dc.save(ignore_permissions=True)
+            frappe.db.commit()   # emitido é emitido: nada do que vem a seguir o pode desfazer
+            # 21-12-2026 (L5): o PDF certificado fica anexado ao documento e o ATCUD na fatura; se o programa não
+            # o der já, o trabalho de 15 em 15 min tenta outra vez (pdf.em_falta)
+            from orbit.faturacao import pdf as pdfs
+            pdfs.copiar_atcud(dc)
             try:
-                dc.pdf_url = ad.obter_pdf(dc.tipo, res.id_externo)
-            except ErroFaturacao:
-                pass   # o PDF lê-se depois; o documento está emitido
+                pdfs.anexar(dc, ad)
+            except Exception:  # noqa: BLE001
+                frappe.log_error(frappe.get_traceback(), f"Orbit faturação — PDF de {dc.name}")
             if dc.documento_tipo == "Sales Invoice":
                 frappe.db.set_value("Sales Invoice", dc.documento, "orbit_numero_certificado", res.numero,
                                     update_modified=False)
@@ -214,6 +235,41 @@ def emitir(documento: str):
                    f"{dc.documento_tipo} {dc.documento} ({dc.tentativas} tentativas): {e}",
                    f"/app/{frappe.scrub(dc.documento_tipo).replace('_', '-')}/{dc.documento}", "faturacao")
     frappe.db.commit()
+
+
+def _cancelado_antes(dc, ad, lig):
+    """L1: o documento do Orbit foi cancelado (ou voltou a rascunho) antes de ser emitido. Por segurança confirma-se
+    que o programa não o gravou numa tentativa anterior cuja resposta se perdeu."""
+    no_programa = None
+    procurar = getattr(ad, "_procurar_por_referencia", None)
+    if procurar and dc.tipo != "recibo":
+        try:
+            no_programa = procurar(dc.tipo, dc.documento)
+        except ErroFaturacao:
+            no_programa = None
+    if no_programa and int(no_programa.get("status") or 0) == 1:
+        dc.id_externo = str(no_programa.get("document_id"))
+        dc.estado, dc.erro = "Emitido", ("ATENÇÃO: cancelado no Orbit, mas já estava emitido no programa — "
+                                         "emita uma nota de crédito ou anule-o no programa.")
+        dc.save(ignore_permissions=True)
+        from orbit.avisos_erros import avisar
+        avisar(f"cancelado:{dc.name}", f"Faturação: {dc.documento} foi cancelado no Orbit mas está emitido no programa",
+               dc.erro, f"/app/{frappe.scrub(dc.documento_tipo).replace('_', '-')}/{dc.documento}", "faturacao")
+    else:
+        dc.estado, dc.erro = "Anulado", "Cancelado no Orbit antes de ser emitido — nada foi enviado ao programa."
+        dc.save(ignore_permissions=True)
+    frappe.db.commit()
+
+
+ORDEM_TIPO = {"guia": 0, "fatura": 1, "fatura_recibo": 1, "nota_credito": 2, "recibo": 3}
+
+
+def emitir_em_ordem(nomes: list):
+    """21-12-2026 (L3): emite, um a um e por ordem de data, os documentos submetidos durante o Ensaio."""
+    for nome in nomes:
+        emitir(nome)
+        if frappe.db.get_value(DC, nome, "estado") in ("Erro", "Por emitir"):
+            break   # a ordem da série não pode saltar um documento: pára no primeiro que falha
 
 
 def _emitir_recibo(dc, ad, ensaio):
@@ -264,6 +320,8 @@ def periodico():
                 frappe.db.set_value(DC, nome, "estado", "Anulado")
         lig.db_set("ultima_leitura", agora, update_modified=False)
     frappe.db.commit()
+    from orbit.faturacao.pdf import em_falta
+    em_falta()   # 21-12-2026 (L5): PDF certificado que ainda não ficou anexado
 
 
 # ── da fatura do ERPNext para o pedido ──────────────────────────────────────

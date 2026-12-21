@@ -358,6 +358,12 @@ def enviar_email(doctype: str, name: str, para: str, assunto: str, mensagem: str
     if not (para or "").strip():
         frappe.throw(_("Indique pelo menos um destinatário."))
     from frappe.core.doctype.communication.email import make
+    # 21-12-2026 (L7/L11): a fatura, guia ou recibo emitidos seguem com o PDF certificado, nunca com o do ERPNext
+    from orbit.faturacao.pdf import anexo_certificado
+    certificado = anexo_certificado(doctype, name) if cint(anexar_pdf) else None
+    if certificado:
+        anexar_pdf = 0
+        anexos = json.dumps((json.loads(anexos) if anexos else []) + [certificado])
     r = make(doctype=doctype, name=name, content=mensagem or "", subject=assunto or name, recipients=para, cc=cc or None,
              bcc=bcc or None, send_email=1, print_format=(formato or "Standard") if cint(anexar_pdf) else None,
              print_letterhead=bool(cabecalho), letterhead=cabecalho or None, print_language=lingua or None,

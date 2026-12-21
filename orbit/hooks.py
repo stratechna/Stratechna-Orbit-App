@@ -201,7 +201,8 @@ doc_events = {
     "Sales Invoice": {"before_validate": ["orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
                       "validate": "orbit.faturacao.emissao.validar_fatura",
                       "on_submit": ["orbit.faturacao.emissao.ao_submeter_fatura", "orbit.marketing.base_legal.fatura_submetida"],
-                      "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_fatura"},
+                      "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_fatura",
+                      "before_print": "orbit.faturacao.pdf.antes_de_imprimir"},
     "Payment Entry": {"on_submit": "orbit.faturacao.emissao.ao_submeter_pagamento"},
     # 24-11-2026 (fatura de compra F2): rascunho do Docs só se submete com todas as linhas ligadas
     "Purchase Invoice": {"before_submit": "orbit.compras.rascunho.antes_de_submeter",
@@ -238,8 +239,10 @@ doc_events = {
                   "on_cancel": "orbit.propostas.negocio.ao_mudar"},
     # 25-11-2026: a guia de transporte segue para o programa certificado (código AT)
     "Delivery Note": {"before_validate": ["orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
+                      "validate": "orbit.faturacao.emissao.validar_guia",
                       "on_submit": "orbit.faturacao.emissao.ao_submeter_guia",
-                      "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_guia"},
+                      "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_guia",
+                      "before_print": "orbit.faturacao.pdf.antes_de_imprimir"},
     "Sales Order": {"before_validate": ["orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
                     "on_submit": "orbit.propostas.negocio.encomenda_submetida"},
 }

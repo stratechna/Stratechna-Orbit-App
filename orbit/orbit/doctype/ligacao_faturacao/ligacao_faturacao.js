@@ -9,6 +9,11 @@ frappe.ui.form.on("Ligacao Faturacao", {
 		frm.add_custom_button("Testar ligação", () => chamar("testar", "A falar com o programa…"));
 		frm.add_custom_button("Ler opções do programa", () => chamar("ler_opcoes", "A ler séries, taxas e métodos…"));
 		frm.add_custom_button("Ensaiar (rascunho)", () => chamar("ensaiar", "A criar e apagar um rascunho…"));
+		// 21-12-2026 (L3): documentos submetidos durante o Ensaio
+		frm.add_custom_button("Ver documentos do ensaio", () => chamar("ver_documentos_do_ensaio", "A procurar…"), "Ensaio");
+		if (frm.doc.activa && frm.doc.modo === "Real") frm.add_custom_button("Emitir os documentos do ensaio", () => frappe.confirm(
+			"Emitir no programa certificado, como documentos fiscais, as faturas, guias e recibos submetidos durante o Ensaio? Cancele antes no Orbit os que eram testes.",
+			() => chamar("emitir_documentos_do_ensaio", "A pôr na fila…")), "Ensaio");
 		// 25-11-2026: sincronização bidireccional (inventário, compras, fornecedores)
 		const sinc = (metodo, msg) => frappe.call({ method: `orbit.faturacao.sincronizacao.${metodo}`, args: { ligacao: frm.doc.name },
 			freeze: true, freeze_message: msg }).then((r) => { frm.reload_doc(); if (r.message) frappe.msgprint({ title: "Resultado", message: `<pre>${frappe.utils.escape_html(JSON.stringify(r.message, null, 2))}</pre>`, wide: true }); });
