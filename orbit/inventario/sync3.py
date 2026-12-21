@@ -47,10 +47,15 @@ def _por(loja: dict, campo: str, valor) -> None:
         loja[campo] = valor
 
 
+def da_loja(marca_artigo, marca_loja) -> bool:
+    """Um artigo é de uma loja quando não tem marca, a loja não tem marca ou são a mesma."""
+    return not marca_artigo or not marca_loja or str(marca_artigo).casefold() == str(marca_loja).casefold()
+
+
 def _carregar(canal) -> dict:
     """Tudo o que o feed precisa, em poucas consultas (11 mil artigos não podem ser 11 mil × 6 consultas)."""
     itens = frappe.get_all("Item", filters={"orbit_chave_importador": ["is", "set"]},
-                           fields=["name", "disabled", "orbit_chave_importador", "orbit_fabricante", "weight_per_unit",
+                           fields=["name", "disabled", "brand", "orbit_chave_importador", "orbit_fabricante", "weight_per_unit",
                                    "orbit_comprimento", "orbit_largura", "orbit_altura", "orbit_imagens",
                                    "orbit_dados_loja", "item_name", "description", "orbit_descricao_curta",
                                    "orbit_categorias_loja", "orbit_tags_loja", "orbit_campos_manuais"])
@@ -86,6 +91,9 @@ def _carregar(canal) -> dict:
         ofertas.setdefault(o.item_code, []).append({"qtd": qtd, "fresca": fresca, "estado": o.estado_stock,
                                                     "prazo": o.prazo_entrega})
     from orbit.inventario.manuais import ids_categorias
+    # 21-12-2026 (Vítor): cada loja só leva os artigos da sua marca — os N (Arnox) e os A
+    # (JFusados), importados dos sites próprios, nunca entram na shopinox.eu.
+    itens = [it for it in itens if da_loja(it.brand, canal.marca)]
     return {"itens": itens, "precos": precos, "custos": custos, "proprio": proprio, "ofertas": ofertas,
             "ids_categoria": ids_categorias(itens)}
 

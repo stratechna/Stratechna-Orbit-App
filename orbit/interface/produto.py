@@ -86,6 +86,11 @@ def _lojas(doc, feed: dict, portal: dict) -> list:
     site = (portal.get("site_url") or "").rstrip("/")
     if site and any((c.url or "").rstrip("/") == site for c in canais):   # só a loja onde o produto está
         canais = [c for c in canais if (c.url or "").rstrip("/") == site]
+    else:
+        # 21-12-2026: sem confirmação do portal, só as lojas da marca do artigo — um N da Arnox
+        # aparecia como «shopinox.eu · Publicado» sem lá estar.
+        from orbit.inventario.sync3 import da_loja
+        canais = [c for c in canais if da_loja(doc.get("brand"), c.marca)]
     out = []
     for c in canais:
         url = (c.url or "").rstrip("/")
