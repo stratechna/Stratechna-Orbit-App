@@ -203,7 +203,8 @@ doc_events = {
                       "on_submit": ["orbit.faturacao.emissao.ao_submeter_fatura", "orbit.marketing.base_legal.fatura_submetida"],
                       "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_fatura",
                       "before_print": "orbit.faturacao.pdf.antes_de_imprimir"},
-    "Payment Entry": {"on_submit": "orbit.faturacao.emissao.ao_submeter_pagamento"},
+    "Payment Entry": {"on_submit": "orbit.faturacao.emissao.ao_submeter_pagamento",
+                      "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_pagamento"},
     # 24-11-2026 (fatura de compra F2): rascunho do Docs só se submete com todas as linhas ligadas
     "Purchase Invoice": {"before_submit": "orbit.compras.rascunho.antes_de_submeter",
                          "on_submit": "orbit.faturacao.sincronizacao.ao_submeter_compra"},

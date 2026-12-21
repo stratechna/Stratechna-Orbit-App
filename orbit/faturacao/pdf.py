@@ -7,7 +7,9 @@
 """
 from __future__ import annotations
 
+import html
 import re
+from urllib.parse import urljoin
 
 import frappe
 import requests
@@ -31,6 +33,13 @@ def anexar(dc, ad) -> str | None:
         r = requests.get(url, timeout=40)
         r.raise_for_status()
         conteudo = r.content
+        if not conteudo.startswith(b"%PDF"):
+            # o Moloni devolve uma página de descarga; o PDF está na ligação «getDownload» dessa página
+            m = re.search(r'((?:https?://[^"\'\s]*/)?index\.php\?action=getDownload[^"\'\s]*)', r.text)
+            if m:
+                r = requests.get(urljoin(r.url, html.unescape(m.group(1))), timeout=40)
+                r.raise_for_status()
+                conteudo = r.content
     except (ErroFaturacao, requests.RequestException) as e:
         frappe.log_error(f"PDF certificado de {dc.name}: {e}", "Orbit faturação — PDF")
         return None
@@ -55,8 +64,9 @@ def copiar_atcud(dc):
 def em_falta():
     """De 15 em 15 min: os documentos emitidos que ainda não têm o PDF anexado."""
     from orbit.faturacao.ligacao import adaptador_de, da_empresa
-    for nome in frappe.get_all(DC, filters={"estado": "Emitido", "id_externo": ["is", "set"],
-                                            "pdf_url": ["not like", LOCAL + "%"]}, pluck="name", limit=20):
+    faltam = frappe.db.sql(f"""select name from `tab{DC}` where estado = 'Emitido' and coalesce(id_externo, '') != ''
+        and coalesce(pdf_url, '') not like %s order by modified desc limit 20""", (LOCAL + "%",), pluck=True)
+    for nome in faltam:
         dc = frappe.get_doc(DC, nome)
         lig = da_empresa(dc.company)
         if lig and lig.modo == "Real":

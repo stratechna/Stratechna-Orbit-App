@@ -140,6 +140,14 @@ def antes_de_cancelar_fatura(doc, method=None):
                      f"chega ao Orbit sozinha.")
 
 
+def antes_de_cancelar_pagamento(doc, method=None):
+    """21-12-2026: um recibo já emitido no programa não se cancela no Orbit (ficariam diferentes)."""
+    n = frappe.db.get_value(DC, {"documento_tipo": "Payment Entry", "documento": doc.name, "estado": "Emitido"}, "numero")
+    if n is not None:
+        frappe.throw(f"Este recibo já foi emitido no programa certificado ({n or 'sem número'}). Anule-o no programa "
+                     f"— a anulação chega ao Orbit — ou, se o dinheiro foi devolvido, emita a nota de crédito da fatura.")
+
+
 def ao_submeter_pagamento(doc, method=None):
     lig = da_empresa(doc.company)
     if not lig or doc.payment_type != "Receive":

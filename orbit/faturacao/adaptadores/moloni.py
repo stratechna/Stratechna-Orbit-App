@@ -307,8 +307,11 @@ class Moloni(Adaptador):
             origem = origem[0] if isinstance(origem, list) and origem else origem
             relacionados = {str(x.get("product_id")): x.get("document_product_id")
                             for x in (origem or {}).get("products", []) if x.get("document_product_id")}
+            # 21-12-2026: o valor ligado nunca passa o que a fatura tem em aberto no Moloni — numa fatura já paga
+            # é 0 (a nota de crédito fica como crédito do cliente); com mais, o Moloni recusa («10 associated_id»)
+            aberto = max(0.0, float((origem or {}).get("gross_value") or 0) - float((origem or {}).get("reconciled_value") or 0))
             corpo["associated_documents"] = [{"associated_id": int(p.origem_id_externo),
-                                              "value": round(p.origem_valor or self._total(p), 2)}]
+                                              "value": round(min(p.origem_valor or self._total(p), aberto), 2)}]
             if p.motivo:
                 corpo["notes"] = (p.motivo + ("\n" + p.notas if p.notas else ""))[:1000]
         if p.associados and p.tipo in ("fatura", "fatura_recibo"):   # pró-forma e guias de origem (25-11)

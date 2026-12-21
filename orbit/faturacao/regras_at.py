@@ -78,6 +78,33 @@ def _cliente(doc, total, rotulo):
                      f"Consumidor Final a partir de {LIMITE_CONSUMIDOR_FINAL:.0f} €. Indique o NIF na ficha do cliente.")
 
 
+UE = {"AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV",
+      "MT", "NL", "PL", "RO", "SE", "SI", "SK", "PT"}
+
+
+def _motivos(doc, lig):
+    from orbit.faturacao.base import codigo_motivo
+    from orbit.faturacao.isencao_artigo import motivo_da_linha
+    geral = codigo_motivo(doc.get("orbit_motivo_isencao") or lig.get("motivo_isencao"))
+    from orbit.faturacao.emissao import _taxa
+    return {codigo_motivo(motivo_da_linha(it)) or geral for it in doc.items if _taxa(doc, it) == 0} - {None, ""}
+
+
+def _isencao_e_destino(doc, lig, rotulo):
+    """M16 (intracomunitária) só para clientes de outro país da UE com NIF; M05 (exportação) só para fora da UE."""
+    pais = _pais_do_cliente(doc)
+    motivos = _motivos(doc, lig)
+    if "M16" in motivos:
+        nif = frappe.db.get_value("Customer", doc.customer, "tax_id") or ""
+        if pais == "PT" or pais not in UE or not nif:
+            frappe.throw(f"A {rotulo} usa a isenção M16 (transmissão intracomunitária), que só vale para clientes com NIF "
+                         f"de outro país da UE. O cliente é de {pais}{'' if nif else ', sem NIF'}: escolha o modelo de "
+                         f"imposto certo (ex.: «Portugal Tax»).")
+    if "M05" in motivos and pais in UE:
+        frappe.throw(f"A {rotulo} usa a isenção M05 (exportação), que só vale para destinos fora da UE; o cliente é "
+                     f"de {pais}. Escolha o modelo de imposto certo.")
+
+
 def validar_fatura(doc, lig):
     """Chamado no validate da Sales Invoice quando está a ser SUBMETIDA (docstatus 1)."""
     if doc.get("orbit_do_programa") or doc.flags.get("orbit_do_programa"):
@@ -101,6 +128,7 @@ def validar_fatura(doc, lig):
         frappe.throw("Falta o método de pagamento na Ligação Faturação para emitir faturas-recibo.")
     _data("Sales Invoice", doc, tipo, rotulo)
     _cliente(doc, doc.grand_total, rotulo)
+    _isencao_e_destino(doc, lig, rotulo)
 
 
 def validar_guia(doc, lig):
