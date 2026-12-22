@@ -237,13 +237,34 @@ class Moloni(Adaptador):
         res = self._valido(res, f"o cliente {c.nome}")
         return str(res["customer_id"])
 
+    def _ecotaxa_no_artigo(self, pid: str, l: Linha) -> None:
+        """O Moloni recusa a ecotaxa numa linha («14 taxes») se o artigo não a tiver: acrescenta-a ao artigo."""
+        feitos = self.__dict__.setdefault("_eco_artigos", set())
+        if l.ecovalor <= 0 or pid in feitos:
+            return
+        eco = self._ecotaxa_id()
+        pr = self._post("products/getOne", {"product_id": int(pid)}) or {}
+        taxas = pr.get("taxes") or []
+        if not any(int(t.get("tax_id") or 0) == eco for t in taxas):
+            corpo = {"product_id": int(pid), "category_id": int(pr.get("category_id") or self.cfg["categoria_id"]),
+                     "type": int(pr.get("type") or 1), "name": pr.get("name") or l.nome[:200],
+                     "reference": pr.get("reference") or l.codigo[:50], "price": float(pr.get("price") or l.preco_unitario),
+                     "unit_id": int(pr.get("unit_id") or self.cfg["unidade_id"]), "has_stock": int(pr.get("has_stock") or 0),
+                     "taxes": self._impostos_linha(l, artigo=True)}
+            if l.taxa_iva <= 0:
+                corpo["exemption_reason"] = pr.get("exemption_reason") or l.motivo_isencao
+            self._valido(self._post("products/update", corpo), f"a ecotaxa no artigo {l.codigo}")
+        feitos.add(pid)
+
     def garantir_artigo(self, l: Linha) -> str:
         if l.id_externo:
+            self._ecotaxa_no_artigo(l.id_externo, l)
             return l.id_externo
         ja = self._post("products/getByReference", {"reference": l.codigo, "exact": 1})
         if isinstance(ja, list):
             for p in ja:
                 if str(p.get("reference")) == l.codigo:
+                    self._ecotaxa_no_artigo(str(p["product_id"]), l)
                     return str(p["product_id"])
         for campo in ("categoria_id", "unidade_id"):
             if not self.cfg.get(campo):
