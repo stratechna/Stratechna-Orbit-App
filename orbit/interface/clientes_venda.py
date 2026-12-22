@@ -144,7 +144,9 @@ def dados_nif(nif: str):
     morada["country"] = frappe.db.get_value("Country", {"code": codigo}) or ""
     aviso = ""
     if colectivo and not v:
-        aviso = _("O VIES não respondeu ou não tem os dados deste número: preencha o nome e a morada à mão.")
+        aviso = _("O VIES não respondeu agora: preencha o nome e a morada à mão.")
+    elif colectivo and not nome:
+        aviso = _("Número válido no VIES, mas este país não divulga o nome nem a morada: preencha-os à mão.")
     elif not colectivo and not nome:
         aviso = _("NIF de pessoa singular válido. O VIES não tem os dados de particulares: preencha o nome à mão.")
     return {"numero": guardado(pais, n), "tipo": "Empresa" if colectivo else "Particular",
