@@ -752,8 +752,8 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
     if com_sn:
         blocos += (f'<h2>Artigos com número de série <span>({len(com_sn)} — confirme cada número; se não for o mesmo, '
                    f'escreva o que encontrou)</span></h2><table class="fixa"><colgroup><col style="width:17mm"><col>'
-                   f'<col style="width:39mm"><col style="width:28mm"><col style="width:11mm"><col style="width:28mm"></colgroup><thead><tr><th>Código</th><th>Designação</th>'
-                   f'<th>N.º de série</th><th>Armazém</th><th class="caixa">OK</th><th>Encontrado / observações</th></tr></thead>'
+                   f'<col style="width:44mm"><col style="width:27mm"><col style="width:10mm"><col style="width:25mm"></colgroup><thead><tr><th>Código</th><th>Designação</th>'
+                   f'<th>N.º de série</th><th>Armazém</th><th class="caixa">OK</th><th>Observações</th></tr></thead>'
                    f'<tbody>{corpo_sn}</tbody></table>')
     if por_qtd:
         blocos += (f'<h2>Artigos por quantidade <span>({len(por_qtd)})</span></h2><table><thead><tr><th>Código</th>'
@@ -769,7 +769,7 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
       th {{ text-align: left; font-size: 8pt; text-transform: uppercase; border-bottom: 1.5px solid #161a1d; padding: 5px 5px; }}
       td {{ padding: 8px 5px; border-bottom: 1px solid #d5d8dc; vertical-align: bottom; }}
       td.c, td.a, td.sn {{ white-space: nowrap; }} table.fixa {{ table-layout: fixed; }}
-      table.fixa td.sn {{ overflow: hidden; }} td.n, th.n {{ text-align: right; white-space: nowrap; }}
+      table.fixa td.sn {{ white-space: normal; word-break: break-all; }} td.n, th.n {{ text-align: right; white-space: nowrap; }}
       td.cont {{ width: 17mm; border-bottom: 1px solid #161a1d; }}
       td.sn {{ font-family: 'DejaVu Sans Mono', monospace; font-size: 8.5pt; white-space: nowrap; }}
       td.caixa, th.caixa {{ width: 8mm; text-align: center; font-size: 13pt; }} th.caixa {{ font-size: 8pt; }}
