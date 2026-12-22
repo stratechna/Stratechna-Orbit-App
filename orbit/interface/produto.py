@@ -186,6 +186,10 @@ def ficha(name: str) -> dict:
                                    "manual": c in manuais, "devolver": c in manuais and c in CAMPOS_MANUAIS,
                                    "edicao": (portal.get("edicoes") or {}).get(DO_FEED[c]) or None})
     bins = frappe.get_all("Bin", filters={"item_code": name}, fields=["warehouse", "actual_qty", "reserved_qty", "projected_qty"])
+    if doc.get("has_serial_no"):   # 22-12-2026: os números em cada armazém, para o «Acertar stock…» os trazer
+        for b in bins:
+            b["series"] = frappe.get_all("Serial No", filters={"item_code": name, "warehouse": b.warehouse, "status": "Active"},
+                                         pluck="name", order_by="name asc", limit_page_length=5000)
     ofertas = frappe.get_all("Oferta do Fornecedor", filters={"item_code": name},
                              fields=["name", "supplier", "ref_fornecedor", "activa", "pode_vender", "estado_stock", "quantidade",
                                      "quantidade_conhecida", "lida_em", "prazo_entrega", "data_reposicao", "custo",

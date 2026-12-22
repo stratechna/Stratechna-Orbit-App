@@ -6567,7 +6567,9 @@ const ErpProduto = {
       try { const r = await api("produto.categoria", { name: props.name, id: c.id, nome: c.nome }, true); cats.value = null;
         toast(r.aviso || "Categoria mudada no importador e na loja"); await carregar(); kAv.value++; } finally { a.value = false; } };
     // «Acertar stock…»: abre um acerto de inventário (Stock Reconciliation) preparado — o motivo e a gravação são do ERPNext
-    const acertar = () => { const l = (f.value.preco.stock.length ? f.value.preco.stock : [{ warehouse: "" }]).map((b, i) => ({ name: "novo-i" + i, doctype: "Stock Reconciliation Item", item_code: f.value.item_code, warehouse: b.warehouse, qty: b.actual_qty || 0 }));
+    const acertar = () => { const l = (f.value.preco.stock.length ? f.value.preco.stock : [{ warehouse: "" }]).map((b, i) => ({ name: "novo-i" + i, doctype: "Stock Reconciliation Item", item_code: f.value.item_code, warehouse: b.warehouse, qty: b.actual_qty || 0,
+        // 22-12-2026: artigo com número de série — vêm os números que estão no armazém; tira-se o que falta, junta-se o que aparece
+        ...(b.series ? { use_serial_batch_fields: 1, serial_no: b.series.join("\n") } : {}) }));
       try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify({ doctype: "Stock Reconciliation", purpose: "Stock Reconciliation", items: l })); } catch (e) {}
       location.hash = irErp("Stock Reconciliation", "novo"); };
     const vol = computed(() => { const e = ed.value; if (!e) return 0; const v = (+e.orbit_comprimento || 0) * (+e.orbit_largura || 0) * (+e.orbit_altura || 0); return v ? v / 1e6 : 0; });
@@ -7235,6 +7237,13 @@ const Compras = {
       fechar.value = null;
     };
     const forcar = () => fazer(() => apiCo("preparar_mesmo_assim", { nome: props.nome }, true), "Rascunho preparado.");
+    // 22-12-2026: números de série por linha e ligação a uma receção já feita (a mercadoria já entrou)
+    const serTxt = reactive({});
+    const serDe = (l) => (serTxt[l.name] ?? (l.series || []).join("\n"));
+    const serN = (l) => serDe(l).split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean).length;
+    const gravarSeries = async (l) => { await fazer(() => apiCo("series", { nome: props.nome, linha: l.name, series: serDe(l) }, true), "Números de série gravados."); delete serTxt[l.name]; };
+    const faltamSeries = computed(() => (d.value?.linhas || []).filter((l) => l.serie && (l.series || []).length !== Math.abs(Number(l.qty) || 0)).length);
+    const ligarRececao = (r) => fazer(() => apiCo("rececao", { nome: props.nome, rececao: r }, true), r ? "Ligada à receção." : "Desligada da receção.");
     const lerDeNovo = () => fazer(async () => { await api("orbit.compras.docs.ler", { docs_id: d.value.registo.docs_id, forcar: 1 }, true); return apiCo("detalhe", { nome: props.nome }); }, "Lida de novo.");
     const repetirDocs = () => fazer(() => apiCo("repetir_docs", { nome: props.nome }, true), "Docs actualizado.");
     const pdf = computed(() => props.nome ? "/api/method/orbit.compras.rever.pdf?nome=" + encodeURIComponent(props.nome) : "");
@@ -7242,7 +7251,7 @@ const Compras = {
     const notas = computed(() => (d.value?.registo.motivo || "").split("\n").filter((x) => x.trim()));
     const abrir = (f) => { location.hash = "#/compras/" + encodeURIComponent(f.name); };
     return { abrir, filtro, lista, d, a, escolha, criar, fechar, eur, num, data, irErp, COR_ESTADO, COR_LIGACAO, linha, escolher, abrirCriar, gravarCriar,
-      pendentes, confirmar, fecharFatura, forcar, lerDeNovo, repetirDocs, pdf, aberta, notas };
+      pendentes, confirmar, fecharFatura, forcar, lerDeNovo, repetirDocs, pdf, aberta, notas, serTxt, serDe, serN, gravarSeries, faltamSeries, ligarRececao };
   },
   template: `<div class="pad" v-if="!nome">
     <div style="margin-bottom:16px"><h1>Faturas de compra</h1><div class="sub">Do Docs para o ERP: rever as linhas, confirmar e devolver ao Docs o processo e o vencimento</div></div>
@@ -7281,6 +7290,17 @@ const Compras = {
       </div>
       <div v-if="notas.length" class="cartao compras-notas"><div v-for="(n,i) in notas" :key="i">{{ n }}</div></div>
 
+      <div v-if="d.fatura && d.fatura.rececao" class="cartao compras-notas" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span>Ligada à receção <a :href="irErp('Purchase Receipt', d.fatura.rececao)">{{ d.fatura.rececao }}</a>: a mercadoria já entrou em armazém, esta fatura não volta a mexer no stock.</span>
+        <button v-if="aberta" class="btn sm" :disabled="a" @click="ligarRececao('')">Desligar</button></div>
+      <div v-else-if="aberta && d.fatura.rececoes && d.fatura.rececoes.length" class="cartao" style="padding:10px 14px;margin:0 0 12px">
+        <b>A mercadoria já entrou por uma receção?</b>
+        <div class="sub" style="margin:2px 0 8px">Receções deste fornecedor ainda por faturar. Ligue a fatura à receção certa para não dar entrada em armazém duas vezes.</div>
+        <div v-for="r in d.fatura.rececoes" :key="r.name" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--linha)">
+          <div style="flex:1;min-width:220px"><a :href="irErp('Purchase Receipt', r.name)">{{ r.name }}</a> · {{ data(r.data, false) }} · {{ eur(r.total) }}<template v-if="r.guia"> · guia {{ r.guia }}</template>
+            <div class="sub">{{ r.artigos }}<template v-if="r.comuns"> · {{ r.comuns }} artigo(s) em comum com esta fatura</template></div></div>
+          <button class="btn sm" :disabled="a || !r.comuns" @click="ligarRececao(r.name)">Ligar a esta receção</button></div>
+      </div>
       <template v-if="d.fatura">
         <div class="compras-linha cartao" v-for="l in d.linhas" :key="l.name" :class="{pendente: ['Por ligar','Sugerido'].includes(l.ligacao)}">
           <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
@@ -7291,6 +7311,12 @@ const Compras = {
           <div class="sub" style="margin-top:4px" v-if="l.item_code">Artigo: <a :href="irErp('Item', l.item_code)">{{ l.item_code }}</a> {{ l.item_name !== l.item_code ? '— ' + l.item_name : '' }}
             <template v-if="l.warehouse"> · {{ l.warehouse }}</template><template v-if="l.purchase_order"> · encomenda <a :href="irErp('Purchase Order', l.purchase_order)">{{ l.purchase_order }}</a></template></div>
           <div class="sub" style="margin-top:4px" v-else-if="l.ligacao==='Custo'">Custo: {{ l.expense_account }}<template v-if="l.categoria && l.categoria!=='Mercadoria'"> · lida como «{{ l.categoria }}»</template></div>
+          <div class="sub" style="margin-top:4px" v-if="l.rececao">Receção <a :href="irErp('Purchase Receipt', l.rececao)">{{ l.rececao }}</a> — já em armazém</div>
+          <div v-if="l.serie" class="compras-series" style="margin-top:8px">
+            <label class="sub" style="display:flex;justify-content:space-between;gap:8px"><span>Números de série — um por linha (pode ler com o leitor de código de barras)</span>
+              <b :style="{color: serN(l) === Math.abs(l.qty) ? 'var(--ok)' : 'var(--acao)'}">{{ serN(l) }} de {{ num(Math.abs(l.qty)) }}</b></label>
+            <textarea rows="3" style="width:100%;font-family:inherit" :disabled="!aberta || a" :value="serDe(l)" @input="serTxt[l.name] = $event.target.value" placeholder="Ex.: SN12345"></textarea>
+            <button v-if="aberta" class="btn sm" :disabled="a || serTxt[l.name] === undefined" @click="gravarSeries(l)">Gravar números de série</button></div>
           <div class="compras-acoes" v-if="aberta">
             <button v-if="l.sugestao" class="btn" :disabled="a" @click="linha(l,'sugestao')">Usar a sugestão: {{ l.sugestao_nome || l.sugestao }}</button>
             <div class="erp-campo" style="margin:0;min-width:220px;flex:1"><ErpLigacao v-model="escolha[l.name]" alvo="Item"/></div>
@@ -7316,8 +7342,9 @@ const Compras = {
       </div>
       <div class="compras-botoes">
         <template v-if="aberta">
-          <button class="btn prim" :disabled="a || pendentes>0 || !d.pode_submeter" @click="confirmar" :title="pendentes ? 'Faltam ' + pendentes + ' linha(s) por ligar' : ''">{{ a ? 'A gravar…' : 'Confirmar' }}</button>
+          <button class="btn prim" :disabled="a || pendentes>0 || faltamSeries>0 || !d.pode_submeter" @click="confirmar" :title="pendentes ? 'Faltam ' + pendentes + ' linha(s) por ligar' : ''">{{ a ? 'A gravar…' : 'Confirmar' }}</button>
           <span v-if="pendentes" class="sub">Faltam {{ pendentes }} linha(s) por ligar.</span>
+          <span v-else-if="faltamSeries" class="sub">Faltam números de série em {{ faltamSeries }} linha(s).</span>
           <span v-else-if="!d.pode_submeter" class="sub">Sem permissão para submeter faturas de compra.</span>
         </template>
         <button v-if="!d.fatura && d.pode_forcar" class="btn prim" :disabled="a" @click="forcar">Preparar rascunho mesmo assim</button>

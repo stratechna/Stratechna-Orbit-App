@@ -167,6 +167,9 @@ def detalhe(nome):
         fatura["supplier_nif"] = frappe.db.get_value("Supplier", pi.supplier, "tax_id") or ""
         stock = set(frappe.get_all("Item", filters={"name": ["in", [l.item_code for l in pi.items]], "is_stock_item": 1},
                                    pluck="name")) if pi.items else set()
+        com_serie = _com_serie([l.item_code for l in pi.items])
+        fatura["rececao"] = next((l.purchase_receipt for l in pi.items if l.get("purchase_receipt")), "") or ""
+        fatura["rececoes"] = [] if pi.is_return or fatura["rececao"] else _rececoes_por_faturar(pi)
         for l in pi.items:
             sug = frappe.db.get_value("Item", l.orbit_sugestao, "item_name") if l.orbit_sugestao else None
             linhas.append({
@@ -176,7 +179,11 @@ def detalhe(nome):
                 "qty": l.qty, "uom": l.uom, "rate": l.rate, "amount": l.amount, "warehouse": l.warehouse or "",
                 "expense_account": l.expense_account or "", "purchase_order": l.purchase_order or "",
                 "sugestao": l.orbit_sugestao or "", "sugestao_nome": sug or "", "stock": l.item_code in stock,
-                "iva": l.item_tax_template or "", "categoria": l.get("orbit_categoria") or ""})
+                "iva": l.item_tax_template or "", "categoria": l.get("orbit_categoria") or "",
+                "rececao": l.get("purchase_receipt") or "",
+                # 22-12-2026: artigos com número de série que entram em armazém por esta fatura pedem os números aqui
+                "serie": bool(l.item_code in com_serie and pi.update_stock),
+                "series": _series(l)})
     impedimento = _impedimento_forcar(f, pi)
     return {"registo": reg, "fatura": fatura, "linhas": linhas,
             "lidas": json.loads(f.linhas or "[]") if not pi else [],
@@ -226,6 +233,135 @@ def _rascunho(nome):
     if pi.docstatus != 0:
         frappe.throw(f"A fatura de compra {pi.name} já não está em rascunho.")
     return f, pi
+
+
+# ── números de série e receções (22-12-2026, pedido do Vítor) ────────────────────────────────────────────────────
+# Artigos com «Tem Nº de Série» que entram em armazém pela fatura pedem os números na própria linha (campo serial_no
+# com «Usar campos de Nº de série / Lote», que o ERPNext converte no conjunto de números ao submeter). Quando a
+# mercadoria já entrou por uma receção, a fatura do Docs liga-se a essa receção e não volta a mexer no stock.
+def _com_serie(codigos) -> set:
+    codigos = [c for c in codigos if c and c != F0.ARTIGO_GASTO]
+    return set(frappe.get_all("Item", filters={"name": ["in", codigos], "has_serial_no": 1}, pluck="name")) if codigos else set()
+
+
+def _series(l) -> list:
+    return [x.strip() for x in re.split(r"[\n,;]+", l.get("serial_no") or "") if x.strip()]
+
+
+def _por_faturar(pr_detail) -> float:
+    """Quantidade de uma linha de receção ainda não faturada (faturas submetidas ou outros rascunhos)."""
+    qtd = flt(frappe.db.get_value("Purchase Receipt Item", pr_detail, "qty"))
+    ja = frappe.db.sql("""select coalesce(sum(qty), 0) from `tabPurchase Invoice Item`
+                          where pr_detail = %s and docstatus = 1""", pr_detail)[0][0]
+    return qtd - flt(ja)
+
+
+def _rececoes_por_faturar(pi) -> list:
+    """Receções submetidas deste fornecedor ainda por faturar, com os artigos em comum com a fatura primeiro."""
+    if not pi.supplier:
+        return []
+    codigos = {l.item_code for l in pi.items}
+    out = []
+    for r in frappe.get_all("Purchase Receipt", filters={"supplier": pi.supplier, "company": pi.company, "docstatus": 1,
+                                                         "is_return": 0, "per_billed": ["<", 100], "status": ["!=", "Closed"]},
+                            fields=["name", "posting_date", "grand_total", "supplier_delivery_note"],
+                            order_by="posting_date desc", limit=20):
+        itens = frappe.get_all("Purchase Receipt Item", filters={"parent": r.name}, fields=["item_code", "item_name", "qty"])
+        comuns = sum(1 for i in itens if i.item_code in codigos)
+        out.append({"name": r.name, "data": str(r.posting_date), "total": r.grand_total,
+                    "guia": r.supplier_delivery_note or "", "comuns": comuns, "linhas": len(itens),
+                    "artigos": ", ".join(f"{flt(i.qty):g} × {i.item_name}" for i in itens[:4]) + ("…" if len(itens) > 4 else "")})
+    out.sort(key=lambda x: -x["comuns"])
+    return out
+
+
+@frappe.whitelist(methods=["POST"])
+def series(nome, linha, series=""):
+    """Grava os números de série de uma linha (um por linha; vírgulas e ponto e vírgula também separam)."""
+    _mexer()
+    f, pi = _rascunho(nome)
+    l = next((x for x in pi.items if x.name == linha), None)
+    if not l:
+        frappe.throw("Linha não encontrada.")
+    nums = [x.strip() for x in re.split(r"[\n,;]+", series or "") if x.strip()]
+    repetidos = sorted({x for x in nums if nums.count(x) > 1})
+    if repetidos:
+        frappe.throw("Números de série repetidos: " + ", ".join(repetidos) + ".")
+    l.serial_no = "\n".join(nums)
+    l.use_serial_batch_fields = 1
+    _gravar(f, pi)
+    frappe.db.commit()
+    return detalhe(nome)
+
+
+@frappe.whitelist(methods=["POST"])
+def rececao(nome, rececao=""):
+    """Liga a fatura a uma receção já submetida (a mercadoria já entrou) ou, sem receção, desliga.
+    Cada linha liga-se à linha da receção com o mesmo artigo e quantidade por faturar; a fatura deixa de mexer no stock."""
+    _mexer()
+    f, pi = _rascunho(nome)
+    if pi.is_return:
+        frappe.throw("Uma nota de crédito não se liga a uma receção.")
+    notas = []
+    if not rececao:
+        for l in pi.items:
+            l.purchase_receipt = l.pr_detail = None
+        notas.append("Desligada da receção: a fatura volta a dar entrada em armazém.")
+    else:
+        pr = frappe.get_doc("Purchase Receipt", rececao)
+        pr.check_permission("read")
+        if pr.docstatus != 1 or pr.supplier != pi.supplier or pr.company != pi.company:
+            frappe.throw("A receção tem de estar submetida e ser do mesmo fornecedor e empresa.")
+        livres = {}
+        for i in pr.items:
+            q = _por_faturar(i.name)
+            if q > 0:
+                livres.setdefault(i.item_code, []).append([i, q])
+        sem = []
+        for l in pi.items:
+            l.purchase_receipt = l.pr_detail = None
+            cand = next((c for c in livres.get(l.item_code, []) if c[1] >= flt(l.qty) - 1e-9), None) \
+                or next(iter(livres.get(l.item_code, [])), None)
+            if not cand:
+                if l.item_code != F0.ARTIGO_GASTO and frappe.db.get_value("Item", l.item_code, "is_stock_item"):
+                    sem.append(f"{l.idx} ({l.item_name})")
+                continue
+            i, q = cand
+            l.purchase_receipt, l.pr_detail = pr.name, i.name
+            if i.purchase_order and not l.purchase_order:
+                l.purchase_order, l.po_detail = i.purchase_order, i.purchase_order_item
+            if not l.warehouse:
+                l.warehouse = i.warehouse
+            l.serial_no, l.use_serial_batch_fields = None, 0   # os números ficaram na receção
+            cand[1] = q - flt(l.qty)
+            if cand[1] <= 1e-9:
+                livres[l.item_code].remove(cand)
+        if not any(l.purchase_receipt for l in pi.items):
+            frappe.throw(f"Nenhum artigo desta fatura está por faturar na receção {pr.name}.")
+        notas.append(f"Ligada à receção {pr.name}: a mercadoria já entrou, esta fatura não mexe no stock.")
+        if sem:
+            notas.append("Linhas de stock que não estão na receção (não entram em armazém): " + ", ".join(sem) + ".")
+    _gravar(f, pi)
+    f.reload()
+    f.motivo = "\n".join(x for x in [(f.motivo or "").strip(), *notas] if x)
+    f.save(ignore_permissions=True)
+    frappe.db.commit()
+    return detalhe(nome)
+
+
+def _verificar_series(pi):
+    """Antes de submeter: cada artigo com número de série que entra (ou sai, nas devoluções) leva tantos números como a quantidade."""
+    if not pi.update_stock:
+        return
+    com = _com_serie([l.item_code for l in pi.items])
+    falta = []
+    for l in pi.items:
+        if l.item_code in com:
+            n, q = len(_series(l)), abs(flt(l.qty))
+            if n != q:
+                falta.append(f"linha {l.idx} ({l.item_name}): {n:g} de {q:g}")
+    if falta:
+        frappe.throw("Faltam números de série — escreva um por unidade antes de confirmar: " + "; ".join(falta) + ".")
 
 
 def _conta_gasto(item_code, company):
@@ -322,9 +458,11 @@ def _gravar(f, pi):
             pi.return_against = None
         pode_stock = bool(pi.return_against and frappe.db.get_value("Purchase Invoice", pi.return_against, "update_stock"))
         f.devolve = pi.return_against
-    pi.update_stock = 1 if pode_stock and stock and all(armazens.values()) else 0
+    ligada = any(l.get("purchase_receipt") for l in pi.items)   # a mercadoria já entrou pela receção
+    pi.update_stock = 1 if pode_stock and stock and all(armazens.values()) and not ligada else 0
     for l in pi.items:
-        l.warehouse = armazens.get(l.name) if pi.update_stock else None
+        if not l.get("purchase_receipt"):
+            l.warehouse = armazens.get(l.name) if pi.update_stock else None
     pi.flags.ignore_permissions = True
     pi.save()
     mudou = [l for l in pi.items if l.name in precos and (flt(l.qty), flt(l.rate)) != tuple(map(flt, precos[l.name]))]
@@ -397,6 +535,7 @@ def confirmar(nome):
         notas.append(f"{aprendidas} referência(s) do fornecedor aprendida(s).")
     _gravar(f, pi)
     pi.reload()
+    _verificar_series(pi)
     pi.flags.ignore_permissions = True
     pi.submit()
     f.reload()
