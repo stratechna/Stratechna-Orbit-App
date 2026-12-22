@@ -303,12 +303,24 @@ def por_telefone(q: str) -> dict:
                                                             "link_doctype": "CRM Organization"}, pluck="link_name"))
         orgs |= {o for o in frappe.get_all("Contact", filters={"name": ["in", list(contactos)]}, pluck="company_name") if o
                  and frappe.db.exists("CRM Organization", o)}
+    # os «Emails e telefones» das leads e das empresas (tabela Meio de Contacto da Lead, nas duas)
+    meios = {"CRM Lead": set(), "CRM Organization": set()}
+    if frappe.db.exists("DocType", "Meio de Contacto da Lead"):
+        for pt, pai in frappe.db.sql(f"""select parenttype, parent from `tabMeio de Contacto da Lead`
+                where {_sql_digitos("coalesce(valor,'')")} like %(like)s limit 300""", {"like": like}):
+            if pt in meios:
+                meios[pt].add(pai)
+    orgs |= meios["CRM Organization"]
+    if meios["CRM Lead"] and frappe.db.has_column("CRM Lead", "organization"):
+        orgs |= {o for o in frappe.get_all("CRM Lead", filters={"name": ["in", list(meios["CRM Lead"])]}, pluck="organization")
+                 if o and frappe.db.exists("CRM Organization", o)}
     out["CRM Organization"] = list(orgs)
     for dt in ("CRM Lead", "CRM Deal"):
         cols = [c for c in ("mobile_no", "phone") if frappe.db.has_column(dt, c)]
         if cols:
             cond = " or ".join(f"{_sql_digitos(f'coalesce({c},%(v)s)')} like %(like)s".replace("%(v)s", "''") for c in cols)
             out[dt] = nomes(f"select name from `tab{dt}` where {cond} limit 200")
+    out["CRM Lead"] = list(set(out.get("CRM Lead") or []) | meios["CRM Lead"])
     if out.get("CRM Organization") and frappe.db.has_column("CRM Deal", "organization"):
         out["CRM Deal"] = list(set(out.get("CRM Deal") or []) | set(frappe.get_all(
             "CRM Deal", filters={"organization": ["in", out["CRM Organization"]]}, pluck="name", limit=200)))

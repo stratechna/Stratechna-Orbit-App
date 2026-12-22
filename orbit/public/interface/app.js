@@ -2441,12 +2441,18 @@ const Ficha = {
       const r = await apiA("novo_negocio", { doctype: props.doctype, name: props.name, titulo: t }, true); toast("Negócio criado"); location.hash = link("CRM Deal", r.name); };
     const novoContacto = ref(null);
     const gravarContacto = async () => { const c = novoContacto.value; if (!c.nome.trim()) return;
-      await apiA("novo_contacto", { negocio: props.name, nome: c.nome, apelido: c.apelido, email: c.email, telemovel: c.telemovel }, true); novoContacto.value = null; toast("Contacto criado e associado"); carregar(); };
+      const alvo = props.doctype === "CRM Organization" ? { organizacao: props.name } : { negocio: props.name };
+      await apiA("novo_contacto", { ...alvo, nome: c.nome, apelido: c.apelido, email: c.email, telemovel: c.telemovel }, true); novoContacto.value = null; assocAberta.value = null; toast("Contacto criado e associado"); carregar(); };
+    // 22-12-2026 (Vítor): no «Associar» de contactos, quando não existe, cria-se logo com o que se escreveu
+    const contactoDoTexto = (t) => { t = (t || "").trim(); const c = { nome: "", apelido: "", email: "", telemovel: "" };
+      if (t.includes("@")) c.email = t; else if (/^[+\d][\d\s().-]{5,}$/.test(t)) c.telemovel = t;
+      else { const p = t.split(/\s+/); c.nome = p.shift() || ""; c.apelido = p.join(" "); }
+      novoContacto.value = c; };
     const fotoIn = ref(null);
     const trocarFoto = async (ev) => { const fi = ev.target.files?.[0]; if (!fi) return;
       const url = await carregarFicheiro(fi, { doctype: props.doctype, docname: props.name, privado: 0 }); await apiA("imagem", { doctype: props.doctype, name: props.name, url }, true); toast("Imagem gravada"); ev.target.value = ""; carregar(); };
     const tirarFoto = async () => { await apiA("imagem", { doctype: props.doctype, name: props.name, url: "" }, true); toast("Imagem retirada"); carregar(); };
-    return { orcamentoDoEmail, textoChat, tarefaAberta, notaAberta, chamada, resposta, fixadasL, agendadosL, abrirItem, depoisAtividade, ligar, responder, agendadoAcao, novoNegocio, novoContacto, gravarContacto, fotoIn, trocarFoto, tirarFoto, ext, carregarExt, apagarRegisto, orcs, criarOrcamento, COR_ORC, irErp, tornarPrincipal, PAISES_PT, alternarCheck, alternarMarca, edMorada, editarMorada, gravarMorada, novoEmail, conv, convForm, aConverter, abrirConversao, converter, converterContacto, pode, assocAberta, assocQ, assocRes, abrirAssoc, procurarAssoc, ligarAssoc, tirarAssoc, vendas, COR_V, tempo, registarTempo, fmtH, assin, assinar, carregarAssin, COR_EST, docs, verDoc, marcarEmail, f, cron, filtro, ed, valorEd, editar, gravar, notaTxt, tarefaTxt, tarefaData, modo, enviarNota, enviarTarefa, procurar, abrirEmail, email,
+    return { orcamentoDoEmail, textoChat, tarefaAberta, notaAberta, chamada, resposta, fixadasL, agendadosL, abrirItem, depoisAtividade, ligar, responder, agendadoAcao, novoNegocio, novoContacto, gravarContacto, contactoDoTexto, fotoIn, trocarFoto, tirarFoto, ext, carregarExt, apagarRegisto, orcs, criarOrcamento, COR_ORC, irErp, tornarPrincipal, PAISES_PT, alternarCheck, alternarMarca, edMorada, editarMorada, gravarMorada, novoEmail, conv, convForm, aConverter, abrirConversao, converter, converterContacto, pode, assocAberta, assocQ, assocRes, abrirAssoc, procurarAssoc, ligarAssoc, tirarAssoc, vendas, COR_V, tempo, registarTempo, fmtH, assin, assinar, carregarAssin, COR_EST, docs, verDoc, marcarEmail, f, cron, filtro, ed, valorEd, editar, gravar, notaTxt, tarefaTxt, tarefaData, modo, enviarNota, enviarTarefa, procurar, abrirEmail, email,
       grupos, mudarFase, NOMES, tit, sub, link, data, eur, ic, cor, ESTADO_COR };
   },
   template: `
@@ -2603,11 +2609,12 @@ const Ficha = {
       <RegistoLateral v-if="ext" :doctype="doctype" :name="name" :ext="ext" :partes="['atribuir','etiquetas','partilha']" class="reg-crm"/>
       <template v-for="(lista, dt) in f.assoc" :key="dt">
         <template v-if="lista.length || dt!=='CRM Lead'">
-          <div class="bloco-tit">{{ NOMES[dt] }} <span class="sub" style="font-weight:400"><template v-if="pode(dt)"><template v-if="(dt==='CRM Deal' && ['Contact','CRM Organization'].includes(doctype)) || (dt==='Contact' && doctype==='CRM Deal')"><a href="#" @click.prevent="dt==='CRM Deal' ? novoNegocio() : (novoContacto={nome:'',apelido:'',email:'',telemovel:''})">+ Novo</a> · </template><a href="#" @click.prevent="abrirAssoc(dt)">+ Associar</a> · </template>{{ lista.length }}</span></div>
+          <div class="bloco-tit">{{ NOMES[dt] }} <span class="sub" style="font-weight:400"><template v-if="pode(dt)"><template v-if="(dt==='CRM Deal' && ['Contact','CRM Organization'].includes(doctype)) || (dt==='Contact' && ['CRM Deal','CRM Organization'].includes(doctype))"><a href="#" @click.prevent="dt==='CRM Deal' ? novoNegocio() : (novoContacto={nome:'',apelido:'',email:'',telemovel:''})">+ Novo</a> · </template><a href="#" @click.prevent="abrirAssoc(dt)">+ Associar</a> · </template>{{ lista.length }}</span></div>
           <div v-if="assocAberta===dt" class="assoc-procura">
             <input v-model="assocQ" :placeholder="'Procurar ' + NOMES[dt].toLowerCase() + '…'" @input="procurarAssoc" @keydown.esc="assocAberta=null" ref="assocInput">
             <div v-for="c in assocRes" :key="c.name" class="assoc-op" @click="ligarAssoc(dt,c)"><b>{{ c.titulo }}</b><small>{{ c.sub }}</small></div>
             <div v-if="assocQ.length>=2 && !assocRes.length" class="sub" style="font-size:12px;padding:6px">Nada encontrado.</div>
+            <div v-if="dt==='Contact' && ['CRM Deal','CRM Organization'].includes(doctype) && assocQ.trim().length>=2" class="assoc-op" @click="contactoDoTexto(assocQ)"><b>+ Criar contacto «{{ assocQ.trim() }}»</b><small>{{ doctype==='CRM Organization' ? 'fica ligado a esta empresa' : 'fica associado a este negócio' }}</small></div>
           </div>
           <div v-if="!lista.length" class="sub" style="font-size:13px">—</div>
           <div v-for="r in lista" :key="r.name" class="assoc assoc-linha">
@@ -2656,7 +2663,7 @@ const Ficha = {
     <TarefaForm v-if="tarefaAberta" :id="tarefaAberta.id" :inicial="tarefaAberta.inicial" :doctype="doctype" :name="name" @fechar="tarefaAberta=null; tarefaTxt=''" @gravado="depoisAtividade()"/>
     <NotaForm v-if="notaAberta" :id="notaAberta.id" :doctype="doctype" :name="name" @fechar="notaAberta=null" @gravado="depoisAtividade()"/>
     <ChamadaForm v-if="chamada" :doctype="doctype" :name="name" :pendente="chamada.pendente" :numero="f.telefone" @fechar="chamada=null" @gravado="depoisAtividade()"/>
-    <div v-if="novoContacto" class="modal-fundo" @click.self="novoContacto=null"><div class="modal" style="max-width:480px"><header><b>Novo contacto neste negócio</b><button class="btn sm" @click="novoContacto=null">Fechar</button></header>
+    <div v-if="novoContacto" class="modal-fundo" @click.self="novoContacto=null"><div class="modal" style="max-width:480px"><header><b>{{ doctype==='CRM Organization' ? 'Novo contacto nesta empresa' : 'Novo contacto neste negócio' }}</b><button class="btn sm" @click="novoContacto=null">Fechar</button></header>
       <form class="reg-form" @submit.prevent="gravarContacto"><div class="reg-linha3" style="grid-template-columns:1fr 1fr"><label class="erp-campo"><span>Nome<span class="obrig">*</span></span><input v-model="novoContacto.nome" required autofocus></label><label class="erp-campo"><span>Apelido</span><input v-model="novoContacto.apelido"></label></div>
         <label class="erp-campo"><span>Email</span><input type="email" v-model="novoContacto.email"></label><label class="erp-campo"><span>Telemóvel</span><input type="tel" v-model="novoContacto.telemovel"></label>
         <div class="reg-botoes"><button class="btn prim">Criar e associar</button></div></form></div></div>

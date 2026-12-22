@@ -306,9 +306,21 @@ def novo_negocio(doctype: str, name: str, titulo: str = None, valor: float = Non
 
 
 @frappe.whitelist(methods=["POST"])
-def novo_contacto(negocio: str, nome: str, apelido: str = None, email: str = None, telemovel: str = None):
-    """«Novo contacto» dentro do negócio: cria o contacto e associa-o."""
+def novo_contacto(negocio: str = None, nome: str = "", apelido: str = None, email: str = None, telemovel: str = None,
+                  organizacao: str = None):
+    """«Novo contacto» dentro do negócio ou da empresa (22-12-2026): cria o contacto e associa-o."""
     _guarda()
+    if organizacao and not negocio:
+        o = frappe.get_doc("CRM Organization", organizacao)
+        o.check_permission("read")
+        c = frappe.get_doc({"doctype": "Contact", "first_name": cstr(nome).strip(), "last_name": cstr(apelido).strip() or None,
+                            "company_name": o.name})
+        if email:
+            c.append("email_ids", {"email_id": email.strip(), "is_primary": 1})
+        if telemovel:
+            c.append("phone_nos", {"phone": telemovel.strip(), "is_primary_mobile_no": 1})
+        c.insert()
+        return {"name": c.name}
     d = frappe.get_doc("CRM Deal", negocio)
     d.check_permission("write")
     c = frappe.get_doc({"doctype": "Contact", "first_name": cstr(nome).strip(), "last_name": cstr(apelido).strip() or None})
