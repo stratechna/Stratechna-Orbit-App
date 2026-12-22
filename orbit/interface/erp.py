@@ -878,6 +878,110 @@ def inventario_pdf(warehouse: str = "", marca: str = "", com_valores: int = 1, c
     frappe.local.response.type = "download"
 
 
+# ── Ficheiro de inventário para a AT (22-12-2026, pedido do Vítor) ────────────────────────────────────────────────
+# Portaria 2/2015 (alterada pela 126/2019): XML ou CSV entregue no e-Fatura › Inventários › Enviar ficheiro até 31-01.
+# Não exige programa certificado (a AT ensina a fazê-lo numa folha de cálculo); a certificação é só da faturação.
+# Esquemas oficiais lidos a 22-12: urn:StockFile:PT_2_01 (valorizado) e PT_1_02; uma linha por artigo, por NIF —
+# soma de todos os armazéns da empresa; valor = valor total ao custo pelo método de custeio do stock (ClosingStockValue).
+
+def _inv_at_linhas(empresa: str, data_fim: str) -> list:
+    armazens = [w.name for w in frappe.get_all("Warehouse", filters={"company": empresa, "is_group": 0})]
+    if not armazens:
+        return []
+    r = frappe.db.sql("""
+        select item_code, sum(q) q, sum(v) v from (
+          select item_code, warehouse, qty_after_transaction q, stock_value v,
+                 row_number() over (partition by item_code, warehouse order by posting_datetime desc, creation desc) n
+          from `tabStock Ledger Entry`
+          where is_cancelled = 0 and posting_date <= %(d)s and warehouse in %(w)s) x
+        where n = 1 group by item_code having sum(q) > 0 order by item_code""", {"d": data_fim, "w": armazens}, as_dict=True)
+    codigos = [x.item_code for x in r]
+    artigos, barras = {}, {}
+    for lote in [codigos[i:i + 2000] for i in range(0, len(codigos), 2000)]:
+        for it in frappe.get_all("Item", filters={"name": ["in", lote]}, fields=["name", "item_name", "stock_uom", "orbit_categoria_at"]
+                                 if frappe.get_meta("Item").has_field("orbit_categoria_at") else ["name", "item_name", "stock_uom"]):
+            artigos[it.name] = it
+        for b in frappe.get_all("Item Barcode", filters={"parent": ["in", lote]}, fields=["parent", "barcode"], order_by="idx"):
+            barras.setdefault(b.parent, b.barcode)
+    saida = []
+    for x in r:
+        it = artigos.get(x.item_code) or frappe._dict()
+        uom = it.stock_uom or "Un"
+        if uom.lower() in ("nos", "unit", "unidade", "unidades", "un", "uni"):
+            uom = "Un"
+        saida.append({"cat": (it.get("orbit_categoria_at") or "M")[:1], "codigo": x.item_code[:60],
+                      "descricao": (it.item_name or x.item_code)[:200], "barras": (barras.get(x.item_code) or x.item_code)[:60],
+                      "qtd": round(x.q or 0, 3), "uom": uom[:20], "valor": round(max(x.v or 0, 0), 2)})
+    return saida
+
+
+@frappe.whitelist()
+def inventario_at_empresas():
+    _guarda()
+    return [{"nome": c.name, "nif": c.tax_id or ""} for c in frappe.get_all("Company", fields=["name", "tax_id"], order_by="name")]
+
+
+@frappe.whitelist()
+def inventario_at(empresa: str, data_fim: str = "", formato: str = "xml", valorizado: int = 1):
+    """O ficheiro de inventário a 31-12 (ou data_fim) para entregar à AT, em XML ou CSV, versão 2_01 (valorizado)
+    ou 1_02 (só quantidades). Fica no Orbit: nada é enviado ao Moloni nem à AT."""
+    import re
+    from xml.sax.saxutils import escape as xesc
+    _guarda()
+    if not frappe.has_permission("Stock Ledger Entry", "read"):
+        frappe.throw(_("Sem acesso ao stock."), frappe.PermissionError)
+    frappe.get_doc("Company", empresa).check_permission("read")
+    nif = re.sub(r"\D", "", frappe.db.get_value("Company", empresa, "tax_id") or "")[-9:]
+    if len(nif) != 9:
+        frappe.throw(_("A empresa não tem NIF na ficha (Definições › Empresas)."))
+    data_fim = str(frappe.utils.getdate(data_fim or f"{frappe.utils.getdate().year - (1 if frappe.utils.getdate().month == 1 else 0)}-12-31"))
+    v = "2_01" if int(valorizado or 0) else "1_02"
+    linhas = _inv_at_linhas(empresa, data_fim)
+    dec = lambda n, sep: (f"{n:.3f}".rstrip("0").rstrip(".") if n != int(n) else str(int(n))).replace(".", sep)  # noqa: E731
+    val = lambda n, sep: f"{n:.2f}".replace(".", sep)  # noqa: E731
+    if (formato or "xml").lower() == "csv":
+        cab = ["ProductCategory", "ProductCode", "ProductDescription", "ProductNumberCode", "ClosingStockQuantity", "UnitOfMeasure"]
+        if v == "2_01":
+            cab.append("ClosingStockValue")
+        def campo(t):
+            t = str(t)
+            return '"' + t.replace('"', '""') + '"' if (";" in t or '"' in t) else t
+        out = [";".join(cab)]
+        for x in linhas:
+            c = [x["cat"], x["codigo"], x["descricao"], x["barras"], dec(x["qtd"], ","), x["uom"]]
+            if v == "2_01":
+                c.append(val(x["valor"], ","))
+            out.append(";".join(campo(t) for t in c))
+        conteudo = ("\r\n".join(out) + "\r\n").encode("cp1252", errors="replace")
+        ext, tipo = "csv", "text/csv"
+    else:
+        corpo = []
+        for x in linhas:
+            corpo.append("    <ns:Stock>\r\n"
+                         f"        <ns:ProductCategory>{x['cat']}</ns:ProductCategory>\r\n"
+                         f"        <ns:ProductCode>{xesc(x['codigo'])}</ns:ProductCode>\r\n"
+                         f"        <ns:ProductDescription>{xesc(x['descricao'])}</ns:ProductDescription>\r\n"
+                         f"        <ns:ProductNumberCode>{xesc(x['barras'])}</ns:ProductNumberCode>\r\n"
+                         f"        <ns:ClosingStockQuantity>{dec(x['qtd'], '.')}</ns:ClosingStockQuantity>\r\n"
+                         f"        <ns:UnitOfMeasure>{xesc(x['uom'])}</ns:UnitOfMeasure>\r\n"
+                         + (f"        <ns:ClosingStockValue>{val(x['valor'], '.')}</ns:ClosingStockValue>\r\n" if v == "2_01" else "")
+                         + "    </ns:Stock>\r\n")
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>\r\n'
+               f'<ns:StockFile xmlns:ns="urn:StockFile:PT_{v}">\r\n'
+               "    <ns:StockHeader>\r\n"
+               f"        <ns:FileVersion>{v}</ns:FileVersion>\r\n"
+               f"        <ns:TaxRegistrationNumber>{nif}</ns:TaxRegistrationNumber>\r\n"
+               f"        <ns:FiscalYear>{data_fim[:4]}</ns:FiscalYear>\r\n"
+               f"        <ns:EndDate>{data_fim}</ns:EndDate>\r\n"
+               f"        <ns:NoStock>{'false' if linhas else 'true'}</ns:NoStock>\r\n"
+               "    </ns:StockHeader>\r\n" + "".join(corpo) + "</ns:StockFile>\r\n")
+        conteudo = xml.encode("utf-8")
+        ext, tipo = "xml", "application/xml"
+    frappe.local.response.filename = f"inventario-AT-{nif}-{data_fim}-{v}.{ext}"
+    frappe.local.response.filecontent = conteudo
+    frappe.local.response.type = "download"
+
+
 @frappe.whitelist()
 def pessoas():
     """Diretório, quem está ausente hoje e o saldo de férias de quem está a ver."""

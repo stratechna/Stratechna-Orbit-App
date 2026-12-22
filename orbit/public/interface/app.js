@@ -6981,8 +6981,14 @@ const ErpStock = {
     // O PDF é feito no servidor (A4, páginas numeradas, assinaturas no fim) — para a contagem física.
     const folhaPdf = () => { window.open("/api/method/orbit.interface.erp.folha_contagem_pdf?" + new URLSearchParams(folhaParams()).toString(), "_blank"); };
     // Inventário para apresentar (depois da contagem registada): PDF com o logótipo e a cor da marca.
+    // Ficheiro de inventário para a AT (Portaria 2/2015): por empresa (NIF), soma de todos os armazéns.
+    const at = ref(null);   // { empresas, empresa, data, formato, valorizado }
+    const abrirAt = async () => { const hoje = new Date(); const ano = hoje.getFullYear() - (hoje.getMonth() === 0 ? 1 : 0);
+      at.value = { empresas: [], empresa: "", data: ano + "-12-31", formato: "xml", valorizado: true };
+      const e = await api("erp.inventario_at_empresas"); at.value.empresas = e || []; if (at.value.empresas.length === 1) at.value.empresa = at.value.empresas[0].nome; };
+    const descarregarAt = () => { window.open("/api/method/orbit.interface.erp.inventario_at?" + new URLSearchParams({ empresa: at.value.empresa, data_fim: at.value.data, formato: at.value.formato, valorizado: at.value.valorizado ? 1 : 0 }).toString(), "_blank"); };
     const inventarioPdf = () => { window.open("/api/method/orbit.interface.erp.inventario_pdf?" + new URLSearchParams({ ...folhaParams(), com_valores: fc.value.valores ? 1 : 0 }).toString(), "_blank"); };
-    return { escolhido, r, resumo, a, num, eur2, irErp, data, abrir, arm, qArm, abrirArmazem, procurarArm, exportarArm, fc, abrirFolha, folhaPronta, folhaCsv, folhaPdf, inventarioPdf };
+    return { escolhido, r, resumo, a, num, eur2, irErp, data, abrir, arm, qArm, abrirArmazem, procurarArm, exportarArm, fc, abrirFolha, folhaPronta, folhaCsv, folhaPdf, inventarioPdf, at, abrirAt, descarregarAt };
   },
   template: `<div class="pad">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px">
@@ -7032,6 +7038,18 @@ const ErpStock = {
           <span style="font-size:13px;opacity:.75">Depois de registar a contagem no stock: PDF com o logótipo e a cor da marca, os números de série e o total.</span>
           <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="fc.valores"> Com custo e valor (método de custeio do stock)</label>
           <div style="display:flex;justify-content:flex-end"><button class="btn prim" :disabled="!folhaPronta" @click="inventarioPdf">Inventário (PDF)</button></div>
+        </div>
+        <div style="border-top:1px solid var(--linha, #e3e6e9);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+          <b>Ficheiro para a AT</b>
+          <span style="font-size:13px;opacity:.75">Comunicação do inventário no e-Fatura › Inventários › Enviar ficheiro, até 31 de janeiro. Por empresa (NIF), com todos os armazéns; não vai para o Moloni nem é enviado sozinho.</span>
+          <div v-if="!at" style="display:flex;justify-content:flex-end"><button class="btn" @click="abrirAt">Preparar ficheiro…</button></div>
+          <template v-else>
+            <div class="erp-campo" style="margin:0"><label>Empresa</label><select v-model="at.empresa"><option value="" disabled>Escolha a empresa…</option><option v-for="e in at.empresas" :key="e.nome" :value="e.nome">{{ e.nome }}{{ e.nif ? ' · ' + e.nif : '' }}</option></select></div>
+            <div class="erp-campo" style="margin:0"><label>Inventário a</label><input type="date" v-model="at.data"></div>
+            <div class="erp-campo" style="margin:0"><label>Formato</label><select v-model="at.formato"><option value="xml">XML</option><option value="csv">CSV</option></select></div>
+            <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="at.valorizado"> Valorizado (versão 2_01, valor ao custo)</label>
+            <div style="display:flex;justify-content:flex-end"><button class="btn prim" :disabled="!at.empresa || !at.data" @click="descarregarAt">Descarregar ficheiro</button></div>
+          </template>
         </div>
       </div></div></div>
   </div>`,
