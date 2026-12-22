@@ -26,16 +26,11 @@ DOCTYPES = ("Quotation", "Sales Order", "Sales Invoice", "Delivery Note", "POS I
 
 
 def _valores(codigos) -> dict:
-    if not frappe.db.has_column("Item", "orbit_ecovalor"):
+    codigos = [c for c in codigos if c]
+    if not codigos or not frappe.db.has_column("Item", "orbit_ecovalor"):
         return {}
-    cache = frappe.local.__dict__.setdefault("orbit_ecovalor", {})
-    falta = [c for c in codigos if c and c not in cache]
-    if falta:
-        for r in frappe.get_all("Item", filters={"name": ["in", falta]}, fields=["name", "orbit_ecovalor"]):
-            cache[r.name] = flt(r.orbit_ecovalor)
-        for c in falta:
-            cache.setdefault(c, 0.0)
-    return {c: cache.get(c, 0.0) for c in codigos if c}
+    return {r.name: flt(r.orbit_ecovalor) for r in frappe.get_all(
+        "Item", filters={"name": ["in", codigos], "orbit_ecovalor": [">", 0]}, fields=["name", "orbit_ecovalor"])}
 
 
 def conta(empresa: str, criar: bool = True) -> str | None:
