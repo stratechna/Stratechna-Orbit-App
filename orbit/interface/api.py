@@ -266,6 +266,54 @@ def _apps():
     return out
 
 
+
+# 22-12-2026 (Vítor: «encontrar uma empresa pelo contacto móvel»): o telefone procura-se só pelos algarismos — «912345678»
+# encontra «+351 912 345 678» — em todos os números do contacto, na empresa, nas leads e nos negócios.
+def _algarismos(q: str) -> str:
+    d = re.sub(r"\D", "", q or "")
+    return d[-9:] if len(d) >= 6 and not re.search(r"[A-Za-z@]", q or "") else ""
+
+
+def _sql_digitos(col: str) -> str:
+    x = col
+    for c in (" ", "+", "-", ".", "(", ")", "/"):
+        x = f"replace({x}, '{c}', '')"
+    return x
+
+
+def por_telefone(q: str) -> dict:
+    """→ {doctype: [names]} cujos números contêm os algarismos escritos (só se a pesquisa parece um telefone)."""
+    d = _algarismos(q)
+    if not d:
+        return {}
+    like = f"%{d}%"
+    out = {}
+    def nomes(sql):
+        return [r[0] for r in frappe.db.sql(sql, {"like": like})]
+    contactos = set(nomes(f"""select name from `tabContact` where {_sql_digitos("coalesce(mobile_no,'')")} like %(like)s
+                             or {_sql_digitos("coalesce(phone,'')")} like %(like)s limit 200"""))
+    contactos |= set(nomes(f"""select parent from `tabContact Phone` where parenttype = 'Contact'
+                              and {_sql_digitos("coalesce(phone,'')")} like %(like)s limit 200"""))
+    out["Contact"] = list(contactos)
+    orgs = set()
+    if frappe.db.has_column("CRM Organization", "telefone"):
+        orgs |= set(nomes(f"select name from `tabCRM Organization` where {_sql_digitos('coalesce(telefone,%(v)s)')} like %(like)s limit 200".replace("%(v)s", "''")))
+    if contactos:
+        orgs |= set(frappe.get_all("Dynamic Link", filters={"parenttype": "Contact", "parent": ["in", list(contactos)],
+                                                            "link_doctype": "CRM Organization"}, pluck="link_name"))
+        orgs |= {o for o in frappe.get_all("Contact", filters={"name": ["in", list(contactos)]}, pluck="company_name") if o
+                 and frappe.db.exists("CRM Organization", o)}
+    out["CRM Organization"] = list(orgs)
+    for dt in ("CRM Lead", "CRM Deal"):
+        cols = [c for c in ("mobile_no", "phone") if frappe.db.has_column(dt, c)]
+        if cols:
+            cond = " or ".join(f"{_sql_digitos(f'coalesce({c},%(v)s)')} like %(like)s".replace("%(v)s", "''") for c in cols)
+            out[dt] = nomes(f"select name from `tab{dt}` where {cond} limit 200")
+    if out.get("CRM Organization") and frappe.db.has_column("CRM Deal", "organization"):
+        out["CRM Deal"] = list(set(out.get("CRM Deal") or []) | set(frappe.get_all(
+            "CRM Deal", filters={"organization": ["in", out["CRM Organization"]]}, pluck="name", limit=200)))
+    return out
+
 @frappe.whitelist()
 def pesquisa(q: str):
     _guarda()
@@ -281,7 +329,19 @@ def pesquisa(q: str):
         for r in frappe.get_list(dt, fields=["name"] + campos, or_filters=[[c, "like", like] for c in ou], limit=5):
             out.append({"doctype": dt, "name": r.name, "titulo": titulo(r) or r.name, "sub": sub(r), "tipo": tipo})
 
-    junta("Contact", ["full_name", "email_id", "company_name"], ["full_name", "email_id", "company_name", "mobile_no"],
+    tel = por_telefone(q)
+    if tel:
+        for dt, campos, tit, sub, tipo in (
+                ("CRM Organization", ["organization_name", "website"], "organization_name", "website", "Empresa"),
+                ("Contact", ["full_name", "company_name", "mobile_no"], "full_name", "company_name", "Contacto"),
+                ("CRM Lead", ["lead_name", "organization", "mobile_no"], "lead_name", "organization", "Lead"),
+                ("CRM Deal", ["titulo", "organization"], "titulo", "organization", "Negócio")):
+            if tel.get(dt) and frappe.has_permission(dt, "read"):
+                for r in frappe.get_list(dt, filters={"name": ["in", tel[dt]]}, fields=["name"] + [c for c in campos if frappe.get_meta(dt).has_field(c)], limit=8):
+                    out.append({"doctype": dt, "name": r.name, "titulo": r.get(tit) or r.name,
+                                "sub": " · ".join(x for x in (r.get(sub), r.get("mobile_no")) if x), "tipo": tipo})
+        return out
+    junta("Contact", ["full_name", "email_id", "company_name"], ["full_name", "email_id", "company_name", "mobile_no", "phone"],
           lambda r: r.full_name, lambda r: r.email_id or r.company_name or "", "Contacto")
     junta("CRM Organization", ["organization_name", "website"], ["organization_name", "website", "nipc"],
           lambda r: r.organization_name, lambda r: r.website or "", "Empresa")
@@ -420,6 +480,9 @@ def lista(objeto: str, vista: str = "todos", q: str = "", pagina: int = 0, ordem
         campo_ordem, sentido = "modified", "desc"
     q = (q or "").strip()
     or_filtros = [[c, "like", f"%{q}%"] for c in cfg["pesquisa"]] if q else None
+    tel = por_telefone(q).get(cfg["dt"]) if q else None
+    if tel is not None and or_filtros is not None:
+        or_filtros.append(["name", "in", tel or ["—"]])
     pg = max(cint(pagina), 0)
     filtros_lista = [[k, *(v if isinstance(v, list) else ["=", v])] for k, v in filtros.items()] + extra
     linhas = frappe.get_list(cfg["dt"], filters=filtros_lista, or_filters=or_filtros, fields=["name"] + cfg["campos"],

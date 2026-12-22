@@ -163,6 +163,40 @@ class Moloni(Adaptador):
                 return int(t["tax_id"])
         raise ErroFaturacao(f"não há taxa de IVA de {pct:g} % (zona {zona}) no Moloni")
 
+    def _ecotaxa_id(self) -> int:
+        """O imposto «Ecovalor REEE» do Moloni (tipo 3: valor por artigo). Cria-o na 1.ª vez (22-12-2026)."""
+        if getattr(self, "_eco_id", None):
+            return self._eco_id
+        if self._taxas is None:
+            r = self._post("taxes/getAll")
+            self._taxas = r if isinstance(r, list) else []
+        zona = (self.cfg.get("zona_fiscal") or "PT").upper()
+        t = next((t for t in self._taxas if int(t.get("type") or 0) == 3 and str(t.get("fiscal_zone") or "PT").upper() == zona
+                  and "ecovalor" in str(t.get("name") or "").lower().replace("eco valor", "ecovalor")), None) \
+            or next((t for t in self._taxas if int(t.get("type") or 0) == 3 and "eco" in str(t.get("name") or "").lower()), None)
+        if t:
+            tid = int(t["tax_id"])
+        else:
+            res = self._valido(self._post("taxes/insert", {"name": "Ecovalor REEE", "value": 0, "type": 3, "saft_type": 3,
+                                                           "fiscal_zone": zona, "active_by_default": 0,
+                                                           "exemption_reason": ""}), "a ecotaxa «Ecovalor REEE»")
+            tid = int(res["tax_id"])
+            self._taxas = None
+        self._eco_id = tid
+        return tid
+
+    def _impostos_linha(self, l: Linha, artigo: bool = False) -> list[dict]:
+        """Os impostos de uma linha: o ecovalor primeiro (valor por unidade), depois o IVA sobre preço + ecovalor."""
+        out = []
+        if l.ecovalor > 0:
+            out.append({"tax_id": self._ecotaxa_id(), "value": round(l.ecovalor, 4), "order": 0, "cumulative": 0})
+        if l.taxa_iva > 0:
+            iva = {"tax_id": self._taxa_id(l.taxa_iva), "order": len(out), "cumulative": 1 if out else 0}
+            if out or artigo:
+                iva["value"] = round(l.taxa_iva, 4) if out else round(l.preco_unitario * l.taxa_iva / 100, 4)
+            out.append(iva)
+        return out
+
     # ── fichas ───────────────────────────────────────────────────────────────
 
     def _proximo_numero_cliente(self) -> str:
@@ -217,10 +251,10 @@ class Moloni(Adaptador):
         corpo = {"category_id": int(self.cfg["categoria_id"]), "type": 2 if l.servico else 1, "name": l.nome[:200],
                  "reference": l.codigo[:50], "price": round(l.preco_unitario, 6), "unit_id": int(self.cfg["unidade_id"]),
                  "has_stock": 1 if (self.cfg.get("sinc_inventario") and not l.servico) else 0, "summary": l.resumo[:200]}
-        if l.taxa_iva > 0:
-            corpo["taxes"] = [{"tax_id": self._taxa_id(l.taxa_iva), "order": 0, "cumulative": 0,
-                               "value": round(l.preco_unitario * l.taxa_iva / 100, 4)}]
-        else:
+        impostos = self._impostos_linha(l, artigo=True)
+        if impostos:
+            corpo["taxes"] = impostos
+        if l.taxa_iva <= 0:
             corpo["exemption_reason"] = l.motivo_isencao
         res = self._valido(self._post("products/insert", corpo), f"o artigo {l.codigo}")
         return str(res["product_id"])
@@ -234,9 +268,10 @@ class Moloni(Adaptador):
             l.id_externo = str(pid)
             linha = {"product_id": int(pid), "name": l.nome[:200], "summary": l.resumo[:200], "qty": l.quantidade,
                      "price": round(l.preco_unitario, 6), "discount": round(l.desconto_pct, 2), "order": i}
-            if l.taxa_iva > 0:
-                linha["taxes"] = [{"tax_id": self._taxa_id(l.taxa_iva)}]
-            else:
+            impostos = self._impostos_linha(l)
+            if impostos:
+                linha["taxes"] = impostos
+            if l.taxa_iva <= 0:
                 linha["exemption_reason"] = l.motivo_isencao
             if relacionados and str(pid) in relacionados:
                 linha["related_id"] = relacionados[str(pid)]
@@ -245,8 +280,8 @@ class Moloni(Adaptador):
 
     @staticmethod
     def _total(p: Pedido) -> float:
-        return round(sum(l.quantidade * l.preco_unitario * (1 - l.desconto_pct / 100) * (1 + l.taxa_iva / 100)
-                         for l in p.linhas), 2)
+        return round(sum((l.quantidade * l.preco_unitario * (1 - l.desconto_pct / 100) + l.quantidade * l.ecovalor)
+                         * (1 + l.taxa_iva / 100) for l in p.linhas), 2)
 
     def _procurar_por_referencia(self, tipo: str, referencia: str) -> Optional[dict]:
         """Idempotência: o nome interno do Orbit vai em `our_reference`. Uma falha a meio (o Moloni gravou, a
@@ -273,7 +308,7 @@ class Moloni(Adaptador):
                   (doc.get("document_set") or {}).get("atcud_code") or ""
             atcud = f"{cod}-{doc['number']}" if cod else ""
         return Resultado(id_externo=str(doc.get("document_id")), numero=numero, atcud=atcud, estado=estado,
-                         total=float(doc.get("gross_value") or doc.get("net_value") or 0), ja_existia=ja_existia,
+                         total=float(doc.get("net_value") or doc.get("gross_value") or 0), ja_existia=ja_existia,
                          bruto={k: doc.get(k) for k in ("document_id", "number", "status", "date", "gross_value",
                                                          "net_value", "our_reference", "customer_id",
                                                          "transport_code", "at_code")})
@@ -309,7 +344,8 @@ class Moloni(Adaptador):
                             for x in (origem or {}).get("products", []) if x.get("document_product_id")}
             # 21-12-2026: o valor ligado nunca passa o que a fatura tem em aberto no Moloni — numa fatura já paga
             # é 0 (a nota de crédito fica como crédito do cliente); com mais, o Moloni recusa («10 associated_id»)
-            aberto = max(0.0, float((origem or {}).get("gross_value") or 0) - float((origem or {}).get("reconciled_value") or 0))
+            aberto = max(0.0, float((origem or {}).get("net_value") or (origem or {}).get("gross_value") or 0)
+                         - float((origem or {}).get("reconciled_value") or 0))
             corpo["associated_documents"] = [{"associated_id": int(p.origem_id_externo),
                                               "value": round(min(p.origem_valor or self._total(p), aberto), 2)}]
             if p.motivo:
@@ -482,9 +518,10 @@ class Moloni(Adaptador):
             pid = self.garantir_artigo(l)
             linha = {"product_id": int(pid), "name": l.nome[:200], "qty": l.quantidade, "price": round(l.preco_unitario, 6),
                      "discount": round(l.desconto_pct, 2), "order": i}
-            if l.taxa_iva > 0:
-                linha["taxes"] = [{"tax_id": self._taxa_id(l.taxa_iva)}]
-            else:
+            impostos = self._impostos_linha(l)
+            if impostos:
+                linha["taxes"] = impostos
+            if l.taxa_iva <= 0:
                 linha["exemption_reason"] = l.motivo_isencao or "M07"
             out.append(linha)
         return out

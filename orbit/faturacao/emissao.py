@@ -19,6 +19,7 @@ import frappe
 from frappe.utils import add_to_date, flt, now_datetime
 
 from orbit.faturacao.base import Cliente, ErroFaturacao, Linha, Pedido, codigo_motivo, opcao_motivo
+from orbit.faturacao import ecovalor
 from orbit.faturacao.isencao_artigo import motivo_da_linha
 from orbit.faturacao.ligacao import adaptador_de, da_empresa
 
@@ -358,14 +359,17 @@ def periodico():
 def _taxa(si, it) -> float:
     """A percentagem de IVA de uma linha: do modelo de imposto do artigo, senão dos impostos da fatura sobre o
     total líquido."""
+    eco = ecovalor.conta(si.company, criar=False) if si.get("company") else None   # o ecovalor não é IVA (22-12)
     if it.get("item_tax_rate"):
         try:
-            taxas = json.loads(it.item_tax_rate) or {}
+            taxas = {k: v for k, v in (json.loads(it.item_tax_rate) or {}).items() if k != eco}
             if taxas:
                 return round(sum(flt(v) for v in taxas.values()), 2)
         except ValueError:
             pass
-    return round(sum(flt(t.rate) for t in (si.get("taxes") or []) if t.charge_type == "On Net Total"), 2)
+    return round(sum(flt(t.rate) for t in (si.get("taxes") or []) if t.account_head != eco and (
+        t.charge_type == "On Net Total" or (t.charge_type == "On Previous Row Total" and eco and str(t.row_id) == str(next(
+            (x.idx for x in si.taxes if x.account_head == eco), ""))))), 2)
 
 
 def _ids(doctype, nome) -> dict:
@@ -422,7 +426,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
                             preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=taxa,
                             motivo_isencao=(motivo_da_linha(it) or motivo) if taxa == 0 else "", resumo=_resumo(it),
                             servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
-                            id_externo=_id_de("Item", it.item_code, lig.programa)))
+                            id_externo=_id_de("Item", it.item_code, lig.programa), ecovalor=ecovalor.da_linha(si, it)))
     tipo = "nota_credito" if si.is_return else ("fatura_recibo" if si.get("is_pos") else "fatura")
     origem, origem_valor = None, 0.0
     if tipo == "nota_credito":
@@ -483,7 +487,7 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
                     preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=_taxa(dn, it),
                     motivo_isencao=motivo_da_linha(it) or codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
                     resumo=_resumo(it, so_series=True), servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
-                    id_externo=_id_de("Item", it.item_code, lig.programa)) for it in dn.items]
+                    id_externo=_id_de("Item", it.item_code, lig.programa), ecovalor=ecovalor.da_linha(dn, it)) for it in dn.items]
     return Pedido(tipo="guia", referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),
                   cliente=cliente, linhas=linhas, rascunho=rascunho, series=series_da_marca(lig, dn.get("orbit_marca")),
                   notas=(dn.get("instructions") or "")[:1000],

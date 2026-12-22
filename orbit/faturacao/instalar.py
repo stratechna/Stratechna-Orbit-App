@@ -17,6 +17,11 @@ CAMPOS = {
     "Item": [
         {"fieldname": "orbit_fat_ids", "fieldtype": "Code", "label": "Ids nos programas de faturação",
          "options": "JSON", "read_only": 1, "hidden": 1, "no_copy": 1, "insert_after": "item_code"},
+        # 22-12-2026 (Vítor): ecovalor REEE por artigo — imposto da linha, como a «ecotaxa» do Moloni (orbit/faturacao/ecovalor.py)
+        {"fieldname": "orbit_ecovalor", "fieldtype": "Currency", "label": "Ecovalor REEE (€ por unidade, sem IVA)",
+         "insert_after": "taxes", "non_negative": 1,
+         "description": "Equipamentos elétricos e eletrónicos: o valor da tabela da entidade gestora para o escalão do "
+                        "artigo. Entra em cada documento como imposto da linha, com IVA por cima."},
     ],
     "Sales Invoice": [
         MOTIVO,

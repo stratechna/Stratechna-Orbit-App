@@ -109,6 +109,7 @@ class Linha:
     resumo: str = ""
     servico: bool = True
     id_externo: Optional[str] = None
+    ecovalor: float = 0.0       # 22-12-2026: ecovalor REEE por unidade, sem IVA (imposto da linha; o IVA incide por cima)
 
 
 @dataclass
