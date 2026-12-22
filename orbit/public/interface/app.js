@@ -6967,7 +6967,7 @@ const ErpStock = {
     // 22-12-2026 (Vítor): folha de contagem para conferir o inventário — Código, Designação, Qtd, Armazém e Contagem
     // em branco; uma linha por artigo e por armazém. Imprimir (ou guardar em PDF) e CSV.
     const fc = ref(null);   // { armazem, marca, marcas, zeros, a }
-    const abrirFolha = async (w) => { fc.value = { armazem: w || "", marca: "", marcas: [], zeros: false, a: true };
+    const abrirFolha = async (w) => { fc.value = { armazem: w || "", marca: "", marcas: [], zeros: false, valores: true, a: true };
       try { const m = await api("erp.folha_contagem_marcas"); fc.value.marcas = m || []; if (fc.value.marcas.length === 1) fc.value.marca = fc.value.marcas[0]; }
       finally { fc.value.a = false; } };
     const folhaPronta = computed(() => fc.value && !fc.value.a && (!fc.value.marcas.length || fc.value.marca));
@@ -6980,7 +6980,9 @@ const ErpStock = {
       el.download = "folha-contagem-" + ((f.marca ? f.marca + "-" : "") + (f.armazem || "todos-armazens")).replace(/[^\w-]+/g, "-") + ".csv"; el.click(); };
     // O PDF é feito no servidor (A4, páginas numeradas, assinaturas no fim) — para a contagem física.
     const folhaPdf = () => { window.open("/api/method/orbit.interface.erp.folha_contagem_pdf?" + new URLSearchParams(folhaParams()).toString(), "_blank"); };
-    return { escolhido, r, resumo, a, num, eur2, irErp, data, abrir, arm, qArm, abrirArmazem, procurarArm, exportarArm, fc, abrirFolha, folhaPronta, folhaCsv, folhaPdf };
+    // Inventário para apresentar (depois da contagem registada): PDF com o logótipo e a cor da marca.
+    const inventarioPdf = () => { window.open("/api/method/orbit.interface.erp.inventario_pdf?" + new URLSearchParams({ ...folhaParams(), com_valores: fc.value.valores ? 1 : 0 }).toString(), "_blank"); };
+    return { escolhido, r, resumo, a, num, eur2, irErp, data, abrir, arm, qArm, abrirArmazem, procurarArm, exportarArm, fc, abrirFolha, folhaPronta, folhaCsv, folhaPdf, inventarioPdf };
   },
   template: `<div class="pad">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px">
@@ -7025,6 +7027,12 @@ const ErpStock = {
         <div class="erp-campo" style="margin:0"><label>Armazém</label><select v-model="fc.armazem"><option value="">Todos os armazéns</option><option v-for="w in resumo" :key="w.warehouse" :value="w.warehouse">{{ w.warehouse }}</option><option v-if="fc.armazem && !resumo.some((w)=>w.warehouse===fc.armazem)" :value="fc.armazem">{{ fc.armazem }}</option></select></div>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="fc.zeros"> Incluir também os artigos com quantidade zero</label>
         <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" :disabled="!folhaPronta" @click="folhaCsv">CSV</button><button class="btn prim" :disabled="!folhaPronta" @click="folhaPdf">{{ fc.a ? 'A preparar…' : 'PDF para contagem' }}</button></div>
+        <div style="border-top:1px solid var(--linha, #e3e6e9);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+          <b>Inventário para apresentar</b>
+          <span style="font-size:13px;opacity:.75">Depois de registar a contagem no stock: PDF com o logótipo e a cor da marca, os números de série e o total.</span>
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="fc.valores"> Com custo médio e valor</label>
+          <div style="display:flex;justify-content:flex-end"><button class="btn prim" :disabled="!folhaPronta" @click="inventarioPdf">Inventário (PDF)</button></div>
+        </div>
       </div></div></div>
   </div>`,
 };

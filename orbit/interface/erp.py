@@ -793,6 +793,87 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
 
 
 @frappe.whitelist()
+def inventario_pdf(warehouse: str = "", marca: str = "", com_valores: int = 1, com_zeros: int = 0):
+    """Inventário para apresentar, depois da contagem registada (22-12-2026, pedido do Vítor): PDF com o logótipo
+    e a cor da marca escolhida — Código, Designação, números de série, Quantidade, Armazém e, com valores, o custo
+    médio e o valor ao custo, com o total. Lê o stock tal como está no Orbit (Bin), uma linha por artigo e armazém."""
+    from frappe.utils.pdf import get_pdf
+    from html import escape as esc
+    from orbit.propostas.impressao import _imagem
+    f = _folha_dados(warehouse, com_zeros, marca)
+    valores = int(com_valores or 0) and frappe.has_permission("Stock Ledger Entry", "read")
+    # juntar os números de série na linha do artigo × armazém
+    grupos: dict = {}
+    for x in f["linhas"]:
+        g = grupos.setdefault((x["codigo"], x["armazem"]), {**x, "qtd": 0, "series": []})
+        g["qtd"] += x["qtd"] or 0
+        if x["serie"]:
+            g["series"].append(x["serie"])
+    linhas = sorted(grupos.values(), key=lambda x: (x["codigo"], x["armazem"]))
+    taxa = {}
+    if valores and linhas:
+        for b in frappe.get_all("Bin", filters={"item_code": ["in", list({x["codigo"] for x in linhas})]},
+                                fields=["item_code", "warehouse", "valuation_rate"], limit_page_length=100000):
+            taxa[(b.item_code, b.warehouse)] = b.valuation_rate or 0
+    m = frappe.get_cached_doc("Brand", marca) if marca and frappe.db.exists("Brand", marca) else None
+    cor = (m.get("orbit_cor") if m else None) or "#22303d"
+    logo = _imagem(m.image) if m and m.image else None
+    empresa = f["empresa"]
+    nif = (m.get("orbit_nif") if m else None) or (frappe.db.get_value("Company", empresa, "tax_id") if empresa else "") or ""
+    num = lambda v: f"{(v or 0):,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")  # noqa: E731
+    eur = lambda v: f"{(v or 0):,.2f}".replace(",", " ").replace(".", ",") + " €"  # noqa: E731
+    total_qtd = total_valor = 0
+    corpo = ""
+    for x in linhas:
+        unit = taxa.get((x["codigo"], x["armazem"]), 0) if valores else 0
+        valor = unit * x["qtd"]
+        total_qtd += x["qtd"]; total_valor += valor
+        series = f'<div class="sn">{esc(", ".join(x["series"]))}</div>' if x["series"] else ""
+        corpo += (f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}{series}</td>'
+                  f'<td class="n">{num(x["qtd"])}{(" " + esc(x["unidade"])) if x["unidade"] else ""}</td>'
+                  f'<td class="a">{esc(x["armazem_nome"])}</td>'
+                  + (f'<td class="n">{eur(unit) if unit else "—"}</td><td class="n">{eur(valor) if unit else "—"}</td>' if valores else "")
+                  + "</tr>")
+    sem_custo = sum(1 for x in linhas if valores and not taxa.get((x["codigo"], x["armazem"])))
+    cab_val = '<th class="n">Custo médio</th><th class="n">Valor</th>' if valores else ""
+    rodape = (f'<tr class="tot"><td colspan="2">Total · {len(linhas)} artigos</td><td class="n">{num(total_qtd)}</td><td></td>'
+              + (f'<td></td><td class="n">{eur(total_valor)}</td>' if valores else "") + "</tr>")
+    onde = f"Armazém: {esc(_sem_sigla(f['armazem']))}" if f["armazem"] else "Todos os armazéns"
+    cabeca = (f'<img class="logo" src="{esc(logo)}">' if logo else f'<div class="marca">{esc(marca or empresa)}</div>')
+    html = f"""<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><style>
+      body {{ font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 9pt; color: #161a1d; }}
+      .topo {{ width: 100%; border-bottom: 3px solid {cor}; padding-bottom: 8px; margin-bottom: 12px; }}
+      .topo td {{ vertical-align: bottom; border: 0; padding: 0; }}
+      img.logo {{ max-height: 16mm; max-width: 70mm; }} .marca {{ font-size: 18pt; font-weight: bold; color: {cor}; }}
+      h1 {{ font-size: 16pt; margin: 0; color: {cor}; text-align: right; }} .sub {{ color: #555; text-align: right; font-size: 8.5pt; }}
+      table.l {{ width: 100%; border-collapse: collapse; }} thead {{ display: table-header-group; }} tr {{ page-break-inside: avoid; }}
+      table.l th {{ text-align: left; font-size: 7.5pt; text-transform: uppercase; color: #fff; background: {cor}; padding: 5px; }}
+      table.l td {{ padding: 6px 5px; border-bottom: 1px solid #d5d8dc; vertical-align: top; }}
+      td.c, td.a {{ white-space: nowrap; }} td.n, th.n {{ text-align: right !important; white-space: nowrap; }}
+      .sn {{ font-family: 'DejaVu Sans Mono', monospace; font-size: 7.5pt; color: #555; margin-top: 2px; word-break: break-all; }}
+      tr.tot td {{ font-weight: bold; border-top: 2px solid {cor}; border-bottom: 0; }}
+      .nota {{ color: #555; font-size: 8pt; margin-top: 8px; }}
+      table.assina {{ margin-top: 18mm; width: 100%; }} table.assina td {{ border-top: 1px solid #161a1d; color: #555; font-size: 8.5pt; padding-top: 4px; width: 45%; }}
+      table.assina td.esp {{ border-top: 0; width: 10%; }}
+    </style></head><body>
+    <table class="topo"><tr><td>{cabeca}</td><td><h1>Inventário</h1>
+      <div class="sub">{esc(empresa)}{(" · NIF " + esc(nif)) if nif else ""}<br>{onde} · a {esc(f['data'])}</div></td></tr></table>
+    <table class="l"><thead><tr><th>Código</th><th>Designação / n.º de série</th><th class="n">Qtd</th><th>Armazém</th>{cab_val}</tr></thead>
+    <tbody>{corpo}{rodape}</tbody></table>
+    {f'<div class="nota">{sem_custo} artigo(s) sem custo registado no Orbit («—»), fora do valor total.</div>' if sem_custo else ""}
+    {'<div class="nota">Valores ao custo médio ponderado, sem IVA.</div>' if valores else ""}
+    <table class="assina"><tr><td>Responsável pelo inventário</td><td class="esp"></td><td>Data e assinatura</td></tr></table>
+    </body></html>"""
+    pdf = get_pdf(html, {"page-size": "A4", "margin-top": "12mm", "margin-bottom": "16mm", "margin-left": "11mm",
+                         "margin-right": "11mm", "footer-right": "[page] / [topage]", "footer-font-size": "8",
+                         "footer-font-name": "DejaVu Sans"})
+    nome = "inventario-" + frappe.scrub((marca or "") + "-" + frappe.utils.today()).replace("_", "-")
+    frappe.local.response.filename = nome.strip("-") + ".pdf"
+    frappe.local.response.filecontent = pdf
+    frappe.local.response.type = "download"
+
+
+@frappe.whitelist()
 def pessoas():
     """Diretório, quem está ausente hoje e o saldo de férias de quem está a ver."""
     _guarda()
