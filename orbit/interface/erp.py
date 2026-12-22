@@ -676,11 +676,20 @@ def _folha_dados(warehouse: str = "", com_zeros: int = 0, marca: str = "") -> di
     artigos = {}
     for lote in [codigos[i:i + 2000] for i in range(0, len(codigos), 2000)]:
         for it in frappe.get_all("Item", filters={"name": ["in", lote]},
-                                 fields=["name", "item_name", "stock_uom", "disabled", "brand"]):
+                                 fields=["name", "item_name", "stock_uom", "disabled", "brand", "has_serial_no"]):
             artigos[it.name] = it
     marcas = sorted({it.brand for it in artigos.values() if it.brand})
     if marcas and not marca:
         frappe.throw(_("Escolha a marca."))
+    # 22-12-2026: artigos com número de série — uma linha por número (o que está no armazém), para confirmar
+    # peça a peça; o que o stock tiver a mais do que os números registados fica numa linha por quantidade.
+    series: dict = {}
+    com_serie = [c for c, it in artigos.items() if it.has_serial_no]
+    for lote in [com_serie[i:i + 2000] for i in range(0, len(com_serie), 2000)]:
+        for sn in frappe.get_all("Serial No", filters={"item_code": ["in", lote], "status": "Active",
+                                                       "warehouse": ["is", "set"]},
+                                 fields=["name", "item_code", "warehouse"], limit_page_length=100000):
+            series.setdefault((sn.item_code, sn.warehouse), []).append(sn.name)
     linhas = []
     for b in bins:
         it = artigos.get(b.item_code)
@@ -689,9 +698,18 @@ def _folha_dados(warehouse: str = "", com_zeros: int = 0, marca: str = "") -> di
         unidade = it.stock_uom or ""
         if unidade.lower() in ("nos", "unit", "unidade", "unidades", "un", "uni"):
             unidade = "Un"   # «Nos» é o nome interno do ERPNext para unidades
-        linhas.append({"codigo": b.item_code, "designacao": it.item_name or b.item_code, "qtd": b.actual_qty,
-                       "unidade": unidade, "armazem": b.warehouse, "armazem_nome": _sem_sigla(b.warehouse)})
-    linhas.sort(key=lambda x: (x["codigo"], x["armazem"]))
+        base = {"codigo": b.item_code, "designacao": it.item_name or b.item_code, "unidade": unidade,
+                "armazem": b.warehouse, "armazem_nome": _sem_sigla(b.warehouse), "serie": ""}
+        resto = b.actual_qty
+        if it.has_serial_no:
+            for sn in sorted(series.get((b.item_code, b.warehouse), [])):
+                linhas.append({**base, "serie": sn, "qtd": 1})
+                resto -= 1
+            if resto > 0:   # stock sem número de série registado: conta-se por quantidade
+                linhas.append({**base, "qtd": resto, "sem_serie": 1})
+        else:
+            linhas.append({**base, "qtd": resto})
+    linhas.sort(key=lambda x: (x["codigo"], x["armazem"], x["serie"]))
     empresa = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
     return {"armazem": warehouse or "", "marca": marca or "", "empresa": empresa or "",
             "data": frappe.utils.now_datetime().strftime("%d-%m-%Y %H:%M"), "linhas": linhas}
@@ -720,10 +738,27 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
     from html import escape as esc
     f = _folha_dados(warehouse, com_zeros, marca)
     num = lambda v: f"{(v or 0):,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")  # noqa: E731
-    corpo = "".join(
-        f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}</td>'
-        f'<td class="n">{num(x["qtd"])}{(" " + esc(x["unidade"])) if x["unidade"] else ""}</td>'
-        f'<td class="a">{esc(x["armazem_nome"])}</td><td class="cont">&nbsp;</td></tr>' for x in f["linhas"])
+    qtd = lambda x: f'{num(x["qtd"])}{(" " + esc(x["unidade"])) if x["unidade"] else ""}'  # noqa: E731
+    com_sn = [x for x in f["linhas"] if x["serie"]]
+    por_qtd = [x for x in f["linhas"] if not x["serie"]]
+    corpo_sn = "".join(
+        f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}</td><td class="sn">{esc(x["serie"])}</td>'
+        f'<td class="a">{esc(x["armazem_nome"])}</td><td class="caixa">&#9744;</td><td class="obs">&nbsp;</td></tr>' for x in com_sn)
+    corpo_qtd = "".join(
+        f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}'
+        f'{"<div class=nota>Sem número de série registado</div>" if x.get("sem_serie") else ""}</td>'
+        f'<td class="n">{qtd(x)}</td><td class="a">{esc(x["armazem_nome"])}</td><td class="cont">&nbsp;</td></tr>' for x in por_qtd)
+    blocos = ""
+    if com_sn:
+        blocos += (f'<h2>Artigos com número de série <span>({len(com_sn)} — confirme cada número; se não for o mesmo, '
+                   f'escreva o que encontrou)</span></h2><table class="fixa"><colgroup><col style="width:17mm"><col>'
+                   f'<col style="width:39mm"><col style="width:28mm"><col style="width:11mm"><col style="width:28mm"></colgroup><thead><tr><th>Código</th><th>Designação</th>'
+                   f'<th>N.º de série</th><th>Armazém</th><th class="caixa">OK</th><th>Encontrado / observações</th></tr></thead>'
+                   f'<tbody>{corpo_sn}</tbody></table>')
+    if por_qtd:
+        blocos += (f'<h2>Artigos por quantidade <span>({len(por_qtd)})</span></h2><table><thead><tr><th>Código</th>'
+                   f'<th>Designação</th><th class="n">Qtd</th><th>Armazém</th><th>Contagem</th></tr></thead>'
+                   f'<tbody>{corpo_qtd}</tbody></table>')
     titulo = "Folha de contagem" + (f" — {esc(f['marca'])}" if f["marca"] else "")
     onde = f"Armazém: {esc(f['armazem'])}" if f["armazem"] else "Todos os armazéns"
     html = f"""<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><style>
@@ -733,14 +768,19 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
       tr {{ page-break-inside: avoid; }}
       th {{ text-align: left; font-size: 8pt; text-transform: uppercase; border-bottom: 1.5px solid #161a1d; padding: 5px 5px; }}
       td {{ padding: 8px 5px; border-bottom: 1px solid #d5d8dc; vertical-align: bottom; }}
-      td.c, td.a {{ white-space: nowrap; }} td.n, th.n {{ text-align: right; white-space: nowrap; }}
-      td.cont {{ width: 26mm; border-bottom: 1px solid #161a1d; }}
+      td.c, td.a, td.sn {{ white-space: nowrap; }} table.fixa {{ table-layout: fixed; }}
+      table.fixa td.sn {{ overflow: hidden; }} td.n, th.n {{ text-align: right; white-space: nowrap; }}
+      td.cont {{ width: 17mm; border-bottom: 1px solid #161a1d; }}
+      td.sn {{ font-family: 'DejaVu Sans Mono', monospace; font-size: 8.5pt; white-space: nowrap; }}
+      td.caixa, th.caixa {{ width: 8mm; text-align: center; font-size: 13pt; }} th.caixa {{ font-size: 8pt; }}
+      td.obs {{ border-bottom: 1px solid #161a1d; }}
+      h2 {{ font-size: 11pt; margin: 12px 0 4px; page-break-after: avoid; }} h2 span {{ font-weight: normal; color: #555; font-size: 8.5pt; }}
+      .nota {{ color: #b20009; font-size: 7.5pt; }}
       table.assina {{ margin-top: 16mm; }} table.assina td {{ border: 0; border-top: 1px solid #161a1d; color: #555; font-size: 8.5pt; padding-top: 4px; width: 30%; }}
       table.assina td.esp {{ border-top: 0; width: 5%; }}
     </style></head><body><h1>{titulo}</h1>
-    <div class="sub">{esc(f['empresa'])} · {onde} · Stock a {esc(f['data'])} · {len(f['linhas'])} linhas</div>
-    <table><thead><tr><th>Código</th><th>Designação</th><th class="n">Qtd</th><th>Armazém</th><th>Contagem</th></tr></thead>
-    <tbody>{corpo}</tbody></table>
+    <div class="sub">{esc(f['empresa'])} · {onde} · Stock a {esc(f['data'])} · {len(f['linhas'])} linhas{f" ({len(com_sn)} com número de série)" if com_sn else ""}</div>
+    {blocos}
     <table class="assina"><tr><td>Contado por</td><td class="esp"></td><td>Conferido por</td><td class="esp"></td><td>Data</td></tr></table>
     </body></html>"""
     pdf = get_pdf(html, {"page-size": "A4", "margin-top": "12mm", "margin-bottom": "16mm", "margin-left": "11mm",
