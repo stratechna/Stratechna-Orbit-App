@@ -72,14 +72,15 @@ def do_registo(doctype: str, name: str):
                                  fields=["name", "status", "grand_total", "currency", "transaction_date", "valid_till", "orbit_marca"],
                                  order_by="transaction_date desc", limit=20):
             propostas.append({"ref": q.name, "estado": ROT_Q.get(q.status, q.status), "valor": flt(q.grand_total),
-                              "data": str(q.transaction_date), "url": f"/app/quotation/{q.name}", "origem": "orbit"})
+                              "data": str(q.transaction_date), "url": f"/app/quotation/{q.name}", "origem": "orbit",
+                              "doctype": "Quotation", "name": q.name})
     if clientes and frappe.has_permission("Sales Invoice", "read"):
         for si in frappe.get_list("Sales Invoice", filters={"customer": ["in", list(clientes)], "docstatus": ["<", 2]},
                                   fields=["name", "status", "grand_total", "outstanding_amount", "posting_date", "due_date",
                                           "orbit_numero_certificado"], order_by="posting_date desc", limit=30):
             faturas.append({"ref": si.orbit_numero_certificado or si.name, "estado": ROT_SI.get(si.status, si.status),
                             "valor": flt(si.grand_total), "data": str(si.posting_date), "vence": str(si.due_date or ""),
-                            "url": f"/app/sales-invoice/{si.name}", "origem": "orbit",
+                            "url": f"/app/sales-invoice/{si.name}", "origem": "orbit", "doctype": "Sales Invoice", "name": si.name,
                             "aberto": si.status in ("Unpaid", "Overdue", "Partly Paid")})
             if si.docstatus == 1:
                 em_divida += flt(si.outstanding_amount)
@@ -113,10 +114,11 @@ def do_registo(doctype: str, name: str):
                                 "url": f"{base}/admin/subscricoes"})
     propostas.sort(key=lambda x: x["data"] or "", reverse=True)
     faturas.sort(key=lambda x: x["data"] or "", reverse=True)
-    nova = None
-    if frappe.has_permission("Quotation", "create") and clientes:
-        nova = f"/app/quotation/new?quotation_to=Customer&party_name={sorted(clientes)[0]}"
+    # 22-12-2026 (Vítor): «+ Nova» abre o orçamento do Orbit (não o ecrã antigo do ERP), já com o cliente desta ficha
+    nova, nova_orcamento = None, None
+    if frappe.has_permission("Quotation", "create") and (clientes or orgs):
+        nova_orcamento = {"cliente": sorted(clientes)[0] if clientes else None, "organizacao": None if clientes else orgs[0]}
     elif pt is not None:
         nova = "https://portal.stratechna.com/admin/propostas"
     return {"propostas": propostas[:15], "faturas": faturas[:20], "subscricoes": subscricoes, "em_divida": round(em_divida, 2), "origem": origem,
-            "nova_proposta": nova, "tem_cliente": bool(clientes or contas)}
+            "nova_proposta": nova, "nova_orcamento": nova_orcamento, "tem_cliente": bool(clientes or contas)}

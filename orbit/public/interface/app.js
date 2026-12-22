@@ -2313,6 +2313,8 @@ const Ficha = {
     // 25-11-2026: orçamentos do negócio (docs/PLANO-ORCAMENTO-NEGOCIO-ORBIT.md)
     const orcs = ref(null);
     const criarOrcamento = () => { try { sessionStorage.setItem("orbit.novoOrcamento", props.name); } catch (e) {} location.hash = irErp("Quotation", "novo"); };
+    // 22-12-2026: «+ Novo orçamento» nas propostas de uma empresa ou contacto — o orçamento do Orbit já com o cliente
+    const novoOrcamentoFicha = (n) => { try { sessionStorage.setItem("orbit.novoOrcamentoCliente", JSON.stringify(n)); } catch (e) {} location.hash = irErp("Quotation", "novo"); };
     const COR_ORC = { Rascunho: "", Enviado: "azul", Respondido: "azul", Encomendado: "verde", "Parcialmente encomendado": "verde", Perdido: "verm", Anulado: "", Expirado: "" };
     const conv = ref(null); const convForm = ref(null); const aConverter = ref(false);
     const carregarConv = async () => { if (props.doctype === "CRM Lead") conv.value = await api("sugestao_conversao", { lead: props.name }); };
@@ -2452,7 +2454,7 @@ const Ficha = {
     const trocarFoto = async (ev) => { const fi = ev.target.files?.[0]; if (!fi) return;
       const url = await carregarFicheiro(fi, { doctype: props.doctype, docname: props.name, privado: 0 }); await apiA("imagem", { doctype: props.doctype, name: props.name, url }, true); toast("Imagem gravada"); ev.target.value = ""; carregar(); };
     const tirarFoto = async () => { await apiA("imagem", { doctype: props.doctype, name: props.name, url: "" }, true); toast("Imagem retirada"); carregar(); };
-    return { orcamentoDoEmail, textoChat, tarefaAberta, notaAberta, chamada, resposta, fixadasL, agendadosL, abrirItem, depoisAtividade, ligar, responder, agendadoAcao, novoNegocio, novoContacto, gravarContacto, contactoDoTexto, fotoIn, trocarFoto, tirarFoto, ext, carregarExt, apagarRegisto, orcs, criarOrcamento, COR_ORC, irErp, tornarPrincipal, PAISES_PT, alternarCheck, alternarMarca, edMorada, editarMorada, gravarMorada, novoEmail, conv, convForm, aConverter, abrirConversao, converter, converterContacto, pode, assocAberta, assocQ, assocRes, abrirAssoc, procurarAssoc, ligarAssoc, tirarAssoc, vendas, COR_V, tempo, registarTempo, fmtH, assin, assinar, carregarAssin, COR_EST, docs, verDoc, marcarEmail, f, cron, filtro, ed, valorEd, editar, gravar, notaTxt, tarefaTxt, tarefaData, modo, enviarNota, enviarTarefa, procurar, abrirEmail, email,
+    return { orcamentoDoEmail, textoChat, tarefaAberta, notaAberta, chamada, resposta, fixadasL, agendadosL, abrirItem, depoisAtividade, ligar, responder, agendadoAcao, novoNegocio, novoContacto, gravarContacto, contactoDoTexto, fotoIn, trocarFoto, tirarFoto, ext, carregarExt, apagarRegisto, orcs, criarOrcamento, novoOrcamentoFicha, COR_ORC, irErp, tornarPrincipal, PAISES_PT, alternarCheck, alternarMarca, edMorada, editarMorada, gravarMorada, novoEmail, conv, convForm, aConverter, abrirConversao, converter, converterContacto, pode, assocAberta, assocQ, assocRes, abrirAssoc, procurarAssoc, ligarAssoc, tirarAssoc, vendas, COR_V, tempo, registarTempo, fmtH, assin, assinar, carregarAssin, COR_EST, docs, verDoc, marcarEmail, f, cron, filtro, ed, valorEd, editar, gravar, notaTxt, tarefaTxt, tarefaData, modo, enviarNota, enviarTarefa, procurar, abrirEmail, email,
       grupos, mudarFase, NOMES, tit, sub, link, data, eur, ic, cor, ESTADO_COR };
   },
   template: `
@@ -2641,12 +2643,12 @@ const Ficha = {
           <div class="bloco-tit">Subscrições <span class="sub" style="font-weight:400" title="Vivem no portal da Stratechna; aqui só se consultam">no portal · {{ vendas.subscricoes.filter((x) => x.estado_raw==='ativa').length }} activas</span></div>
           <a v-for="x in vendas.subscricoes" :key="x.id" class="assoc" :href="x.url" target="_blank" rel="noopener" style="display:block;text-decoration:none;color:inherit"><b>{{ x.nome }}</b><small><span class="etq" :class="x.estado_raw==='ativa' ? 'verde' : x.estado_raw==='suspensa' ? 'ambar' : ''" style="font-size:11px">{{ x.estado }}</span> · {{ x.incluida ? 'incluída' : eur(x.valor) + (x.ciclo ? '/' + x.ciclo : '') }}<template v-if="x.dominio"> · {{ x.dominio }}</template><template v-if="x.renova && x.estado_raw==='ativa'"> · renova {{ data(x.renova,false) }}</template><template v-else-if="x.fim"> · fim {{ data(x.fim,false) }}</template></small></a>
         </template>
-        <div class="bloco-tit">Propostas <a v-if="vendas.nova_proposta" class="sub" style="font-weight:400" :href="vendas.nova_proposta" target="_blank">+ Nova</a></div>
+        <div class="bloco-tit">Propostas <a v-if="vendas.nova_orcamento" class="sub" style="font-weight:400" href="javascript:void(0)" @click="novoOrcamentoFicha(vendas.nova_orcamento)">+ Novo orçamento</a><a v-else-if="vendas.nova_proposta" class="sub" style="font-weight:400" :href="vendas.nova_proposta" target="_blank">+ Nova</a></div>
         <div v-if="!vendas.propostas.length" class="sub" style="font-size:13px">—</div>
-        <a v-for="x in vendas.propostas" :key="x.ref" class="assoc" :href="x.url" target="_blank" style="display:block;text-decoration:none;color:inherit"><b>{{ x.ref }}</b><small><span class="etq" :class="COR_V[x.estado]" style="font-size:11px">{{ x.estado }}</span> · {{ x.mensal ? eur(x.mensal)+'/mês' + (x.unico ? ' + '+eur(x.unico) : '') : eur(x.valor) }} · {{ data(x.data,false) }}</small></a>
+        <a v-for="x in vendas.propostas" :key="x.ref" class="assoc" :href="x.doctype ? irErp(x.doctype, x.name) : x.url" :target="x.doctype ? null : '_blank'" style="display:block;text-decoration:none;color:inherit"><b>{{ x.ref }}</b><small><span class="etq" :class="COR_V[x.estado]" style="font-size:11px">{{ x.estado }}</span> · {{ x.mensal ? eur(x.mensal)+'/mês' + (x.unico ? ' + '+eur(x.unico) : '') : eur(x.valor) }} · {{ data(x.data,false) }}</small></a>
         <div class="bloco-tit">Faturas <span class="sub" style="font-weight:400" :style="vendas.em_divida>0?{color:'var(--acao)'}:{}">{{ vendas.em_divida>0 ? eur(vendas.em_divida)+' em dívida' : vendas.faturas.length }}</span></div>
         <div v-if="!vendas.faturas.length" class="sub" style="font-size:13px">—</div>
-        <a v-for="x in vendas.faturas.slice(0,6)" :key="x.ref" class="assoc" :href="x.url" target="_blank" style="display:block;text-decoration:none;color:inherit"><b>{{ x.ref.startsWith('#') ? (x.periodo || 'Fatura') : x.ref }}</b><small><span class="etq" :class="COR_V[x.estado]" style="font-size:11px">{{ x.estado }}</span> · {{ eur(x.valor) }} · {{ data(x.data,false) }}</small></a>
+        <a v-for="x in vendas.faturas.slice(0,6)" :key="x.ref" class="assoc" :href="x.doctype ? irErp(x.doctype, x.name) : x.url" :target="x.doctype ? null : '_blank'" style="display:block;text-decoration:none;color:inherit"><b>{{ x.ref.startsWith('#') ? (x.periodo || 'Fatura') : x.ref }}</b><small><span class="etq" :class="COR_V[x.estado]" style="font-size:11px">{{ x.estado }}</span> · {{ eur(x.valor) }} · {{ data(x.data,false) }}</small></a>
       </template>
       <div class="bloco-tit">Assinaturas <span class="sub" style="font-weight:400;cursor:pointer" @click="assinar=true">+ Enviar</span></div>
       <div v-if="!assin" class="sub" style="font-size:13px">A procurar…</div>
@@ -5376,6 +5378,10 @@ const ErpProposta = {
         let ng = null; try { ng = sessionStorage.getItem("orbit.novoOrcamento"); sessionStorage.removeItem("orbit.novoOrcamento"); } catch (e) {}
         if (ng) { const d = await apiP("negocio.dados_para_orcamento", { negocio: ng }).catch(() => null);
           if (d) Object.keys(d).forEach((k) => { if (d[k]) doc.value[k] = d[k]; }); }
+        let nc = null; try { nc = JSON.parse(sessionStorage.getItem("orbit.novoOrcamentoCliente") || "null"); sessionStorage.removeItem("orbit.novoOrcamentoCliente"); } catch (e) {}
+        if (nc && !ng) { let cli = nc.cliente;
+          if (!cli && nc.organizacao) { const r = await api("clientes_venda.usar", { doctype: "CRM Organization", name: nc.organizacao }, true).catch(() => null); cli = r && r.customer; }
+          if (cli) { doc.value.quotation_to = "Customer"; doc.value.party_name = cli; } }
         // 07-12-2026 (Vítor): a introdução da marca já proposta ao abrir um orçamento novo (antes só aparecia ao gravar)
         if (!textoIntro(doc.value.orbit_texto_intro)) doc.value.orbit_texto_intro = introDaMarca(doc.value.orbit_marca) || ""; }
       versoes.value = r.novo ? [] : (await apiP("versoes.versoes", { name: props.name }) || []);
