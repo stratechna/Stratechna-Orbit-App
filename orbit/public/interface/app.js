@@ -4911,7 +4911,9 @@ const ErpEmitir = {
       juntarRecalculo(doc.value, r.doc, enviado); ultima = assin(); };
     watch(() => assin(), (s) => { if (s === ultima) return; ultima = s; clearTimeout(tr0); tr0 = setTimeout(recalcular, 450); });
     const acrescentar = (codigo) => { if (!codigo) return; doc.value.items = doc.value.items || [];
-      doc.value.items.push({ name: "novo-" + Math.random().toString(36).slice(2, 9), doctype: props.dt + " Item", item_code: codigo, qty: 1 }); novaLinha.value = ""; };
+      const nome = "novo-" + Math.random().toString(36).slice(2, 9); porPedir.add(nome);
+      doc.value.items.push({ name: nome, doctype: props.dt + " Item", item_code: codigo, qty: 1 }); novaLinha.value = ""; };
+    const porPedir = new Set();
     watch(novaLinha, (v) => { if (v) acrescentar(v); });
     const remover = (l) => { doc.value.items = doc.value.items.filter((x) => x !== l); };
     const gravar = async () => {
@@ -4924,6 +4926,7 @@ const ErpEmitir = {
     };
     const emitir = async () => {
       const txt = fatura ? "Emitir esta fatura? Depois de emitida já não se altera (corrige-se com nota de crédito)." : "Emitir esta guia? O stock sai do armazém e a guia segue para comunicação à AT.";
+      const fs = faltaSerie(); if (fs && (!fatura || doc.value.update_stock)) { toast("Faltam números de série em «" + (fs.item_name || fs.item_code) + "»"); abrirSeries(fs); return; }
       if (!confirm(txt)) return;
       if (sujo.value || novo.value) { const g = await gravar(); if (!g || novo.value) return; }
       a.value = true; try { const r = await api("erp.submeter", { doctype: props.dt, name: doc.value.name }, true); doc.value = r.doc; await nextTick(); limpo(); toast(fatura ? "Fatura emitida" : "Guia emitida"); await carregar(); } finally { a.value = false; }
@@ -4966,9 +4969,26 @@ const ErpEmitir = {
     const nSeries = (l) => (l.serial_no || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean).length;
     watch(() => doc.value ? (doc.value.items || []).map((l) => l.item_code).join("|") + "@" + (doc.value.set_warehouse || "") : "", async (k) => {
       const cods = [...new Set((doc.value?.items || []).map((l) => l.item_code).filter(Boolean))]; if (!cods.length) { sl.value = {}; return; }
-      sl.value = await api("clientes_venda.serie_lote", { codigos: JSON.stringify(cods), armazem: doc.value.set_warehouse || "" }).catch(() => ({})) || {}; });
+      sl.value = await api("clientes_venda.serie_lote", { codigos: JSON.stringify(cods), armazem: doc.value.set_warehouse || "" }).catch(() => ({})) || {};
+      // 22-12-2026 (Vítor): ao escolher um equipamento com número de série, abre logo a escolha dos números
+      const nova = (doc.value?.items || []).find((l) => porPedir.has(l.name) && sl.value[l.item_code]);
+      (doc.value?.items || []).forEach((l) => { if (sl.value[l.item_code] !== undefined || !l.item_code) porPedir.delete(l.name); });
+      if (nova && sl.value[nova.item_code].serie && !nSeries(nova) && !ro.value) abrirSeries(nova); });
+    // a janela dos números de série: escolher dos disponíveis no armazém ou ler/escrever (leitor de código de barras = Enter)
+    const ns = ref(null);
+    const abrirSeries = (l) => { ns.value = { l, filtro: "", ler: "", escolhidos: (l.serial_no || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean) }; };
+    const nsDisp = computed(() => { if (!ns.value) return []; const f = ns.value.filtro.trim().toLowerCase();
+      return ((sl.value[ns.value.l.item_code] || {}).series || []).filter((x) => !f || x.toLowerCase().includes(f)); });
+    const nsAlternar = (x) => { const e = ns.value.escolhidos; const i = e.indexOf(x); i >= 0 ? e.splice(i, 1) : e.push(x); };
+    const nsLer = () => { const v = (ns.value.ler || "").trim(); if (!v) return;
+      for (const x of v.split(/[\s,;]+/).filter(Boolean)) if (!ns.value.escolhidos.includes(x)) ns.value.escolhidos.push(x); ns.value.ler = ""; };
+    const nsAplicar = () => { const { l, escolhidos } = ns.value; const q = Math.abs(Number(l.qty) || 0);
+      if (escolhidos.length && escolhidos.length !== q && confirm(`Escolheu ${escolhidos.length} número(s) de série e a linha tem ${q}. Acertar a quantidade para ${escolhidos.length}?`))
+        l.qty = (Number(l.qty) < 0 ? -1 : 1) * escolhidos.length;
+      l.serial_no = escolhidos.join("\n"); l.use_serial_batch_fields = 1; ns.value = null; };
+    const faltaSerie = () => (doc.value?.items || []).find((l) => sl.value[l.item_code]?.serie && nSeries(l) !== Math.abs(Number(l.qty) || 0));
     const linhaMais = ref({});
-    return { devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
+    return { ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
       abrirImportar, tiposImp, listaImp, escolherImp, importar, origens, titulo, pdf, irErp, link, ESTADO_DOC, statusPt, ROT_DT };
   },
   template: `<div v-if="doc" class="pad prop">
@@ -5020,7 +5040,7 @@ const ErpEmitir = {
                   <td><b>{{ l.item_name || l.item_code }}</b><div class="sub" style="font-size:12px">{{ l.item_code }} · <button type="button" class="link" @click="linhaMais[l.name] = !linhaMais[l.name]">{{ linhaMais[l.name] ? 'menos campos' : 'todos os campos' }}</button></div>
                     <div v-if="sl[l.item_code] && sl[l.item_code].lote" class="sl-campo"><label>Lote<span class="obrig">*</span>
                       <select v-model="l.batch_no" :disabled="ro" @change="l.use_serial_batch_fields=1"><option value="">— escolher —</option><option v-for="b in sl[l.item_code].lotes" :key="b.lote" :value="b.lote">{{ b.lote }}{{ b.validade ? ' · val. ' + b.validade : '' }}</option></select></label></div>
-                    <div v-if="sl[l.item_code] && sl[l.item_code].serie" class="sl-campo"><label>N.º de série <span class="sub">({{ nSeries(l) }} de {{ l.qty || 0 }})</span><span class="obrig">*</span>
+                    <div v-if="sl[l.item_code] && sl[l.item_code].serie" class="sl-campo"><label>N.º de série <span class="sub">({{ nSeries(l) }} de {{ Math.abs(l.qty || 0) }})</span><span class="obrig">*</span> <button v-if="!ro" type="button" class="link" @click.prevent="abrirSeries(l)">escolher / ler…</button>
                       <textarea rows="2" v-model="l.serial_no" :disabled="ro" @input="l.use_serial_batch_fields=1" :placeholder="'Um por linha' + (sl[l.item_code].series.length ? ' — disponíveis: ' + sl[l.item_code].series.slice(0,5).join(', ') + (sl[l.item_code].series.length>5?'…':'') : '')"></textarea></label></div></td>
                   <td style="text-align:right"><input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro" style="width:90px;text-align:right"></td>
                   <td style="text-align:right"><input type="number" min="0" step="0.01" v-model.number="l.rate" :disabled="ro" style="width:118px;text-align:right"></td>
@@ -5061,6 +5081,19 @@ const ErpEmitir = {
         </section>
       </aside>
     </div>
+     <div v-if="ns" class="modal-fundo" @click.self="ns=null"><div class="modal" style="max-width:520px"><header><b>Números de série — {{ ns.l.item_name || ns.l.item_code }}</b><button class="btn sm" @click="ns=null">Fechar</button></header>
+      <div style="display:flex;flex-direction:column;gap:10px;padding-top:6px">
+        <div class="sub">A linha tem <b>{{ Math.abs(ns.l.qty || 0) }}</b> unidade(s); escolhidos <b>{{ ns.escolhidos.length }}</b>. Escolha dos disponíveis ou leia o código com o leitor.</div>
+        <label class="erp-campo"><span>Ler ou escrever um número</span><input v-model="ns.ler" autofocus placeholder="Leia com o leitor ou escreva e carregue em Enter" @keydown.enter.prevent="nsLer"></label>
+        <div v-if="ns.escolhidos.length" style="display:flex;flex-wrap:wrap;gap:6px"><span v-for="x in ns.escolhidos" :key="x" class="etq">{{ x }} <button type="button" class="link" @click="nsAlternar(x)" :aria-label="'Retirar ' + x">×</button></span></div>
+        <template v-if="(sl[ns.l.item_code] || {}).series && sl[ns.l.item_code].series.length">
+          <input v-model="ns.filtro" placeholder="Filtrar os disponíveis no armazém…">
+          <div style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px">
+            <label v-for="x in nsDisp" :key="x" style="display:flex;gap:8px;align-items:center;padding:3px 0;font-size:13px"><input type="checkbox" :checked="ns.escolhidos.includes(x)" @change="nsAlternar(x)">{{ x }}</label>
+            <div v-if="!nsDisp.length" class="sub" style="font-size:13px">Nenhum disponível com esse filtro.</div></div></template>
+        <div v-else class="sub" style="font-size:13px">Não há números de série deste artigo disponíveis no armazém; escreva-os ou leia-os.</div>
+        <div class="reg-botoes"><button type="button" class="btn prim" @click="nsAplicar">Aplicar</button></div>
+      </div></div></div>
     <div v-if="imp" class="modal-fundo" @click.self="imp=null"><div class="modal" style="max-width:860px">
       <header><b>Importar para a {{ fatura ? 'fatura' : 'guia' }}</b><button class="btn sm" @click="imp=null">Fechar</button></header>
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
@@ -5193,8 +5226,24 @@ const ClienteProcura = {
       if (o.tipo === "cliente") { txt.value = o.name; emit("update:modelValue", o.name); return; }
       a.value = true; try { const r = await api("clientes_venda.usar", { doctype: o.doctype, name: o.name, modo: props.modo || "cliente" }, true); txt.value = r.customer; emit("update:modelValue", r.customer); if (r.contacto) emit("contacto", r.contacto); toast("Cliente «" + r.customer + "» pronto"); } finally { a.value = false; } };
     const criar = async () => { a.value = true; try { const r = await api("clientes_venda.usar", { dados: JSON.stringify(novo.value), modo: props.modo || "cliente" }, true); txt.value = r.customer; emit("update:modelValue", r.customer); novo.value = null; toast("Cliente criado"); } finally { a.value = false; } };
+    // 22-12-2026 (Vítor): o NIF preenche nome e morada pelo VIES; se já há cliente com esse NIF, propõe-se usá-lo
+    const pareceNif = (t) => /^([A-Za-z]{2})?\s*[0-9][0-9A-Za-z\s.-]{7,13}$/.test((t || "").trim());
+    const abrirNovo = () => { const t = (txt.value || "").trim(); aberto.value = false;
+      novo.value = { nome: pareceNif(t) ? "" : t, tipo: "Empresa", nif: pareceNif(t) ? t : "", email: "", telefone: "", empresa: "",
+        morada: { address_line1: "", address_line2: "", pincode: "", city: "", country: "" }, vies: null, viesNif: "" };
+      if (novo.value.nif && !lead.value) verNif(); };
+    const verNif = async () => { const n = novo.value; if (!n || lead.value) return; const nif = (n.nif || "").trim();
+      if (!nif || nif === n.viesNif) return; n.viesNif = nif; n.vies = { aProcurar: true };
+      try { const r = await api("clientes_venda.dados_nif", { nif }); if (!novo.value || novo.value.viesNif !== nif) return;
+        if (r.existe) { n.vies = { existe: r.existe, nome: r.nome }; return; }
+        n.nif = r.numero || nif; n.viesNif = n.nif; n.tipo = r.tipo || n.tipo;
+        if (r.nome) n.nome = r.nome;
+        for (const [k, v] of Object.entries(r.morada || {})) if (v) n.morada[k] = v;
+        n.vies = { nome: r.nome, aviso: r.aviso };
+      } catch (e) { if (novo.value) n.vies = { erro: (e && e.message) || "NIF inválido" }; n.viesNif = ""; } };
+    const usarExistente = () => { const c = novo.value?.vies?.existe; if (!c) return; txt.value = c; emit("update:modelValue", c); novo.value = null; toast("Cliente «" + c + "» escolhido"); };
     const sair = () => setTimeout(() => { aberto.value = false; }, 180);
-    return { lead, aProcurar, txt, ops, aberto, campo, pos, novo, a, procurar, escolher, criar, sair, irErp };
+    return { lead, aProcurar, txt, ops, aberto, campo, pos, novo, a, procurar, escolher, criar, sair, irErp, abrirNovo, verNif, usarExistente };
   },
   template: `<div class="erp-ligacao">
     <input ref="campo" v-model="txt" :disabled="ro" :placeholder="lead ? 'Procurar lead…' : 'Procurar empresa, cliente ou contacto…'" @focus="procurar" @input="procurar" @blur="sair" @keydown.esc="aberto=false" autocomplete="off">
@@ -5204,12 +5253,23 @@ const ClienteProcura = {
       <div v-if="!txt && ops.length" class="sub cli-grupo">{{ lead ? 'Leads mais recentes' : 'Clientes e contactos mais recentes' }} — escreva para procurar</div>
       <div v-for="o in ops" :key="o.doctype+o.name" class="linha" @mousedown.prevent="escolher(o)"><div class="cresce"><b>{{ o.titulo }}</b><small>{{ o.sub }}<template v-if="o.tipo==='crm'"> · {{ lead ? 'passa a lead do ERP' : 'passa a cliente' }} ao escolher</template></small></div></div>
       <div v-if="!ops.length && !aProcurar" class="sub" style="padding:8px 10px;font-size:13px">{{ txt ? (lead ? 'Nenhuma lead com «' : 'Nenhum cliente, empresa ou contacto com «') + txt + '».' : 'Escreva para procurar.' }}</div>
-      <div class="linha cli-novo" @mousedown.prevent="novo={nome:txt,tipo:'Empresa',nif:'',email:'',telefone:'',empresa:''}; aberto=false">+ {{ lead ? 'Criar lead' : 'Criar cliente' }}{{ txt ? ' «' + txt + '»' : '' }}</div>
+      <div class="linha cli-novo" @mousedown.prevent="abrirNovo">+ {{ lead ? 'Criar lead' : 'Criar cliente' }}{{ txt ? ' «' + txt + '»' : '' }}</div>
     </div>
     <div v-if="novo" class="modal-fundo" @click.self="novo=null"><div class="modal" style="max-width:460px"><header><b>{{ lead ? 'Nova lead' : 'Novo cliente' }}</b><button class="btn sm" @click="novo=null">Fechar</button></header>
-      <form class="reg-form" @submit.prevent="criar"><label class="erp-campo"><span>{{ lead ? 'Nome da pessoa' : 'Nome' }}<span class="obrig">*</span></span><input v-model="novo.nome" required autofocus></label>
+      <form class="reg-form" @submit.prevent="criar">
+        <template v-if="!lead"><div class="reg-linha3" style="grid-template-columns:1fr auto;align-items:end"><label class="erp-campo"><span>NIF / NIPC</span><input v-model="novo.nif" :autofocus="!novo.nome" placeholder="Ex.: 509123456 ou ESB12345678" @blur="verNif" @keydown.enter.prevent="verNif"></label>
+          <button type="button" class="btn" :disabled="!novo.nif || (novo.vies && novo.vies.aProcurar)" @click="novo.viesNif=''; verNif()">Consultar VIES</button></div>
+          <div v-if="novo.vies" class="sub" style="font-size:13px;margin-top:-4px">
+            <template v-if="novo.vies.aProcurar">A consultar o VIES…</template>
+            <template v-else-if="novo.vies.existe">Já existe o cliente <b>{{ novo.vies.nome || novo.vies.existe }}</b> com este NIF. <button type="button" class="btn sm prim" @click="usarExistente">Usar este cliente</button></template>
+            <span v-else-if="novo.vies.erro" style="color:var(--vermelho,#b20009)">{{ novo.vies.erro }}</span>
+            <template v-else-if="novo.vies.nome">✓ Dados preenchidos pelo VIES. Confirme antes de criar.</template>
+            <template v-else-if="novo.vies.aviso">{{ novo.vies.aviso }}</template></div></template>
+        <label class="erp-campo"><span>{{ lead ? 'Nome da pessoa' : 'Nome' }}<span class="obrig">*</span></span><input v-model="novo.nome" required :autofocus="lead || !!novo.nome"></label>
         <label v-if="lead" class="erp-campo"><span>Empresa</span><input v-model="novo.empresa"></label>
-        <div v-if="!lead" class="reg-linha3" style="grid-template-columns:1fr 1fr"><label class="erp-campo"><span>Tipo</span><select v-model="novo.tipo"><option>Empresa</option><option>Particular</option></select></label><label class="erp-campo"><span>NIF</span><input v-model="novo.nif"></label></div>
+        <template v-if="!lead"><label class="erp-campo"><span>Tipo</span><select v-model="novo.tipo"><option>Empresa</option><option>Particular</option></select></label>
+          <label class="erp-campo"><span>Morada</span><input v-model="novo.morada.address_line1" placeholder="Rua e número"></label>
+          <div class="reg-linha3" style="grid-template-columns:120px 1fr 1fr"><label class="erp-campo"><span>Código postal</span><input v-model="novo.morada.pincode"></label><label class="erp-campo"><span>Localidade</span><input v-model="novo.morada.city"></label><label class="erp-campo"><span>País</span><input v-model="novo.morada.country" placeholder="Portugal"></label></div></template>
         <div class="reg-linha3" style="grid-template-columns:1fr 1fr"><label class="erp-campo"><span>Email</span><input type="email" v-model="novo.email"></label><label class="erp-campo"><span>Telemóvel</span><input type="tel" v-model="novo.telefone"></label></div>
         <div class="reg-botoes"><button class="btn prim" :disabled="a">Criar e usar</button></div></form></div></div>
   </div>`,

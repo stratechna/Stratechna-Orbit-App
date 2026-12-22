@@ -13,6 +13,7 @@ Regras (docs/PLANO-PENDENCIAS-ORBIT-PRIMEIRO.md §10.1):
 from __future__ import annotations
 
 import json
+import re
 
 import frappe
 from frappe.utils import add_to_date, flt, now_datetime
@@ -27,6 +28,26 @@ FEITOS = ("Emitido", "Ensaio concluído", "Anulado")
 
 
 # ── ganchos (hooks.py › doc_events) ─────────────────────────────────────────
+
+
+def series_da_linha(it) -> list[str]:
+    """Os números de série de uma linha (campo da linha ou o «Serial and Batch Bundle» que o ERPNext cria ao submeter)."""
+    nums = [x.strip() for x in re.split(r"[\n,]+", it.get("serial_no") or "") if x.strip()]
+    if not nums and it.get("serial_and_batch_bundle"):
+        nums = frappe.get_all("Serial and Batch Entry", filters={"parent": it.serial_and_batch_bundle},
+                              pluck="serial_no", order_by="idx asc")
+    return [n for n in nums if n]
+
+
+def _resumo(it, so_series=False) -> str:
+    """O resumo da linha no programa certificado: os números de série primeiro (22-12-2026), depois a descrição."""
+    series = series_da_linha(it)
+    partes = [("N.º de série: " + ", ".join(series))] if series else []
+    desc = re.sub(r"<[^>]+>", " ", it.get("description") or "")
+    desc = re.sub(r"\s+", " ", desc).strip()
+    if desc and not so_series and desc != (it.get("item_name") or "").strip():
+        partes.append(desc)
+    return " · ".join(partes)[:200]
 
 def motivo_do_modelo(doc, method=None):
     """Orçamento, encomenda, fatura e guia (before_validate e recálculo do /orbit; 02-12-2026, auditoria #3/#4).
@@ -399,7 +420,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
         taxa = _taxa(si, it)
         linhas.append(Linha(codigo=it.item_code, nome=it.item_name, quantidade=abs(flt(it.qty)),
                             preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=taxa,
-                            motivo_isencao=(motivo_da_linha(it) or motivo) if taxa == 0 else "", resumo=(it.get("description") or "")[:200],
+                            motivo_isencao=(motivo_da_linha(it) or motivo) if taxa == 0 else "", resumo=_resumo(it),
                             servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                             id_externo=_id_de("Item", it.item_code, lig.programa)))
     tipo = "nota_credito" if si.is_return else ("fatura_recibo" if si.get("is_pos") else "fatura")
@@ -461,7 +482,7 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
     linhas = [Linha(codigo=it.item_code, nome=it.item_name, quantidade=abs(flt(it.qty)),
                     preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=_taxa(dn, it),
                     motivo_isencao=motivo_da_linha(it) or codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
-                    servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
+                    resumo=_resumo(it, so_series=True), servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                     id_externo=_id_de("Item", it.item_code, lig.programa)) for it in dn.items]
     return Pedido(tipo="guia", referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),
                   cliente=cliente, linhas=linhas, rascunho=rascunho, series=series_da_marca(lig, dn.get("orbit_marca")),

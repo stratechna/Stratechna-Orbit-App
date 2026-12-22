@@ -76,8 +76,17 @@ def _lead_erp(nome, empresa=None, email=None, telefone=None):
     return d.name
 
 
-def _novo(nome, tipo="Company", nif=None, email=None, telefone=None):
-    existe = frappe.db.get_value("Customer", {"customer_name": nome})
+def _do_nif(nif):
+    """O cliente que já tem este NIF (com ou sem o prefixo do país)."""
+    from orbit.interface.fiscal import guardado, limpar
+    pais, n = limpar(nif or "")
+    if not n:
+        return None
+    return frappe.db.get_value("Customer", {"tax_id": ["in", list({n, guardado(pais, n), pais + n})], "disabled": 0})
+
+
+def _novo(nome, tipo="Company", nif=None, email=None, telefone=None, morada=None):
+    existe = _do_nif(nif) or frappe.db.get_value("Customer", {"customer_name": nome})
     if existe:
         return existe
     c = frappe.get_doc({"doctype": "Customer", "customer_name": nome[:140], "customer_type": tipo})
@@ -88,7 +97,59 @@ def _novo(nome, tipo="Company", nif=None, email=None, telefone=None):
     if telefone and c.meta.has_field("mobile_no"):
         c.mobile_no = telefone
     c.insert()
+    if morada:
+        _morada_do_cliente(c, morada)
     return c.name
+
+
+def _morada_do_cliente(c, m):
+    """A morada de faturação do cliente novo (vinda do VIES ou escrita na janela), como morada principal."""
+    m = {k: cstr(m.get(k)).strip()[:140] for k in ("address_line1", "address_line2", "pincode", "city", "country")}
+    if not any(m.get(k) for k in ("address_line1", "pincode", "city")):
+        return
+    pais = m.get("country") if m.get("country") and frappe.db.exists("Country", m["country"]) else (
+        "Portugal" if frappe.db.exists("Country", "Portugal") else None)
+    a = frappe.get_doc({"doctype": "Address", "address_title": c.customer_name, "address_type": "Billing",
+                        "address_line1": m.get("address_line1") or m.get("city") or "—", "address_line2": m.get("address_line2"),
+                        "pincode": m.get("pincode"), "city": m.get("city") or "—", "country": pais,
+                        "is_primary_address": 1, "links": [{"link_doctype": "Customer", "link_name": c.name}]})
+    a.insert(ignore_permissions=True)
+    frappe.db.set_value("Customer", c.name, "customer_primary_address", a.name, update_modified=False)
+
+
+# 22-12-2026 (Vítor): no «Novo cliente» de um documento, o NIF preenche o resto pelo VIES.
+@frappe.whitelist()
+def dados_nif(nif: str):
+    """→ {numero, tipo, nome, morada{…, country}, aviso, existe}. Recusa números inválidos (dígito de controlo ou VIES)."""
+    _guarda()
+    from orbit.capitalizar import capitalizar
+    from orbit.interface.fiscal import colectivo_pt, controlo_pt, guardado, limpar, partir_morada, vies
+    pais, n = limpar(nif)
+    if not n:
+        frappe.throw(_("Escreva o NIF."))
+    existe = _do_nif(nif)
+    if existe:
+        return {"existe": existe, "nome": frappe.db.get_value("Customer", existe, "customer_name")}
+    if pais == "PT" and not controlo_pt(n):
+        frappe.throw(_("O número {0} não é um NIF português válido (o dígito de controlo não bate certo).").format(n))
+    colectivo = pais != "PT" or colectivo_pt(n)
+    v = vies(pais, n)
+    if colectivo and v is not None and not v["valido"]:
+        frappe.throw(_("O VIES (Comissão Europeia) diz que {0}{1} não é um número de IVA válido.").format(pais, n))
+    v = v if v and v.get("valido") else {}
+    nome = cstr(v.get("nome")).strip()
+    nome = "" if nome in ("---", "-") else nome
+    morada = partir_morada(v.get("morada") or "") if nome or v.get("morada") else {}
+    codigo = "gr" if pais == "EL" else pais.lower()
+    morada["country"] = frappe.db.get_value("Country", {"code": codigo}) or ""
+    aviso = ""
+    if colectivo and not v:
+        aviso = _("O VIES não respondeu ou não tem os dados deste número: preencha o nome e a morada à mão.")
+    elif not colectivo and not nome:
+        aviso = _("NIF de pessoa singular válido. O VIES não tem os dados de particulares: preencha o nome à mão.")
+    return {"numero": guardado(pais, n), "tipo": "Empresa" if colectivo else "Particular",
+            "nome": capitalizar(nome), "morada": {k: (capitalizar(v) if k in ("address_line1", "address_line2", "city") else v)
+                                              for k, v in morada.items()}, "aviso": aviso, "existe": None}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -112,7 +173,7 @@ def usar(doctype: str = None, name: str = None, dados: str = None, modo: str = "
         d = frappe.parse_json(dados)
         if not cstr(d.get("nome")).strip():
             frappe.throw(_("Falta o nome do cliente."))
-        return {"customer": _novo(cstr(d["nome"]).strip(), "Company" if d.get("tipo") != "Particular" else "Individual", d.get("nif"), d.get("email"), d.get("telefone"))}
+        return {"customer": _novo(cstr(d["nome"]).strip(), "Company" if d.get("tipo") != "Particular" else "Individual", d.get("nif"), d.get("email"), d.get("telefone"), d.get("morada"))}
     if doctype == "CRM Organization":
         o = frappe.get_doc(doctype, name)
         o.check_permission("read")
