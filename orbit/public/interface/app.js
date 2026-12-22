@@ -6964,36 +6964,21 @@ const ErpStock = {
       el.download = "inventario-" + arm.value.armazem.replace(/[^\w-]+/g, "-") + ".csv"; el.click(); };
     // 22-12-2026 (Vítor): folha de contagem para conferir o inventário — Código, Designação, Qtd, Armazém e Contagem
     // em branco; uma linha por artigo e por armazém. Imprimir (ou guardar em PDF) e CSV.
-    const fc = ref(null);   // { armazem, zeros, a }
-    const abrirFolha = (w) => { fc.value = { armazem: w || "", zeros: false, a: false }; };
-    const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const lerFolha = async () => { fc.value.a = true;
-      try { return await api("erp.folha_contagem", { warehouse: fc.value.armazem, com_zeros: fc.value.zeros ? 1 : 0 }); }
+    const fc = ref(null);   // { armazem, marca, marcas, zeros, a }
+    const abrirFolha = async (w) => { fc.value = { armazem: w || "", marca: "", marcas: [], zeros: false, a: true };
+      try { const m = await api("erp.folha_contagem_marcas"); fc.value.marcas = m || []; if (fc.value.marcas.length === 1) fc.value.marca = fc.value.marcas[0]; }
       finally { fc.value.a = false; } };
-    const folhaCsv = async () => { const f = await lerFolha(); if (!f) return;
+    const folhaPronta = computed(() => fc.value && !fc.value.a && (!fc.value.marcas.length || fc.value.marca));
+    const folhaParams = () => ({ warehouse: fc.value.armazem, marca: fc.value.marca, com_zeros: fc.value.zeros ? 1 : 0 });
+    const folhaCsv = async () => { fc.value.a = true; let f;
+      try { f = await api("erp.folha_contagem", folhaParams()); } finally { fc.value.a = false; } if (!f) return;
       const linhas = [["Código", "Designação", "Qtd", "Armazém", "Contagem"]].concat(f.linhas.map((x) => [x.codigo, x.designacao, x.qtd, x.armazem, ""]));
       const csv = linhas.map((l) => l.map((c) => '"' + String(c ?? "").replace(/"/g, '""') + '"').join(";")).join("\n");
       const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
-      el.download = "folha-contagem-" + (f.armazem || "todos-armazens").replace(/[^\w-]+/g, "-") + ".csv"; el.click(); };
-    const folhaImprimir = async () => { const jan = window.open("", "_blank"); const f = await lerFolha();
-      if (!f || !jan) { if (jan) jan.close(); return; }
-      const corpo = f.linhas.map((x) => `<tr><td>${esc(x.codigo)}</td><td>${esc(x.designacao)}</td><td class="n">${esc(num(x.qtd))}${x.unidade ? " " + esc(x.unidade) : ""}</td><td>${esc(x.armazem)}</td><td class="cont"></td></tr>`).join("");
-      jan.document.write(`<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><title>Folha de contagem</title><style>
-        @page { size: A4; margin: 14mm 12mm 16mm; @bottom-right { content: counter(page, decimal-leading-zero) " / " counter(pages, decimal-leading-zero); font: 9pt system-ui, sans-serif; color: #555; } }
-        body { font: 10pt system-ui, -apple-system, "Segoe UI", sans-serif; color: #161a1d; margin: 0; }
-        h1 { font-size: 15pt; margin: 0 0 2px; } .sub { color: #555; margin-bottom: 10px; }
-        table { width: 100%; border-collapse: collapse; } thead { display: table-header-group; }
-        th { text-align: left; font-size: 9pt; text-transform: uppercase; letter-spacing: .03em; border-bottom: 1.5px solid #161a1d; padding: 5px 6px; }
-        td { padding: 7px 6px; border-bottom: 1px solid #d5d8dc; vertical-align: bottom; } tr { break-inside: avoid; }
-        td.n, th.n { text-align: right; white-space: nowrap; } td.cont { width: 26mm; border-bottom: 1px solid #161a1d; }
-        .assina { margin-top: 18mm; display: flex; gap: 20mm; } .assina div { flex: 1; border-top: 1px solid #161a1d; padding-top: 4px; font-size: 9pt; color: #555; }
-      </style></head><body><h1>Folha de contagem</h1>
-      <div class="sub">${esc(f.empresa)} · ${f.armazem ? "Armazém: " + esc(f.armazem) : "Todos os armazéns"} · Stock a ${esc(f.data)} · ${f.linhas.length} linhas</div>
-      <table><thead><tr><th>Código</th><th>Designação</th><th class="n">Qtd</th><th>Armazém</th><th>Contagem</th></tr></thead><tbody>${corpo}</tbody></table>
-      <div class="assina"><div>Contado por</div><div>Conferido por</div><div>Data</div></div>
-      <script>window.onload = () => window.print();<\/script></body></html>`);
-      jan.document.close(); };
-    return { escolhido, r, resumo, a, num, eur2, irErp, data, abrir, arm, qArm, abrirArmazem, procurarArm, exportarArm, fc, abrirFolha, folhaCsv, folhaImprimir };
+      el.download = "folha-contagem-" + ((f.marca ? f.marca + "-" : "") + (f.armazem || "todos-armazens")).replace(/[^\w-]+/g, "-") + ".csv"; el.click(); };
+    // O PDF é feito no servidor (A4, páginas numeradas, assinaturas no fim) — para a contagem física.
+    const folhaPdf = () => { window.open("/api/method/orbit.interface.erp.folha_contagem_pdf?" + new URLSearchParams(folhaParams()).toString(), "_blank"); };
+    return { escolhido, r, resumo, a, num, eur2, irErp, data, abrir, arm, qArm, abrirArmazem, procurarArm, exportarArm, fc, abrirFolha, folhaPronta, folhaCsv, folhaPdf };
   },
   template: `<div class="pad">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px">
@@ -7034,9 +7019,10 @@ const ErpStock = {
       <header><b>Folha de contagem</b><button class="btn sm" @click="fc=null">Fechar</button></header>
       <div style="padding:14px 16px;display:grid;gap:12px">
         <div class="sub">Código, designação, quantidade e armazém, com a coluna «Contagem» em branco. Um artigo em mais do que um armazém aparece numa linha por armazém.</div>
+        <div v-if="fc.marcas.length" class="erp-campo" style="margin:0"><label>Marca</label><select v-model="fc.marca"><option value="" disabled>Escolha a marca…</option><option v-for="m in fc.marcas" :key="m" :value="m">{{ m }}</option></select></div>
         <div class="erp-campo" style="margin:0"><label>Armazém</label><select v-model="fc.armazem"><option value="">Todos os armazéns</option><option v-for="w in resumo" :key="w.warehouse" :value="w.warehouse">{{ w.warehouse }}</option><option v-if="fc.armazem && !resumo.some((w)=>w.warehouse===fc.armazem)" :value="fc.armazem">{{ fc.armazem }}</option></select></div>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="fc.zeros"> Incluir também os artigos com quantidade zero</label>
-        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" :disabled="fc.a" @click="folhaCsv">Descarregar CSV</button><button class="btn prim" :disabled="fc.a" @click="folhaImprimir">{{ fc.a ? 'A preparar…' : 'Imprimir / PDF' }}</button></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" :disabled="!folhaPronta" @click="folhaCsv">CSV</button><button class="btn prim" :disabled="!folhaPronta" @click="folhaPdf">{{ fc.a ? 'A preparar…' : 'PDF para contagem' }}</button></div>
       </div></div></div>
   </div>`,
 };

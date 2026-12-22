@@ -647,11 +647,11 @@ def stock_armazem(warehouse: str, q: str = ""):
             "total_valor": sum(x["valor"] or 0 for x in out)}
 
 
-@frappe.whitelist()
-def folha_contagem(warehouse: str = "", com_zeros: int = 0):
+def _folha_dados(warehouse: str = "", com_zeros: int = 0, marca: str = "") -> dict:
     """Folha de contagem para conferir o inventário (22-12-2026, pedido do Vítor): uma linha por artigo e por
     armazém — Código, Designação, Quantidade, Armazém — e a coluna Contagem fica em branco para quem conta.
-    Sem armazém: todos os que a pessoa vê. Só artigos com stock, salvo com_zeros (os que já tiveram movimento)."""
+    Por marca do negócio (Item.brand; a JF conta a Arnox à parte). Sem armazém: todos os que a pessoa vê.
+    Só artigos com stock, salvo com_zeros (os que já tiveram movimento)."""
     _guarda()
     if not frappe.has_permission("Bin", "read"):
         frappe.throw(_("Sem acesso ao stock."), frappe.PermissionError)
@@ -666,19 +666,78 @@ def folha_contagem(warehouse: str = "", com_zeros: int = 0):
     codigos = list({b.item_code for b in bins})
     artigos = {}
     for lote in [codigos[i:i + 2000] for i in range(0, len(codigos), 2000)]:
-        for i in frappe.get_all("Item", filters={"name": ["in", lote]}, fields=["name", "item_name", "stock_uom", "disabled"]):
-            artigos[i.name] = i
+        for it in frappe.get_all("Item", filters={"name": ["in", lote]},
+                                 fields=["name", "item_name", "stock_uom", "disabled", "brand"]):
+            artigos[it.name] = it
+    marcas = sorted({it.brand for it in artigos.values() if it.brand})
+    if marcas and not marca:
+        frappe.throw(_("Escolha a marca."))
     linhas = []
     for b in bins:
-        i = artigos.get(b.item_code)
-        if not i or (i.disabled and not b.actual_qty):
+        it = artigos.get(b.item_code)
+        if not it or (it.disabled and not b.actual_qty) or (marca and (it.brand or "") != marca):
             continue
-        linhas.append({"codigo": b.item_code, "designacao": i.item_name or b.item_code, "qtd": b.actual_qty,
-                       "unidade": i.stock_uom or "", "armazem": b.warehouse})
+        linhas.append({"codigo": b.item_code, "designacao": it.item_name or b.item_code, "qtd": b.actual_qty,
+                       "unidade": it.stock_uom or "", "armazem": b.warehouse})
     linhas.sort(key=lambda x: (x["codigo"], x["armazem"]))
     empresa = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
-    return {"armazem": warehouse or "", "empresa": empresa or "", "data": frappe.utils.now_datetime().strftime("%d-%m-%Y %H:%M"),
-            "linhas": linhas}
+    return {"armazem": warehouse or "", "marca": marca or "", "empresa": empresa or "",
+            "data": frappe.utils.now_datetime().strftime("%d-%m-%Y %H:%M"), "linhas": linhas}
+
+
+@frappe.whitelist()
+def folha_contagem_marcas():
+    """As marcas que têm artigos em stock (a folha de contagem faz-se por marca)."""
+    _guarda()
+    if not frappe.has_permission("Bin", "read"):
+        return []
+    r = frappe.db.sql("""select distinct i.brand from `tabBin` b join `tabItem` i on i.name = b.item_code
+                         where b.actual_qty != 0 and ifnull(i.brand, '') != '' order by i.brand""")
+    return [x[0] for x in r]
+
+
+@frappe.whitelist()
+def folha_contagem(warehouse: str = "", com_zeros: int = 0, marca: str = ""):
+    return _folha_dados(warehouse, com_zeros, marca)
+
+
+@frappe.whitelist()
+def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = ""):
+    """A mesma folha em PDF A4 para a contagem física: cabeçalho repetido, páginas numeradas, assinaturas no fim."""
+    from frappe.utils.pdf import get_pdf
+    from html import escape as esc
+    f = _folha_dados(warehouse, com_zeros, marca)
+    num = lambda v: f"{(v or 0):,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")  # noqa: E731
+    corpo = "".join(
+        f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}</td>'
+        f'<td class="n">{num(x["qtd"])}{(" " + esc(x["unidade"])) if x["unidade"] else ""}</td>'
+        f'<td>{esc(x["armazem"])}</td><td class="cont">&nbsp;</td></tr>' for x in f["linhas"])
+    titulo = "Folha de contagem" + (f" — {esc(f['marca'])}" if f["marca"] else "")
+    onde = f"Armazém: {esc(f['armazem'])}" if f["armazem"] else "Todos os armazéns"
+    html = f"""<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><style>
+      body {{ font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 9.5pt; color: #161a1d; }}
+      h1 {{ font-size: 15pt; margin: 0 0 2px; }} .sub {{ color: #555; margin-bottom: 10px; }}
+      table {{ width: 100%; border-collapse: collapse; }} thead {{ display: table-header-group; }}
+      tr {{ page-break-inside: avoid; }}
+      th {{ text-align: left; font-size: 8pt; text-transform: uppercase; border-bottom: 1.5px solid #161a1d; padding: 5px 5px; }}
+      td {{ padding: 8px 5px; border-bottom: 1px solid #d5d8dc; vertical-align: bottom; }}
+      td.c {{ white-space: nowrap; }} td.n, th.n {{ text-align: right; white-space: nowrap; }}
+      td.cont {{ width: 26mm; border-bottom: 1px solid #161a1d; }}
+      table.assina {{ margin-top: 16mm; }} table.assina td {{ border: 0; border-top: 1px solid #161a1d; color: #555; font-size: 8.5pt; padding-top: 4px; width: 30%; }}
+      table.assina td.esp {{ border-top: 0; width: 5%; }}
+    </style></head><body><h1>{titulo}</h1>
+    <div class="sub">{esc(f['empresa'])} · {onde} · Stock a {esc(f['data'])} · {len(f['linhas'])} linhas</div>
+    <table><thead><tr><th>Código</th><th>Designação</th><th class="n">Qtd</th><th>Armazém</th><th>Contagem</th></tr></thead>
+    <tbody>{corpo}</tbody></table>
+    <table class="assina"><tr><td>Contado por</td><td class="esp"></td><td>Conferido por</td><td class="esp"></td><td>Data</td></tr></table>
+    </body></html>"""
+    pdf = get_pdf(html, {"page-size": "A4", "margin-top": "12mm", "margin-bottom": "16mm", "margin-left": "11mm",
+                         "margin-right": "11mm", "footer-right": "[page] / [topage]", "footer-font-size": "8",
+                         "footer-font-name": "DejaVu Sans"})
+    nome = "folha-contagem-" + frappe.scrub((f["marca"] or "") + "-" + (f["armazem"] or "todos-armazens")).replace("_", "-")
+    frappe.local.response.filename = nome.strip("-") + ".pdf"
+    frappe.local.response.filecontent = pdf
+    frappe.local.response.type = "download"
 
 
 @frappe.whitelist()
