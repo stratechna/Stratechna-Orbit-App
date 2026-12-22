@@ -6962,7 +6962,38 @@ const ErpStock = {
       const csv = linhas.map((l) => l.map((c) => '"' + String(c ?? "").replace(/"/g, '""') + '"').join(";")).join("\n");
       const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
       el.download = "inventario-" + arm.value.armazem.replace(/[^\w-]+/g, "-") + ".csv"; el.click(); };
-    return { escolhido, r, resumo, a, num, eur2, irErp, data, abrir, arm, qArm, abrirArmazem, procurarArm, exportarArm };
+    // 22-12-2026 (Vítor): folha de contagem para conferir o inventário — Código, Designação, Qtd, Armazém e Contagem
+    // em branco; uma linha por artigo e por armazém. Imprimir (ou guardar em PDF) e CSV.
+    const fc = ref(null);   // { armazem, zeros, a }
+    const abrirFolha = (w) => { fc.value = { armazem: w || "", zeros: false, a: false }; };
+    const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const lerFolha = async () => { fc.value.a = true;
+      try { return await api("erp.folha_contagem", { warehouse: fc.value.armazem, com_zeros: fc.value.zeros ? 1 : 0 }); }
+      finally { fc.value.a = false; } };
+    const folhaCsv = async () => { const f = await lerFolha(); if (!f) return;
+      const linhas = [["Código", "Designação", "Qtd", "Armazém", "Contagem"]].concat(f.linhas.map((x) => [x.codigo, x.designacao, x.qtd, x.armazem, ""]));
+      const csv = linhas.map((l) => l.map((c) => '"' + String(c ?? "").replace(/"/g, '""') + '"').join(";")).join("\n");
+      const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
+      el.download = "folha-contagem-" + (f.armazem || "todos-armazens").replace(/[^\w-]+/g, "-") + ".csv"; el.click(); };
+    const folhaImprimir = async () => { const jan = window.open("", "_blank"); const f = await lerFolha();
+      if (!f || !jan) { if (jan) jan.close(); return; }
+      const corpo = f.linhas.map((x) => `<tr><td>${esc(x.codigo)}</td><td>${esc(x.designacao)}</td><td class="n">${esc(num(x.qtd))}${x.unidade ? " " + esc(x.unidade) : ""}</td><td>${esc(x.armazem)}</td><td class="cont"></td></tr>`).join("");
+      jan.document.write(`<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><title>Folha de contagem</title><style>
+        @page { size: A4; margin: 14mm 12mm 16mm; @bottom-right { content: counter(page, decimal-leading-zero) " / " counter(pages, decimal-leading-zero); font: 9pt system-ui, sans-serif; color: #555; } }
+        body { font: 10pt system-ui, -apple-system, "Segoe UI", sans-serif; color: #161a1d; margin: 0; }
+        h1 { font-size: 15pt; margin: 0 0 2px; } .sub { color: #555; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; } thead { display: table-header-group; }
+        th { text-align: left; font-size: 9pt; text-transform: uppercase; letter-spacing: .03em; border-bottom: 1.5px solid #161a1d; padding: 5px 6px; }
+        td { padding: 7px 6px; border-bottom: 1px solid #d5d8dc; vertical-align: bottom; } tr { break-inside: avoid; }
+        td.n, th.n { text-align: right; white-space: nowrap; } td.cont { width: 26mm; border-bottom: 1px solid #161a1d; }
+        .assina { margin-top: 18mm; display: flex; gap: 20mm; } .assina div { flex: 1; border-top: 1px solid #161a1d; padding-top: 4px; font-size: 9pt; color: #555; }
+      </style></head><body><h1>Folha de contagem</h1>
+      <div class="sub">${esc(f.empresa)} · ${f.armazem ? "Armazém: " + esc(f.armazem) : "Todos os armazéns"} · Stock a ${esc(f.data)} · ${f.linhas.length} linhas</div>
+      <table><thead><tr><th>Código</th><th>Designação</th><th class="n">Qtd</th><th>Armazém</th><th>Contagem</th></tr></thead><tbody>${corpo}</tbody></table>
+      <div class="assina"><div>Contado por</div><div>Conferido por</div><div>Data</div></div>
+      <script>window.onload = () => window.print();<\/script></body></html>`);
+      jan.document.close(); };
+    return { escolhido, r, resumo, a, num, eur2, irErp, data, abrir, arm, qArm, abrirArmazem, procurarArm, exportarArm, fc, abrirFolha, folhaCsv, folhaImprimir };
   },
   template: `<div class="pad">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px">
@@ -6989,16 +7020,24 @@ const ErpStock = {
     </template>
     <div v-else-if="arm" class="cartao"><header style="flex-wrap:wrap;gap:8px"><div><button class="btn sm" @click="arm=null">← Armazéns</button> <b style="margin-left:6px">{{ arm.armazem }}</b>
         <span class="sub" v-if="!arm.a"> · {{ arm.artigos.length }} artigos · {{ num(arm.total_qtd) }} unidades · {{ eur2(arm.total_valor) }}</span></div>
-        <span style="display:flex;gap:8px;margin-left:auto"><input class="filtro" style="border-style:solid;min-width:220px" v-model="qArm" @input="procurarArm" placeholder="Procurar código, artigo ou nº de série…"><button class="btn sm" @click="exportarArm" :disabled="!arm.artigos.length">Exportar CSV</button></span></header>
+        <span style="display:flex;gap:8px;margin-left:auto"><input class="filtro" style="border-style:solid;min-width:220px" v-model="qArm" @input="procurarArm" placeholder="Procurar código, artigo ou nº de série…"><button class="btn sm" @click="abrirFolha(arm.armazem)">Folha de contagem</button><button class="btn sm" @click="exportarArm" :disabled="!arm.artigos.length">Exportar CSV</button></span></header>
       <div v-if="arm.a" class="carregar">A carregar…</div>
       <div v-else class="tabela-wrap cartoes-movel" style="margin:0;border:0"><table><thead><tr><th>Código</th><th>Artigo</th><th>Quantidade</th><th>Custo médio</th><th>Valor</th><th>Números de série</th></tr></thead>
         <tbody><tr v-for="x in arm.artigos" :key="x.item_code" @click="escolhido=x.item_code"><td class="cel-tit"><a href="#" @click.prevent>{{ x.item_code }}</a></td><td>{{ x.item_name }}</td><td>{{ num(x.qtd) }}<span v-if="x.reservado" class="sub"> ({{ num(x.reservado) }} reserv.)</span></td><td>{{ eur2(x.custo) }}</td><td>{{ eur2(x.valor) }}</td>
           <td style="font-size:12px;max-width:320px">{{ x.series.slice(0,4).join(", ") }}<span v-if="x.series.length>4" class="sub"> +{{ x.series.length-4 }}</span></td></tr></tbody></table>
         <div v-if="!arm.artigos.length" class="vazio">Nada encontrado.</div></div></div>
-    <div v-else-if="!a" class="cartao"><header><b>Stock por armazém</b><span class="sub">carregue num armazém para ver o inventário, ou escolha um artigo</span></header>
+    <div v-else-if="!a" class="cartao"><header style="flex-wrap:wrap;gap:8px"><b>Stock por armazém</b><span class="sub">carregue num armazém para ver o inventário, ou escolha um artigo</span><button v-if="resumo.length" class="btn sm" style="margin-left:auto" @click="abrirFolha('')">Folha de contagem</button></header>
       <div class="tabela-wrap" style="margin:0;border:0"><table><thead><tr><th>Armazém</th><th>Artigos com stock</th><th>Valor</th></tr></thead>
         <tbody><tr v-for="w in resumo" :key="w.warehouse" @click="abrirArmazem(w.warehouse)" title="Ver o inventário deste armazém"><td><a href="#" @click.prevent>{{ w.warehouse }}</a></td><td>{{ num(w.artigos) }}</td><td>{{ eur2(w.valor) }}</td></tr></tbody></table>
         <div v-if="!resumo.length" class="vazio">Ainda não há stock próprio registado (inventário inicial por fazer).</div></div></div>
+    <div v-if="fc" class="modal-fundo" @click.self="fc=null"><div class="modal" style="max-width:460px">
+      <header><b>Folha de contagem</b><button class="btn sm" @click="fc=null">Fechar</button></header>
+      <div style="padding:14px 16px;display:grid;gap:12px">
+        <div class="sub">Código, designação, quantidade e armazém, com a coluna «Contagem» em branco. Um artigo em mais do que um armazém aparece numa linha por armazém.</div>
+        <div class="erp-campo" style="margin:0"><label>Armazém</label><select v-model="fc.armazem"><option value="">Todos os armazéns</option><option v-for="w in resumo" :key="w.warehouse" :value="w.warehouse">{{ w.warehouse }}</option><option v-if="fc.armazem && !resumo.some((w)=>w.warehouse===fc.armazem)" :value="fc.armazem">{{ fc.armazem }}</option></select></div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="fc.zeros"> Incluir também os artigos com quantidade zero</label>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" :disabled="fc.a" @click="folhaCsv">Descarregar CSV</button><button class="btn prim" :disabled="fc.a" @click="folhaImprimir">{{ fc.a ? 'A preparar…' : 'Imprimir / PDF' }}</button></div>
+      </div></div></div>
   </div>`,
 };
 

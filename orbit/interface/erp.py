@@ -648,6 +648,40 @@ def stock_armazem(warehouse: str, q: str = ""):
 
 
 @frappe.whitelist()
+def folha_contagem(warehouse: str = "", com_zeros: int = 0):
+    """Folha de contagem para conferir o inventário (22-12-2026, pedido do Vítor): uma linha por artigo e por
+    armazém — Código, Designação, Quantidade, Armazém — e a coluna Contagem fica em branco para quem conta.
+    Sem armazém: todos os que a pessoa vê. Só artigos com stock, salvo com_zeros (os que já tiveram movimento)."""
+    _guarda()
+    if not frappe.has_permission("Bin", "read"):
+        frappe.throw(_("Sem acesso ao stock."), frappe.PermissionError)
+    filtros = {}
+    if warehouse:
+        frappe.get_doc("Warehouse", warehouse).check_permission("read")
+        filtros["warehouse"] = warehouse
+    if not int(com_zeros or 0):
+        filtros["actual_qty"] = ["!=", 0]
+    bins = frappe.get_list("Bin", fields=["item_code", "warehouse", "actual_qty"], filters=filtros,
+                           limit_page_length=100000)
+    codigos = list({b.item_code for b in bins})
+    artigos = {}
+    for lote in [codigos[i:i + 2000] for i in range(0, len(codigos), 2000)]:
+        for i in frappe.get_all("Item", filters={"name": ["in", lote]}, fields=["name", "item_name", "stock_uom", "disabled"]):
+            artigos[i.name] = i
+    linhas = []
+    for b in bins:
+        i = artigos.get(b.item_code)
+        if not i or (i.disabled and not b.actual_qty):
+            continue
+        linhas.append({"codigo": b.item_code, "designacao": i.item_name or b.item_code, "qtd": b.actual_qty,
+                       "unidade": i.stock_uom or "", "armazem": b.warehouse})
+    linhas.sort(key=lambda x: (x["codigo"], x["armazem"]))
+    empresa = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
+    return {"armazem": warehouse or "", "empresa": empresa or "", "data": frappe.utils.now_datetime().strftime("%d-%m-%Y %H:%M"),
+            "linhas": linhas}
+
+
+@frappe.whitelist()
 def pessoas():
     """Diretório, quem está ausente hoje e o saldo de férias de quem está a ver."""
     _guarda()
