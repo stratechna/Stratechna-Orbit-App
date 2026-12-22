@@ -6972,7 +6972,7 @@ const ErpStock = {
     const folhaParams = () => ({ warehouse: fc.value.armazem, marca: fc.value.marca, com_zeros: fc.value.zeros ? 1 : 0 });
     const folhaCsv = async () => { fc.value.a = true; let f;
       try { f = await api("erp.folha_contagem", folhaParams()); } finally { fc.value.a = false; } if (!f) return;
-      const linhas = [["Código", "Designação", "Qtd", "Armazém", "Contagem"]].concat(f.linhas.map((x) => [x.codigo, x.designacao, x.qtd, x.armazem, ""]));
+      const linhas = [["Código", "Designação", "Qtd", "Armazém", "Contagem"]].concat(f.linhas.map((x) => [x.codigo, x.designacao, x.qtd, x.armazem_nome || x.armazem, ""]));
       const csv = linhas.map((l) => l.map((c) => '"' + String(c ?? "").replace(/"/g, '""') + '"').join(";")).join("\n");
       const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
       el.download = "folha-contagem-" + ((f.marca ? f.marca + "-" : "") + (f.armazem || "todos-armazens")).replace(/[^\w-]+/g, "-") + ".csv"; el.click(); };

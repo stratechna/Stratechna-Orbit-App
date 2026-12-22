@@ -647,6 +647,15 @@ def stock_armazem(warehouse: str, q: str = ""):
             "total_valor": sum(x["valor"] or 0 for x in out)}
 
 
+def _sem_sigla(armazem: str) -> str:
+    """«Armazém Arnox - JFLDA» → «Armazém Arnox»: a sigla da empresa no fim do nome não ajuda quem conta."""
+    siglas = frappe.cache().get_value("orbit_siglas_empresa", lambda: [c.abbr for c in frappe.get_all("Company", fields=["abbr"])])
+    for s in siglas or []:
+        if s and armazem.endswith(" - " + s):
+            return armazem[: -len(s) - 3]
+    return armazem
+
+
 def _folha_dados(warehouse: str = "", com_zeros: int = 0, marca: str = "") -> dict:
     """Folha de contagem para conferir o inventário (22-12-2026, pedido do Vítor): uma linha por artigo e por
     armazém — Código, Designação, Quantidade, Armazém — e a coluna Contagem fica em branco para quem conta.
@@ -677,8 +686,11 @@ def _folha_dados(warehouse: str = "", com_zeros: int = 0, marca: str = "") -> di
         it = artigos.get(b.item_code)
         if not it or (it.disabled and not b.actual_qty) or (marca and (it.brand or "") != marca):
             continue
+        unidade = it.stock_uom or ""
+        if unidade.lower() in ("nos", "unit", "unidade", "unidades", "un", "uni"):
+            unidade = "Un"   # «Nos» é o nome interno do ERPNext para unidades
         linhas.append({"codigo": b.item_code, "designacao": it.item_name or b.item_code, "qtd": b.actual_qty,
-                       "unidade": it.stock_uom or "", "armazem": b.warehouse})
+                       "unidade": unidade, "armazem": b.warehouse, "armazem_nome": _sem_sigla(b.warehouse)})
     linhas.sort(key=lambda x: (x["codigo"], x["armazem"]))
     empresa = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
     return {"armazem": warehouse or "", "marca": marca or "", "empresa": empresa or "",
@@ -711,7 +723,7 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
     corpo = "".join(
         f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}</td>'
         f'<td class="n">{num(x["qtd"])}{(" " + esc(x["unidade"])) if x["unidade"] else ""}</td>'
-        f'<td>{esc(x["armazem"])}</td><td class="cont">&nbsp;</td></tr>' for x in f["linhas"])
+        f'<td class="a">{esc(x["armazem_nome"])}</td><td class="cont">&nbsp;</td></tr>' for x in f["linhas"])
     titulo = "Folha de contagem" + (f" — {esc(f['marca'])}" if f["marca"] else "")
     onde = f"Armazém: {esc(f['armazem'])}" if f["armazem"] else "Todos os armazéns"
     html = f"""<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><style>
@@ -721,7 +733,7 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
       tr {{ page-break-inside: avoid; }}
       th {{ text-align: left; font-size: 8pt; text-transform: uppercase; border-bottom: 1.5px solid #161a1d; padding: 5px 5px; }}
       td {{ padding: 8px 5px; border-bottom: 1px solid #d5d8dc; vertical-align: bottom; }}
-      td.c {{ white-space: nowrap; }} td.n, th.n {{ text-align: right; white-space: nowrap; }}
+      td.c, td.a {{ white-space: nowrap; }} td.n, th.n {{ text-align: right; white-space: nowrap; }}
       td.cont {{ width: 26mm; border-bottom: 1px solid #161a1d; }}
       table.assina {{ margin-top: 16mm; }} table.assina td {{ border: 0; border-top: 1px solid #161a1d; color: #555; font-size: 8.5pt; padding-top: 4px; width: 30%; }}
       table.assina td.esp {{ border-top: 0; width: 5%; }}
