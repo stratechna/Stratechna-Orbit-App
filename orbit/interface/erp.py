@@ -813,8 +813,12 @@ def inventario_pdf(warehouse: str = "", marca: str = "", com_valores: int = 1, c
     taxa = {}
     if valores and linhas:
         for b in frappe.get_all("Bin", filters={"item_code": ["in", list({x["codigo"] for x in linhas})]},
-                                fields=["item_code", "warehouse", "valuation_rate"], limit_page_length=100000):
-            taxa[(b.item_code, b.warehouse)] = b.valuation_rate or 0
+                                fields=["item_code", "warehouse", "valuation_rate", "stock_value"], limit_page_length=100000):
+            taxa[(b.item_code, b.warehouse)] = (b.valuation_rate or 0, b.stock_value or 0)
+    # 22-12-2026: o valor é o que o ERPNext guarda pelo método de custeio da empresa (FIFO na JF), nunca preço de venda.
+    metodo = frappe.db.get_single_value("Stock Settings", "valuation_method") or "FIFO"
+    metodo_txt = {"FIFO": "custo FIFO (primeiro a entrar, primeiro a sair)", "Moving Average": "custo médio ponderado",
+                  "LIFO": "custo LIFO"}.get(metodo, metodo)
     m = frappe.get_cached_doc("Brand", marca) if marca and frappe.db.exists("Brand", marca) else None
     cor = (m.get("orbit_cor") if m else None) or "#22303d"
     logo = _imagem(m.image) if m and m.image else None
@@ -825,8 +829,9 @@ def inventario_pdf(warehouse: str = "", marca: str = "", com_valores: int = 1, c
     total_qtd = total_valor = 0
     corpo = ""
     for x in linhas:
-        unit = taxa.get((x["codigo"], x["armazem"]), 0) if valores else 0
-        valor = unit * x["qtd"]
+        unit, valor = taxa.get((x["codigo"], x["armazem"]), (0, 0)) if valores else (0, 0)
+        if x["qtd"] and valor:
+            unit = valor / x["qtd"]
         total_qtd += x["qtd"]; total_valor += valor
         series = f'<div class="sn">{esc(", ".join(x["series"]))}</div>' if x["series"] else ""
         corpo += (f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}{series}</td>'
@@ -834,8 +839,8 @@ def inventario_pdf(warehouse: str = "", marca: str = "", com_valores: int = 1, c
                   f'<td class="a">{esc(x["armazem_nome"])}</td>'
                   + (f'<td class="n">{eur(unit) if unit else "—"}</td><td class="n">{eur(valor) if unit else "—"}</td>' if valores else "")
                   + "</tr>")
-    sem_custo = sum(1 for x in linhas if valores and not taxa.get((x["codigo"], x["armazem"])))
-    cab_val = '<th class="n">Custo médio</th><th class="n">Valor</th>' if valores else ""
+    sem_custo = sum(1 for x in linhas if valores and not taxa.get((x["codigo"], x["armazem"]), (0, 0))[1])
+    cab_val = '<th class="n">Custo unit.</th><th class="n">Valor</th>' if valores else ""
     rodape = (f'<tr class="tot"><td colspan="2">Total · {len(linhas)} artigos</td><td class="n">{num(total_qtd)}</td><td></td>'
               + (f'<td></td><td class="n">{eur(total_valor)}</td>' if valores else "") + "</tr>")
     onde = f"Armazém: {esc(_sem_sigla(f['armazem']))}" if f["armazem"] else "Todos os armazéns"
@@ -861,7 +866,7 @@ def inventario_pdf(warehouse: str = "", marca: str = "", com_valores: int = 1, c
     <table class="l"><thead><tr><th>Código</th><th>Designação / n.º de série</th><th class="n">Qtd</th><th>Armazém</th>{cab_val}</tr></thead>
     <tbody>{corpo}{rodape}</tbody></table>
     {f'<div class="nota">{sem_custo} artigo(s) sem custo registado no Orbit («—»), fora do valor total.</div>' if sem_custo else ""}
-    {'<div class="nota">Valores ao custo médio ponderado, sem IVA.</div>' if valores else ""}
+    {f'<div class="nota">Valorização ao {metodo_txt}, sem IVA.</div>' if valores else ""}
     <table class="assina"><tr><td>Responsável pelo inventário</td><td class="esp"></td><td>Data e assinatura</td></tr></table>
     </body></html>"""
     pdf = get_pdf(html, {"page-size": "A4", "margin-top": "12mm", "margin-bottom": "16mm", "margin-left": "11mm",

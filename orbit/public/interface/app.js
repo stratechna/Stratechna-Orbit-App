@@ -7030,7 +7030,7 @@ const ErpStock = {
         <div style="border-top:1px solid var(--linha, #e3e6e9);padding-top:10px;display:flex;flex-direction:column;gap:8px">
           <b>Inventário para apresentar</b>
           <span style="font-size:13px;opacity:.75">Depois de registar a contagem no stock: PDF com o logótipo e a cor da marca, os números de série e o total.</span>
-          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="fc.valores"> Com custo médio e valor</label>
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="fc.valores"> Com custo e valor (método de custeio do stock)</label>
           <div style="display:flex;justify-content:flex-end"><button class="btn prim" :disabled="!folhaPronta" @click="inventarioPdf">Inventário (PDF)</button></div>
         </div>
       </div></div></div>
