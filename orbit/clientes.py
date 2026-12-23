@@ -144,8 +144,17 @@ def acertar_principais(cliente: str, morada: str | None = None, forcar_morada: b
         return {}
     atual = frappe.db.get_value("Customer", cliente, ["customer_primary_address", "customer_primary_contact"], as_dict=True)
     mudar = {}
-    if morada and _existe("Address", morada) and _ligado("Address", morada, cliente) and (
-            forcar_morada or not _ligado("Address", atual.customer_primary_address, cliente)) \
+    if not (morada and _existe("Address", morada) and _ligado("Address", morada, cliente)):
+        morada = None
+        if not _ligado("Address", atual.customer_primary_address, cliente):
+            # sem morada no CRM (ex.: clientes importados do Sage): a melhor já ligada ao cliente
+            a = frappe.db.sql("""select a.name from `tabAddress` a join `tabDynamic Link` l on l.parent = a.name
+                                 and l.parenttype = 'Address' and l.link_doctype = 'Customer' and l.link_name = %s
+                                 where ifnull(a.disabled, 0) = 0
+                                 order by a.is_primary_address desc, (a.address_type = 'Billing') desc, a.creation
+                                 limit 1""", cliente)
+            morada = a[0][0] if a else None
+    if morada and (forcar_morada or not _ligado("Address", atual.customer_primary_address, cliente)) \
             and atual.customer_primary_address != morada:
         from frappe.contacts.doctype.address.address import get_address_display
         mudar["customer_primary_address"] = morada
@@ -167,18 +176,18 @@ def acertar_principais(cliente: str, morada: str | None = None, forcar_morada: b
 def acertar_todos(gravar: bool = False) -> dict:
     """Passagem única pelos clientes que já existem (só preenche o que está vazio ou inválido). Sem gravar = ensaio."""
     feitos, total = [], 0
-    for o in frappe.get_all("CRM Organization", filters={"customer": ["is", "set"]}, fields=["name", "customer", "address"]):
-        if not _existe("Customer", o.customer):
-            continue
+    da_org = {o.customer: o.address for o in frappe.get_all("CRM Organization", filters={"customer": ["is", "set"]},
+                                                             fields=["customer", "address"])}
+    for c in frappe.get_all("Customer", pluck="name"):
         total += 1
         if gravar:
-            m = acertar_principais(o.customer, morada=o.address)
+            m = acertar_principais(c, morada=da_org.get(c))
         else:
             frappe.db.savepoint("orbit_principais")
-            m = acertar_principais(o.customer, morada=o.address)
+            m = acertar_principais(c, morada=da_org.get(c))
             frappe.db.rollback(save_point="orbit_principais")
         if m:
-            feitos.append({"cliente": o.customer, **{k: v for k, v in m.items() if k != "primary_address"}})
+            feitos.append({"cliente": c, **{k: v for k, v in m.items() if k != "primary_address"}})
     if gravar:
         frappe.db.commit()
     return {"clientes": total, "acertados": len(feitos), "lista": feitos}
