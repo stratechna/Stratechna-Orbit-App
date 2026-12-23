@@ -14,7 +14,10 @@ import frappe
 from orbit.faturacao.base import MOTIVOS_ISENCAO, codigo_motivo, opcao_motivo
 
 ITT = "Item Tax Template"
-MODELOS = {"M13": "IVA 0 % — margem M13"}
+# 23-12-2026 (Vítor): só as quatro taxas (isento, 6, 13, 23 %) por empresa; o motivo vai na linha ou no ARTIGO
+# (`Item.orbit_motivo_isencao`), nunca num modelo próprio. O «IVA 0 % — margem M13» deixa de se criar e os que
+# existem ficam desactivados (orbit/faturacao/iva_omissao.py passa os artigos para «IVA venda isento» + M13).
+MODELOS = {}
 
 
 def garantir():
@@ -28,6 +31,11 @@ def garantir():
                                   "description": "As linhas com este modelo saem sem IVA com este motivo (ex.: bens em "
                                                  "segunda mão no regime da margem, M13)."})
         frappe.clear_cache(doctype=ITT)
+    if frappe.db.exists("DocType", "Item") and not frappe.db.get_value("Custom Field", {"dt": "Item", "fieldname": "orbit_motivo_isencao"}):
+        create_custom_field("Item", {**MOTIVO, "insert_after": "taxes", "module": "Orbit",
+                                     "description": "Só nos artigos sem IVA (ex.: bens em segunda mão — M13); vai para as "
+                                                    "linhas e para o programa certificado."})
+        frappe.clear_cache(doctype="Item")
     for empresa in frappe.get_all("Company", pluck="name"):
         for codigo, titulo in MODELOS.items():
             garantir_modelo(empresa, codigo, titulo)
@@ -73,6 +81,11 @@ def motivo_da_linha(linha) -> str:
     proprio = codigo_motivo(linha.get("orbit_motivo_isencao"))
     if proprio:
         return proprio
+    # 23-12-2026: o motivo da ficha do artigo (ex.: usados M13, deslocações M07)
+    if linha.get("item_code") and frappe.get_meta("Item").has_field("orbit_motivo_isencao"):
+        do_artigo = codigo_motivo(frappe.db.get_value("Item", linha.get("item_code"), "orbit_motivo_isencao"))
+        if do_artigo:
+            return do_artigo
     modelo = linha.get("item_tax_template")
     if not modelo or not frappe.get_meta(ITT).has_field("orbit_motivo_isencao"):
         return ""
