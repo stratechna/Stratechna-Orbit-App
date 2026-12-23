@@ -1449,6 +1449,8 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .transp-col input,.transp-col select,.transp-col textarea{width:100%;box-sizing:border-box}
 .transp-col .link{align-self:flex-start;font-size:13px}
 .transp-cp{display:grid;grid-template-columns:110px 1fr;gap:8px}
+.transp-agora{display:flex;gap:8px;align-items:center}.transp-agora input{flex:1;min-width:0}.transp-agora .btn{white-space:nowrap}
+.mol-cf{display:grid;gap:6px;margin-top:4px;max-width:420px}.mol-cf input,.mol-cf textarea{width:100%;box-sizing:border-box}
 @media (max-width:900px){.transp-grelha{grid-template-columns:1fr}}
 
 /* 23-12-2026: emissão pela ordem do Moloni — Cliente | Documento, depois secções que abrem e fecham */

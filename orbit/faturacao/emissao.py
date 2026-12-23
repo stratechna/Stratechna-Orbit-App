@@ -16,7 +16,7 @@ import json
 import re
 
 import frappe
-from frappe.utils import add_to_date, flt, now_datetime
+from frappe.utils import cstr, add_to_date, flt, now_datetime
 
 from orbit.faturacao.base import Cliente, ErroFaturacao, Linha, Pedido, codigo_motivo, opcao_motivo
 from orbit.faturacao import ecovalor
@@ -357,9 +357,15 @@ def periodico():
 # ── da fatura do ERPNext para o pedido ──────────────────────────────────────
 
 def _com_textos_eco(doc, notas) -> str:
-    """As observações com os textos obrigatórios das taxas ambientais usadas (entidade gestora, n.º de registo…)."""
+    """As observações com os textos obrigatórios das taxas ambientais usadas (entidade gestora, n.º de registo…) e,
+    no Consumidor Final, o nome e a morada escritos no documento (o Moloni não os aceita na ficha do documento)."""
     t = ecovalor.textos(doc)
     n = (notas or "").strip()
+    if doc.get("orbit_cf_nome") or doc.get("orbit_cf_morada"):
+        cf = ", ".join(x for x in (cstr(doc.get("orbit_cf_nome")).strip(), " ".join(cstr(doc.get("orbit_cf_morada")).split()),
+                                   " ".join(x for x in (doc.get("orbit_cf_cp"), doc.get("orbit_cf_localidade")) if x)) if x)
+        if cf and cf not in n:
+            n = ("Cliente: " + cf + "\n" + n).strip()
     if t and t not in n:
         n = (n + "\n" + t).strip()
     return n[:1000]
