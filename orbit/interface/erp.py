@@ -518,6 +518,10 @@ def recalcular(doctype: str, dados: str):
         else:
             if hasattr(d, "set_missing_values"):
                 d.set_missing_values(for_validate=True)
+            # 23-12-2026: sem impostos, o IVA vem dos artigos (Accounts Settings «add_taxes_from_item_tax_template»),
+            # como faz o ERPNext ao gravar — sem isto o ecrã mostrava 0 % até gravar
+            if hasattr(d, "set_taxes_and_charges") and not d.get("taxes"):
+                d.set_taxes_and_charges()
             if doctype == "Quotation":   # propostas: características, transporte e montagem como ao gravar
                 from orbit.propostas.regras import antes_de_validar
                 antes_de_validar(d)

@@ -101,6 +101,12 @@ def aplicar(gravar=0, taxa=23, isentos=None):
             if gravar:
                 frappe.db.set_value("Item Tax Template", e.name, "disabled", 1)
 
+    # 3b. documento sem impostos → as linhas de IVA vêm dos modelos dos artigos (opção do próprio ERPNext)
+    if not frappe.db.get_single_value("Accounts Settings", "add_taxes_from_item_tax_template"):
+        relatorio["impostos_dos_artigos"] = "ligar"
+        if gravar:
+            frappe.db.set_single_value("Accounts Settings", "add_taxes_from_item_tax_template", 1)
+
     # 4. grupo de topo: a omissão de cada empresa primeiro, depois todos os outros modelos activos
     raiz = _raiz()
     relatorio["grupo"] = raiz
