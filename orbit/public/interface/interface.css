@@ -1465,3 +1465,21 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .mol-sec[open]>summary::before{transform:rotate(45deg)}
 .mol-outros>summary h2{font-size:14px;color:var(--ink-2,#5b6470)}
 @media (max-width:900px){.mol-topo{grid-template-columns:1fr}}
+
+/* 23-12-2026: segunda passagem pelo Moloni — data e série no topo, caixa do cliente, totais dentro dos artigos */
+.mol-linha1{display:grid;grid-template-columns:170px 170px minmax(200px,1fr) auto;gap:12px;align-items:start}
+.mol-linha1 label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-2,#5b6470)}
+.mol-caixa{padding:0;overflow:hidden}
+.mol-caixa-tit{background:var(--surface-2,#f1f4f8);border-bottom:1px solid var(--line,#e3e7ec);padding:10px 16px;font-weight:600}
+.mol-caixa-corpo{padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.mol-cli{display:grid;grid-template-columns:110px 130px 1fr;gap:14px;background:var(--surface-2,#f6f8f9);padding:10px 12px}
+.mol-cli .sub{font-size:12px}
+.mol-cli-dados{display:flex;flex-direction:column;gap:1px;font-size:13px}
+.mol-campo{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-2,#5b6470);max-width:420px}
+.mol-resumo{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2,#5b6470);margin-top:6px}
+.mol-resumo textarea{width:100%;box-sizing:border-box}
+.mol-totais{display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding:6px 4px 0;font-size:14px}
+.mol-totais>div{display:grid;grid-template-columns:180px 120px;text-align:right;gap:12px}
+.mol-totais .mol-total{font-size:17px;border-top:1px solid var(--line,#e3e7ec);padding-top:6px}
+.mol-fim{display:flex;justify-content:flex-end;gap:10px;padding:4px 0 10px}
+@media (max-width:900px){.mol-linha1{grid-template-columns:1fr 1fr}.mol-cli{grid-template-columns:1fr 1fr}.mol-cli-dados{grid-column:1/-1}}

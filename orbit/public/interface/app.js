@@ -4952,7 +4952,7 @@ const ErpEmitir = {
     const ro = computed(() => !podeGravar.value || (doc.value?.docstatus || 0) !== 0);
     const docstatus = computed(() => doc.value?.docstatus || 0);
     let ultima = "", tr0;
-    const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d.customer, d.orbit_marca, d.taxes_and_charges, (d.items || []).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.warehouse, l.item_tax_template])]); };
+    const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d.customer, d.orbit_marca, d.taxes_and_charges, d.additional_discount_percentage, d.currency, (d.items || []).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.warehouse, l.item_tax_template])]); };
     let nRec = 0;
     const recalcular = async () => { if (ro.value) return; const n = ++nRec; const enviado = JSON.parse(JSON.stringify(doc.value));
       const r = await api("erp.recalcular", { doctype: props.dt, dados: JSON.stringify(enviado) }, true).catch(() => null);
@@ -5101,29 +5101,41 @@ const ErpEmitir = {
     <div v-if="aviso" class="aviso">{{ aviso }}</div>
     <div class="prop-corpo">
       <div class="prop-principal">
-        <div class="mol-topo">
-        <section class="cartao mol-bloco" aria-label="Cliente"><h2>Cliente</h2>
-          <label>Cliente<ClienteProcura v-model="doc.customer" :ro="ro" @contacto="(c)=>{ if(!doc.contact_person) doc.contact_person=c }"/></label>
-          <div v-if="doc.customer" class="mol-cli"><span><b>NIF</b> {{ transpDados.nif || 'Consumidor final' }}</span><span v-if="transpDados.cliente && transpDados.cliente.morada"><b>Morada</b> {{ transpDados.cliente.morada.replace(/\n/g, ', ') }}<template v-if="transpDados.cliente.cp">, {{ transpDados.cliente.cp }} {{ transpDados.cliente.localidade }}</template></span>
-            <span v-else class="sub">Sem morada no cliente</span></div>
-          <label>Ao cuidado de<ContactoProcura v-model="doc.contact_person" :parte="doc.customer" tipo="Customer" :ro="ro"/></label>
-        </section>
-        <section class="cartao mol-bloco" :aria-label="fatura ? 'Dados da fatura' : 'Dados da guia'"><h2>Documento</h2>
-          <div v-if="marcas.length"><div class="sub" style="font-size:13px">Série (marca que {{ fatura ? 'vende' : 'envia' }})</div>
-            <div class="prop-chips"><button v-for="m in marcas" :key="m.name" type="button" :disabled="ro" :class="{ativo: doc.orbit_marca===m.name}" @click="doc.orbit_marca=m.name"><span :style="{background: m.orbit_cor || '#5b6470'}"></span>{{ m.name }}</button></div></div>
-          <div class="mol-grelha">
-            <label>Data<input type="date" v-model="doc.posting_date" :disabled="ro"></label>
-            <label v-if="fatura">Vencimento<input type="date" v-model="doc.due_date" :disabled="ro"></label>
-            <label v-else>Armazém<ErpLigacao v-model="doc.set_warehouse" alvo="Warehouse" :ro="ro" :filtros="JSON.stringify({is_group: 0, company: doc.company})"/></label>
-            <label>A sua referência<input v-model="doc.po_no" :disabled="ro" placeholder="N.º de encomenda do cliente"></label>
+        <section class="cartao mol-bloco" :aria-label="fatura ? 'Dados da fatura' : 'Dados da guia'">
+          <div class="mol-linha1">
+            <label>Data de emissão<input type="date" v-model="doc.posting_date" :disabled="ro"></label>
+            <label v-if="marcas.length">Série<select :value="doc.orbit_marca || ''" :disabled="ro" @change="doc.orbit_marca = $event.target.value"><option value="">— escolher —</option><option v-for="m in marcas" :key="m.name" :value="m.name">{{ m.name }}</option></select></label>
+            <label v-if="!fatura">Armazém de saída<ErpLigacao v-model="doc.set_warehouse" alvo="Warehouse" :ro="ro" :filtros="JSON.stringify({is_group: 0, company: doc.company})"/></label>
+            <span class="sub" style="font-size:12px;align-self:end;padding-bottom:8px">{{ fatura ? 'Faturada' : 'Emitida' }} por <b>{{ doc.company }}</b></span>
           </div>
-          <div class="sub" style="font-size:12px">{{ fatura ? 'Faturada' : 'Emitida' }} por <b>{{ doc.company }}</b></div>
         </section>
-        </div>
-        <details class="cartao mol-sec" :open="!!origens.length || undefined"><summary><h2>Documentos relacionados</h2><span v-if="origens.length" class="etq">{{ origens.length }}</span></summary>
+        <section class="cartao mol-caixa" aria-label="Cliente"><div class="mol-caixa-tit">Cliente</div>
+          <div class="mol-caixa-corpo">
+            <ClienteProcura v-model="doc.customer" :ro="ro" @contacto="(c)=>{ if(!doc.contact_person) doc.contact_person=c }"/>
+            <div v-if="doc.customer" class="mol-cli">
+              <div><div class="sub">Código</div><b>{{ transpDados.codigo || doc.customer }}</b></div>
+              <div><div class="sub">Contribuinte</div><b>{{ transpDados.nif || 'Consumidor final' }}</b></div>
+              <div class="mol-cli-dados"><b>{{ doc.customer_name || doc.customer }}</b>
+                <template v-if="transpDados.cliente && transpDados.cliente.morada"><span v-for="(x, k) in transpDados.cliente.morada.split('\n')" :key="k">{{ x }}</span><span>{{ transpDados.cliente.cp }} {{ transpDados.cliente.localidade }}</span><span v-if="transpDados.cliente.pais">{{ transpDados.cliente.pais }}</span></template>
+                <span v-else class="sub">Sem morada no cliente</span>
+                <span v-if="transpDados.telefone">Telefone: {{ transpDados.telefone }}</span><span v-if="transpDados.email">E-mail: {{ transpDados.email }}</span></div>
+            </div>
+            <label class="mol-campo">Ao cuidado de<ContactoProcura v-model="doc.contact_person" :parte="doc.customer" tipo="Customer" :ro="ro"/></label>
+          </div>
+        </section>
+        <details class="cartao mol-sec"><summary><h2>Dados financeiros</h2><span v-if="fatura && doc.due_date" class="sub" style="font-size:12px">vence a {{ doc.due_date.split('-').reverse().join('-') }}</span></summary>
+          <div class="mol-grelha" style="padding-top:10px">
+            <label v-if="fatura">Data de vencimento<input type="date" v-model="doc.due_date" :disabled="ro"></label>
+            <label>Referência do cliente<input v-model="doc.po_no" :disabled="ro" placeholder="N.º de encomenda do cliente"></label>
+            <label v-if="fatura">Desconto global (%)<input type="number" min="0" max="100" step="0.01" v-model.number="doc.additional_discount_percentage" :disabled="ro" style="text-align:right"></label>
+            <label>Moeda<ErpLigacao v-model="doc.currency" alvo="Currency" :ro="ro"/></label>
+          </div>
+        </details>
+        <details class="cartao mol-sec" :open="!!origens.length || undefined"><summary><h2>Documentos relacionados</h2><span v-if="origens.length || assoc.length" class="etq">{{ origens.length + assoc.length }}</span></summary>
           <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
             <div v-if="origens.length" class="sub">Linhas importadas de <template v-for="(o, i) in origens" :key="o.n">{{ i ? ', ' : '' }}<a :href="irErp(o.dt, o.n)">{{ ROT_DT[o.dt] || o.dt }} {{ o.n }}</a></template></div>
-            <div v-else class="sub">Sem documentos relacionados.</div>
+            <div v-for="x in assoc" :key="x.doctype+x.name" class="sub"><a :href="irErp(x.doctype, x.name)"><b>{{ x.tipo }}</b> {{ x.name }}</a> · {{ x.docstatus===0 ? 'Rascunho' : statusPt(x.estado) }}</div>
+            <div v-if="!origens.length && !assoc.length" class="sub">Relacionar este documento com outros.</div>
             <div v-if="!ro"><button type="button" class="btn" @click="abrirImportar">Importar de {{ fatura ? 'orçamento, encomenda ou guia' : 'encomenda ou fatura' }}…</button></div>
           </div>
         </details>
@@ -5134,11 +5146,14 @@ const ErpEmitir = {
           </div>
           <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px">
             <table class="tab-emitir" style="width:100%;border-collapse:collapse;min-width:620px;font-size:13px">
-              <thead><tr><th style="text-align:left">Artigo</th><th>Qtd</th><th>Preço un.</th><th v-if="fatura">Desc. %</th><th>IVA</th><th>Total s/ IVA</th><th v-if="!ro"></th></tr></thead>
+              <thead><tr><th style="text-align:left;width:130px">Referência</th><th style="text-align:left">Designação</th><th>Qtd.</th><th>Preço uni.</th><th v-if="fatura">Desconto (%)</th><th>Imposto</th><th>Total líquido</th><th v-if="!ro"></th></tr></thead>
               <tbody>
                 <template v-for="l in doc.items || []" :key="l.name"><tr>
-                  <td><div style="display:flex;gap:10px;align-items:flex-start"><img v-if="l.image" :src="l.image" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:6px;flex:none">
-                    <div style="min-width:0"><b>{{ l.item_name || l.item_code }}</b><div class="sub" style="font-size:12px">{{ l.item_code }}<template v-if="l.warehouse"> · {{ armCurto(l.warehouse) }}</template> · <button type="button" class="link" @click="linhaMais[l.name] = !linhaMais[l.name]">{{ linhaMais[l.name] ? 'menos opções' : 'mais opções' }}</button></div></div></div>
+                  <td style="vertical-align:top"><div style="display:flex;gap:8px;align-items:flex-start"><img v-if="l.image" :src="l.image" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;flex:none">
+                    <div style="min-width:0;font-size:12px"><a :href="irErp('Item', l.item_code)" target="_blank">{{ l.item_code }}</a><div v-if="l.warehouse" class="sub">{{ armCurto(l.warehouse) }}</div></div></div></td>
+                  <td><div style="min-width:0"><div style="display:flex;gap:4px;align-items:center"><input v-model="l.item_name" :disabled="ro" :aria-label="'Designação de ' + l.item_code" style="flex:1;min-width:160px">
+                    <button type="button" class="btn sm" :aria-label="linhaMais[l.name] ? 'Fechar o resumo e as opções da linha' : 'Abrir o resumo e as opções da linha'" @click="linhaMais[l.name] = !linhaMais[l.name]">{{ linhaMais[l.name] ? '▴' : '▾' }}</button></div>
+                    <label v-if="linhaMais[l.name]" class="mol-resumo">Resumo<textarea rows="2" v-model="l.description" :disabled="ro" maxlength="250"></textarea></label></div>
                     <div v-if="sl[l.item_code] && sl[l.item_code].lote" class="sl-campo"><label>Lote<span class="obrig">*</span>
                       <select v-model="l.batch_no" :disabled="ro" @change="l.use_serial_batch_fields=1"><option value="">— escolher —</option><option v-for="b in sl[l.item_code].lotes" :key="b.lote" :value="b.lote">{{ b.lote }}{{ b.validade ? ' · val. ' + b.validade : '' }}</option></select></label></div>
                     <div v-if="sl[l.item_code] && sl[l.item_code].serie" class="sl-campo"><div class="sub" style="font-size:12px">N.º de série <b>{{ nSeries(l) }} de {{ Math.abs(l.qty || 0) }}</b><span class="obrig">*</span></div>
@@ -5160,10 +5175,17 @@ const ErpEmitir = {
                   <td style="text-align:right;font-weight:600;vertical-align:top">{{ moeda(l.amount) }}</td>
                   <td v-if="!ro" style="vertical-align:top"><button type="button" class="btn sm" @click="remover(l)" aria-label="Remover linha">×</button></td>
                 </tr>
-                <tr v-if="linhaMais[l.name]"><td :colspan="(fatura ? 6 : 5) + (ro ? 0 : 1)" style="padding:0"><ErpLinhaCampos :doctype="dt + ' Item'" :linha="l" :parent="doc" :ro="ro" :excluir="['item_code','item_name','qty','rate','discount_percentage','amount','serial_no','batch_no','serial_and_batch_bundle','use_serial_batch_fields','item_tax_template','orbit_motivo_isencao','image','image_view','net_rate','net_amount','distributed_discount_amount','stock_uom','stock_qty','price_list_rate','discount_amount','stock_uom_rate','item_tax_rate']"/></td></tr></template>
-                <tr v-if="!(doc.items||[]).length"><td :colspan="fatura ? 7 : 6" class="sub" style="text-align:center;padding:14px">Sem linhas — acrescente um artigo ou importe de outro documento.</td></tr>
+                <tr v-if="linhaMais[l.name]"><td :colspan="(fatura ? 7 : 6) + (ro ? 0 : 1)" style="padding:0"><ErpLinhaCampos :doctype="dt + ' Item'" :linha="l" :parent="doc" :ro="ro" :excluir="['item_code','item_name','qty','rate','discount_percentage','amount','serial_no','batch_no','serial_and_batch_bundle','use_serial_batch_fields','item_tax_template','orbit_motivo_isencao','image','image_view','net_rate','net_amount','distributed_discount_amount','stock_uom','stock_qty','price_list_rate','discount_amount','stock_uom_rate','item_tax_rate']"/></td></tr></template>
+                <tr v-if="!(doc.items||[]).length"><td :colspan="fatura ? 8 : 7" class="sub" style="text-align:center;padding:14px">Sem linhas — acrescente um artigo ou importe de outro documento.</td></tr>
               </tbody>
             </table>
+          </div>
+          <div class="mol-totais">
+            <div><span>Total ilíq.</span><b>{{ moeda(doc.net_total) }}</b></div>
+            <div v-if="doc.discount_amount"><span>Desconto global</span><b>−{{ moeda(doc.discount_amount) }}</b></div>
+            <div v-for="t in doc.taxes || []" :key="t.name || t.idx"><span>{{ t.description }}</span><b>{{ moeda(t.tax_amount) }}</b></div>
+            <div class="mol-total"><span>Total a pagar</span><b>{{ moeda(doc.grand_total) }}</b></div>
+            <div v-if="fatura && docstatus===1"><span>Em dívida</span><b>{{ moeda(doc.outstanding_amount) }}</b></div>
           </div>
         </section>
         <details class="cartao transp mol-sec" :open="temTransp || undefined" aria-label="Entrega e transporte">
@@ -5194,22 +5216,14 @@ const ErpEmitir = {
         </details>
         <details class="cartao mol-sec" open><summary><h2>Observações</h2></summary><textarea rows="3" v-model="doc.remarks" :disabled="ro" aria-label="Observações" style="width:100%;box-sizing:border-box;margin-top:8px"></textarea></details>
         <details class="cartao mol-sec mol-outros"><summary><h2>Outros campos</h2><span class="sub" style="font-size:12px">pouco usados</span></summary>
-        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP, ['po_no'])"/>
+        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP, ['po_no', 'currency', 'additional_discount_percentage'])"/>
         </details>
+        <div v-if="docstatus===0 && !ro" class="mol-fim">
+          <button v-if="novo || sujo" class="btn" :disabled="a" @click="gravar">Guardar rascunho</button>
+          <button class="btn prim" :disabled="a" @click="emitir">{{ fatura ? (doc.orbit_proforma_numero ? 'Converter em fatura' : 'Emitir fatura') : 'Emitir e comunicar à AT' }}</button>
+        </div>
       </div>
       <aside class="prop-lado" aria-label="Resumo">
-        <section class="cartao" aria-label="Documentos associados">
-          <h2>Documentos associados</h2>
-          <div v-if="!assoc.length && !origens.length" class="sub">Nenhum.</div>
-          <a v-for="x in assoc" :key="x.doctype+x.name" :href="irErp(x.doctype, x.name)" class="prop-tot" style="text-decoration:none;color:inherit"><span><b>{{ x.tipo }}</b> {{ x.name }}</span><span class="etq">{{ x.docstatus===0 ? 'Rascunho' : statusPt(x.estado) }}</span></a>
-        </section>
-        <section class="cartao">
-          <h2>Resumo</h2>
-          <div class="prop-tot"><span>Total sem IVA</span><span>{{ moeda(doc.net_total) }}</span></div>
-          <div class="prop-tot" v-for="t in doc.taxes || []" :key="t.name || t.idx"><span>{{ t.description }}</span><span>{{ moeda(t.tax_amount) }}</span></div>
-          <div class="prop-tot" style="border-top:2px solid var(--ink);padding-top:8px"><b>Total</b><b style="font-size:20px">{{ moeda(doc.grand_total) }}</b></div>
-          <div class="prop-tot" v-if="fatura && docstatus===1"><span>Em dívida</span><span>{{ moeda(doc.outstanding_amount) }}</span></div>
-        </section>
         <section class="cartao" aria-label="Programa certificado">
           <h2>{{ fatura ? 'Documento certificado' : 'Comunicação à AT' }}</h2>
           <div class="prop-tot"><span>N.º certificado</span><span>{{ doc.orbit_numero_certificado || '—' }}</span></div>
