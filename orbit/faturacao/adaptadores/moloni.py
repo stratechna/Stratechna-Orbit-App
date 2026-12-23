@@ -382,7 +382,7 @@ class Moloni(Adaptador):
         p.cliente.id_externo = str(cliente_id)        # quem chama guarda-o, para não voltar a procurar
         relacionados = None
         corpo = {"document_set_id": self._serie(p.tipo, p.series), "customer_id": cliente_id, "date": p.data,
-                 "expiration_date": p.vencimento or p.data, "our_reference": p.referencia[:60],
+                 "expiration_date": p.vencimento or p.data, "our_reference": p.referencia[:60], "your_reference": (p.referencia_cliente or "")[:60],
                  "notes": p.notas[:1000], "financial_discount": 0, "special_discount": 0,
                  "status": 0 if p.rascunho else 1}
         if self.cfg.get("prazo_id"):

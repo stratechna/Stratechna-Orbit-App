@@ -109,7 +109,8 @@ def dados(cliente: str = None, empresa: str = None, armazem: str = None, enderec
     """Para os botões «Preencher com os dados da sua empresa / do cliente» e a lista de viaturas."""
     from orbit.interface.api import _guarda
     _guarda()
-    return {"empresa": morada_empresa(empresa, armazem), "cliente": morada_cliente(cliente, endereco),
+    return {"nif": (frappe.db.get_value("Customer", cliente, "tax_id") or "") if cliente else "",
+            "empresa": morada_empresa(empresa, armazem), "cliente": morada_cliente(cliente, endereco),
             "matriculas": matriculas_do_cliente(cliente), "expedicao": list(EXPEDICAO)}
 
 

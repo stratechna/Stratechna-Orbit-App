@@ -5042,12 +5042,12 @@ const ErpEmitir = {
     const linhaMais = ref({});
     // 23-12-2026 (Vítor): «Entrega e transporte» como no Moloni — a guia tem-no sempre; a fatura quando acompanha a mercadoria
     const temTransp = computed(() => !fatura || !!doc.value?.orbit_transporte);
-    const transpDados = ref({ empresa: {}, cliente: {}, matriculas: [], expedicao: ["Viatura própria", "Viatura do cliente", "Transportadora"] });
+    const transpDados = ref({ nif: "", empresa: {}, cliente: {}, matriculas: [], expedicao: ["Viatura própria", "Viatura do cliente", "Transportadora"] });
     const carregarTransp = async () => { const d = doc.value; if (!d) return;
       const armazem = d.set_warehouse || ((d.items || []).find((l) => l.warehouse) || {}).warehouse || "";
       const r = await api("orbit.faturacao.transporte.dados", { cliente: d.customer || "", empresa: d.company || "", armazem, endereco: d.shipping_address_name || "" }).catch(() => null);
       if (r) transpDados.value = r; };
-    watch(() => doc.value ? [doc.value.customer, doc.value.company, doc.value.set_warehouse, temTransp.value].join("|") : "", () => { if (temTransp.value) carregarTransp(); }, { immediate: true });
+    watch(() => doc.value ? [doc.value.customer, doc.value.company, doc.value.set_warehouse, temTransp.value].join("|") : "", () => carregarTransp(), { immediate: true });
     const transpPreencher = (q) => { const d = doc.value; const m = (q === "carga" ? transpDados.value.empresa : transpDados.value.cliente) || {};
       if (!m.morada) { toast(q === "carga" ? "A empresa (ou o armazém) não tem morada" : "O cliente não tem morada"); return; }
       d["orbit_" + q + "_morada"] = m.morada; d["orbit_" + q + "_cp"] = m.cp || ""; d["orbit_" + q + "_localidade"] = m.localidade || ""; d["orbit_" + q + "_pais"] = m.pais || "Portugal"; };
@@ -5101,26 +5101,37 @@ const ErpEmitir = {
     <div v-if="aviso" class="aviso">{{ aviso }}</div>
     <div class="prop-corpo">
       <div class="prop-principal">
-        <section class="cartao prop-dados" :aria-label="fatura ? 'Dados da fatura' : 'Dados da guia'">
-          <div class="prop-marcas" v-if="marcas.length"><div class="sub">Marca que {{ fatura ? 'vende' : 'envia' }}</div>
-            <div class="prop-chips"><button v-for="m in marcas" :key="m.name" type="button" :disabled="ro" :class="{ativo: doc.orbit_marca===m.name}" @click="doc.orbit_marca=m.name"><span :style="{background: m.orbit_cor || '#5b6470'}"></span>{{ m.name }}</button></div>
-            <div class="sub">{{ fatura ? 'Faturada' : 'Emitida' }} por <b>{{ doc.company }}</b><template v-if="doc.orbit_marca"> · série da marca {{ doc.orbit_marca }} no programa certificado</template></div></div>
-          <div class="prop-campos">
-            <label>Empresa/Cliente<ClienteProcura v-model="doc.customer" :ro="ro" @contacto="(c)=>{ if(!doc.contact_person) doc.contact_person=c }"/></label>
-            <label>Ao cuidado de<ContactoProcura v-model="doc.contact_person" :parte="doc.customer" tipo="Customer" :ro="ro"/></label>
+        <div class="mol-topo">
+        <section class="cartao mol-bloco" aria-label="Cliente"><h2>Cliente</h2>
+          <label>Cliente<ClienteProcura v-model="doc.customer" :ro="ro" @contacto="(c)=>{ if(!doc.contact_person) doc.contact_person=c }"/></label>
+          <div v-if="doc.customer" class="mol-cli"><span><b>NIF</b> {{ transpDados.nif || 'Consumidor final' }}</span><span v-if="transpDados.cliente && transpDados.cliente.morada"><b>Morada</b> {{ transpDados.cliente.morada.replace(/\n/g, ', ') }}<template v-if="transpDados.cliente.cp">, {{ transpDados.cliente.cp }} {{ transpDados.cliente.localidade }}</template></span>
+            <span v-else class="sub">Sem morada no cliente</span></div>
+          <label>Ao cuidado de<ContactoProcura v-model="doc.contact_person" :parte="doc.customer" tipo="Customer" :ro="ro"/></label>
+        </section>
+        <section class="cartao mol-bloco" :aria-label="fatura ? 'Dados da fatura' : 'Dados da guia'"><h2>Documento</h2>
+          <div v-if="marcas.length"><div class="sub" style="font-size:13px">Série (marca que {{ fatura ? 'vende' : 'envia' }})</div>
+            <div class="prop-chips"><button v-for="m in marcas" :key="m.name" type="button" :disabled="ro" :class="{ativo: doc.orbit_marca===m.name}" @click="doc.orbit_marca=m.name"><span :style="{background: m.orbit_cor || '#5b6470'}"></span>{{ m.name }}</button></div></div>
+          <div class="mol-grelha">
             <label>Data<input type="date" v-model="doc.posting_date" :disabled="ro"></label>
             <label v-if="fatura">Vencimento<input type="date" v-model="doc.due_date" :disabled="ro"></label>
-            <template v-else>
-              <label>Armazém<ErpLigacao v-model="doc.set_warehouse" alvo="Warehouse" :ro="ro" :filtros="JSON.stringify({is_group: 0, company: doc.company})"/></label>
-            </template>
+            <label v-else>Armazém<ErpLigacao v-model="doc.set_warehouse" alvo="Warehouse" :ro="ro" :filtros="JSON.stringify({is_group: 0, company: doc.company})"/></label>
+            <label>A sua referência<input v-model="doc.po_no" :disabled="ro" placeholder="N.º de encomenda do cliente"></label>
           </div>
+          <div class="sub" style="font-size:12px">{{ fatura ? 'Faturada' : 'Emitida' }} por <b>{{ doc.company }}</b></div>
         </section>
-        <section class="cartao" aria-label="Linhas" style="display:flex;flex-direction:column;gap:10px">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <label v-if="!ro" class="cresce" style="min-width:220px"><span class="so-leitor">Adicionar artigo</span><ErpLigacao v-model="novaLinha" alvo="Item"/></label>
-            <button v-if="!ro" type="button" class="btn" @click="abrirImportar">Importar de {{ fatura ? 'proposta, encomenda ou guia' : 'encomenda ou fatura' }}…</button>
+        </div>
+        <details class="cartao mol-sec" :open="!!origens.length || undefined"><summary><h2>Documentos relacionados</h2><span v-if="origens.length" class="etq">{{ origens.length }}</span></summary>
+          <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
+            <div v-if="origens.length" class="sub">Linhas importadas de <template v-for="(o, i) in origens" :key="o.n">{{ i ? ', ' : '' }}<a :href="irErp(o.dt, o.n)">{{ ROT_DT[o.dt] || o.dt }} {{ o.n }}</a></template></div>
+            <div v-else class="sub">Sem documentos relacionados.</div>
+            <div v-if="!ro"><button type="button" class="btn" @click="abrirImportar">Importar de {{ fatura ? 'orçamento, encomenda ou guia' : 'encomenda ou fatura' }}…</button></div>
           </div>
-          <div v-if="origens.length" class="sub" style="background:var(--surface-2,#f6f8f9);border-radius:10px;padding:8px 12px">Linhas importadas de <template v-for="(o, i) in origens" :key="o.n">{{ i ? ', ' : '' }}<a :href="irErp(o.dt, o.n)">{{ ROT_DT[o.dt] || o.dt }} {{ o.n }}</a></template></div>
+        </details>
+        <section class="cartao" aria-label="Artigos" style="display:flex;flex-direction:column;gap:10px">
+          <h2 style="margin:0">Artigos</h2>
+          <div v-if="!ro" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <label class="cresce" style="min-width:220px"><span class="so-leitor">Pesquisar em artigos</span><ErpLigacao v-model="novaLinha" alvo="Item"/></label>
+          </div>
           <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px">
             <table class="tab-emitir" style="width:100%;border-collapse:collapse;min-width:620px;font-size:13px">
               <thead><tr><th style="text-align:left">Artigo</th><th>Qtd</th><th>Preço un.</th><th v-if="fatura">Desc. %</th><th>IVA</th><th>Total s/ IVA</th><th v-if="!ro"></th></tr></thead>
@@ -5155,8 +5166,9 @@ const ErpEmitir = {
             </table>
           </div>
         </section>
-        <section class="cartao transp" aria-label="Entrega e transporte">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Entrega e transporte</h2>
+        <details class="cartao transp mol-sec" :open="temTransp || undefined" aria-label="Entrega e transporte">
+          <summary><h2 style="margin:0">Entrega e transporte</h2><span v-if="temTransp && (doc.orbit_matricula || doc.vehicle_no)" class="etq">{{ doc.orbit_matricula || doc.vehicle_no }}</span></summary>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <label v-if="fatura && !devol" class="transp-sw"><input type="checkbox" :checked="!!doc.orbit_transporte" :disabled="ro" @change="doc.orbit_transporte = $event.target.checked ? 1 : 0; if ($event.target.checked) abrirTransp()"> Documento de transporte <span class="sub">(a fatura acompanha a mercadoria)</span></label></div>
           <div v-if="temTransp" class="transp-grelha">
             <div class="transp-col"><h3>Transporte</h3>
@@ -5179,9 +5191,11 @@ const ErpEmitir = {
           </div>
           <p v-if="temTransp" class="sub" style="margin:0;font-size:12px">Sem locais escritos, segue a morada do armazém (ou da empresa) como carga e a de entrega do cliente como descarga. A matrícula fica guardada no cliente.</p>
           <div v-if="temTransp && !ro"><button type="button" class="btn sm perigo" @click="transpLimpar">Eliminar dados de transporte</button></div>
-        </section>
-        <section class="cartao" aria-label="Observações"><label class="sub" style="display:flex;flex-direction:column;gap:4px">Observações<textarea rows="3" v-model="doc.remarks" :disabled="ro"></textarea></label></section>
-        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP)"/>
+        </details>
+        <details class="cartao mol-sec" open><summary><h2>Observações</h2></summary><textarea rows="3" v-model="doc.remarks" :disabled="ro" aria-label="Observações" style="width:100%;box-sizing:border-box;margin-top:8px"></textarea></details>
+        <details class="cartao mol-sec mol-outros"><summary><h2>Outros campos</h2><span class="sub" style="font-size:12px">pouco usados</span></summary>
+        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP, ['po_no'])"/>
+        </details>
       </div>
       <aside class="prop-lado" aria-label="Resumo">
         <section class="cartao" aria-label="Documentos associados">

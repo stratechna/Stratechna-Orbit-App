@@ -1450,3 +1450,18 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .transp-col .link{align-self:flex-start;font-size:13px}
 .transp-cp{display:grid;grid-template-columns:110px 1fr;gap:8px}
 @media (max-width:900px){.transp-grelha{grid-template-columns:1fr}}
+
+/* 23-12-2026: emissão pela ordem do Moloni — Cliente | Documento, depois secções que abrem e fecham */
+.mol-topo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mol-bloco{display:flex;flex-direction:column;gap:10px}
+.mol-bloco h2,.mol-sec h2{margin:0;font-size:16px}
+.mol-bloco label,.mol-grelha label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-2,#5b6470)}
+.mol-grelha{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.mol-cli{display:flex;flex-direction:column;gap:2px;font-size:13px;background:var(--surface-2,#f6f8f9);border-radius:8px;padding:8px 10px}
+.mol-cli b{font-weight:600;margin-right:4px}
+.mol-sec>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.mol-sec>summary::-webkit-details-marker{display:none}
+.mol-sec>summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin-right:2px}
+.mol-sec[open]>summary::before{transform:rotate(45deg)}
+.mol-outros>summary h2{font-size:14px;color:var(--ink-2,#5b6470)}
+@media (max-width:900px){.mol-topo{grid-template-columns:1fr}}

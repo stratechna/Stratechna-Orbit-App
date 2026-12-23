@@ -128,6 +128,7 @@ class Pedido:
     series: Optional[dict] = None              # 25-11-2026: séries da marca do documento ({"fatura": "SHX", …})
     associados: Optional[list] = None          # 25-11-2026: [(id_externo, valor)] — pró-forma, guias de origem
     transporte: Optional[dict] = None          # 25-11-2026, guias: carga, descarga, início, matrícula
+    referencia_cliente: str = ""               # 23-12-2026: «A sua referência» (po_no), como no Moloni
 
 
 @dataclass

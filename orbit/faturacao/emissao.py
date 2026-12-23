@@ -451,7 +451,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
                   rascunho=rascunho, origem_id_externo=origem, origem_valor=origem_valor,
                   motivo=si.get("orbit_motivo_nc") or "",
                   # 23-12-2026: a fatura que acompanha a mercadoria leva o transporte, como a guia
-                  transporte=_transporte_fatura(si, tipo))
+                  transporte=_transporte_fatura(si, tipo), referencia_cliente=si.get("po_no") or "")
 
 
 def _transporte_fatura(si, tipo):
@@ -487,7 +487,7 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
     return Pedido(tipo="guia", referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),
                   cliente=cliente, linhas=linhas, rascunho=rascunho, series=series_da_marca(lig, dn.get("orbit_marca")),
                   notas=(dn.get("instructions") or "")[:1000],
-                  transporte=transp)
+                  transporte=transp, referencia_cliente=dn.get("po_no") or "")
 
 
 def emitir_proforma_certificada(si):
