@@ -109,7 +109,8 @@ class Linha:
     resumo: str = ""
     servico: bool = True
     id_externo: Optional[str] = None
-    ecovalor: float = 0.0       # 22-12-2026: ecovalor REEE por unidade, sem IVA (imposto da linha; o IVA incide por cima)
+    ecovalor: float = 0.0       # 22-12-2026: soma das taxas ambientais por unidade, sem IVA (o IVA incide por cima)
+    ecotaxas: dict = field(default_factory=dict)   # 23-12-2026: {taxa: € por unidade} — uma ecotaxa por fluxo
 
 
 @dataclass

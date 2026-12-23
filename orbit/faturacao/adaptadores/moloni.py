@@ -192,33 +192,45 @@ class Moloni(Adaptador):
                 return int(t["tax_id"])
         raise ErroFaturacao(f"não há taxa de IVA de {pct:g} % (zona {zona}) no Moloni")
 
-    def _ecotaxa_id(self) -> int:
-        """O imposto «Ecovalor REEE» do Moloni (tipo 3: valor por artigo). Cria-o na 1.ª vez (22-12-2026)."""
-        if getattr(self, "_eco_id", None):
-            return self._eco_id
+    def _ecotaxa_id(self, nome: str = "Ecovalor REEE") -> int:
+        """O imposto do Moloni de uma taxa ambiental (tipo 3: valor por artigo), um por fluxo. Cria-o na 1.ª vez
+        (22-12-2026; várias taxas a 23-12)."""
+        ids = self.__dict__.setdefault("_eco_ids", {})
+        if nome in ids:
+            return ids[nome]
         if self._taxas is None:
             r = self._post("taxes/getAll")
             self._taxas = r if isinstance(r, list) else []
         zona = (self.cfg.get("zona_fiscal") or "PT").upper()
+        alvo = nome.lower().replace("eco valor", "ecovalor")
         t = next((t for t in self._taxas if int(t.get("type") or 0) == 3 and str(t.get("fiscal_zone") or "PT").upper() == zona
-                  and "ecovalor" in str(t.get("name") or "").lower().replace("eco valor", "ecovalor")), None) \
-            or next((t for t in self._taxas if int(t.get("type") or 0) == 3 and "eco" in str(t.get("name") or "").lower()), None)
+                  and str(t.get("name") or "").lower().replace("eco valor", "ecovalor").startswith(alvo)), None)
+        if not t and nome == "Ecovalor REEE":   # a criada a 22-12 (ou uma antiga só «ecovalor»/«eco…»)
+            t = next((t for t in self._taxas if int(t.get("type") or 0) == 3 and str(t.get("fiscal_zone") or "PT").upper() == zona
+                      and str(t.get("name") or "").lower().replace("eco valor", "ecovalor").strip() in ("ecovalor", "ecotaxa")), None)
         if t:
             tid = int(t["tax_id"])
         else:
-            res = self._valido(self._post("taxes/insert", {"name": "Ecovalor REEE", "value": 0, "type": 3, "saft_type": 3,
+            res = self._valido(self._post("taxes/insert", {"name": nome[:50], "value": 0, "type": 3, "saft_type": 3,
                                                            "fiscal_zone": zona, "active_by_default": 0,
-                                                           "exemption_reason": ""}), "a ecotaxa «Ecovalor REEE»")
+                                                           "exemption_reason": ""}), f"a ecotaxa «{nome}»")
             tid = int(res["tax_id"])
             self._taxas = None
-        self._eco_id = tid
+        ids[nome] = tid
         return tid
 
+    def _ecotaxas(self, l: Linha) -> dict:
+        d = {k: v for k, v in (l.ecotaxas or {}).items() if v and v > 0}
+        if not d and l.ecovalor > 0:
+            d = {"Ecovalor REEE": l.ecovalor}
+        return d
+
     def _impostos_linha(self, l: Linha, artigo: bool = False) -> list[dict]:
-        """Os impostos de uma linha: o ecovalor primeiro (valor por unidade), depois o IVA sobre preço + ecovalor."""
+        """Os impostos de uma linha: as taxas ambientais primeiro (valor por unidade, uma por fluxo), depois o IVA
+        sobre preço + taxas."""
         out = []
-        if l.ecovalor > 0:
-            out.append({"tax_id": self._ecotaxa_id(), "value": round(l.ecovalor, 4), "order": 0, "cumulative": 0})
+        for nome, v in sorted(self._ecotaxas(l).items()):
+            out.append({"tax_id": self._ecotaxa_id(nome), "value": round(v, 4), "order": len(out), "cumulative": 0})
         if l.taxa_iva > 0:
             iva = {"tax_id": self._taxa_id(l.taxa_iva), "order": len(out), "cumulative": 1 if out else 0}
             if out or artigo:
@@ -269,12 +281,14 @@ class Moloni(Adaptador):
     def _ecotaxa_no_artigo(self, pid: str, l: Linha) -> None:
         """O Moloni recusa a ecotaxa numa linha («14 taxes») se o artigo não a tiver: acrescenta-a ao artigo."""
         feitos = self.__dict__.setdefault("_eco_artigos", set())
-        if l.ecovalor <= 0 or pid in feitos:
+        eco = self._ecotaxas(l)
+        chave = (pid, tuple(sorted(eco)))
+        if not eco or chave in feitos:
             return
-        eco = self._ecotaxa_id()
+        precisas = {self._ecotaxa_id(n) for n in eco}
         pr = self._post("products/getOne", {"product_id": int(pid)}) or {}
         taxas = pr.get("taxes") or []
-        if not any(int(t.get("tax_id") or 0) == eco for t in taxas):
+        if not precisas <= {int(t.get("tax_id") or 0) for t in taxas}:
             corpo = {"product_id": int(pid), "category_id": int(pr.get("category_id") or self.cfg["categoria_id"]),
                      "type": int(pr.get("type") or 1), "name": pr.get("name") or l.nome[:200],
                      "reference": pr.get("reference") or l.codigo[:50], "price": float(pr.get("price") or l.preco_unitario),
@@ -283,7 +297,7 @@ class Moloni(Adaptador):
             if l.taxa_iva <= 0:
                 corpo["exemption_reason"] = pr.get("exemption_reason") or l.motivo_isencao
             self._valido(self._post("products/update", corpo), f"a ecotaxa no artigo {l.codigo}")
-        feitos.add(pid)
+        feitos.add(chave)
 
     def garantir_artigo(self, l: Linha) -> str:
         if l.id_externo:

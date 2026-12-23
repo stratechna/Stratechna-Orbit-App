@@ -1392,6 +1392,7 @@ _DEFINICOES = [
                           ("Modelos de impressão", "Print Format")]),
     ("Vendas e faturação", [("Artigos", "Item"), ("Listas de preços", "Price List"),
                             ("Impostos de venda", "Sales Taxes and Charges Template"),
+                            ("Taxas ambientais (ecovalor)", "Taxa Ambiental"),
                             ("Termos e condições", "Terms and Conditions"), ("Ligação à faturação certificada", "Ligacao Faturacao")]),
     ("Pessoas e tempo", [("Funcionários", "Employee"), ("Departamentos", "Department"),
                          ("Tipos de atividade (tempo)", "Activity Type"), ("Projetos", "Project")]),

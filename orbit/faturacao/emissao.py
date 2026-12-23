@@ -356,20 +356,35 @@ def periodico():
 
 # ── da fatura do ERPNext para o pedido ──────────────────────────────────────
 
+def _com_textos_eco(doc, notas) -> str:
+    """As observações com os textos obrigatórios das taxas ambientais usadas (entidade gestora, n.º de registo…)."""
+    t = ecovalor.textos(doc)
+    n = (notas or "").strip()
+    if t and t not in n:
+        n = (n + "\n" + t).strip()
+    return n[:1000]
+
+
+def _eco(doc, it) -> dict:
+    """As taxas ambientais da linha (23-12-2026): uma ecotaxa por fluxo e a soma."""
+    d = ecovalor.da_linha(doc, it)
+    return {"ecotaxas": d, "ecovalor": round(sum(d.values()), 4)}
+
+
 def _taxa(si, it) -> float:
     """A percentagem de IVA de uma linha: do modelo de imposto do artigo, senão dos impostos da fatura sobre o
     total líquido."""
-    eco = ecovalor.conta(si.company, criar=False) if si.get("company") else None   # o ecovalor não é IVA (22-12)
+    eco = ecovalor.contas(si.company) if si.get("company") else {}   # as taxas ambientais não são IVA (22/23-12)
     if it.get("item_tax_rate"):
         try:
-            taxas = {k: v for k, v in (json.loads(it.item_tax_rate) or {}).items() if k != eco}
+            taxas = {k: v for k, v in (json.loads(it.item_tax_rate) or {}).items() if k not in eco}
             if taxas:
                 return round(sum(flt(v) for v in taxas.values()), 2)
         except ValueError:
             pass
-    return round(sum(flt(t.rate) for t in (si.get("taxes") or []) if t.account_head != eco and (
-        t.charge_type == "On Net Total" or (t.charge_type == "On Previous Row Total" and eco and str(t.row_id) == str(next(
-            (x.idx for x in si.taxes if x.account_head == eco), ""))))), 2)
+    idx_eco = {str(x.idx) for x in (si.get("taxes") or []) if x.account_head in eco}
+    return round(sum(flt(t.rate) for t in (si.get("taxes") or []) if t.account_head not in eco and (
+        t.charge_type == "On Net Total" or (t.charge_type == "On Previous Row Total" and str(t.row_id) in idx_eco))), 2)
 
 
 def _ids(doctype, nome) -> dict:
@@ -426,7 +441,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
                             preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=taxa,
                             motivo_isencao=(motivo_da_linha(it) or motivo) if taxa == 0 else "", resumo=_resumo(it),
                             servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
-                            id_externo=_id_de("Item", it.item_code, lig.programa), ecovalor=ecovalor.da_linha(si, it)))
+                            id_externo=_id_de("Item", it.item_code, lig.programa), **_eco(si, it)))
     tipo = "nota_credito" if si.is_return else ("fatura_recibo" if si.get("is_pos") else "fatura")
     origem, origem_valor = None, 0.0
     if tipo == "nota_credito":
@@ -447,7 +462,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
             if d and d.id_externo:
                 associados.append((d.id_externo, flt(d.total)))
     return Pedido(series=series_da_marca(lig, si.get("orbit_marca")), associados=associados or None, tipo=tipo, referencia=si.name, data=str(si.posting_date), vencimento=str(si.due_date or si.posting_date),
-                  cliente=cliente, linhas=linhas, notas=(si.get("remarks") or "")[:1000] if si.get("remarks") != "No Remarks" else "",
+                  cliente=cliente, linhas=linhas, notas=_com_textos_eco(si, si.get("remarks") if si.get("remarks") != "No Remarks" else ""),
                   rascunho=rascunho, origem_id_externo=origem, origem_valor=origem_valor,
                   motivo=si.get("orbit_motivo_nc") or "",
                   # 23-12-2026: a fatura que acompanha a mercadoria leva o transporte, como a guia
@@ -483,10 +498,10 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
                     preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=_taxa(dn, it),
                     motivo_isencao=motivo_da_linha(it) or codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
                     resumo=_resumo(it, so_series=True), servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
-                    id_externo=_id_de("Item", it.item_code, lig.programa), ecovalor=ecovalor.da_linha(dn, it)) for it in dn.items]
+                    id_externo=_id_de("Item", it.item_code, lig.programa), **_eco(dn, it)) for it in dn.items]
     return Pedido(tipo="guia", referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),
                   cliente=cliente, linhas=linhas, rascunho=rascunho, series=series_da_marca(lig, dn.get("orbit_marca")),
-                  notas=(dn.get("instructions") or "")[:1000],
+                  notas=_com_textos_eco(dn, dn.get("instructions")),
                   transporte=transp, referencia_cliente=dn.get("po_no") or "")
 
 

@@ -1,0 +1,41 @@
+{
+ "doctype": "DocType",
+ "module": "Orbit",
+ "custom": 0,
+ "engine": "InnoDB",
+ "creation": "2026-12-23 16:00:00.000000",
+ "modified": "2026-12-23 16:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "name": "Taxa Ambiental do Artigo",
+ "istable": 1,
+ "editable_grid": 1,
+ "naming_rule": "Random",
+ "description": "23-12-2026: as taxas ambientais de um artigo (valor por unidade de stock, sem IVA).",
+ "fields": [
+  {
+   "fieldname": "taxa",
+   "fieldtype": "Link",
+   "label": "Taxa",
+   "options": "Taxa Ambiental",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "categoria",
+   "fieldtype": "Data",
+   "label": "Categoria / escalão",
+   "in_list_view": 1,
+   "description": "A categoria da tabela da entidade gestora (ex.: REEE cat. 1 — grandes equipamentos)."
+  },
+  {
+   "fieldname": "valor",
+   "fieldtype": "Currency",
+   "label": "Valor por unidade (sem IVA)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "non_negative": 1
+  }
+ ],
+ "permissions": []
+}

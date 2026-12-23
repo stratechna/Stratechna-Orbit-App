@@ -1,0 +1,111 @@
+{
+ "doctype": "DocType",
+ "module": "Orbit",
+ "custom": 0,
+ "engine": "InnoDB",
+ "creation": "2026-12-23 16:00:00.000000",
+ "modified": "2026-12-23 16:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "name": "Taxa Ambiental",
+ "track_changes": 1,
+ "sort_field": "nome",
+ "sort_order": "ASC",
+ "autoname": "field:nome",
+ "naming_rule": "By fieldname",
+ "title_field": "nome",
+ "description": "23-12-2026: taxas ambientais dos fluxos específicos de resíduos (UNILEX, DL 152-D/2017) — ecovalor REEE, pneus, óleos, pilhas, embalagens… Cada uma entra nos documentos como imposto da linha, com IVA por cima, e no programa certificado como ecotaxa própria.",
+ "fields": [
+  {
+   "fieldname": "nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "Como aparece na fatura (ex.: Ecovalor REEE)."
+  },
+  {
+   "fieldname": "fluxo",
+   "fieldtype": "Select",
+   "label": "Fluxo",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "REEE\nPneus\nÓleos lubrificantes\nPilhas e acumuladores\nEmbalagens\nOutro"
+  },
+  {
+   "fieldname": "entidade_gestora",
+   "fieldtype": "Data",
+   "label": "Entidade gestora",
+   "in_list_view": 1,
+   "description": "Ex.: ERP Portugal, Electrão, Valorpneu, Sogilub."
+  },
+  {
+   "fieldname": "col1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "consumidor_final",
+   "fieldtype": "Check",
+   "label": "Discriminar também ao consumidor final",
+   "default": "0",
+   "description": "Pneus: sim. Os outros fluxos discriminam-se entre empresas."
+  },
+  {
+   "fieldname": "desactivada",
+   "fieldtype": "Check",
+   "label": "Desactivada",
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sec_texto",
+   "fieldtype": "Section Break",
+   "label": "Na fatura"
+  },
+  {
+   "fieldname": "texto_fatura",
+   "fieldtype": "Small Text",
+   "label": "Texto obrigatório na fatura",
+   "description": "Ex.: «Ecovalor REEE — responsabilidade transferida para a ERP Portugal, n.º de registo de produtor …». Vai para as observações dos documentos com esta taxa."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1
+  },
+  {
+   "role": "Stock User",
+   "read": 1
+  },
+  {
+   "role": "Item Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ]
+}
