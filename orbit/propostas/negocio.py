@@ -251,3 +251,41 @@ def dados_para_orcamento(negocio: str):
         (deal.contacts[0].contact if deal.get("contacts") else None)
     return {"orbit_negocio": deal.name, "quotation_to": para, "party_name": parte, "contact_person": contacto,
             "orbit_marca": deal.get("marca") if deal.get("marca") and frappe.db.exists("Brand", deal.get("marca")) else None}
+
+
+# ── 23-12-2026 (Vítor): o orçamento feito à lead/prospect passa ao cliente quando a empresa do negócio o tem ─────
+# Sem isto, o orçamento da Viktoria (feito à lead antes de haver cliente) não aparecia em «Orçamentos» da ficha do
+# cliente nem em «Importar de…» na fatura, que procuram pelo cliente.
+def orcamentos_ao_cliente(org: str, cliente: str = None) -> int:
+    cliente = cliente or frappe.db.get_value("CRM Organization", org, "customer")
+    if not cliente or not frappe.db.exists("Customer", cliente) or not frappe.get_meta("Quotation").has_field("orbit_negocio"):
+        return 0
+    negocios = frappe.get_all("CRM Deal", filters={"organization": org}, pluck="name")
+    if not negocios:
+        return 0
+    n = 0
+    for q in frappe.get_all("Quotation", filters={"orbit_negocio": ["in", negocios], "quotation_to": ["!=", "Customer"],
+                                                  "docstatus": ["<", 2]}, pluck="name"):
+        frappe.db.set_value("Quotation", q, {"quotation_to": "Customer", "party_name": cliente}, update_modified=False)
+        n += 1
+    return n
+
+
+def empresa_com_cliente(doc, method=None):
+    """on_update da empresa do CRM (depois de `orbit.clientes.garantir_cliente`, que lhe cria o cliente)."""
+    try:
+        orcamentos_ao_cliente(doc.name)
+    except Exception:
+        frappe.log_error(title="orbit.propostas.negocio.empresa_com_cliente")
+
+
+def acertar_orcamentos():
+    """after_migrate: os orçamentos que já existiam."""
+    if not frappe.db.exists("DocType", "Quotation") or not frappe.db.exists("DocType", "CRM Organization"):
+        return
+    try:
+        for o in frappe.get_all("CRM Organization", filters={"customer": ["is", "set"]}, fields=["name", "customer"]):
+            orcamentos_ao_cliente(o.name, o.customer)
+        frappe.db.commit()
+    except Exception:
+        frappe.log_error(title="orbit.propostas.negocio.acertar_orcamentos")

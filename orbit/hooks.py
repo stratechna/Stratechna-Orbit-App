@@ -87,7 +87,7 @@ _EMAILS_CRM = ["orbit.emails_crm.instalar", "orbit.orcamento_email.instalar", "o
 # 20-11-2026: campos da interface /orbit (Responsável em contactos e empresas)
 # 27-11-2026: vários funis no CRM (orbit/funis.py; docs/PLANO-FUNIS-CRM-ORBIT.md) — antes dos fluxos, que usam orbit_tipo_fase
 _INTERFACE = ["orbit.funis.instalar", "orbit.interface.desk.instalar", "orbit.interface.definicoes.instalar", "orbit.interface.conversa.instalar", "orbit.interface.instalar.instalar", "orbit.interface.ciclo.instalar", "orbit.interface.marcas.instalar", "orbit.interface.detalhes.instalar", "orbit.fluxos_crm.instalar", "orbit.interface.formularios.instalar", "orbit.correio_servicos.acertar"]
-_FATURACAO = ["orbit.faturacao.instalar.garantir", "orbit.faturacao.isencao_artigo.garantir", "orbit.faturacao.iva_linha.garantir"]   # DP8, 05-11-2026
+_FATURACAO = ["orbit.faturacao.instalar.garantir", "orbit.faturacao.isencao_artigo.garantir", "orbit.faturacao.iva_linha.garantir", "orbit.propostas.negocio.acertar_orcamentos"]   # DP8, 05-11-2026
 _BOOKING = ["orbit.booking.garantir"]   # O1/I1, 06-11-2026: negócio do CRM ligado à marcação do Booking
 # 10-11-2026: propostas comerciais por cima do Orçamento (orbit/propostas; docs/PLANO-PROPOSTAS-ORBIT.md)
 _PROPOSTAS = ["orbit.propostas.instalar.garantir", "orbit.propostas.versoes.garantir_indices", "orbit.marcas_artigos.garantir", "orbit.inventario.campos.garantir", "orbit.propostas.servicos.garantir", "orbit.propostas.subscricao.garantir", "orbit.inventario.encomendas.garantir", "orbit.inventario.encomendas_loja.garantir", "orbit.inventario.armazens.instalar"]
@@ -171,7 +171,9 @@ doc_events = {
     "CRM Organization": {"after_insert": "orbit.interface.ciclo.empresa_gravada",
                          "on_update": ["orbit.interface.ciclo.empresa_gravada", "orbit.clientes.garantir_cliente",
                                        # 16-12-2026 (U4): mudada no Orbit da casa → o portal relê (orbit/ficha_portal.py)
-                                       "orbit.ficha_portal.empresa_gravada"]},
+                                       "orbit.ficha_portal.empresa_gravada",
+                                       # 23-12-2026: orçamentos feitos à lead/prospect passam ao cliente da empresa
+                                       "orbit.propostas.negocio.empresa_com_cliente"]},
     "Address": {"on_update": "orbit.ficha_portal.morada_gravada"},
     # 20-11-2026: um endereço novo no CRM vai buscar às caixas ligadas o que já se trocou com ele (emails_crm.py)
     "Contact": {"after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.contacto_gravado",

@@ -4892,9 +4892,42 @@ const ErpLinhaCampos = {
   template: `<div class="prop-mais-grelha prop-linha-mais"><div v-for="c in campos" :key="c.fieldname" class="erp-campo"><label v-if="!['Check','Heading','HTML'].includes(c.fieldtype)">{{ c.label }}</label><ErpCampo :c="c" :doc="linha" :ro="roCampo(c)" compacto="1"/></div>
     <div v-if="!campos.length" class="sub">Sem mais campos nesta linha.</div></div>`,
 };
+// 23-12-2026 (Vítor): «Converter em…» como no Moloni — orçamento → encomenda/fatura; encomenda → fatura/guia/recibo;
+// guia → fatura; fatura → recibo/guia de transporte/nota de crédito. As opções indisponíveis aparecem com o motivo.
+const ConverterMenu = {
+  props: ["doctype", "doc", "sujo", "novo"],
+  setup(props) {
+    const ops = ref([]), aberto = ref(false), a = ref(false);
+    const carregar = async () => { if (!props.doc?.name || props.novo) { ops.value = []; return; }
+      ops.value = await api("converter.conversoes", { doctype: props.doctype, name: props.doc.name }).catch(() => []) || []; };
+    watch(() => [props.doc?.name, props.doc?.docstatus, props.doc?.status, props.doc?.outstanding_amount, props.novo], carregar, { immediate: true });
+    const fechar = (e) => { if (!e.target.closest || !e.target.closest(".conv-menu")) aberto.value = false; };
+    onMounted(() => document.addEventListener("click", fechar)); onUnmounted(() => document.removeEventListener("click", fechar));
+    const ir = async (o) => {
+      if (o.motivo) return;
+      if (props.sujo) { toast("Grave primeiro as alterações"); return; }
+      aberto.value = false;
+      if (o.chave === "pe" && ["Sales Invoice", "Sales Order"].includes(props.doctype)) {
+        try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ cliente: props.doc.customer, fatura: props.doctype === "Sales Invoice" ? props.doc.name : null })); } catch (e) {}
+        location.hash = irErp("Payment Entry", "novo"); return; }
+      if (o.fechar && !confirm(`O orçamento ${props.doc.name} fica fechado (já não se altera; pode criar outra versão) e passa a ${o.rotulo.toLowerCase()}. Continuar?`)) return;
+      a.value = true;
+      try { const r = await api("converter.converter", { doctype: props.doctype, name: props.doc.name, chave: o.chave }, true);
+        try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {}
+        location.hash = irErp(r.doctype, "novo") + (r.doctype === "Payment Entry" ? "/completa" : ""); } finally { a.value = false; } };
+    return { ops, aberto, a, ir };
+  },
+  template: `<div v-if="ops.length" class="conv-menu reg-menu" style="position:relative">
+    <button type="button" class="btn" :disabled="a" @click="aberto=!aberto" aria-haspopup="menu" :aria-expanded="aberto">{{ a ? 'A converter…' : 'Converter em ▾' }}</button>
+    <div v-if="aberto" class="cartao reg-menu-lista" role="menu" style="right:0;left:auto;min-width:250px">
+      <button v-for="o in ops" :key="o.chave" type="button" role="menuitem" :disabled="!!o.motivo" :title="o.motivo || ''" @click="ir(o)" :style="o.motivo ? {opacity:.55,cursor:'not-allowed'} : {}">
+        <span style="display:block;text-align:left">{{ o.rotulo }}</span><small v-if="o.motivo" class="sub" style="display:block;text-align:left">{{ o.motivo }}</small></button>
+      <div v-if="ops.some((o) => o.fechar)" class="sub" style="font-size:12px;padding:6px 10px">O orçamento fecha-se ao converter.</div>
+    </div></div>`,
+};
 const ErpEmitir = {
   // ClienteProcura/ContactoProcura vêm mais abaixo no ficheiro: getters para não as ler antes de existirem
-  components: { ErpLigacao, ErpRestantes, ErpLinhaCampos, get ClienteProcura() { return ClienteProcura; }, get ContactoProcura() { return ContactoProcura; } },
+  components: { ErpLigacao, ErpRestantes, ErpLinhaCampos, ConverterMenu, get ClienteProcura() { return ClienteProcura; }, get ContactoProcura() { return ContactoProcura; } },
   props: ["dt", "name"],
   setup(props) {
     const fatura = props.dt === "Sales Invoice";
@@ -5041,9 +5074,8 @@ const ErpEmitir = {
         <button v-if="!ro && (novo || sujo)" class="btn" :disabled="a" @click="gravar">Guardar rascunho</button>
         <button v-if="fatura && !novo && docstatus===0 && !ro" class="btn" :disabled="a" @click="proforma">{{ doc.orbit_proforma_numero ? 'Nova pró-forma' : 'Emitir pró-forma' }}</button>
         <button v-if="docstatus===0 && !ro" class="btn prim" :disabled="a" @click="emitir">{{ fatura ? (doc.orbit_proforma_numero ? 'Converter em fatura' : 'Emitir fatura') : 'Emitir e comunicar à AT' }}</button>
-        <button v-if="!fatura && docstatus===1" class="btn prim" @click="converter('Sales Invoice')">Converter em fatura</button>
-        <button v-if="fatura && docstatus===1 && doc.outstanding_amount > 0" class="btn prim" @click="receber">Receber pagamento</button>
-        <button v-if="fatura && docstatus===1 && !doc.update_stock" class="btn" @click="converter('Delivery Note')">Criar guia</button>
+        <button v-if="fatura && docstatus===1 && doc.outstanding_amount > 0 && !devol" class="btn prim" @click="receber">Receber pagamento</button>
+        <ConverterMenu :doctype="dt" :doc="doc" :sujo="sujo" :novo="novo"/>
       </div>
     </div>
     <div v-if="aviso" class="aviso">{{ aviso }}</div>
@@ -5396,7 +5428,7 @@ const ProdutoRever = {
 };
 
 const ErpProposta = {
-  components: { ErpLigacao, ErpCampo, ErpRestantes, ErpLinhaCampos, EditorRico, ClienteProcura, ContactoProcura, ProdutoRever },
+  components: { ErpLigacao, ErpCampo, ErpRestantes, ErpLinhaCampos, EditorRico, ClienteProcura, ContactoProcura, ProdutoRever, ConverterMenu },
   props: ["name"],
   setup(props) {
     const doc = ref(null); const novo = ref(false); const sujo = ref(false); const a = ref(false); const aviso = ref("");
@@ -5665,7 +5697,7 @@ const ErpProposta = {
         <a v-if="pdf" class="btn" :href="pdf" target="_blank">Pré-visualizar PDF</a>
         <button v-if="!ro && (novo || sujo)" class="btn prim" :disabled="a" @click="gravar">Gravar</button>
         <button v-if="!novo && !sujo && docstatus===0 && !ro" class="btn" :disabled="a" @click="submeter">Fechar orçamento</button>
-        <button v-if="docstatus===1" class="btn" @click="encomenda">Criar encomenda</button>
+        <ConverterMenu doctype="Quotation" :doc="doc" :sujo="sujo" :novo="novo"/>
         <button v-if="!novo" class="btn prim" :disabled="a || sujo" @click="abrirEnvio">{{ doc.orbit_orcamento_loja ? 'Aprovar e enviar' : 'Enviar ao cliente' }}</button>
       </div>
     </div>
@@ -6174,7 +6206,7 @@ const RegistoArea = {
 };
 
 const ErpFicha = {
-  components: { ErpCampo, ErpTabela, ErpMulti, MktQuantos, MktEditor },
+  components: { ErpCampo, ErpTabela, ErpMulti, MktQuantos, MktEditor, ConverterMenu },
   props: ["doctype", "name"],
   setup(props) {
     const meta = ref(null); const doc = ref(null); const novo = ref(false); const podeGravar = ref(true); const sujo = ref(false); const a = ref(false);
@@ -6424,7 +6456,8 @@ const ErpFicha = {
           <button v-if="meta.pode.cancel && docstatus===1" class="btn" :disabled="a" @click="accao('cancelar','Cancelar este documento?')">Cancelar</button>
           <button v-if="meta.pode.delete && !novo && docstatus!==1 && !meta.single" class="btn" :disabled="a" @click="accao('apagar','Apagar definitivamente este registo?')">Apagar</button>
           <a v-if="meta.transacao && pdf" class="btn" :href="pdf" target="_blank">PDF</a>
-          <button v-for="o in criarOps" :key="o.chave||o.doctype" class="btn" :disabled="a" @click="criarDe(o)">{{ o.rotulo }} →</button>
+          <ConverterMenu v-if="['Quotation','Sales Order','Delivery Note','Sales Invoice'].includes(doctype)" :doctype="doctype" :doc="doc" :sujo="sujo" :novo="novo"/>
+          <template v-else><button v-for="o in criarOps" :key="o.chave||o.doctype" class="btn" :disabled="a" @click="criarDe(o)">{{ o.rotulo }} →</button></template>
           <span v-if="bt.obter.length && docstatus===0 && !soLeitura" class="reg-menu" @click.stop><button class="btn" @click="menuObter=!menuObter">Obter artigos de ▾</button>
             <div v-if="menuObter" class="cartao reg-menu-lista"><button v-for="o in bt.obter" :key="o.doctype" @click="abrirObter(o)">{{ o.rotulo }}</button></div></span>
           <button v-if="bt.atualizar_artigos" class="btn" @click="abrirAtual">Atualizar artigos</button>
