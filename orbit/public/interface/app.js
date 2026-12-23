@@ -4479,7 +4479,7 @@ const ErpLista = {
 };
 
 const ErpLigacao = {
-  props: ["modelValue", "alvo", "ro", "filtros"],
+  props: ["modelValue", "alvo", "ro", "filtros", "parte"],
   emits: ["update:modelValue"],
   setup(props, { emit }) {
     const foco = ref(false);
@@ -4491,7 +4491,8 @@ const ErpLigacao = {
       const esq = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)); const baixo = window.innerHeight - r.bottom < 240 && r.top > 240;
       pos.value = { position: "fixed", left: esq + "px", width: w + "px", right: "auto", ...(baixo ? { top: "auto", bottom: (window.innerHeight - r.top + 4) + "px" } : { top: (r.bottom + 4) + "px" }) }; };
     // 16-12-2026 (Inês): ao entrar no campo mostram-se todas as opções — com o valor já escolhido como pesquisa só aparecia ele próprio
-    const procurar = (tudo) => { const q = tudo === true ? "" : txt.value; clearTimeout(tq); tq = setTimeout(async () => { if (!props.alvo || !foco.value) return; ops.value = await api("erp.procurar", props.filtros ? { doctype: props.alvo, txt: q, filtros: props.filtros } : { doctype: props.alvo, txt: q }); if (!foco.value) return; posicionar(); aberto.value = true; }, tudo === true ? 0 : 200); };
+    const procurar = (tudo) => { const q = tudo === true ? "" : txt.value; clearTimeout(tq); tq = setTimeout(async () => { if (!props.alvo || !foco.value) return; const a = { doctype: props.alvo, txt: q }; if (props.filtros) a.filtros = props.filtros; if (props.parte) a.parte = JSON.stringify(props.parte);
+      ops.value = await api("erp.procurar", a); if (!foco.value) return; posicionar(); aberto.value = true; }, tudo === true ? 0 : 200); };
     const seta = () => { if (aberto.value) { aberto.value = false; return; } if (foco.value) procurar(true); else campo.value?.focus(); };
     const escolher = (o) => { txt.value = o.v; emit("update:modelValue", o.v); aberto.value = false; };
     const sair = () => setTimeout(() => { aberto.value = false; if (txt.value !== (props.modelValue || "")) emit("update:modelValue", txt.value || null); }, 150);
@@ -4503,6 +4504,17 @@ const ErpLigacao = {
     <button v-if="!ro" type="button" class="erp-seta" :class="{aberta: aberto}" tabindex="-1" aria-label="Ver opções" @mousedown.prevent="seta"></button>
     <div v-if="aberto && ops.length" class="cartao erp-ops" :style="pos"><div v-for="o in ops" :key="o.v" class="linha" :class="{atual: o.v===modelValue}" @mousedown.prevent="escolher(o)"><div class="cresce">{{ o.r }}<small v-if="o.d || o.r!==o.v">{{ o.r!==o.v ? o.v : '' }} {{ o.d }}</small></div></div></div>
   </div>`,
+};
+
+// 23-12-2026 (Vítor): a quem pertencem as moradas/contactos que um campo pode escolher (como os set_query do ERPNext).
+// Sem cliente escolhido num documento → null (sem filtro, como antes); ficha por gravar → lista vazia.
+const parteDoDoc = (d, dtProp) => {
+  const dt = (d && d.doctype) || dtProp; if (!d) return null;
+  if (["Customer", "Supplier", "CRM Organization", "Lead", "Prospect"].includes(dt)) return { doctype: dt, name: d.__islocal ? "" : (d.name || "") };
+  if (dt === "Quotation" && d.party_name) return { doctype: d.quotation_to || "Customer", name: d.party_name };
+  if (d.customer) return { doctype: "Customer", name: d.customer };
+  if (d.supplier) return { doctype: "Supplier", name: d.supplier };
+  return null;
 };
 
 const ErpCampo = {
@@ -4552,12 +4564,14 @@ const ErpCampo = {
       return String(v.value || "").split("\n").map((u) => u.trim()).filter((u) => u && !vistos.has(u) && vistos.add(u))
         .map((u) => ({ origem: u, src: locais[u] || u, guardada: !!locais[u] }));
     });
-    return { v, dt, num, editor, html, textoValor, opcoes, aCarregar, anexar, estrelas, nota, classificar, dur, mudarDur, sugestoes, idLista, quadro, comecar, tracar, acabar, limparAss, MONO, galeria };
+    // 23-12-2026 (Vítor): moradas e contactos só os ligados ao cliente/fornecedor da ficha ou do documento
+    const parte = computed(() => ["Address", "Contact"].includes(props.c.options) ? parteDoDoc(props.doc, props.doctype) : null);
+    return { parte, v, dt, num, editor, html, textoValor, opcoes, aCarregar, anexar, estrelas, nota, classificar, dur, mudarDur, sugestoes, idLista, quadro, comecar, tracar, acabar, limparAss, MONO, galeria };
   },
   template: `
     <template v-if="c.fieldtype==='Check'"><label class="erp-chk"><input type="checkbox" :checked="!!v" :disabled="ro" @change="v = $event.target.checked ? 1 : 0"> <span v-if="!compacto">{{ c.label }}</span></label></template>
     <select v-else-if="c.fieldtype==='Select'" v-model="v" :disabled="ro"><option v-for="o in opcoes" :key="o.v" :value="o.v">{{ o.r }}</option></select>
-    <ErpLigacao v-else-if="c.fieldtype==='Link'" v-model="v" :alvo="c.options" :ro="ro"/>
+    <ErpLigacao v-else-if="c.fieldtype==='Link'" v-model="v" :alvo="c.options" :ro="ro" :parte="parte"/>
     <ErpLigacao v-else-if="c.fieldtype==='Dynamic Link'" v-model="v" :alvo="doc[c.options]" :ro="ro"/>
     <input v-else-if="['Int','Float','Currency','Percent'].includes(c.fieldtype)" type="number" :step="c.fieldtype==='Int'?1:'any'" v-model="num" :disabled="ro">
     <input v-else-if="c.fieldtype==='Date'" type="date" v-model="v" :disabled="ro">

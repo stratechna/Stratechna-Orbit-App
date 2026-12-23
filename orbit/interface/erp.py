@@ -348,13 +348,28 @@ def traducoes():
 
 
 @frappe.whitelist()
-def procurar(doctype: str, txt: str = "", filtros: str = None, limite: int = 12):
-    """A pesquisa de um campo de ligação, a mesma do ERPNext (respeita as permissões e os filtros por omissão)."""
+def procurar(doctype: str, txt: str = "", filtros: str = None, limite: int = 12, parte: str = None):
+    """A pesquisa de um campo de ligação, a mesma do ERPNext (respeita as permissões e os filtros por omissão).
+
+    23-12-2026 (Vítor): `parte` = {"doctype", "name"} — numa morada ou num contacto só aparecem os ligados a esse
+    cliente/fornecedor/empresa (o que os set_query do ERPNext fazem no ecrã antigo). Sem nome → nenhum."""
     _guarda()
     if not frappe.db.exists("DocType", doctype):
         return []
+    f = json.loads(filtros) if filtros else None
+    if parte and doctype in ("Address", "Contact"):
+        p = json.loads(parte) if isinstance(parte, str) else parte
+        nomes = frappe.get_all("Dynamic Link", filters={"parenttype": doctype, "link_doctype": p.get("doctype"),
+                                                       "link_name": p.get("name") or "__nenhum__"},
+                               pluck="parent", distinct=True) if p.get("doctype") else []
+        if not nomes:
+            return []
+        if isinstance(f, list):
+            f = f + [[doctype, "name", "in", nomes]]
+        else:
+            f = dict(f or {}); f["name"] = ["in", nomes]
     from frappe.desk.search import search_link
-    r = search_link(doctype, txt or "", filters=json.loads(filtros) if filtros else None, page_length=min(max(int(limite or 12), 1), 50))
+    r = search_link(doctype, txt or "", filters=f, page_length=min(max(int(limite or 12), 1), 50))
     return [{"v": x.get("value"), "r": x.get("label") or x.get("value"), "d": x.get("description") or ""} for x in (r or [])]
 
 

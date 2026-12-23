@@ -123,8 +123,65 @@ def garantir_cliente(org, method=None) -> str | None:
         _ligar("Address", org.address, "Customer", cliente)
     for ct in _contactos_da_empresa(org.name):
         _ligar("Contact", ct, "Customer", cliente)
+    mudou_morada = bool(getattr(org, "has_value_changed", None)) and not org.is_new() and org.has_value_changed("address")
+    acertar_principais(cliente, morada=org.get("address"), forcar_morada=mudou_morada)
     espelho_desk(org)
     return cliente
+
+
+# ── Morada e contacto principal do cliente de vendas (23-12-2026, Vítor) ─────────────────────────────────────────
+# O cliente que nasce do CRM tinha a morada e os contactos ligados mas «Endereço/Contacto principal» vazios — e são
+# estes que o ERPNext põe sozinho nos orçamentos, encomendas e faturas. O CRM manda: a morada da empresa é a principal;
+# o contacto principal é o marcado como principal, senão o mais antigo ligado. Nunca se troca um principal válido,
+# excepto a morada quando a da empresa muda.
+def _ligado(dt: str, nome: str, cliente: str) -> bool:
+    return bool(nome) and bool(frappe.db.exists("Dynamic Link", {"parenttype": dt, "parent": nome,
+                                                                 "link_doctype": "Customer", "link_name": cliente}))
+
+
+def acertar_principais(cliente: str, morada: str | None = None, forcar_morada: bool = False) -> dict:
+    if not _existe("Customer", cliente):
+        return {}
+    atual = frappe.db.get_value("Customer", cliente, ["customer_primary_address", "customer_primary_contact"], as_dict=True)
+    mudar = {}
+    if morada and _existe("Address", morada) and _ligado("Address", morada, cliente) and (
+            forcar_morada or not _ligado("Address", atual.customer_primary_address, cliente)) \
+            and atual.customer_primary_address != morada:
+        from frappe.contacts.doctype.address.address import get_address_display
+        mudar["customer_primary_address"] = morada
+        mudar["primary_address"] = get_address_display(morada)
+    if not _ligado("Contact", atual.customer_primary_contact, cliente):
+        ligados = frappe.get_all("Dynamic Link", filters={"parenttype": "Contact", "link_doctype": "Customer",
+                                                         "link_name": cliente}, pluck="parent")
+        if ligados:
+            c = frappe.get_all("Contact", filters={"name": ["in", ligados]}, fields=["name", "email_id", "mobile_no"],
+                               order_by="is_primary_contact desc, creation asc", limit=1)
+            if c:
+                mudar.update({"customer_primary_contact": c[0].name, "email_id": c[0].email_id,
+                              "mobile_no": c[0].mobile_no})
+    if mudar:
+        frappe.db.set_value("Customer", cliente, mudar, update_modified=False)
+    return mudar
+
+
+def acertar_todos(gravar: bool = False) -> dict:
+    """Passagem única pelos clientes que já existem (só preenche o que está vazio ou inválido). Sem gravar = ensaio."""
+    feitos, total = [], 0
+    for o in frappe.get_all("CRM Organization", filters={"customer": ["is", "set"]}, fields=["name", "customer", "address"]):
+        if not _existe("Customer", o.customer):
+            continue
+        total += 1
+        if gravar:
+            m = acertar_principais(o.customer, morada=o.address)
+        else:
+            frappe.db.savepoint("orbit_principais")
+            m = acertar_principais(o.customer, morada=o.address)
+            frappe.db.rollback(save_point="orbit_principais")
+        if m:
+            feitos.append({"cliente": o.customer, **{k: v for k, v in m.items() if k != "primary_address"}})
+    if gravar:
+        frappe.db.commit()
+    return {"clientes": total, "acertados": len(feitos), "lista": feitos}
 
 
 # ── Desk: cópia automática das empresas («HD Customer») ──────────────────────────────────────────────────────────
@@ -180,6 +237,7 @@ def contacto_gravado(doc, method=None) -> None:
         cliente = frappe.db.get_value("CRM Organization", o, "customer")
         if _existe("Customer", cliente):
             _ligar("Contact", doc.name, "Customer", cliente)
+            acertar_principais(cliente)
         if _desk_ativo():
             hd = frappe.db.get_value("HD Customer", {"orbit_organizacao": o}, "name")
             if hd:
