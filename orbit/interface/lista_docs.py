@@ -186,14 +186,16 @@ def _nifs(doctype, c, linhas) -> dict:
 
 
 def _desc_com(c, nomes) -> dict:
-    if not c.get("itens") or not nomes:
+    """Desconto comercial das linhas. Só nas vendas: nas compras o «preço de tabela» do ERPNext é o último preço de
+    compra do artigo (ex.: GASTO-DOCS a 187,60 €), e a diferença para o preço da fatura não é desconto nenhum."""
+    if not c.get("itens") or not nomes or c["itens"].startswith("Purchase"):
         return {}
     m = frappe.get_meta(c["itens"])
     if not m.has_field("discount_amount"):
         return {}
     out = {}
-    for r in frappe.get_all(c["itens"], filters={"parent": ["in", nomes]}, fields=["parent", "qty", "discount_amount"],
-                            ignore_permissions=True):
+    for r in frappe.get_all(c["itens"], filters={"parent": ["in", nomes], "discount_percentage": [">", 0]},
+                            fields=["parent", "qty", "discount_amount"], ignore_permissions=True):
         out[r.parent] = out.get(r.parent, 0) + abs(flt(r.qty)) * flt(r.discount_amount)
     return out
 
