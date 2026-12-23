@@ -5116,7 +5116,7 @@ const ErpEmitir = {
               <div><div class="sub">Código</div><b>{{ transpDados.codigo || doc.customer }}</b></div>
               <div><div class="sub">Contribuinte</div><b>{{ transpDados.nif || 'Consumidor final' }}</b></div>
               <div class="mol-cli-dados"><b>{{ doc.customer_name || doc.customer }}</b>
-                <template v-if="transpDados.cliente && transpDados.cliente.morada"><span v-for="(x, k) in transpDados.cliente.morada.split('\n')" :key="k">{{ x }}</span><span>{{ transpDados.cliente.cp }} {{ transpDados.cliente.localidade }}</span><span v-if="transpDados.cliente.pais">{{ transpDados.cliente.pais }}</span></template>
+                <template v-if="transpDados.cliente && transpDados.cliente.morada"><span v-for="(x, k) in transpDados.cliente.morada.split('\\n')" :key="k">{{ x }}</span><span>{{ transpDados.cliente.cp }} {{ transpDados.cliente.localidade }}</span><span v-if="transpDados.cliente.pais">{{ transpDados.cliente.pais }}</span></template>
                 <span v-else class="sub">Sem morada no cliente</span>
                 <span v-if="transpDados.telefone">Telefone: {{ transpDados.telefone }}</span><span v-if="transpDados.email">E-mail: {{ transpDados.email }}</span></div>
             </div>
