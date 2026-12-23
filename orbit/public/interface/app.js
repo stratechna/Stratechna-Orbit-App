@@ -4693,11 +4693,11 @@ const ErpTabela = {
   setup(props) {
     const linhas = computed(() => props.doc[props.c.fieldname] || (props.doc[props.c.fieldname] = []));
     const cols = computed(() => {
-      const cs = (props.filha?.campos || []).filter((x) => !ESTRUTURA.includes(x.fieldtype) && !x.hidden && !FILHAS.includes(x.fieldtype) && !SEM_VALOR.includes(x.fieldtype));
+      const cs = (props.filha?.campos || []).filter((x) => !ESTRUTURA.includes(x.fieldtype) && !x.hidden && !ocultoContab(x) && !FILHAS.includes(x.fieldtype) && !SEM_VALOR.includes(x.fieldtype));
       const lv = cs.filter((x) => x.in_list_view); return (lv.length ? lv : cs).slice(0, 6);
     });
     // 25-11-2026: todos os campos da linha (o «editar linha» do ecrã antigo) — as colunas só mostram até 6
-    const todos = computed(() => (props.filha?.campos || []).filter((x) => !ESTRUTURA.includes(x.fieldtype) && !x.hidden));
+    const todos = computed(() => (props.filha?.campos || []).filter((x) => !ESTRUTURA.includes(x.fieldtype) && !x.hidden && !ocultoContab(x)));
     const visL = (x, l) => avaliar(x.depends_on, Object.assign({}, l, { parent: props.doc })) && (x.fieldtype !== "HTML" || x.options);
     const aberta = ref(null);
     let n = 0;
@@ -4824,6 +4824,13 @@ const ROT_DT = { "Quotation": "Orçamento", "Sales Order": "Encomenda", "Deliver
 // 27-11-2026 (Vítor: «cada ecrã alterado tem que ter TODOS os campos que existiam originalmente»): os ecrãs próprios
 // (proposta, fatura/guia, recibo) mostram aqui, arrumados como na ficha completa, todos os campos do documento que o
 // ecrã não desenha — tabelas, campos só de leitura com valor e condições incluídos. Nada fica só na ficha completa.
+// 23-12-2026 (Vítor): com a contabilidade desligada (Definições › Empresas) os documentos não mostram os campos
+// contabilísticos — contas, centros de custo, ativos, diferimentos, valores «na moeda da empresa». Ficam na ficha completa.
+const RE_CONTAB = /^(base_|income_account|expense_account|cost_center|asset$|asset_|finance_book|deferred_|enable_deferred|service_(start|end|stop)_date|discount_account|debit_to|credit_to|against_income_account|against_expense_account|write_off|loyalty_|cash_bank_account|account_for_change_amount|party_account_currency|unrealized_|is_opening|provisional_expense_account|wip_)/;
+const semContab = () => !!window.__ctx && window.__ctx.contabilidade === false;
+const campoContab = (c) => RE_CONTAB.test(c.fieldname || "") || /moeda da empresa|company currency/i.test(c.label || "")
+  || (c.fieldtype === "Link" && ["Account", "Cost Center", "Finance Book", "Asset"].includes(c.options));
+const ocultoContab = (c) => semContab() && campoContab(c);
 const ErpRestantes = {
   components: { ErpCampo, ErpTabela, ErpMulti },
   props: ["doctype", "doc", "ro", "excluir", "novo"],
@@ -4835,7 +4842,7 @@ const ErpRestantes = {
     const roCampo = (c) => !!props.ro || ds.value === 2 || c.read_only || (ds.value === 1 && !c.allow_on_submit) || (c.read_only_depends_on && avaliar(c.read_only_depends_on, props.doc));
     const obrig = (c) => c.reqd || (c.mandatory_depends_on && avaliar(c.mandatory_depends_on, props.doc));
     const visivel = (c) => {
-      if (fora.value.has(c.fieldname) || c.hidden || !avaliar(c.depends_on, props.doc)) return false;
+      if (fora.value.has(c.fieldname) || c.hidden || ocultoContab(c) || !avaliar(c.depends_on, props.doc)) return false;
       if (c.fieldtype === "HTML") return !!c.options;
       if (c.fieldtype === "Image") return !!props.doc[c.options];
       if (["Button", "Fold"].includes(c.fieldtype)) return false;
@@ -4878,7 +4885,7 @@ const ErpLinhaCampos = {
     const ctx = computed(() => Object.assign({}, props.linha, { parent: props.parent }));
     const ds = computed(() => props.parent?.docstatus || 0);
     const roCampo = (c) => !!props.ro || c.read_only || (ds.value === 1 && !c.allow_on_submit) || (c.read_only_depends_on && avaliar(c.read_only_depends_on, ctx.value));
-    const campos = computed(() => ((meta.value && meta.value.campos) || []).filter((c) => !fora.value.has(c.fieldname) && !["Section Break", "Column Break", "Tab Break", "Button", "Fold", "Table", "Table MultiSelect"].includes(c.fieldtype)
+    const campos = computed(() => ((meta.value && meta.value.campos) || []).filter((c) => !fora.value.has(c.fieldname) && !ocultoContab(c) && !["Section Break", "Column Break", "Tab Break", "Button", "Fold", "Table", "Table MultiSelect"].includes(c.fieldtype)
       && !c.hidden && avaliar(c.depends_on, ctx.value) && !(c.fieldtype === "HTML" && !c.options) && !(roCampo(c) && vazioV(props.linha[c.fieldname]))));
     return { campos, roCampo };
   },
@@ -4910,7 +4917,7 @@ const ErpEmitir = {
     const ro = computed(() => !podeGravar.value || (doc.value?.docstatus || 0) !== 0);
     const docstatus = computed(() => doc.value?.docstatus || 0);
     let ultima = "", tr0;
-    const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d.customer, d.orbit_marca, d.taxes_and_charges, (d.items || []).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.warehouse])]); };
+    const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d.customer, d.orbit_marca, d.taxes_and_charges, (d.items || []).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.warehouse, l.item_tax_template])]); };
     let nRec = 0;
     const recalcular = async () => { if (ro.value) return; const n = ++nRec; const enviado = JSON.parse(JSON.stringify(doc.value));
       const r = await api("erp.recalcular", { doctype: props.dt, dados: JSON.stringify(enviado) }, true).catch(() => null);
@@ -4935,6 +4942,7 @@ const ErpEmitir = {
     };
     const emitir = async () => {
       const txt = fatura ? "Emitir esta fatura? Depois de emitida já não se altera (corrige-se com nota de crédito)." : "Emitir esta guia? O stock sai do armazém e a guia segue para comunicação à AT.";
+      const fm = (doc.value.items || []).find((l) => pedeMotivo(l) && !motivoCodigo(l)); if (fm) { toast("Indique o motivo de isenção de IVA em «" + (fm.item_name || fm.item_code) + "»"); return; }
       const fs = faltaSerie(); if (fs && (!fatura || doc.value.update_stock)) { toast("Faltam números de série em «" + (fs.item_name || fs.item_code) + "»"); abrirSeries(fs); return; }
       if (!confirm(txt)) return;
       if (sujo.value || novo.value) { const g = await gravar(); if (!g || novo.value) return; }
@@ -4978,7 +4986,7 @@ const ErpEmitir = {
     const nSeries = (l) => (l.serial_no || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean).length;
     watch(() => doc.value ? (doc.value.items || []).map((l) => l.item_code).join("|") + "@" + (doc.value.set_warehouse || "") : "", async (k) => {
       const cods = [...new Set((doc.value?.items || []).map((l) => l.item_code).filter(Boolean))]; if (!cods.length) { sl.value = {}; return; }
-      sl.value = await api("clientes_venda.serie_lote", { codigos: JSON.stringify(cods), armazem: doc.value.set_warehouse || "" }).catch(() => ({})) || {};
+      sl.value = await api("clientes_venda.serie_lote", { codigos: JSON.stringify(cods), armazem: fatura ? "" : (doc.value.set_warehouse || "") }).catch(() => ({})) || {};
       // 22-12-2026 (Vítor): ao escolher um equipamento com número de série, abre logo a escolha dos números
       const nova = (doc.value?.items || []).find((l) => porPedir.has(l.name) && sl.value[l.item_code]);
       (doc.value?.items || []).forEach((l) => { if (sl.value[l.item_code] !== undefined || !l.item_code) porPedir.delete(l.name); });
@@ -4991,13 +4999,36 @@ const ErpEmitir = {
     const nsAlternar = (x) => { const e = ns.value.escolhidos; const i = e.indexOf(x); i >= 0 ? e.splice(i, 1) : e.push(x); };
     const nsLer = () => { const v = (ns.value.ler || "").trim(); if (!v) return;
       for (const x of v.split(/[\s,;]+/).filter(Boolean)) if (!ns.value.escolhidos.includes(x)) ns.value.escolhidos.push(x); ns.value.ler = ""; };
-    const nsAplicar = () => { const { l, escolhidos } = ns.value; const q = Math.abs(Number(l.qty) || 0);
+    const nsAplicar = () => { const { l, escolhidos } = ns.value; const q = Math.abs(Number(l.qty) || 0); armazemDaSerie(l, escolhidos[0]);
       if (escolhidos.length && escolhidos.length !== q && confirm(`Escolheu ${escolhidos.length} número(s) de série e a linha tem ${q}. Acertar a quantidade para ${escolhidos.length}?`))
         l.qty = (Number(l.qty) < 0 ? -1 : 1) * escolhidos.length;
       l.serial_no = escolhidos.join("\n"); l.use_serial_batch_fields = 1; ns.value = null; };
     const faltaSerie = () => (doc.value?.items || []).find((l) => sl.value[l.item_code]?.serie && nSeries(l) !== Math.abs(Number(l.qty) || 0));
     const linhaMais = ref({});
-    return { ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
+    // 23-12-2026 (Vítor): números de série escolhidos na própria linha, como no Moloni — a lista dos disponíveis
+    // (sem os já usados noutras linhas); a quantidade acompanha os escolhidos e a linha passa ao armazém do número
+    const seriesDe = (l) => (l.serial_no || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
+    const armazemDaSerie = (l, x) => { const a = ((sl.value[l.item_code] || {}).armazens || {})[x]; if (a && l.warehouse !== a) l.warehouse = a; };
+    const livres = (l) => { const usados = new Set((doc.value?.items || []).flatMap(seriesDe)); const info = sl.value[l.item_code] || {};
+      const arm = seriesDe(l).length ? (info.armazens || {})[seriesDe(l)[0]] : "";
+      return (info.series || []).filter((x) => !usados.has(x) && (!arm || (info.armazens || {})[x] === arm)); };
+    const porSerie = (l, x) => { if (!x) return; const e = seriesDe(l); if (e.includes(x)) return; e.push(x); armazemDaSerie(l, x);
+      l.serial_no = e.join("\n"); l.use_serial_batch_fields = 1; if (e.length > Math.abs(Number(l.qty) || 0)) l.qty = e.length; };
+    const tirarSerie = (l, x) => { l.serial_no = seriesDe(l).filter((y) => y !== x).join("\n"); l.use_serial_batch_fields = 1; };
+    const armCurto = (a) => String(a || "").replace(/ - [^-]+$/, "");
+    // 23-12-2026 (Vítor): IVA da linha à vista e alterável; a 0 % pede o motivo de isenção
+    const iva = ref({ modelos: [], motivos: [] });
+    watch(() => doc.value?.company, async (c) => { if (c) iva.value = await api("orbit.faturacao.iva_linha.opcoes", { empresa: c }).catch(() => ({ modelos: [], motivos: [] })) || { modelos: [], motivos: [] }; }, { immediate: true });
+    const ivaDoc = computed(() => { const ts = (doc.value?.taxes || []).filter((t) => t.charge_type === "On Net Total" && Number(t.rate) > 0); return ts.reduce((k, t) => k + Number(t.rate || 0), 0); });
+    const taxaLinha = (l) => { const m = iva.value.modelos.find((x) => x.modelo === l.item_tax_template); if (m) return m.taxa;
+      if (l.item_tax_template && l.item_tax_rate) { try { const v = Object.values(JSON.parse(l.item_tax_rate) || {}); if (v.length) return Math.max(...v.map(Number)); } catch (e) {} }
+      return ivaDoc.value; };
+    const mudarIva = (l, v) => { l.item_tax_template = v; const m = iva.value.modelos.find((x) => x.modelo === v);
+      if (!m || m.taxa !== 0 || m.motivo) l.orbit_motivo_isencao = ""; };
+    const pedeMotivo = (l) => taxaLinha(l) === 0 && !(iva.value.modelos.find((x) => x.modelo === l.item_tax_template) || {}).motivo && !doc.value?.orbit_motivo_isencao;
+    const motivoCodigo = (l) => (String(l.orbit_motivo_isencao || "").match(/M\d\d/) || [""])[0];
+    const porMotivo = (l, c) => { const m = iva.value.motivos.find((x) => x.codigo === c); l.orbit_motivo_isencao = m ? m.codigo + " — " + m.texto : ""; };
+    return { seriesDe, livres, porSerie, tirarSerie, armCurto, iva, ivaDoc, taxaLinha, mudarIva, pedeMotivo, motivoCodigo, porMotivo, ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
       abrirImportar, tiposImp, listaImp, escolherImp, importar, origens, titulo, pdf, irErp, link, ESTADO_DOC, statusPt, ROT_DT };
   },
   template: `<div v-if="doc" class="pad prop">
@@ -5043,22 +5074,33 @@ const ErpEmitir = {
           <div v-if="origens.length" class="sub" style="background:var(--surface-2,#f6f8f9);border-radius:10px;padding:8px 12px">Linhas importadas de <template v-for="(o, i) in origens" :key="o.n">{{ i ? ', ' : '' }}<a :href="irErp(o.dt, o.n)">{{ ROT_DT[o.dt] || o.dt }} {{ o.n }}</a></template></div>
           <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px">
             <table class="tab-emitir" style="width:100%;border-collapse:collapse;min-width:620px;font-size:13px">
-              <thead><tr><th style="text-align:left">Artigo</th><th>Qtd</th><th>Preço</th><th v-if="fatura">Desc. %</th><th style="text-align:left">Armazém</th><th>Total</th><th v-if="!ro"></th></tr></thead>
+              <thead><tr><th style="text-align:left">Artigo</th><th>Qtd</th><th>Preço un.</th><th v-if="fatura">Desc. %</th><th>IVA</th><th>Total s/ IVA</th><th v-if="!ro"></th></tr></thead>
               <tbody>
                 <template v-for="l in doc.items || []" :key="l.name"><tr>
-                  <td><b>{{ l.item_name || l.item_code }}</b><div class="sub" style="font-size:12px">{{ l.item_code }} · <button type="button" class="link" @click="linhaMais[l.name] = !linhaMais[l.name]">{{ linhaMais[l.name] ? 'menos campos' : 'todos os campos' }}</button></div>
+                  <td><div style="display:flex;gap:10px;align-items:flex-start"><img v-if="l.image" :src="l.image" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:6px;flex:none">
+                    <div style="min-width:0"><b>{{ l.item_name || l.item_code }}</b><div class="sub" style="font-size:12px">{{ l.item_code }}<template v-if="l.warehouse"> · {{ armCurto(l.warehouse) }}</template> · <button type="button" class="link" @click="linhaMais[l.name] = !linhaMais[l.name]">{{ linhaMais[l.name] ? 'menos opções' : 'mais opções' }}</button></div></div></div>
                     <div v-if="sl[l.item_code] && sl[l.item_code].lote" class="sl-campo"><label>Lote<span class="obrig">*</span>
                       <select v-model="l.batch_no" :disabled="ro" @change="l.use_serial_batch_fields=1"><option value="">— escolher —</option><option v-for="b in sl[l.item_code].lotes" :key="b.lote" :value="b.lote">{{ b.lote }}{{ b.validade ? ' · val. ' + b.validade : '' }}</option></select></label></div>
-                    <div v-if="sl[l.item_code] && sl[l.item_code].serie" class="sl-campo"><label>N.º de série <span class="sub">({{ nSeries(l) }} de {{ Math.abs(l.qty || 0) }})</span><span class="obrig">*</span> <button v-if="!ro" type="button" class="link" @click.prevent="abrirSeries(l)">escolher / ler…</button>
-                      <textarea rows="2" v-model="l.serial_no" :disabled="ro" @input="l.use_serial_batch_fields=1" :placeholder="'Um por linha' + (sl[l.item_code].series.length ? ' — disponíveis: ' + sl[l.item_code].series.slice(0,5).join(', ') + (sl[l.item_code].series.length>5?'…':'') : '')"></textarea></label></div></td>
-                  <td style="text-align:right"><input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro" style="width:90px;text-align:right"></td>
-                  <td style="text-align:right"><input type="number" min="0" step="0.01" v-model.number="l.rate" :disabled="ro" style="width:118px;text-align:right"></td>
-                  <td v-if="fatura" style="text-align:right"><input type="number" min="0" max="100" step="0.01" v-model.number="l.discount_percentage" :disabled="ro" style="width:80px;text-align:right"></td>
-                  <td class="sub" style="font-size:12px">{{ l.warehouse || '—' }}</td>
-                  <td style="text-align:right;font-weight:600">{{ moeda(l.amount) }}</td>
-                  <td v-if="!ro"><button type="button" class="btn sm" @click="remover(l)" aria-label="Remover linha">×</button></td>
+                    <div v-if="sl[l.item_code] && sl[l.item_code].serie" class="sl-campo"><div class="sub" style="font-size:12px">N.º de série <b>{{ nSeries(l) }} de {{ Math.abs(l.qty || 0) }}</b><span class="obrig">*</span></div>
+                      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px">
+                        <span v-for="x in seriesDe(l)" :key="x" class="etq">{{ x }}<button v-if="!ro" type="button" class="link" style="margin-left:4px" @click="tirarSerie(l, x)" :aria-label="'Retirar ' + x">×</button></span>
+                        <select v-if="!ro" :aria-label="'Escolher número de série de ' + (l.item_name || l.item_code)" @change="porSerie(l, $event.target.value); $event.target.value=''" style="max-width:260px">
+                          <option value="">{{ livres(l).length ? '+ escolher dos disponíveis (' + livres(l).length + ')' : 'sem números disponíveis' }}</option>
+                          <option v-for="x in livres(l)" :key="x" :value="x">{{ x }}{{ (sl[l.item_code].armazens||{})[x] ? ' · ' + armCurto(sl[l.item_code].armazens[x]) : '' }}</option></select>
+                        <button v-if="!ro" type="button" class="link" @click.prevent="abrirSeries(l)">ler com o leitor…</button></div></div>
+                    <div v-if="pedeMotivo(l)" class="sl-campo"><label>Motivo de isenção de IVA<span class="obrig">*</span>
+                      <select :value="motivoCodigo(l)" :disabled="ro" @change="porMotivo(l, $event.target.value)" style="max-width:100%"><option value="">— escolher —</option><option v-for="m in iva.motivos" :key="m.codigo" :value="m.codigo">{{ m.codigo }} — {{ m.texto }}</option></select></label></div></td>
+                  <td style="text-align:right;vertical-align:top"><input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro" style="width:80px;text-align:right"><div class="sub" style="font-size:11px">{{ l.uom === 'Nos' ? 'Un' : (l.uom || '') }}</div></td>
+                  <td style="text-align:right;vertical-align:top"><input type="number" min="0" step="0.01" v-model.number="l.rate" :disabled="ro" style="width:110px;text-align:right"></td>
+                  <td v-if="fatura" style="text-align:right;vertical-align:top"><input type="number" min="0" max="100" step="0.01" v-model.number="l.discount_percentage" :disabled="ro" style="width:70px;text-align:right"></td>
+                  <td style="text-align:right;vertical-align:top"><select :value="l.item_tax_template || ''" :disabled="ro" @change="mudarIva(l, $event.target.value)" :aria-label="'IVA de ' + (l.item_name || l.item_code)" style="width:118px">
+                      <option value="">{{ ivaDoc }} % (do documento)</option>
+                      <option v-for="m in iva.modelos" :key="m.modelo" :value="m.modelo">{{ m.rotulo }}</option>
+                      <option v-if="l.item_tax_template && !iva.modelos.some((m) => m.modelo === l.item_tax_template)" :value="l.item_tax_template">{{ taxaLinha(l) }} % · {{ l.item_tax_template }}</option></select></td>
+                  <td style="text-align:right;font-weight:600;vertical-align:top">{{ moeda(l.amount) }}</td>
+                  <td v-if="!ro" style="vertical-align:top"><button type="button" class="btn sm" @click="remover(l)" aria-label="Remover linha">×</button></td>
                 </tr>
-                <tr v-if="linhaMais[l.name]"><td :colspan="(fatura ? 6 : 5) + (ro ? 0 : 1)" style="padding:0"><ErpLinhaCampos :doctype="dt + ' Item'" :linha="l" :parent="doc" :ro="ro" :excluir="['item_code','item_name','qty','rate','discount_percentage','amount','serial_no','batch_no']"/></td></tr></template>
+                <tr v-if="linhaMais[l.name]"><td :colspan="(fatura ? 6 : 5) + (ro ? 0 : 1)" style="padding:0"><ErpLinhaCampos :doctype="dt + ' Item'" :linha="l" :parent="doc" :ro="ro" :excluir="['item_code','item_name','qty','rate','discount_percentage','amount','serial_no','batch_no','serial_and_batch_bundle','use_serial_batch_fields','item_tax_template','orbit_motivo_isencao','image','image_view','net_rate','net_amount','distributed_discount_amount','stock_uom','stock_qty','price_list_rate','discount_amount','stock_uom_rate','item_tax_rate']"/></td></tr></template>
                 <tr v-if="!(doc.items||[]).length"><td :colspan="fatura ? 7 : 6" class="sub" style="text-align:center;padding:14px">Sem linhas — acrescente um artigo ou importe de outro documento.</td></tr>
               </tbody>
             </table>

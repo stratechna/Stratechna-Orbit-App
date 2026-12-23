@@ -68,7 +68,11 @@ def garantir_modelo(empresa, codigo, titulo):
 
 
 def motivo_da_linha(linha) -> str:
-    """O código do motivo do modelo de IVA do artigo da linha («M13»), ou «»."""
+    """O código do motivo da linha: o escolhido na própria linha (23-12-2026), senão o do modelo de IVA do artigo
+    («M13»), ou «»."""
+    proprio = codigo_motivo(linha.get("orbit_motivo_isencao"))
+    if proprio:
+        return proprio
     modelo = linha.get("item_tax_template")
     if not modelo or not frappe.get_meta(ITT).has_field("orbit_motivo_isencao"):
         return ""

@@ -262,6 +262,8 @@ def serie_lote(codigos: str, armazem: str = None):
             f = {"item_code": it.name, "status": "Active"}
             if armazem:
                 f["warehouse"] = armazem
-            x["series"] = frappe.get_all("Serial No", filters=f, pluck="name", order_by="creation asc", limit=200)
+            sn = frappe.get_all("Serial No", filters=f, fields=["name", "warehouse"], order_by="creation asc", limit=200)
+            x["series"] = [s.name for s in sn]
+            x["armazens"] = {s.name: s.warehouse or "" for s in sn}   # 23-12-2026: a linha segue o armazém do número
         out[it.name] = x
     return out

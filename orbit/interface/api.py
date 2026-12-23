@@ -159,7 +159,17 @@ def contexto():
         "editor_email": bool(cint(frappe.conf.get("orbit_editor_email"))),
         # 07-12-2026: ficha «Produto» dos artigos (docs/PLANO-BACKEND-LOJA-ORBIT.md §12) — ligada por site enquanto se ensaia
         "ficha_produto": bool(cint(frappe.conf.get("orbit_ficha_produto"))),
+        # 23-12-2026: com a contabilidade desligada os documentos escondem os campos contabilísticos
+        "contabilidade": _contab_ligada(),
     }
+
+
+def _contab_ligada() -> bool:
+    try:
+        from orbit import empresas as _E
+        return bool(_E.contabilidade_ligada())
+    except Exception:
+        return True
 
 
 # Módulos do ERP e do RH (Frappe 16: «Desktop Icon» do tipo Workspace Sidebar → /desk/<espaço>), com nome em português.
