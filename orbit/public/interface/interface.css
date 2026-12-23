@@ -1516,3 +1516,21 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .lm-tabela td.lm-acoes{position:sticky;right:0;background:var(--surface);box-shadow:-6px 0 8px -8px rgba(0,0,0,.35)}.lm-tabela th.lm-acoes{position:sticky;right:0;background:var(--surface-2)}
 .lm-tabela tbody tr:hover td.lm-acoes{background:var(--surface-2)}
 .lm-av .chk-col{display:flex;justify-content:flex-start;align-items:center;gap:7px;margin:3px 0}.lm-av input[type=checkbox]{width:auto;flex:none}
+/* L1 do plano da interface do Moloni (23-12-2026): recibos */
+.btn.escuro{background:var(--nav,#161a1d);color:#fff;border-color:var(--nav,#161a1d)}.btn.escuro:disabled{opacity:.5}
+.rec-mol{max-width:1100px}.rec-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin:8px 0 14px}
+.rec-topo h1{margin:0 0 4px}.rec-num{font-size:15px}.rec-botoes{display:flex;gap:8px;flex-wrap:wrap}.rec-fundo{justify-content:flex-end;margin-top:18px}
+.rec-cab{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px}.rec-cab label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-3);min-width:170px}
+.rec-caixa{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.rec-caixa>header{background:var(--surface-2);padding:9px 12px;font-weight:600;font-size:13px;border-bottom:1px solid var(--line)}
+.rec-parte{display:flex;gap:10px;align-items:center;padding:12px}.rec-parte .cresce{flex:1;min-width:0}
+.rec-sec{margin-top:16px}.rec-sec>h2{font-size:15px;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none}
+.rec-fin{display:flex;flex-direction:column;gap:10px;max-width:260px}.rec-fin label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-3)}
+.rec-eur{display:inline-flex;align-items:center;gap:6px}.rec-eur input{width:120px;text-align:right}
+.rec-rel-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;flex-wrap:wrap}
+.rec-tab{width:100%;border-collapse:collapse;font-size:13px}.rec-tab th{text-align:left;font-size:12px;font-weight:600;color:var(--ink-3);background:var(--surface-2);padding:8px 10px;border-bottom:1px solid var(--line)}
+.rec-tab td{padding:8px 10px;border-bottom:1px solid var(--line)}.rec-tab .num{text-align:right;font-variant-numeric:tabular-nums}.rec-tab tfoot td{border-bottom:0}
+.rec-tab select,.rec-tab input[type=date]{width:100%}.rec-resumo{display:flex;gap:16px;flex-wrap:wrap;padding:10px 12px;font-size:13px}
+.rec-falta{color:var(--acao);font-weight:600}.rec-gerir-filtros{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.rec-gerir-filtros label{display:flex;flex-direction:column;font-size:12px;color:var(--ink-3)}.rec-gerir-filtros>input{flex:1;min-width:160px}
+@media (max-width:760px){.rec-pag thead{display:none}.rec-pag tr{display:grid;grid-template-columns:1fr 1fr;gap:4px}.rec-pag td{border:0}}

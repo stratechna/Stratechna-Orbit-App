@@ -462,14 +462,45 @@ class Moloni(Adaptador):
             raise ErroFaturacao(f"o Moloni não deu o PDF do documento {id_externo}", permanente=False)
         return url
 
-    def registar_pagamento(self, cliente_id, data, valor, documentos, referencia="", notas="", rascunho=False, series=None):
+    # 23-12-2026 (L1): o método de pagamento do Orbit → o do Moloni, pelo id escrito no método ou pelo nome
+    _GRUPOS_METODO = [("mbway", ("mbway", "mb way")), ("multibanco", ("multibanco",)), ("numerario", ("numerario", "cash", "dinheiro")),
+                      ("transferencia", ("transfer", "wire")), ("cheque", ("cheque", "bank draft")),
+                      ("cartao", ("cartao", "card", "credito", "debito"))]
+
+    @staticmethod
+    def _norm(t):
+        import unicodedata
+        return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn").strip()
+
+    def _metodo_id(self, linha) -> int:
+        if str(linha.get("id") or "").isdigit():
+            return int(linha["id"])
+        if not hasattr(self, "_metodos"):
+            self._metodos = [(m["payment_method_id"], self._norm(m["name"])) for m in (self._post("paymentMethods/getAll", {}) or [])]
+        nomes = {self._norm(linha.get("rotulo")), self._norm(linha.get("metodo"))}
+        for mid, n in self._metodos:
+            if n in nomes:
+                return int(mid)
+        for _g, chaves in self._GRUPOS_METODO:
+            if any(any(k in n for k in chaves) for n in nomes):
+                for mid, n in self._metodos:
+                    if any(k in n for k in chaves):
+                        return int(mid)
+                break
+        return int(self.cfg["metodo_pagamento_id"])
+
+    def registar_pagamento(self, cliente_id, data, valor, documentos, referencia="", notas="", rascunho=False, series=None,
+                           pagamentos=None, desconto=0, pago=None):
         if not self.cfg.get("metodo_pagamento_id"):
             raise ErroFaturacao("falta o método de pagamento da ligação para emitir recibos")
+        pago = round(valor if pago is None else pago, 2)
+        linhas = [{"payment_method_id": self._metodo_id(p), "date": p.get("data") or data, "value": round(p["valor"], 2),
+                   "notes": (p.get("observacoes") or "")[:250]} for p in (pagamentos or []) if p.get("valor")]
+        if not linhas or abs(sum(x["value"] for x in linhas) - pago) > 0.01:
+            linhas = [{"payment_method_id": int(self.cfg["metodo_pagamento_id"]), "date": data, "value": pago}]
         corpo = {"document_set_id": self._serie("recibo", series), "customer_id": int(cliente_id), "date": data,
                  "our_reference": referencia[:60], "notes": notas[:1000], "status": 0 if rascunho else 1,
-                 "net_value": round(valor, 2),
-                 "payments": [{"payment_method_id": int(self.cfg["metodo_pagamento_id"]), "date": data,
-                               "value": round(valor, 2)}],
+                 "net_value": pago, "financial_discount": round(desconto or 0, 2), "payments": linhas,
                  "associated_documents": [{"associated_id": int(d), "value": round(v, 2)} for d, v in documentos]}
         if referencia:
             ja = self._procurar_por_referencia("recibo", referencia)

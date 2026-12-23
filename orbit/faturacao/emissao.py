@@ -318,9 +318,15 @@ def _emitir_recibo(dc, ad, ensaio):
         raise ErroFaturacao("o pagamento não está ligado a nenhuma fatura emitida no programa")
     if not cliente_id:
         raise ErroFaturacao(f"o cliente {pe.party} ainda não tem ficha no programa")
-    return ad.registar_pagamento(cliente_id, str(pe.posting_date), sum(v for _, v in documentos), documentos,
+    # 23-12-2026 (L1): as linhas de pagamento e o desconto financeiro do recibo; pago = conciliado − desconto
+    from orbit.faturacao.recibos import pagamentos_para_programa
+    conciliado = sum(v for _, v in documentos)
+    desconto = flt(pe.get("orbit_desconto_financeiro"))
+    return ad.registar_pagamento(cliente_id, str(pe.posting_date), conciliado, documentos,
                                  referencia=pe.name, notas=pe.get("remarks") or "", rascunho=ensaio,
-                                 series=series_da_marca(da_empresa(dc.company), marca))
+                                 series=series_da_marca(da_empresa(dc.company), marca),
+                                 pagamentos=pagamentos_para_programa(pe), desconto=desconto,
+                                 pago=round(conciliado - desconto, 2))
 
 
 def periodico():

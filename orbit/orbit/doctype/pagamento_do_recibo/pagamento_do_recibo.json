@@ -1,0 +1,22 @@
+{
+ "doctype": "DocType",
+ "module": "Orbit",
+ "custom": 0,
+ "engine": "InnoDB",
+ "creation": "2026-12-23 20:00:00.000000",
+ "modified": "2026-12-23 20:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "name": "Pagamento do Recibo",
+ "istable": 1,
+ "editable_grid": 1,
+ "naming_rule": "Random",
+ "description": "23-12-2026 (L1 do plano da interface do Moloni): as linhas «Pagamentos» de um recibo — método, data, valor e observações, como no Moloni.",
+ "fields": [
+  {"fieldname": "metodo", "fieldtype": "Link", "label": "Método de pagamento", "options": "Mode of Payment", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "data", "fieldtype": "Date", "label": "Data", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "valor", "fieldtype": "Currency", "label": "Valor", "reqd": 1, "in_list_view": 1, "non_negative": 1},
+  {"fieldname": "observacoes", "fieldtype": "Small Text", "label": "Observações", "in_list_view": 1}
+ ],
+ "permissions": []
+}

@@ -220,7 +220,10 @@ class Adaptador:
 
     def registar_pagamento(self, cliente_id: str, data: str, valor: float, documentos: list[tuple[str, float]],
                            referencia: str = "", notas: str = "", rascunho: bool = False,
-                           series: Optional[dict] = None) -> Resultado:
+                           series: Optional[dict] = None, pagamentos: Optional[list] = None,
+                           desconto: float = 0, pago: Optional[float] = None) -> Resultado:
+        """`documentos` leva o valor conciliado de cada fatura; `pago` o que entrou (conciliado − desconto financeiro);
+        `pagamentos` as linhas do recibo [{metodo, rotulo, id, data, valor, observacoes}] (23-12-2026)."""
         raise NotImplementedError
 
     def alterados_desde(self, desde: str) -> list[Resultado]:

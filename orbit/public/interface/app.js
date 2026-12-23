@@ -4924,6 +4924,9 @@ const ConverterMenu = {
       if (o.chave === "pe" && ["Sales Invoice", "Sales Order"].includes(props.doctype)) {
         try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ cliente: props.doc.customer, fatura: props.doctype === "Sales Invoice" ? props.doc.name : null })); } catch (e) {}
         location.hash = irErp("Payment Entry", "novo"); return; }
+      if (o.chave === "pe" && props.doctype === "Purchase Invoice") {
+        try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ tipo: "fornecedor", parte: props.doc.supplier, fatura: props.doc.name })); } catch (e) {}
+        location.hash = irErp("Payment Entry", "novo"); return; }
       if (o.fechar && !confirm(`O orçamento ${props.doc.name} fica fechado (já não se altera; pode criar outra versão) e passa a ${o.rotulo.toLowerCase()}. Continuar?`)) return;
       a.value = true;
       try { const r = await api("converter.converter", { doctype: props.doctype, name: props.doc.name, chave: o.chave }, true);
@@ -5311,98 +5314,167 @@ const ErpEmitir = {
 };
 
 // ── Receber pagamento (recibo) ─────────────────────────────────────────────────────────────────────────────
+// L1 do plano docs/PLANO-ORBIT-UI-MOLONI.md (23-12-2026): o recibo como o do Moloni — de cliente e de fornecedor.
+// Data de emissão · Série · Cliente/Fornecedor · Dados financeiros (Desconto financeiro, Total pago) · Documentos
+// relacionados («Gerir documentos relacionados», valor conciliado, «Distribuir automaticamente») · Pagamentos (várias
+// linhas, «€» preenche o que falta, «Inserir observações») · Observações. Servidor: orbit/faturacao/recibos.py.
+const apiRec = (m, a = {}, post = false) => api("orbit.faturacao.recibos." + m, a, post);
 const ErpRecibo = {
-  components: { ErpLigacao, ErpRestantes },
+  components: { ErpLigacao },
   props: ["name"],
   setup(props) {
     const novo = props.name === "novo";
-    const f = ref({ cliente: "", valor: 0, data: new Date().toISOString().slice(0, 10), modo: "", referencia: "" });
-    const faturas = ref(null), modos = ref([]), doc = ref(null), assoc = ref([]), a = ref(false);
+    const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const r = ref({ tipo: "cliente", parte: "", data: hoje, serie: "", desconto: 0, pago: 0, documentos: [], pagamentos: [], observacoes: "" });
+    const doc = ref(null), dd = ref(null), a = ref(false), gerir = ref(null), assoc = ref([]);
+    const abrir = reactive({ fin: true, rel: true, pag: true, obs: true });
+    const np = ref({ metodo: "", data: hoje, valor: null, observacoes: "", verObs: false });
+    const ro = computed(() => !!doc.value && doc.value.docstatus !== 0);
+    const forn = computed(() => r.value.tipo === "fornecedor");
     const moeda = (v) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(v || 0);
-    const carregarFaturas = async (marcar) => { if (!f.value.cliente) { faturas.value = null; return; }
-      const l = await apiE("em_aberto", { cliente: f.value.cliente }); faturas.value = l.map((x) => ({ ...x, pagar: marcar ? x.name === marcar : false, valor: marcar && x.name === marcar ? x.divida : 0 }));
-      if (marcar) f.value.valor = faturas.value.filter((x) => x.pagar).reduce((s, x) => s + x.valor, 0); };
+    const dataPt = (d) => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "";
+    const rotModo = (m) => ((dd.value?.modos || []).find((x) => x.v === m) || {}).r || m;
+    const carregarDados = async () => { dd.value = await apiRec("dados", { tipo: r.value.tipo, parte: r.value.parte || "" });
+      if (!np.value.metodo) np.value.metodo = dd.value.omissao || ""; };
     onMounted(async () => {
-      if (novo) { modos.value = ((await apiE("contas_recebimento").catch(() => ({}))) || {}).modos || [];
-        f.value.modo = modos.value.find((m) => /transfer/i.test(m)) || modos.value[0] || "";
+      if (novo) {
         let p = null; try { p = JSON.parse(sessionStorage.getItem("orbit.recibo") || "null"); sessionStorage.removeItem("orbit.recibo"); } catch (e) {}
-        if (p) { f.value.cliente = p.cliente; await carregarFaturas(p.fatura); } }
-      else { const r = await api("erp.documento", { doctype: "Payment Entry", name: props.name });
-        // 23-12-2026: um pagamento a fornecedor (Pay) ou uma transferência não é um recibo de cliente
-        if (r.doc && r.doc.payment_type !== "Receive") { location.replace(irErp("Payment Entry", props.name) + "/completa"); return; }
-        doc.value = r.doc;
-        assoc.value = (await apiE("associados", { doctype: "Payment Entry", name: props.name }).catch(() => [])) || []; }
+        if (p) { r.value.tipo = p.tipo || "cliente"; r.value.parte = p.cliente || p.parte || ""; }
+        await carregarDados();
+        if (p && p.fatura) { const f = dd.value.documentos.find((x) => x.name === p.fatura);
+          if (f) { r.value.serie = f.serie; r.value.documentos = [{ ...f, valor: f.divida }]; r.value.pago = f.divida;
+            r.value.pagamentos = [{ metodo: dd.value.omissao, data: hoje, valor: f.divida, observacoes: "" }]; } }
+      } else {
+        const d = await apiRec("ler", { name: props.name });
+        if (!["Receive", "Pay"].includes(d.payment_type)) { location.replace(irErp("Payment Entry", props.name) + "/completa"); return; }
+        doc.value = d;
+        r.value = { tipo: d.tipo, parte: d.parte, data: d.data, serie: (d.documentos[0] || {}).serie || "", desconto: d.desconto, pago: d.pago,
+          documentos: d.documentos.map((x) => ({ ...x, divida: d.docstatus === 0 ? x.divida : x.divida })), pagamentos: d.pagamentos, observacoes: d.observacoes };
+        await carregarDados();
+        assoc.value = (await apiE("associados", { doctype: "Payment Entry", name: props.name }).catch(() => [])) || [];
+      }
     });
-    watch(() => f.value.cliente, (v, o) => { if (novo && v !== o) carregarFaturas(); });
-    const marcar = (x) => { x.valor = x.pagar ? x.divida : 0; };
-    const liquidado = computed(() => (faturas.value || []).filter((x) => x.pagar).reduce((s, x) => s + (Number(x.valor) || 0), 0));
-    const diferenca = computed(() => (Number(f.value.valor) || 0) - liquidado.value);
-    const distribuir = () => { let resto = Number(f.value.valor) || 0;
-      for (const x of faturas.value || []) { const v = Math.min(resto, x.divida); x.pagar = v > 0; x.valor = Math.round(v * 100) / 100; resto -= v; } };
-    const emitir = async () => {
-      const lista = (faturas.value || []).filter((x) => x.pagar && x.valor > 0).map((x) => ({ name: x.name, valor: x.valor }));
-      if (!lista.length) { toast("Escolha pelo menos uma fatura"); return; }
-      if (diferenca.value < -0.004) { toast("O valor recebido é menor do que o liquidado"); return; }
-      if (!confirm("Emitir o recibo de " + moeda(f.value.valor) + "?")) return;
+    watch(() => r.value.parte, (v, o) => { if (ro.value || v === o || !dd.value) return; if (o) { r.value.documentos = []; r.value.serie = ""; } carregarDados(); });
+    const somaPag = computed(() => r.value.pagamentos.reduce((s, p) => s + (Number(p.valor) || 0), 0));
+    const conciliado = computed(() => r.value.documentos.reduce((s, x) => s + (Number(x.valor) || 0), 0));
+    const aConciliar = computed(() => (Number(r.value.pago) || 0) + (Number(r.value.desconto) || 0));
+    const falta = computed(() => Math.round(((Number(r.value.pago) || 0) - somaPag.value) * 100) / 100);
+    const docsSerie = computed(() => (dd.value?.documentos || []).filter((x) => forn.value || !r.value.serie || x.serie === r.value.serie));
+    // pagamentos
+    const euro = () => { np.value.valor = falta.value > 0 ? falta.value : 0; };
+    const inserir = () => { const p = np.value; if (!p.metodo || !(Number(p.valor) > 0)) { toast("Escolha o método e o valor do pagamento"); return; }
+      r.value.pagamentos.push({ metodo: p.metodo, data: p.data || hoje, valor: Math.round(Number(p.valor) * 100) / 100, observacoes: p.observacoes });
+      if (!(Number(r.value.pago) > 0) || somaPag.value > Number(r.value.pago)) r.value.pago = Math.round(somaPag.value * 100) / 100;
+      np.value = { metodo: p.metodo, data: hoje, valor: null, observacoes: "", verObs: false }; };
+    // «Gerir documentos relacionados»
+    const abrirGerir = () => { if (!r.value.parte) return;
+      const sel = Object.fromEntries(r.value.documentos.map((x) => [x.name, x.valor]));
+      gerir.value = { q: "", de: "", ate: "", lista: docsSerie.value.map((x) => ({ ...x, marcado: x.name in sel, valor: sel[x.name] ?? 0 })) }; };
+    const gerirVis = computed(() => !gerir.value ? [] : gerir.value.lista.filter((x) => (!gerir.value.q || (x.numero + " " + x.name).toLowerCase().includes(gerir.value.q.toLowerCase()))
+      && (!gerir.value.de || x.data >= gerir.value.de) && (!gerir.value.ate || x.data <= gerir.value.ate)));
+    const gerirSel = computed(() => !gerir.value ? 0 : gerir.value.lista.filter((x) => x.marcado).reduce((s, x) => s + (Number(x.valor) || 0), 0));
+    const marcarDoc = (x) => { x.valor = x.marcado ? x.divida : 0; };
+    const distribuir = () => { let resto = aConciliar.value > 0 ? aConciliar.value : Infinity;
+      for (const x of gerirVis.value) { const v = Math.min(resto, x.divida); x.marcado = v > 0; x.valor = v > 0 ? Math.round(v * 100) / 100 : 0; resto -= v > 0 ? v : 0; } };
+    const atualizarGerir = () => { const sel = gerir.value.lista.filter((x) => x.marcado && Number(x.valor) > 0);
+      const series = [...new Set(sel.map((x) => x.serie || ""))];
+      if (!forn.value && series.length > 1) { toast("Escolha documentos da mesma série: um recibo por série"); return; }
+      r.value.documentos = sel.map((x) => ({ ...x, valor: Math.round(Number(x.valor) * 100) / 100 }));
+      if (!forn.value && sel.length) r.value.serie = series[0];
+      if (!(Number(r.value.pago) > 0)) r.value.pago = Math.round((conciliado.value - (Number(r.value.desconto) || 0)) * 100) / 100;
+      gerir.value = null; };
+    const guardar = async (fechar) => {
+      if (!r.value.parte) { toast(forn.value ? "Escolha o fornecedor" : "Escolha o cliente"); return; }
+      if (!r.value.documentos.length) { toast("Relacione o recibo com pelo menos um documento"); return; }
+      if (!r.value.pagamentos.length) { toast("Insira pelo menos um pagamento"); return; }
+      if (Math.abs(falta.value) > 0.004) { toast("A soma dos pagamentos (" + moeda(somaPag.value) + ") tem de ser igual ao Total pago (" + moeda(r.value.pago) + ")"); return; }
+      if (conciliado.value - aConciliar.value > 0.004) { toast("O valor conciliado é maior do que o Total pago mais o Desconto financeiro"); return; }
+      if (fechar && !confirm((forn.value ? "Fechar o recibo de fornecedor de " : "Fechar e emitir o recibo de ") + moeda(r.value.pago) + "?" + (forn.value ? "" : " Segue para o programa certificado."))) return;
       a.value = true;
-      try { const r = await apiE("gravar_recibo", { cliente: f.value.cliente, data: f.value.data, valor: f.value.valor, modo: f.value.modo, referencia: f.value.referencia, faturas: JSON.stringify(lista), submeter: 1 }, true);
-        toast(r.recibos.length > 1 ? r.recibos.length + " recibos emitidos (um por marca)" : "Recibo emitido"); location.hash = irErp("Payment Entry", r.recibos[0].name); }
+      try { const x = await apiRec("gravar", { tipo: r.value.tipo, parte: r.value.parte, data: r.value.data, desconto: Number(r.value.desconto) || 0,
+          documentos: JSON.stringify(r.value.documentos.map((d) => ({ name: d.name, valor: d.valor }))),
+          pagamentos: JSON.stringify(r.value.pagamentos), observacoes: r.value.observacoes, submeter: fechar ? 1 : 0, name: novo ? "" : props.name }, true);
+        toast(fechar ? "Recibo fechado" : "Rascunho guardado");
+        if (novo) location.hash = irErp("Payment Entry", x.name); else location.reload(); }
       finally { a.value = false; } };
-    const hoje = new Date().toISOString().slice(0, 10);
-    return { novo, f, faturas, modos, doc, assoc, a, moeda, marcar, liquidado, diferenca, distribuir, emitir, irErp, statusPt, ESTADO_DOC, hoje };
+    const cancelar = () => { location.hash = irErp("Payment Entry"); };
+    const pdf = computed(() => !doc.value ? "" : doc.value.certificado && doc.value.docstatus === 1 && doc.value.tipo === "cliente"
+      ? `/api/method/orbit.faturacao.pdf.pdf_certificado?doctype=Payment%20Entry&name=${encodeURIComponent(doc.value.name)}`
+      : `/api/method/frappe.utils.print_format.download_pdf?doctype=Payment%20Entry&name=${encodeURIComponent(doc.value.name)}`);
+    return { novo, r, doc, dd, a, gerir, assoc, abrir, np, ro, forn, moeda, dataPt, rotModo, somaPag, conciliado, aConciliar, falta, euro, inserir,
+      abrirGerir, gerirVis, gerirSel, marcarDoc, distribuir, atualizarGerir, guardar, cancelar, pdf, irErp, statusPt };
   },
-  template: `<div class="pad prop">
-    <div class="sub"><a :href="irErp('Payment Entry')">← Recibos</a><template v-if="!novo"> · <a :href="irErp('Payment Entry', name) + '/completa'">ficha completa</a></template></div>
-    <template v-if="novo">
-      <div class="prop-topo"><div class="prop-tit"><h1>Receber pagamento</h1></div><div class="prop-accoes"><button class="btn prim" :disabled="a" @click="emitir">Emitir recibo</button></div></div>
-      <div class="prop-corpo">
-        <div class="prop-principal">
-          <section class="cartao prop-dados" aria-label="Pagamento"><div class="prop-campos">
-            <label>Cliente<ErpLigacao v-model="f.cliente" alvo="Customer"/></label>
-            <label>Valor recebido<input type="number" min="0" step="0.01" v-model.number="f.valor"></label>
-            <label>Data<input type="date" v-model="f.data"></label>
-            <label>Meio de pagamento<select v-model="f.modo"><option v-for="m in modos" :key="m" :value="m">{{ m }}</option></select></label>
-            <label>Referência do pagamento<input v-model="f.referencia" placeholder="Ex.: TRF 25/11"></label>
-          </div></section>
-          <section class="cartao" aria-label="Faturas em aberto" style="display:flex;flex-direction:column;gap:10px">
-            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0;font-size:15px">Faturas em aberto deste cliente</h2><button v-if="faturas && faturas.length" class="btn sm" @click="distribuir">Distribuir pelas mais antigas</button></div>
-            <div v-if="!f.cliente" class="sub">Escolha o cliente.</div>
-            <div v-else-if="!faturas" class="sub">A procurar…</div>
-            <div v-else-if="!faturas.length" class="sub">Este cliente não tem faturas em aberto.</div>
-            <div v-else style="overflow-x:auto;border:1px solid var(--line);border-radius:10px"><table class="tab-emitir" style="width:100%;border-collapse:collapse;min-width:560px;font-size:13px">
-              <thead><tr><th>Pagar</th><th style="text-align:left">Fatura</th><th style="text-align:left">Vencimento</th><th>Em dívida</th><th>A liquidar</th></tr></thead>
-              <tbody><tr v-for="x in faturas" :key="x.name">
-                <td style="text-align:center"><input type="checkbox" v-model="x.pagar" @change="marcar(x)" :aria-label="'Pagar '+x.numero"></td>
-                <td><b>{{ x.numero }}</b><div v-if="x.marca" class="sub" style="font-size:12px">marca {{ x.marca }}</div></td>
-                <td :style="x.vencida ? {color:'var(--acao)',fontWeight:600} : {}">{{ x.vencimento }}<template v-if="x.vencida"> · vencida</template></td>
-                <td style="text-align:right">{{ moeda(x.divida) }}</td>
-                <td style="text-align:right"><input type="number" min="0" :max="x.divida" step="0.01" v-model.number="x.valor" :disabled="!x.pagar" style="width:100px;text-align:right"></td></tr></tbody></table></div>
-          </section>
-        </div>
-        <aside class="prop-lado" aria-label="Resumo">
-          <section class="cartao"><h2>Resumo</h2>
-            <div class="prop-tot"><span>Recebido</span><span>{{ moeda(f.valor) }}</span></div>
-            <div class="prop-tot"><span>Liquidado</span><span>{{ moeda(liquidado) }}</span></div>
-            <div class="prop-tot" style="border-top:1px solid var(--line);padding-top:8px"><b>Diferença</b><b :style="diferenca < -0.004 ? {color:'var(--acao)'} : {}">{{ moeda(diferenca) }}</b></div>
-            <p class="sub" style="margin:4px 0 0;font-size:12px">O que sobra fica como adiantamento do cliente. Faturas de marcas diferentes saem em recibos separados, cada um na série da sua marca.</p></section>
-        </aside>
-      </div>
-    </template>
-    <template v-else-if="doc">
-      <div class="prop-topo"><div><div class="prop-tit"><h1>Recibo {{ doc.name }}</h1><span class="etq" :class="ESTADO_DOC[doc.docstatus||0][1]">{{ ESTADO_DOC[doc.docstatus||0][0] }}</span></div><div class="sub">{{ doc.party_name || doc.party }} · {{ doc.posting_date }} · {{ doc.mode_of_payment }}</div></div>
-        <div class="prop-accoes"><a class="btn" :href="'/api/method/frappe.utils.print_format.download_pdf?doctype=Payment%20Entry&name='+encodeURIComponent(doc.name)" target="_blank">PDF</a></div></div>
-      <div class="prop-corpo">
-        <div class="prop-principal"><section class="cartao"><h2 style="font-size:15px;margin:0 0 8px">Faturas liquidadas</h2>
-          <a v-for="r in doc.references || []" :key="r.name" class="prop-tot" :href="irErp(r.reference_doctype, r.reference_name)" style="text-decoration:none;color:inherit"><span>{{ r.reference_name }}</span><span>{{ moeda(r.allocated_amount) }}</span></a>
-          <div class="prop-tot" style="border-top:2px solid var(--ink);padding-top:8px"><b>Recebido</b><b>{{ moeda(doc.paid_amount) }}</b></div></section></div>
-      <ErpRestantes doctype="Payment Entry" :doc="doc" :ro="true" :novo="false" :excluir="['references']" style="margin-top:14px"/>
-        <aside class="prop-lado"><section class="cartao"><h2>Documentos associados</h2>
-          <div v-if="!assoc.length" class="sub">Nenhum.</div>
-          <a v-for="x in assoc" :key="x.doctype+x.name" :href="irErp(x.doctype, x.name)" class="prop-tot" style="text-decoration:none;color:inherit"><span><b>{{ x.tipo }}</b> {{ x.name }}</span><span class="etq">{{ statusPt(x.estado) }}</span></a></section>
-          <section class="cartao"><h2>Recibo certificado</h2><div class="prop-tot"><span>Estado</span><b>{{ doc.orbit_documento_certificado ? 'Enviado ao programa' : 'Sem programa certificado ligado' }}</b></div></section></aside>
-      </div>
-    </template>
-    <div style="padding:0 24px 24px"><RegistoArea v-if="name && name!=='novo'" doctype="Payment Entry" :name="name" :key="'ra'+name"/></div>
+  template: `<div class="pad rec-mol">
+    <div class="sub"><a :href="irErp('Payment Entry')">Recibos</a><template v-if="doc"> · <a :href="irErp('Payment Entry', name) + '/completa'">ficha completa</a></template></div>
+    <div class="rec-topo">
+      <div><h1>{{ novo ? (forn ? 'Criar Recibo - Fornecedor' : 'Criar Recibo') : (forn ? 'Recibo - Fornecedor' : 'Recibo') }}</h1>
+        <div class="rec-num">Recibo N.º <b>{{ doc && doc.numero ? doc.numero : ((r.serie || '') + '/') }}</b><template v-if="!doc || !doc.numero"> ({{ doc && doc.docstatus===1 ? (forn ? 'só no Orbit' : 'a emitir') : 'Provisório' }})</template>
+          <span v-if="doc" class="lm-estado" :class="'e'+doc.docstatus" style="margin-left:8px">{{ ['Rascunho','Fechado','Anulado'][doc.docstatus] }}</span></div></div>
+      <div class="rec-botoes">
+        <template v-if="!ro"><button class="btn" @click="cancelar">Cancelar</button><button class="btn escuro" :disabled="a" @click="guardar(false)">Guardar rascunho</button><button class="btn prim" :disabled="a" @click="guardar(true)">Guardar e finalizar documento</button></template>
+        <template v-else><a class="btn" :href="pdf" target="_blank">Descarregar PDF</a></template></div>
+    </div>
+    <div class="rec-cab">
+      <label>Data de emissão<input type="date" v-model="r.data" :disabled="ro"></label>
+      <label v-if="!forn">Série<select v-model="r.serie" :disabled="ro || !!r.documentos.length"><option value="">{{ (dd && dd.series.length) ? 'Escolha uma opção' : '—' }}</option><option v-for="s in (dd ? dd.series : [])" :key="s" :value="s">{{ s }}</option><option v-if="r.serie && dd && !dd.series.includes(r.serie)" :value="r.serie">{{ r.serie }}</option></select></label>
+    </div>
+    <section class="rec-caixa"><header>{{ forn ? 'Fornecedores' : 'Clientes' }}</header>
+      <div class="rec-parte"><div class="cresce"><ErpLigacao v-model="r.parte" :alvo="forn ? 'Supplier' : 'Customer'" :ro="ro || !!r.documentos.length"/></div>
+        <a v-if="!ro" class="btn prim" :href="irErp(forn ? 'Supplier' : 'Customer', 'novo')" target="_blank">{{ forn ? 'Criar fornecedor' : 'Criar cliente' }} ⊕</a></div>
+      <div v-if="r.documentos.length && !ro" class="sub" style="font-size:12px;padding:0 12px 10px">Para mudar de {{ forn ? 'fornecedor' : 'cliente' }}, retire primeiro os documentos relacionados.</div>
+    </section>
+    <section class="rec-sec"><h2 @click="abrir.fin=!abrir.fin">{{ abrir.fin ? '⌃' : '⌄' }} Dados financeiros</h2>
+      <div v-if="abrir.fin" class="rec-fin">
+        <label>Desconto financeiro<span class="rec-eur"><input type="number" min="0" step="0.01" v-model.number="r.desconto" :disabled="ro"> €</span></label>
+        <label>Total pago<span class="rec-eur"><input type="number" min="0" step="0.01" v-model.number="r.pago" :disabled="ro"> €</span></label>
+      </div></section>
+    <section class="rec-sec"><h2 @click="abrir.rel=!abrir.rel">{{ abrir.rel ? '⌃' : '⌄' }} Documentos relacionados</h2>
+      <div v-if="abrir.rel" class="rec-caixa">
+        <div class="rec-rel-cab"><b>Relacionar este documento com outros</b><button v-if="!ro" class="btn escuro" :disabled="!r.parte" @click="abrirGerir">Gerir documentos relacionados</button></div>
+        <table v-if="r.documentos.length" class="rec-tab"><thead><tr><th>Documento</th><th>Data</th><th class="num">Valor do documento</th><th class="num">Em dívida</th><th class="num">Valor conciliado</th></tr></thead>
+          <tbody><tr v-for="x in r.documentos" :key="x.name"><td><a :href="irErp(forn ? 'Purchase Invoice' : 'Sales Invoice', x.name)"><b>{{ x.numero }}</b></a></td><td>{{ dataPt(x.data) }}</td>
+            <td class="num">{{ moeda(x.total) }}</td><td class="num">{{ moeda(x.divida) }}</td><td class="num"><b>{{ moeda(x.valor) }}</b></td></tr></tbody>
+          <tfoot><tr><td colspan="4">Total conciliado</td><td class="num"><b>{{ moeda(conciliado) }}</b></td></tr></tfoot></table>
+      </div></section>
+    <section class="rec-sec"><h2 @click="abrir.pag=!abrir.pag">{{ abrir.pag ? '⌃' : '⌄' }} Pagamentos</h2>
+      <div v-if="abrir.pag" class="rec-caixa"><header>{{ ro ? 'Métodos de pagamento' : 'Inserir Métodos de pagamento' }}</header>
+        <table class="rec-tab rec-pag"><thead><tr><th>Método de Pagamento</th><th>Data</th><th class="num">Valor</th><th>Observações</th><th v-if="!ro"></th></tr></thead>
+          <tbody>
+            <tr v-for="(p,i) in r.pagamentos" :key="i"><td>{{ rotModo(p.metodo) }}</td><td>{{ dataPt(p.data) }}</td><td class="num">{{ moeda(p.valor) }}</td><td class="sub">{{ p.observacoes }}</td>
+              <td v-if="!ro" class="num"><button class="lm-ic" title="Retirar" aria-label="Retirar pagamento" @click="r.pagamentos.splice(i,1)">🗑</button></td></tr>
+            <tr v-if="!ro" class="rec-nova"><td><select v-model="np.metodo"><option value="" disabled>Escolha uma opção</option><option v-for="m in (dd ? dd.modos : [])" :key="m.v" :value="m.v">{{ m.r }}</option></select></td>
+              <td><input type="date" v-model="np.data"></td>
+              <td class="num"><span class="rec-eur"><input type="number" min="0" step="0.01" v-model.number="np.valor"><button class="lm-ic" title="Preencher com o valor em falta" @click="euro">€</button></span></td>
+              <td><a href="javascript:void 0" @click="np.verObs=!np.verObs">Inserir observações</a></td>
+              <td class="num"><button class="btn" @click="inserir">Inserir ⊕</button></td></tr>
+            <tr v-if="!ro && np.verObs"><td colspan="5"><textarea v-model="np.observacoes" rows="2" placeholder="Ex.: cheque n.º, referência da transferência…" style="width:100%"></textarea></td></tr>
+          </tbody></table>
+        <div class="rec-resumo"><span>Pagamentos: <b>{{ moeda(somaPag) }}</b></span><span>Total pago: <b>{{ moeda(r.pago) }}</b></span>
+          <span v-if="Math.abs(falta)>0.004" class="rec-falta">{{ falta > 0 ? 'Falta inserir ' + moeda(falta) : 'Pagamentos a mais: ' + moeda(-falta) }}</span>
+          <span>Conciliado: <b>{{ moeda(conciliado) }}</b></span><span v-if="r.desconto">Desconto financeiro: <b>{{ moeda(r.desconto) }}</b></span></div>
+      </div></section>
+    <section class="rec-sec"><h2 @click="abrir.obs=!abrir.obs">{{ abrir.obs ? '⌃' : '⌄' }} Observações</h2>
+      <div v-if="abrir.obs"><textarea v-model="r.observacoes" rows="3" :disabled="ro" style="width:100%"></textarea>
+        <div class="sub" style="font-size:12px"><i>Nota: Por favor, minimize a utilização de dados pessoais.</i></div></div></section>
+    <section v-if="doc && assoc.length" class="rec-sec"><h2>Documentos associados</h2>
+      <div class="rec-caixa" style="padding:8px 12px"><a v-for="x in assoc" :key="x.doctype+x.name" class="conv-feita" :href="irErp(x.doctype, x.name)">{{ x.tipo }} <b>{{ x.name }}</b> · {{ statusPt(x.estado) }}</a></div></section>
+    <div v-if="!ro" class="rec-botoes rec-fundo"><button class="btn" @click="cancelar">Cancelar</button><button class="btn escuro" :disabled="a" @click="guardar(false)">Guardar rascunho</button><button class="btn prim" :disabled="a" @click="guardar(true)">Guardar e finalizar documento</button></div>
+    <div v-if="gerir" class="modal-fundo" @click.self="gerir=null"><div class="modal" style="max-width:820px">
+      <header><b>Relacionar com outros documentos</b><button class="btn sm" @click="gerir=null">Fechar</button></header>
+      <div class="reg-form">
+        <div class="sub">Relacione este documento com outros documentos do mesmo {{ forn ? 'fornecedor' : 'cliente' }}{{ r.serie ? ' (série ' + r.serie + ')' : '' }}.</div>
+        <div class="rec-gerir-filtros"><input v-model="gerir.q" placeholder="Pesquisa"><label>Data emissão início<input type="date" v-model="gerir.de"></label><label>Fim<input type="date" v-model="gerir.ate"></label>
+          <button class="btn escuro" @click="distribuir">Distribuir Automaticamente</button></div>
+        <div v-if="!gerirVis.length" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</div>
+        <div v-else style="max-height:360px;overflow:auto"><table class="rec-tab"><thead><tr><th></th><th>Documento</th><th>Data</th><th>Vencimento</th><th class="num">Total</th><th class="num">Em dívida</th><th class="num">Valor conciliado</th></tr></thead>
+          <tbody><tr v-for="x in gerirVis" :key="x.name"><td><input type="checkbox" v-model="x.marcado" @change="marcarDoc(x)"></td><td><b>{{ x.numero }}</b><div v-if="x.serie" class="sub" style="font-size:11px">{{ x.serie }}</div></td>
+            <td>{{ dataPt(x.data) }}</td><td :class="{'rec-falta': x.vencida}">{{ dataPt(x.vencimento) }}</td><td class="num">{{ moeda(x.total) }}</td><td class="num">{{ moeda(x.divida) }}</td>
+            <td class="num"><input type="number" min="0" :max="x.divida" step="0.01" v-model.number="x.valor" :disabled="!x.marcado" style="width:110px;text-align:right"></td></tr></tbody></table></div>
+        <div class="rec-resumo"><span>Valor do documento: <b>{{ moeda(aConciliar) }}</b></span><span>Valor seleccionado: <b>{{ moeda(gerirSel) }}</b></span>
+          <span :class="{'rec-falta': aConciliar - gerirSel > 0.004}">Valor não conciliado: <b>{{ moeda(Math.max(aConciliar - gerirSel, 0)) }}</b></span></div>
+        <div class="reg-botoes"><button class="btn" @click="gerir=null">Cancelar</button><button class="btn prim" @click="atualizarGerir">Atualizar</button></div>
+      </div></div></div>
+    <div style="padding:16px 0 24px"><RegistoArea v-if="doc" doctype="Payment Entry" :name="name" :key="'ra'+name"/></div>
   </div>`,
 };
 // 26-11-2026 (Vítor): o cliente da proposta procura-se em todo o lado (clientes do ERP e CRM) e cria-se quando falta
@@ -6123,6 +6195,9 @@ const ConverterDoc = {
       if (o.chave === "pe" && ["Sales Invoice", "Sales Order"].includes(props.doctype)) {
         try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ cliente: props.linha.parte_id, fatura: props.doctype === "Sales Invoice" ? props.linha.name : null })); } catch (e) {}
         location.hash = irErp("Payment Entry", "novo"); return; }
+      if (o.chave === "pe" && props.doctype === "Purchase Invoice") {
+        try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ tipo: "fornecedor", parte: props.linha.parte_id, fatura: props.linha.name })); } catch (e) {}
+        location.hash = irErp("Payment Entry", "novo"); return; }
       if (o.fechar && !confirm(`O orçamento ${props.linha.name} fica fechado (já não se altera; pode criar outra versão) e passa a ${o.rotulo.toLowerCase()}. Continuar?`)) return;
       a.value = true;
       try { const r = await api("converter.converter", { doctype: props.doctype, name: props.linha.name, chave: o.chave }, true);
@@ -6229,13 +6304,13 @@ const ErpListaDocs = {
     const limparAv = () => { av.value = { controlar: "data", de: "", ate: "", partes: [], utilizadores: [], estados: [], conciliado: [], series: [] }; avAplicada.value = {}; pagina.value = 0; carregar(); };
     const avAtiva = computed(() => Object.values(avAplicada.value).some((v) => Array.isArray(v) ? v.length : v && v !== "data"));
     // ações
-    const abrir = (l) => { location.hash = irErp(props.doctype, l.name) + (props.doctype === "Payment Entry" && pagar.value ? "/completa" : ""); };
+    const abrir = (l) => { location.hash = irErp(props.doctype, l.name); };
     const novo = () => {
       // a devolução nasce do documento original: a lista do ERP já tem a escolha do original
       if (devolucao.value) { try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: props.doctype, filtros: base.value })); } catch (e) {}
         location.hash = "#/erp-l/" + encodeURIComponent(props.doctype); return; }
-      if (pagar.value) { try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify({ doctype: "Payment Entry", payment_type: "Pay", party_type: "Supplier" })); } catch (e) {}
-        location.hash = irErp("Payment Entry", "novo") + "/completa"; return; }
+      if (props.doctype === "Payment Entry") { try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ tipo: pagar.value ? "fornecedor" : "cliente" })); } catch (e) {}
+        location.hash = irErp("Payment Entry", "novo"); return; }
       location.hash = irErp(props.doctype, "novo"); };
     const duplicar = async (l) => { const r = await apiR("duplicar", { doctype: props.doctype, name: l.name }, true);
       try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {} location.hash = irErp(props.doctype, "novo"); };
