@@ -175,6 +175,8 @@ doc_events = {
                                        # 23-12-2026: orçamentos feitos à lead/prospect passam ao cliente da empresa
                                        "orbit.propostas.negocio.empresa_com_cliente"]},
     "Address": {"on_update": "orbit.ficha_portal.morada_gravada"},
+    # 23-12-2026: IVA por omissão no grupo de topo — os modelos novos juntam-se à lista (orbit/faturacao/iva_omissao.py)
+    "Item Tax Template": {"after_insert": "orbit.faturacao.iva_omissao.modelo_criado"},
     # 20-11-2026: um endereço novo no CRM vai buscar às caixas ligadas o que já se trocou com ele (emails_crm.py)
     "Contact": {"after_insert": ["orbit.emails_crm.ao_gravar_registo", "orbit.interface.ciclo.contacto_gravado",
                                  "orbit.marketing.base_legal.ao_criar", "orbit.ficha_portal.contacto_gravado"],
