@@ -141,6 +141,35 @@ class Moloni(Adaptador):
             "categorias": lista("productCategories/getAll", ("category_id", "name")),
         }
 
+    # 23-12-2026: expedição e viatura do bloco «Entrega e transporte» (a viatura cria-se no Moloni se não existir)
+    def _metodo_envio(self, expedicao: str) -> Optional[int]:
+        if expedicao:
+            try:
+                r = self._post("deliveryMethods/getAll")
+                for x in (r if isinstance(r, list) else []):
+                    if (x.get("name") or "").strip().lower() == expedicao.strip().lower():
+                        return int(x["delivery_method_id"])
+                res = self._post("deliveryMethods/insert", {"name": expedicao})
+                if isinstance(res, dict) and res.get("delivery_method_id"):
+                    return int(res["delivery_method_id"])
+            except ErroFaturacao:
+                pass
+        return int(self.cfg["metodo_envio_id"]) if self.cfg.get("metodo_envio_id") else None
+
+    def _viatura(self, matricula: str) -> Optional[int]:
+        alvo = matricula.replace("-", "").replace(" ", "").upper()
+        try:
+            r = self._post("vehicles/getAll")
+            for x in (r if isinstance(r, list) else []):
+                if (x.get("number_plate") or "").replace("-", "").replace(" ", "").upper() == alvo:
+                    return int(x["vehicle_id"])
+            res = self._post("vehicles/insert", {"description": matricula, "number_plate": matricula})
+            if isinstance(res, dict) and res.get("vehicle_id"):
+                return int(res["vehicle_id"])
+        except ErroFaturacao:
+            pass
+        return None
+
     def _serie(self, tipo: str, series: Optional[dict] = None) -> int:
         nome = ((series or {}).get(tipo) or self.cfg.get(f"serie_{tipo}") or "").strip().upper()
         if not nome:
@@ -374,7 +403,7 @@ class Moloni(Adaptador):
         if p.associados and p.tipo in ("fatura", "fatura_recibo"):   # pró-forma e guias de origem (25-11)
             corpo["associated_documents"] = [{"associated_id": int(i), "value": round(float(v or 0), 2)}
                                              for i, v in p.associados if i]
-        if p.tipo == "guia":
+        if p.transporte and p.tipo in ("guia", "fatura", "fatura_recibo"):   # 23-12-2026: a fatura também transporta
             t = p.transporte or {}
             corpo.update({k: v for k, v in {
                 "delivery_datetime": t.get("inicio"),
@@ -384,11 +413,17 @@ class Moloni(Adaptador):
                 "delivery_destination_zip_code": t.get("descarga_cp"),
                 "delivery_destination_country": PAISES.get(t.get("descarga_pais") or "PT", 1),
             }.items() if v})
-            if self.cfg.get("metodo_envio_id"):
-                corpo["delivery_method_id"] = int(self.cfg["metodo_envio_id"])
+            metodo = self._metodo_envio(t.get("expedicao"))
+            if metodo:
+                corpo["delivery_method_id"] = metodo
             if t.get("matricula"):
-                corpo["notes"] = (f"Matrícula: {t['matricula']}" + ("\n" + corpo["notes"] if corpo.get("notes") else ""))[:1000]
-            corpo.pop("expiration_date", None)
+                viatura = self._viatura(t["matricula"])
+                if viatura:
+                    corpo["vehicle_id"] = viatura
+                else:
+                    corpo["notes"] = (f"Matrícula: {t['matricula']}" + ("\n" + corpo["notes"] if corpo.get("notes") else ""))[:1000]
+            if p.tipo == "guia":
+                corpo.pop("expiration_date", None)
         if p.tipo == "fatura_recibo":
             if not self.cfg.get("metodo_pagamento_id"):
                 raise ErroFaturacao("falta o método de pagamento da ligação para emitir faturas-recibo")

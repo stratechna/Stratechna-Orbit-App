@@ -449,7 +449,16 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
     return Pedido(series=series_da_marca(lig, si.get("orbit_marca")), associados=associados or None, tipo=tipo, referencia=si.name, data=str(si.posting_date), vencimento=str(si.due_date or si.posting_date),
                   cliente=cliente, linhas=linhas, notas=(si.get("remarks") or "")[:1000] if si.get("remarks") != "No Remarks" else "",
                   rascunho=rascunho, origem_id_externo=origem, origem_valor=origem_valor,
-                  motivo=si.get("orbit_motivo_nc") or "")
+                  motivo=si.get("orbit_motivo_nc") or "",
+                  # 23-12-2026: a fatura que acompanha a mercadoria leva o transporte, como a guia
+                  transporte=_transporte_fatura(si, tipo))
+
+
+def _transporte_fatura(si, tipo):
+    if tipo not in ("fatura", "fatura_recibo") or not si.get("orbit_transporte"):
+        return None
+    from orbit.faturacao import transporte as T
+    return T.para_o_programa(si)
 
 
 # ── guias de transporte e pró-formas (25-11-2026) ─────────────────────────────────────────────────────────────
@@ -465,21 +474,8 @@ def _morada(nome):
 def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
     cust = frappe.get_doc("Customer", dn.customer)
     dest = _morada(dn.get("shipping_address_name") or dn.get("customer_address"))
-    armazem = next((it.warehouse for it in dn.items if it.warehouse), None)
-    carga_end = frappe.db.get_value("Warehouse", armazem, ["address_line_1", "city", "pin"], as_dict=True) if armazem else None
-    if not (carga_end and carga_end.address_line_1):
-        empresa = frappe.db.get_value("Dynamic Link", {"link_doctype": "Company", "link_name": dn.company,
-                                                        "parenttype": "Address"}, "parent")
-        c = _morada(empresa)
-        carga = {"morada": c.get("morada"), "cidade": c.get("cidade"), "cp": c.get("cp"), "pais": c.get("pais", "PT")}
-    else:
-        carga = {"morada": carga_end.address_line_1, "cidade": carga_end.city, "cp": carga_end.pin, "pais": "PT"}
-    faltam = [n for n, v in (("morada de carga (armazém ou empresa)", carga.get("morada")), ("morada de descarga (cliente)", dest.get("morada")))
-              if not v]
-    if faltam:
-        raise ErroFaturacao("a guia não tem " + " nem ".join(faltam) + " — a AT exige as duas. Ponha a morada no armazém "
-                            "(ou na empresa) e a morada de entrega na guia ou no cliente.", permanente=True)
-    inicio = dn.get("orbit_inicio_transporte") or f"{dn.posting_date} {dn.posting_time or '09:00:00'}"
+    from orbit.faturacao import transporte as T   # 23-12-2026: locais escritos na guia, senão armazém/empresa e cliente
+    transp = T.para_o_programa(dn)
     cliente = Cliente(nome=dn.customer_name or cust.customer_name, nif=cust.get("tax_id") or "", pais=dest.get("pais", "PT"),
                       morada=dest.get("morada", ""), cidade=dest.get("cidade", ""), codigo_postal=dest.get("cp", ""),
                       id_externo=_id_de("Customer", dn.customer, lig.programa))
@@ -491,11 +487,7 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
     return Pedido(tipo="guia", referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),
                   cliente=cliente, linhas=linhas, rascunho=rascunho, series=series_da_marca(lig, dn.get("orbit_marca")),
                   notas=(dn.get("instructions") or "")[:1000],
-                  transporte={"inicio": str(inicio)[:19], "matricula": dn.get("vehicle_no") or "",
-                              "carga_morada": carga.get("morada"), "carga_cidade": carga.get("cidade"),
-                              "carga_cp": carga.get("cp"), "carga_pais": carga.get("pais"),
-                              "descarga_morada": dest.get("morada"), "descarga_cidade": dest.get("cidade"),
-                              "descarga_cp": dest.get("cp"), "descarga_pais": dest.get("pais")})
+                  transporte=transp)
 
 
 def emitir_proforma_certificada(si):

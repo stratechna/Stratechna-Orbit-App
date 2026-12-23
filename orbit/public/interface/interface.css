@@ -1438,3 +1438,15 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .ed-sec .ed:not(.sem-painel) .ed-tela{max-height:none}
 .ed-sec .ed.sem-painel .ed-tela{max-height:72vh;overflow:auto;align-items:flex-start}
 .ed-nota-fixo{font-size:12.5px;line-height:1.5;margin:4px 0 10px}
+
+/* 23-12-2026: «Entrega e transporte» da fatura e da guia, como no Moloni */
+.transp{display:flex;flex-direction:column;gap:12px}
+.transp-sw{display:flex;gap:6px;align-items:center;font-size:14px}
+.transp-grelha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.transp-col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.transp-col h3{margin:0;font-size:15px}
+.transp-col label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-2,#5b6470)}
+.transp-col input,.transp-col select,.transp-col textarea{width:100%;box-sizing:border-box}
+.transp-col .link{align-self:flex-start;font-size:13px}
+.transp-cp{display:grid;grid-template-columns:110px 1fr;gap:8px}
+@media (max-width:900px){.transp-grelha{grid-template-columns:1fr}}

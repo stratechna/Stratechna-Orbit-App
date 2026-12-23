@@ -4925,6 +4925,8 @@ const ConverterMenu = {
       <div v-if="ops.some((o) => o.fechar)" class="sub" style="font-size:12px;padding:6px 10px">O orçamento fecha-se ao converter.</div>
     </div></div>`,
 };
+const CAMPOS_TRANSP = ["orbit_transporte", "orbit_inicio_transporte", "orbit_expedicao", "orbit_matricula", "orbit_carga_morada", "orbit_carga_cp", "orbit_carga_localidade", "orbit_carga_pais",
+  "orbit_descarga_morada", "orbit_descarga_cp", "orbit_descarga_localidade", "orbit_descarga_pais"];
 const ErpEmitir = {
   // ClienteProcura/ContactoProcura vêm mais abaixo no ficheiro: getters para não as ler antes de existirem
   components: { ErpLigacao, ErpRestantes, ErpLinhaCampos, ConverterMenu, get ClienteProcura() { return ClienteProcura; }, get ContactoProcura() { return ContactoProcura; } },
@@ -5038,6 +5040,24 @@ const ErpEmitir = {
       l.serial_no = escolhidos.join("\n"); l.use_serial_batch_fields = 1; ns.value = null; };
     const faltaSerie = () => (doc.value?.items || []).find((l) => sl.value[l.item_code]?.serie && nSeries(l) !== Math.abs(Number(l.qty) || 0));
     const linhaMais = ref({});
+    // 23-12-2026 (Vítor): «Entrega e transporte» como no Moloni — a guia tem-no sempre; a fatura quando acompanha a mercadoria
+    const temTransp = computed(() => !fatura || !!doc.value?.orbit_transporte);
+    const transpDados = ref({ empresa: {}, cliente: {}, matriculas: [], expedicao: ["Viatura própria", "Viatura do cliente", "Transportadora"] });
+    const carregarTransp = async () => { const d = doc.value; if (!d) return;
+      const armazem = d.set_warehouse || ((d.items || []).find((l) => l.warehouse) || {}).warehouse || "";
+      const r = await api("orbit.faturacao.transporte.dados", { cliente: d.customer || "", empresa: d.company || "", armazem, endereco: d.shipping_address_name || "" }).catch(() => null);
+      if (r) transpDados.value = r; };
+    watch(() => doc.value ? [doc.value.customer, doc.value.company, doc.value.set_warehouse, temTransp.value].join("|") : "", () => { if (temTransp.value) carregarTransp(); }, { immediate: true });
+    const transpPreencher = (q) => { const d = doc.value; const m = (q === "carga" ? transpDados.value.empresa : transpDados.value.cliente) || {};
+      if (!m.morada) { toast(q === "carga" ? "A empresa (ou o armazém) não tem morada" : "O cliente não tem morada"); return; }
+      d["orbit_" + q + "_morada"] = m.morada; d["orbit_" + q + "_cp"] = m.cp || ""; d["orbit_" + q + "_localidade"] = m.localidade || ""; d["orbit_" + q + "_pais"] = m.pais || "Portugal"; };
+    const abrirTransp = async () => { await carregarTransp(); const d = doc.value;
+      if (!d.orbit_carga_morada && transpDados.value.empresa?.morada) transpPreencher("carga");
+      if (!d.orbit_descarga_morada && transpDados.value.cliente?.morada) transpPreencher("descarga"); };
+    const transpAgora = () => { const n = new Date(); const p = (x) => String(x).padStart(2, "0");
+      doc.value.orbit_inicio_transporte = `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())}:00`; };
+    const transpLimpar = () => { if (!confirm("Eliminar os dados de transporte deste documento?")) return; const d = doc.value;
+      CAMPOS_TRANSP.forEach((c) => { if (c !== "orbit_transporte") d[c] = ""; }); d.vehicle_no = ""; if (fatura) d.orbit_transporte = 0; };
     // 23-12-2026 (Vítor): números de série escolhidos na própria linha, como no Moloni — a lista dos disponíveis
     // (sem os já usados noutras linhas); a quantidade acompanha os escolhidos e a linha passa ao armazém do número
     const seriesDe = (l) => (l.serial_no || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
@@ -5061,7 +5081,7 @@ const ErpEmitir = {
     const pedeMotivo = (l) => taxaLinha(l) === 0 && !(iva.value.modelos.find((x) => x.modelo === l.item_tax_template) || {}).motivo && !doc.value?.orbit_motivo_isencao;
     const motivoCodigo = (l) => (String(l.orbit_motivo_isencao || "").match(/M\d\d/) || [""])[0];
     const porMotivo = (l, c) => { const m = iva.value.motivos.find((x) => x.codigo === c); l.orbit_motivo_isencao = m ? m.codigo + " — " + m.texto : ""; };
-    return { seriesDe, livres, porSerie, tirarSerie, armCurto, iva, ivaDoc, taxaLinha, mudarIva, pedeMotivo, motivoCodigo, porMotivo, ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
+    return { temTransp, transpDados, transpPreencher, abrirTransp, transpAgora, transpLimpar, CAMPOS_TRANSP, seriesDe, livres, porSerie, tirarSerie, armCurto, iva, ivaDoc, taxaLinha, mudarIva, pedeMotivo, motivoCodigo, porMotivo, ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
       abrirImportar, tiposImp, listaImp, escolherImp, importar, origens, titulo, pdf, irErp, link, ESTADO_DOC, statusPt, ROT_DT };
   },
   template: `<div v-if="doc" class="pad prop">
@@ -5091,10 +5111,7 @@ const ErpEmitir = {
             <label>Data<input type="date" v-model="doc.posting_date" :disabled="ro"></label>
             <label v-if="fatura">Vencimento<input type="date" v-model="doc.due_date" :disabled="ro"></label>
             <template v-else>
-              <label>Início do transporte<input type="datetime-local" :value="(doc.orbit_inicio_transporte||'').replace(' ','T').slice(0,16)" @input="doc.orbit_inicio_transporte=$event.target.value.replace('T',' ')+':00'" :disabled="ro"></label>
-              <label>Matrícula<input v-model="doc.vehicle_no" :disabled="ro" placeholder="AA-00-AA"></label>
-              <label>Armazém de carga<ErpLigacao v-model="doc.set_warehouse" alvo="Warehouse" :ro="ro" :filtros="JSON.stringify({is_group: 0, company: doc.company})"/></label>
-              <label>Morada de descarga<ErpLigacao v-model="doc.shipping_address_name" alvo="Address" :ro="ro"/></label>
+              <label>Armazém<ErpLigacao v-model="doc.set_warehouse" alvo="Warehouse" :ro="ro" :filtros="JSON.stringify({is_group: 0, company: doc.company})"/></label>
             </template>
           </div>
         </section>
@@ -5137,9 +5154,34 @@ const ErpEmitir = {
               </tbody>
             </table>
           </div>
-          <label class="sub" style="display:flex;flex-direction:column;gap:4px">Observações<textarea rows="2" v-model="doc.remarks" :disabled="ro"></textarea></label>
         </section>
-        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca']"/>
+        <section class="cartao transp" aria-label="Entrega e transporte">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Entrega e transporte</h2>
+            <label v-if="fatura && !devol" class="transp-sw"><input type="checkbox" :checked="!!doc.orbit_transporte" :disabled="ro" @change="doc.orbit_transporte = $event.target.checked ? 1 : 0; if ($event.target.checked) abrirTransp()"> Documento de transporte <span class="sub">(a fatura acompanha a mercadoria)</span></label></div>
+          <div v-if="temTransp" class="transp-grelha">
+            <div class="transp-col"><h3>Transporte</h3>
+              <button v-if="!ro" type="button" class="link" @click="transpAgora">Preencher com a data e hora de agora</button>
+              <label>Início do transporte<input type="datetime-local" :value="(doc.orbit_inicio_transporte||'').replace(' ','T').slice(0,16)" @input="doc.orbit_inicio_transporte = $event.target.value ? $event.target.value.replace('T',' ')+':00' : ''" :disabled="ro"></label>
+              <label>Expedição<select v-model="doc.orbit_expedicao" :disabled="ro"><option value="">— escolher —</option><option v-for="x in transpDados.expedicao" :key="x" :value="x">{{ x }}</option></select></label>
+              <label>Viatura (matrícula)<input :value="fatura ? doc.orbit_matricula : doc.vehicle_no" @input="(fatura ? (doc.orbit_matricula = $event.target.value.toUpperCase()) : (doc.vehicle_no = $event.target.value.toUpperCase()))" list="transp-matriculas" :disabled="ro" placeholder="AA-00-AA"></label>
+              <datalist id="transp-matriculas"><option v-for="m in transpDados.matriculas" :key="m" :value="m"></option></datalist>
+              <small v-if="transpDados.matriculas.length" class="sub">Viaturas já usadas com este cliente: {{ transpDados.matriculas.join(', ') }}</small></div>
+            <div class="transp-col"><h3>Local de carga</h3>
+              <button v-if="!ro" type="button" class="link" @click="transpPreencher('carga')">Preencher com os dados da sua empresa</button>
+              <label>Morada<textarea rows="2" v-model="doc.orbit_carga_morada" :disabled="ro"></textarea></label>
+              <div class="transp-cp"><label>Cód. postal<input v-model="doc.orbit_carga_cp" :disabled="ro" placeholder="0000-000"></label><label>Localidade<input v-model="doc.orbit_carga_localidade" :disabled="ro"></label></div>
+              <label>País<ErpLigacao v-model="doc.orbit_carga_pais" alvo="Country" :ro="ro"/></label></div>
+            <div class="transp-col"><h3>Local de descarga</h3>
+              <button v-if="!ro" type="button" class="link" @click="transpPreencher('descarga')">Preencher com os dados do cliente</button>
+              <label>Morada<textarea rows="2" v-model="doc.orbit_descarga_morada" :disabled="ro"></textarea></label>
+              <div class="transp-cp"><label>Cód. postal<input v-model="doc.orbit_descarga_cp" :disabled="ro" placeholder="0000-000"></label><label>Localidade<input v-model="doc.orbit_descarga_localidade" :disabled="ro"></label></div>
+              <label>País<ErpLigacao v-model="doc.orbit_descarga_pais" alvo="Country" :ro="ro"/></label></div>
+          </div>
+          <p v-if="temTransp" class="sub" style="margin:0;font-size:12px">Sem locais escritos, segue a morada do armazém (ou da empresa) como carga e a de entrega do cliente como descarga. A matrícula fica guardada no cliente.</p>
+          <div v-if="temTransp && !ro"><button type="button" class="btn sm perigo" @click="transpLimpar">Eliminar dados de transporte</button></div>
+        </section>
+        <section class="cartao" aria-label="Observações"><label class="sub" style="display:flex;flex-direction:column;gap:4px">Observações<textarea rows="3" v-model="doc.remarks" :disabled="ro"></textarea></label></section>
+        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP)"/>
       </div>
       <aside class="prop-lado" aria-label="Resumo">
         <section class="cartao" aria-label="Documentos associados">
