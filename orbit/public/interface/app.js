@@ -5327,7 +5327,10 @@ const ErpRecibo = {
         f.value.modo = modos.value.find((m) => /transfer/i.test(m)) || modos.value[0] || "";
         let p = null; try { p = JSON.parse(sessionStorage.getItem("orbit.recibo") || "null"); sessionStorage.removeItem("orbit.recibo"); } catch (e) {}
         if (p) { f.value.cliente = p.cliente; await carregarFaturas(p.fatura); } }
-      else { const r = await api("erp.documento", { doctype: "Payment Entry", name: props.name }); doc.value = r.doc;
+      else { const r = await api("erp.documento", { doctype: "Payment Entry", name: props.name });
+        // 23-12-2026: um pagamento a fornecedor (Pay) ou uma transferência não é um recibo de cliente
+        if (r.doc && r.doc.payment_type !== "Receive") { location.replace(irErp("Payment Entry", props.name) + "/completa"); return; }
+        doc.value = r.doc;
         assoc.value = (await apiE("associados", { doctype: "Payment Entry", name: props.name }).catch(() => [])) || []; }
     });
     watch(() => f.value.cliente, (v, o) => { if (novo && v !== o) carregarFaturas(); });
@@ -6051,6 +6054,311 @@ const RegistoMenu = {
         <label class="chk-col"><input type="checkbox" v-model="ren.juntar"> Juntar a um registo que já tenha esse nome</label>
         <div class="reg-botoes"><button class="btn prim" :disabled="a">Mudar</button></div></form></div></div>
   </span>`,
+};
+
+// L0 do plano docs/PLANO-ORBIT-UI-MOLONI.md (23-12-2026): as listas de documentos como as do Moloni — colunas
+// (N.º, Data, Cliente, Contribuinte, Ilíquido, Desc. Com., Desc. Glob., Impostos, Total Liq., Data Venc., Estado,
+// Dívida %), por linha PDF · ✉ com o n.º de envios · ↻ Converter · 🔍 · ⋮, pesquisa simples com «Pesquisar em…» e
+// avançada com segmentação, painel de colunas, «Eliminar» só nos rascunhos (orbit/interface/lista_docs.py).
+const apiLD = (m, a = {}, post = false) => api("lista_docs." + m, a, post);
+const DOCS_MOLONI = ["Sales Invoice", "Delivery Note", "Sales Order", "Quotation", "Payment Entry", "Purchase Invoice", "Purchase Order", "Purchase Receipt"];
+const TIT_DOCS = { "Sales Invoice": ["Faturas", "Notas de crédito"], "Delivery Note": ["Guias de transporte", "Guias de devolução"], "Sales Order": ["Encomendas"],
+  Quotation: ["Orçamentos"], "Payment Entry": ["Recibos e pagamentos"], "Purchase Invoice": ["Faturas de fornecedor", "Notas de débito"],
+  "Purchase Order": ["Encomendas a fornecedor"], "Purchase Receipt": ["Receções", "Devoluções a fornecedor"] };
+const NOVO_DOCS = { "Sales Invoice": ["Nova fatura", "Nova nota de crédito"], "Delivery Note": ["Nova guia de transporte", "Nova guia de devolução"], "Sales Order": ["Nova encomenda"],
+  Quotation: ["Novo orçamento"], "Purchase Invoice": ["Nova fatura de fornecedor", "Nova nota de débito"], "Purchase Order": ["Nova encomenda a fornecedor"],
+  "Purchase Receipt": ["Nova receção", "Nova devolução a fornecedor"] };
+const PDF_CERT = ["Sales Invoice", "Delivery Note", "Payment Entry"];
+const pdfDoc = (dt, l) => l.numero && l.docstatus === 1 && PDF_CERT.includes(dt)
+  ? `/api/method/orbit.faturacao.pdf.pdf_certificado?doctype=${encodeURIComponent(dt)}&name=${encodeURIComponent(l.name)}`
+  : `/api/method/frappe.utils.print_format.download_pdf?doctype=${encodeURIComponent(dt)}&name=${encodeURIComponent(l.name)}${dt === "Quotation" ? "&format=" + encodeURIComponent("Proposta Orbit") + "&no_letterhead=1" : ""}`;
+
+// «Enviar por e-mail» de um documento, a partir de qualquer sítio (o mesmo envio do ⋯ do registo)
+const EnviarDocEmail = {
+  props: ["doctype", "name", "titulo"], emits: ["fechar", "enviado"],
+  setup(props, { emit }) {
+    const ext = ref(null), mail = ref(null), a = ref(false);
+    onMounted(async () => {
+      const [e, s] = await Promise.all([apiR("extras", { doctype: props.doctype, name: props.name }), apiR("email_sugestao", { doctype: props.doctype, name: props.name })]);
+      ext.value = e; const i = e.impressao;
+      mail.value = { para: s.para, cc: "", bcc: "", verCc: false, assunto: s.assunto, mensagem: "", pdf: true, formato: i.padrao, cabecalho: i.cabecalho, lingua: i.lingua, anexos: [] }; });
+    const enviar = async () => { const m = mail.value; a.value = true;
+      try { await apiR("enviar_email", { doctype: props.doctype, name: props.name, para: m.para, cc: m.cc, bcc: m.bcc, assunto: m.assunto, mensagem: m.mensagem,
+        anexar_pdf: m.pdf ? 1 : 0, formato: m.formato, cabecalho: m.cabecalho, lingua: m.lingua, anexos: JSON.stringify(m.anexos) }, true);
+        toast("Email enviado"); emit("enviado"); emit("fechar"); } finally { a.value = false; } };
+    return { ext, mail, a, enviar, emit };
+  },
+  template: `<div class="modal-fundo" @click.self="emit('fechar')"><div class="modal" style="max-width:640px">
+    <header><b>Enviar documento por e-mail{{ titulo ? ' — ' + titulo : '' }}</b><button class="btn sm" @click="emit('fechar')">Fechar</button></header>
+    <div v-if="!mail" class="pad sub">A preparar…</div>
+    <form v-else class="reg-form" @submit.prevent="enviar">
+      <label class="erp-campo"><span>E-mail<span class="obrig">*</span></span><input v-model="mail.para" required placeholder="email@exemplo.pt, outro@exemplo.pt"></label>
+      <a v-if="!mail.verCc" href="javascript:void 0" class="sub" style="font-size:12px" @click="mail.verCc=true">+ CC / Bcc</a>
+      <template v-else><label class="erp-campo"><span>CC</span><input v-model="mail.cc"></label><label class="erp-campo"><span>Bcc</span><input v-model="mail.bcc"></label></template>
+      <label class="erp-campo"><span>Assunto</span><input v-model="mail.assunto"></label>
+      <div class="erp-campo"><span>Mensagem</span><EditorRico v-model="mail.mensagem"/></div>
+      <label class="chk-col"><input type="checkbox" v-model="mail.pdf"> Anexar o documento em PDF</label>
+      <div v-if="mail.pdf" class="reg-linha3">
+        <select v-model="mail.formato"><option v-for="f in ext.impressao.formatos" :key="f" :value="f">{{ f==='Standard' ? 'Padrão' : f }}</option></select>
+        <select v-model="mail.cabecalho"><option value="">Sem papel timbrado</option><option v-for="c in ext.impressao.cabecalhos" :key="c" :value="c">{{ c }}</option></select>
+        <select v-model="mail.lingua"><option v-for="l in ext.impressao.linguas" :key="l.v" :value="l.v">{{ l.r }}</option></select></div>
+      <template v-if="ext.anexos.length"><span class="sub" style="font-size:12px">Anexar também:</span>
+        <label v-for="x in ext.anexos" :key="x.id" class="chk-col"><input type="checkbox" :value="x.id" v-model="mail.anexos"> {{ x.nome }}</label></template>
+      <div class="reg-botoes"><button type="button" class="btn" @click="emit('fechar')">Cancelar</button><button class="btn prim" :disabled="a">{{ a ? 'A enviar…' : 'Enviar' }}</button></div>
+    </form></div></div>`,
+};
+
+// ↻ «Converter documento» (como o modal do Moloni): os tipos para que este documento se pode converter e o que já
+// nasceu dele. A conversão abre o documento novo por gravar — nada se emite aqui.
+const ConverterDoc = {
+  props: ["doctype", "linha"], emits: ["fechar"],
+  setup(props, { emit }) {
+    const ops = ref(null), rel = ref(null), a = ref(false);
+    onMounted(async () => {
+      const [o, r] = await Promise.all([api("converter.conversoes", { doctype: props.doctype, name: props.linha.name }).catch(() => []),
+        apiLD("relacionados", { doctype: props.doctype, name: props.linha.name }).catch(() => null)]);
+      ops.value = o || []; rel.value = r; });
+    const ir = async (o) => {
+      if (o.motivo) return;
+      if (o.chave === "pe" && ["Sales Invoice", "Sales Order"].includes(props.doctype)) {
+        try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ cliente: props.linha.parte_id, fatura: props.doctype === "Sales Invoice" ? props.linha.name : null })); } catch (e) {}
+        location.hash = irErp("Payment Entry", "novo"); return; }
+      if (o.fechar && !confirm(`O orçamento ${props.linha.name} fica fechado (já não se altera; pode criar outra versão) e passa a ${o.rotulo.toLowerCase()}. Continuar?`)) return;
+      a.value = true;
+      try { const r = await api("converter.converter", { doctype: props.doctype, name: props.linha.name, chave: o.chave }, true);
+        try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {}
+        location.hash = irErp(r.doctype, "novo") + (r.doctype === "Payment Entry" ? "/completa" : ""); } finally { a.value = false; } };
+    return { ops, rel, a, ir, irErp, emit };
+  },
+  template: `<div class="modal-fundo" @click.self="emit('fechar')"><div class="modal" style="max-width:520px">
+    <header><b>Converter documento</b><button class="btn sm" @click="emit('fechar')">Fechar</button></header>
+    <div class="reg-form">
+      <div class="sub">{{ linha.numero || linha.name }} · {{ linha.parte }}</div>
+      <div v-if="ops===null" class="sub">A ver as conversões possíveis…</div>
+      <div v-else-if="!ops.length" class="sub">Este documento não se converte{{ linha.docstatus===0 ? ' enquanto for rascunho' : linha.docstatus===2 ? ': está anulado' : '' }}.</div>
+      <div v-else class="conv-lista">
+        <div class="sub" style="font-size:12px">Converter para:</div>
+        <button v-for="o in ops" :key="o.chave" type="button" class="conv-op" :disabled="!!o.motivo || a" :title="o.motivo || ''" @click="ir(o)">
+          <span>↻ {{ o.rotulo }}</span><small v-if="o.motivo" class="sub">{{ o.motivo }}</small></button>
+        <div v-if="ops.some((o) => o.fechar)" class="sub" style="font-size:12px">O orçamento fecha-se ao converter.</div>
+      </div>
+      <template v-if="rel && rel.destino.length"><div class="sub" style="font-size:12px;margin-top:6px">Conversões já feitas:</div>
+        <a v-for="x in rel.destino" :key="x.doctype+x.name" class="conv-feita" :href="irErp(x.doctype, x.name)">{{ x.tipo }} <b>{{ x.numero || x.name }}</b></a></template>
+    </div></div></div>`,
+};
+
+// «Documentos relacionados» (⋮ de cada linha): de onde veio e o que nasceu dele
+const RelacionadosDoc = {
+  props: ["doctype", "linha"], emits: ["fechar"],
+  setup(props, { emit }) { const rel = ref(null);
+    onMounted(async () => { rel.value = await apiLD("relacionados", { doctype: props.doctype, name: props.linha.name }).catch(() => ({ origem: [], destino: [] })); });
+    return { rel, irErp, emit }; },
+  template: `<div class="modal-fundo" @click.self="emit('fechar')"><div class="modal" style="max-width:520px">
+    <header><b>Documentos relacionados — {{ linha.numero || linha.name }}</b><button class="btn sm" @click="emit('fechar')">Fechar</button></header>
+    <div class="reg-form">
+      <div v-if="!rel" class="sub">A procurar…</div>
+      <template v-else>
+        <div class="sub" style="font-size:12px">Documentos de origem</div>
+        <div v-if="!rel.origem.length" class="sub">Nenhum.</div>
+        <a v-for="x in rel.origem" :key="'o'+x.doctype+x.name" class="conv-feita" :href="irErp(x.doctype, x.name)">{{ x.tipo }} <b>{{ x.numero || x.name }}</b></a>
+        <div class="sub" style="font-size:12px;margin-top:8px">Documentos gerados a partir deste</div>
+        <div v-if="!rel.destino.length" class="sub">Nenhum.</div>
+        <a v-for="x in rel.destino" :key="'d'+x.doctype+x.name" class="conv-feita" :href="irErp(x.doctype, x.name)">{{ x.tipo }} <b>{{ x.numero || x.name }}</b></a>
+      </template>
+    </div></div></div>`,
+};
+
+const ErpListaDocs = {
+  components: { EnviarDocEmail, ConverterDoc, RelacionadosDoc },
+  props: ["doctype"],
+  setup(props) {
+    const op = ref(null), linhas = ref([]), total = ref(0), pagina = ref(0), a = ref(false), base = ref([]);
+    const q = ref(""), campos = ref([]), camposArt = ref([]), verPesq = ref(false), verAv = ref(false), verCols = ref(false);
+    const av = ref({ controlar: "data", de: "", ate: "", partes: [], utilizadores: [], estados: [], conciliado: [], series: [] }), avAplicada = ref({});
+    const cols = ref([]), ordem = ref("data desc"), sel = ref([]), menu = ref(null), conv = ref(null), rel = ref(null), mail = ref(null);
+    const parteQ = ref(""), parteOps = ref([]); let tq;
+    const devolucao = computed(() => base.value.some((f) => f[0] === "is_return" && Number(f[2]) === 1));
+    const pagar = computed(() => props.doctype === "Payment Entry" && base.value.some((f) => f[0] === "payment_type" && f[2] === "Pay"));
+    const receber = computed(() => props.doctype === "Payment Entry" && base.value.some((f) => f[0] === "payment_type" && f[2] === "Receive"));
+    const titulo = computed(() => props.doctype === "Payment Entry" ? (pagar.value ? "Pagamentos a fornecedores" : receber.value ? "Recibos" : "Recibos e pagamentos")
+      : (TIT_DOCS[props.doctype] || [props.doctype])[devolucao.value ? 1 : 0] || TIT_DOCS[props.doctype][0]);
+    const rotNovo = computed(() => props.doctype === "Payment Entry" ? (pagar.value ? "Novo pagamento" : "Novo recibo") : (NOVO_DOCS[props.doctype] || ["Novo"])[devolucao.value ? 1 : 0] || "Novo");
+    const chaveLS = () => "orbit.lista-docs." + props.doctype + (devolucao.value ? ".dev" : "") + (pagar.value ? ".pag" : "");
+    const carregar = async (junta = false) => {
+      a.value = true;
+      try { const r = await apiLD("lista", { doctype: props.doctype, base: JSON.stringify(base.value), pesquisa: q.value, campos_doc: JSON.stringify(campos.value),
+          campos_art: JSON.stringify(camposArt.value), avancada: JSON.stringify(avAplicada.value), ordem: ordem.value, pagina: pagina.value });
+        linhas.value = junta ? linhas.value.concat(r.linhas) : r.linhas; total.value = r.total; if (!junta) sel.value = []; }
+      finally { a.value = false; } };
+    const lerMenu = () => { let pre = null; try { pre = JSON.parse(sessionStorage.getItem("orbit.erp.filtro") || "null"); } catch (e) {}
+      if (pre && pre.doctype === props.doctype) { sessionStorage.removeItem("orbit.erp.filtro"); return pre.filtros || []; } return null; };
+    const iniciar = async (filtros) => {
+      base.value = filtros || [];
+      op.value = await apiLD("opcoes", { doctype: props.doctype, devolucao: devolucao.value ? 1 : 0, payment_type: pagar.value ? "Pay" : receber.value ? "Receive" : "" });
+      let g = null; try { g = JSON.parse(localStorage.getItem(chaveLS()) || "null"); } catch (e) {}
+      cols.value = (g && g.cols && g.cols.length ? g.cols : op.value.padrao).filter((k) => op.value.colunas.some((c) => c.k === k));
+      campos.value = (g && g.campos) || op.value.pesq_doc.map((c) => c.k); camposArt.value = (g && g.camposArt) || [];
+      pagina.value = 0; avAplicada.value = {}; q.value = ""; carregar(); };
+    onMounted(() => { const f = lerMenu(); iniciar(f || (props.doctype === "Payment Entry" ? [["payment_type", "=", "Receive"]] : ["Sales Invoice", "Delivery Note", "Purchase Invoice", "Purchase Receipt"].includes(props.doctype) ? [["is_return", "=", 0]] : [])); });
+    const doMenu = () => { const f = lerMenu(); if (f) iniciar(f); };
+    const fecharMenus = () => { menu.value = null; verPesq.value = false; verCols.value = false; };
+    onMounted(() => { window.addEventListener("orbit-erp-filtro", doMenu); document.addEventListener("click", fecharMenus); });
+    onUnmounted(() => { window.removeEventListener("orbit-erp-filtro", doMenu); document.removeEventListener("click", fecharMenus); });
+    const guardar = () => { try { localStorage.setItem(chaveLS(), JSON.stringify({ cols: cols.value, campos: campos.value, camposArt: camposArt.value })); } catch (e) {} };
+    watch(q, () => { clearTimeout(tq); tq = setTimeout(() => { pagina.value = 0; carregar(); }, 300); });
+    const rotCol = (k) => ((op.value?.colunas || []).find((c) => c.k === k) || {}).r || k;
+    const alternarCol = (k) => { cols.value = cols.value.includes(k) ? cols.value.filter((x) => x !== k) : (op.value.colunas.map((c) => c.k).filter((x) => x === k || cols.value.includes(x))); guardar(); };
+    const colsPadrao = () => { cols.value = [...op.value.padrao]; guardar(); };
+    const alternar = (lista, k) => { const i = lista.value.indexOf(k); if (i >= 0) lista.value.splice(i, 1); else lista.value.push(k); guardar(); if (q.value) { pagina.value = 0; carregar(); } };
+    const ORDENA = ["numero", "data", "parte", "total", "venc", "modificado"];
+    const ordenar = (k) => { if (!ORDENA.includes(k)) return; ordem.value = ordem.value === k + " desc" ? k + " asc" : k + " desc"; pagina.value = 0; carregar(); };
+    // pesquisa avançada
+    const PRESETS = [["hoje", "Hoje"], ["ontem", "Ontem"], ["semana", "Últimos 7 dias"], ["mes", "Este mês"], ["mes_ant", "Mês anterior"], ["trim", "Este trimestre"], ["ano", "Este ano"], ["ano_ant", "Ano anterior"]];
+    const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const preset = (p) => { const h = new Date(), y = h.getFullYear(), m = h.getMonth(); let de, ate = h;
+      if (p === "hoje") de = h; else if (p === "ontem") { de = new Date(y, m, h.getDate() - 1); ate = de; }
+      else if (p === "semana") de = new Date(y, m, h.getDate() - 6); else if (p === "mes") de = new Date(y, m, 1);
+      else if (p === "mes_ant") { de = new Date(y, m - 1, 1); ate = new Date(y, m, 0); } else if (p === "trim") de = new Date(y, Math.floor(m / 3) * 3, 1);
+      else if (p === "ano") de = new Date(y, 0, 1); else if (p === "ano_ant") { de = new Date(y - 1, 0, 1); ate = new Date(y - 1, 11, 31); }
+      av.value.de = iso(de); av.value.ate = iso(ate); };
+    const procurarParte = async () => { const dt = props.doctype.startsWith("Purchase") || pagar.value ? "Supplier" : "Customer";
+      const r = await api("erp.procurar", { doctype: dt, txt: parteQ.value }).catch(() => []); parteOps.value = (r || []).slice(0, 12); };
+    const juntarParte = (o) => { if (!av.value.partes.some((p) => p.v === o.v)) av.value.partes.push({ v: o.v, r: o.r || o.v }); parteQ.value = ""; parteOps.value = []; };
+    const aplicarAv = () => { const v = av.value; avAplicada.value = { controlar: v.controlar, de: v.de, ate: v.ate, partes: v.partes.map((p) => p.v), utilizadores: v.utilizadores,
+        estados: v.estados, conciliado: v.conciliado, series: v.series }; pagina.value = 0; carregar(); };
+    const limparAv = () => { av.value = { controlar: "data", de: "", ate: "", partes: [], utilizadores: [], estados: [], conciliado: [], series: [] }; avAplicada.value = {}; pagina.value = 0; carregar(); };
+    const avAtiva = computed(() => Object.values(avAplicada.value).some((v) => Array.isArray(v) ? v.length : v && v !== "data"));
+    // ações
+    const abrir = (l) => { location.hash = irErp(props.doctype, l.name) + (props.doctype === "Payment Entry" && pagar.value ? "/completa" : ""); };
+    const novo = () => {
+      // a devolução nasce do documento original: a lista do ERP já tem a escolha do original
+      if (devolucao.value) { try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: props.doctype, filtros: base.value })); } catch (e) {}
+        location.hash = "#/erp-l/" + encodeURIComponent(props.doctype); return; }
+      if (pagar.value) { try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify({ doctype: "Payment Entry", payment_type: "Pay", party_type: "Supplier" })); } catch (e) {}
+        location.hash = irErp("Payment Entry", "novo") + "/completa"; return; }
+      location.hash = irErp(props.doctype, "novo"); };
+    const duplicar = async (l) => { const r = await apiR("duplicar", { doctype: props.doctype, name: l.name }, true);
+      try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {} location.hash = irErp(props.doctype, "novo"); };
+    const anular = async (l) => {
+      if (l.numero && l.envio === "Emitido") { toast(props.doctype === "Payment Entry" ? "Recibo já emitido no programa certificado: anule-o no programa — a anulação chega ao Orbit." :
+        "Documento já emitido no programa certificado: emita uma nota de crédito ou anule-o no programa — a anulação chega ao Orbit."); return; }
+      if (!confirm(`Anular ${l.numero || l.name}? Fica registado como anulado e já não se altera.`)) return;
+      await api("erp.cancelar", { doctype: props.doctype, name: l.name }, true); toast("Documento anulado"); carregar(); };
+    const eliminar = async (nomes) => { if (!confirm(nomes.length > 1 ? `Eliminar os ${nomes.length} rascunhos escolhidos?` : "Eliminar este rascunho?")) return;
+      const r = await apiLD("eliminar", { doctype: props.doctype, nomes: JSON.stringify(nomes) }, true);
+      toast(r.apagados.length + (r.apagados.length === 1 ? " rascunho eliminado" : " rascunhos eliminados") + (r.recusados.length ? ` · ${r.recusados.length} fechado(s) não se eliminam` : "")); carregar(); };
+    const selTodos = (e) => { sel.value = e.target.checked ? linhas.value.map((l) => l.name) : []; };
+    const rascunhosSel = computed(() => linhas.value.filter((l) => sel.value.includes(l.name) && l.docstatus === 0).map((l) => l.name));
+    const exportar = () => { const ls = linhas.value; const cab = cols.value.map(rotCol);
+      const val = (l, k) => k === "numero" ? (l.numero || l.name) : k === "estado" ? l.estado : k === "divida" ? (l.divida == null ? "" : l.divida + "%") : (l[k] ?? "");
+      const csv = [cab].concat(ls.map((l) => cols.value.map((k) => val(l, k)))).map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\n");
+      const b = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }); const u = URL.createObjectURL(b); const el = document.createElement("a"); el.href = u; el.download = titulo.value + ".csv"; el.click(); URL.revokeObjectURL(u); };
+    const moeda = (v, m) => v == null ? "" : moedaEUR(v, m);
+    const dataPt = (d) => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "";
+    const NUM = ["iliquido", "desc_com", "desc_glob", "impostos", "total", "pago"];
+    const corDivida = (p) => p == null ? "" : p <= 0 ? "pago" : p >= 100 ? "total" : "parcial";
+    return { op, linhas, total, pagina, a, q, campos, camposArt, verPesq, verAv, verCols, av, avAtiva, cols, ordem, sel, menu, conv, rel, mail, parteQ, parteOps,
+      titulo, rotNovo, devolucao, pagar, rotCol, alternarCol, colsPadrao, alternar, ordenar, ORDENA, PRESETS, preset, procurarParte, juntarParte, aplicarAv, limparAv,
+      abrir, novo, duplicar, anular, eliminar, selTodos, rascunhosSel, exportar, moeda, dataPt, NUM, corDivida, pdfDoc, irErp, carregar,
+      maisLinhas: () => { pagina.value++; carregar(true); } };
+  },
+  template: `<div v-if="op" class="lista-mol">
+    <div class="pad" style="padding-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div><h1>{{ titulo }}</h1><div class="sub">{{ total }} {{ total===1 ? 'documento' : 'documentos' }}<template v-if="q || avAtiva"> com esta pesquisa</template></div></div>
+      <div class="acoes-lista"><button v-if="op.pode.criar" class="btn prim" @click="novo">+ {{ rotNovo }}</button>
+        <button class="btn" @click="exportar" title="Exportar a página para CSV">Exportar</button>
+        <a class="btn" :href="'#/erp-l/'+encodeURIComponent(doctype)" title="A lista do ERP, com filtros por qualquer campo, vistas e ações em massa">Lista do ERP</a></div>
+    </div>
+    <div class="filtros lm-pesq" @click.stop>
+      <div class="lm-caixa"><input v-model="q" class="filtro" style="border-style:solid" :placeholder="'Pesquisar ' + titulo.toLowerCase() + '…'">
+        <button class="filtro" @click="verPesq=!verPesq; verCols=false" title="Pesquisar em…">Pesquisar em ▾</button>
+        <div v-if="verPesq" class="cartao pop-filtro" style="min-width:260px">
+          <div class="sub" style="font-size:11px">Pesquisar em documentos</div>
+          <label v-for="c in op.pesq_doc" :key="c.k" class="chk-col"><input type="checkbox" :checked="campos.includes(c.k)" @change="alternar(campos, c.k)"> {{ c.r }}</label>
+          <template v-if="op.pesq_art.length"><div class="sub" style="font-size:11px;margin-top:6px">Pesquisar em artigos</div>
+            <label v-for="c in op.pesq_art" :key="c.k" class="chk-col"><input type="checkbox" :checked="camposArt.includes(c.k)" @change="alternar(camposArt, c.k)"> {{ c.r }}</label></template>
+        </div></div>
+      <button class="filtro" :class="{on: avAtiva}" @click="verAv=!verAv">Pesquisa avançada{{ avAtiva ? ' ●' : '' }}</button>
+      <button v-if="avAtiva" class="filtro" @click="limparAv">Limpar pesquisa</button>
+      <span class="filtro-novo" style="margin-left:auto"><button class="filtro" @click="verCols=!verCols; verPesq=false">Colunas ▾</button>
+        <div v-if="verCols" class="cartao pop-filtro" style="right:0;left:auto;min-width:260px;max-height:380px;overflow:auto">
+          <div class="sub" style="font-size:11px">Escolha as colunas que deseja ver na listagem</div>
+          <label v-for="c in op.colunas" :key="c.k" class="chk-col"><input type="checkbox" :checked="cols.includes(c.k)" @change="alternarCol(c.k)"> {{ c.r }}</label>
+          <button class="btn sm" style="margin-top:6px" @click="colsPadrao">Repor as colunas</button></div></span>
+    </div>
+    <div v-if="verAv" class="cartao lm-av">
+      <div class="lm-av-grelha">
+        <div><div class="sub lm-rot">Controlar data por</div>
+          <select v-model="av.controlar"><option value="data">Data do documento</option><option value="criacao">Data de criação</option><option value="modificacao">Data de modificação</option></select>
+          <div class="lm-datas"><input type="date" v-model="av.de"><span>até</span><input type="date" v-model="av.ate"></div>
+          <div class="lm-presets"><button v-for="p in PRESETS" :key="p[0]" class="filtro" @click="preset(p[0])">{{ p[1] }}</button></div></div>
+        <div><div class="sub lm-rot">Segmentar por {{ op.parte_rotulo.toLowerCase() }}s</div>
+          <div class="lm-chips"><span v-for="(p,i) in av.partes" :key="p.v" class="filtro on">{{ p.r }} <span style="cursor:pointer" @click="av.partes.splice(i,1)">✕</span></span></div>
+          <div style="position:relative"><input v-model="parteQ" @input="procurarParte" :placeholder="'Procurar ' + op.parte_rotulo.toLowerCase() + '…'">
+            <div v-if="parteOps.length" class="cartao erp-ops" style="position:absolute;left:0;right:0;top:100%"><div v-for="o in parteOps" :key="o.v" class="linha" @mousedown.prevent="juntarParte(o)">{{ o.r || o.v }}</div></div></div>
+          <div class="sub lm-rot">Segmentar por utilizadores</div>
+          <select multiple v-model="av.utilizadores" size="3"><option v-for="u in op.utilizadores" :key="u.v" :value="u.v">{{ u.r }}</option></select></div>
+        <div><div class="sub lm-rot">Segmentar por estados</div>
+          <label class="chk-col"><input type="checkbox" value="0" v-model="av.estados"> Rascunho</label>
+          <label class="chk-col"><input type="checkbox" value="1" v-model="av.estados"> Fechado</label>
+          <label class="chk-col"><input type="checkbox" value="2" v-model="av.estados"> Anulado</label>
+          <template v-if="op.tem_divida"><div class="sub lm-rot">Segmentar por conciliação</div>
+            <label class="chk-col"><input type="checkbox" value="sem" v-model="av.conciliado"> Não conciliado</label>
+            <label class="chk-col"><input type="checkbox" value="parcial" v-model="av.conciliado"> Parcialmente conciliado</label>
+            <label class="chk-col"><input type="checkbox" value="total" v-model="av.conciliado"> Totalmente conciliado</label></template>
+          <template v-if="op.series.length"><div class="sub lm-rot">Segmentar por séries</div>
+            <label v-for="s in op.series" :key="s" class="chk-col"><input type="checkbox" :value="s" v-model="av.series"> {{ s }}</label></template></div>
+      </div>
+      <div class="reg-botoes"><button class="btn" @click="limparAv">Limpar</button><button class="btn prim" @click="aplicarAv(); verAv=false">Pesquisar</button></div>
+    </div>
+    <div v-if="sel.length" class="selec lm-sel"><b>{{ sel.length }} escolhido(s)</b>
+      <button v-if="rascunhosSel.length && op.pode.apagar" class="btn sm perigo" @click="eliminar(rascunhosSel)">Eliminar {{ rascunhosSel.length }} rascunho(s)</button>
+      <button class="btn sm" @click="sel=[]">Tirar a escolha</button></div>
+    <div class="lm-tabela">
+      <table>
+        <thead><tr><th class="lm-chk"><input type="checkbox" :checked="sel.length && sel.length===linhas.length" @change="selTodos"></th>
+          <th v-for="k in cols" :key="k" :class="['lm-'+k, {num: NUM.includes(k), ord: ORDENA.includes(k)}]" @click="ordenar(k)">{{ rotCol(k) }}<span v-if="ordem.startsWith(k+' ')">{{ ordem.endsWith('asc') ? ' ↑' : ' ↓' }}</span></th>
+          <th class="lm-acoes">Ações</th></tr></thead>
+        <tbody>
+          <tr v-for="l in linhas" :key="l.name" :class="{anulado: l.docstatus===2}" @click="abrir(l)">
+            <td class="lm-chk" @click.stop><input type="checkbox" :value="l.name" v-model="sel"></td>
+            <td v-for="k in cols" :key="k" :class="['lm-'+k, {num: NUM.includes(k)}]">
+              <template v-if="k==='numero'"><b>{{ l.numero || (l.docstatus===0 ? 'Rascunho' : l.name) }}</b><div v-if="l.numero || l.docstatus===0" class="sub lm-nome">{{ l.name }}</div></template>
+              <template v-else-if="k==='data' || k==='venc'">{{ dataPt(l[k]) }}</template>
+              <template v-else-if="NUM.includes(k)">{{ moeda(l[k], l.moeda) }}</template>
+              <span v-else-if="k==='estado'" class="lm-estado" :class="'e'+l.docstatus">{{ l.estado }}</span>
+              <span v-else-if="k==='divida'"><span v-if="l.divida!=null" class="lm-divida" :class="corDivida(l.divida)">{{ l.divida }}%</span></span>
+              <template v-else-if="k==='morada'"><span class="lm-quebra">{{ l.morada }}</span></template>
+              <template v-else>{{ l[k] }}</template>
+            </td>
+            <td class="lm-acoes" @click.stop>
+              <a class="lm-ic" :href="pdfDoc(doctype, l)" target="_blank" title="Exportar PDF" aria-label="Exportar PDF">PDF</a>
+              <button class="lm-ic" title="Enviar por e-mail" aria-label="Enviar por e-mail" @click="mail=l">✉<span v-if="l.envios" class="lm-badge">{{ l.envios }}</span></button>
+              <button class="lm-ic" :disabled="!l.converte" :title="l.converte ? 'Converter documento' : 'Só os documentos fechados se convertem'" aria-label="Converter documento" @click="conv=l">↻</button>
+              <button class="lm-ic" title="Ver documento" aria-label="Ver documento" @click="abrir(l)">🔍</button>
+              <span class="reg-menu"><button class="lm-ic" title="Mais ações" aria-label="Mais ações" @click="menu = menu===l.name ? null : l.name">⋮</button>
+                <div v-if="menu===l.name" class="cartao reg-menu-lista" style="right:0;left:auto;min-width:220px" @click="menu=null">
+                  <button @click="abrir(l)">Ver documento</button>
+                  <a :href="pdfDoc(doctype, l)" target="_blank">Exportar PDF</a>
+                  <button :disabled="!l.converte" @click="conv=l">Converter documento</button>
+                  <button @click="rel=l">Documentos relacionados</button>
+                  <button v-if="op.pode.criar" @click="duplicar(l)">Duplicar documento</button>
+                  <button @click="mail=l">Enviar por e-mail</button>
+                  <button v-if="l.docstatus===1" class="perigo" @click="anular(l)">Anular documento</button>
+                  <button v-if="l.docstatus===0 && op.pode.apagar" class="perigo" @click="eliminar([l.name])">Eliminar</button>
+                </div></span>
+            </td>
+          </tr>
+          <tr v-if="!linhas.length && !a" class="vazio"><td :colspan="cols.length+2" class="sub" style="text-align:center;padding:28px">Nenhum documento{{ q || avAtiva ? ' com esta pesquisa' : '' }}.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:12px 24px"><button v-if="linhas.length < total" class="btn" :disabled="a" @click="maisLinhas">{{ a ? 'A carregar…' : 'Mostrar mais' }}</button></div>
+    <ConverterDoc v-if="conv" :doctype="doctype" :linha="conv" @fechar="conv=null"/>
+    <RelacionadosDoc v-if="rel" :doctype="doctype" :linha="rel" @fechar="rel=null"/>
+    <EnviarDocEmail v-if="mail" :doctype="doctype" :name="mail.name" :titulo="mail.numero || mail.name" @fechar="mail=null" @enviado="carregar()"/>
+  </div>
+  <div v-else class="pad sub">A carregar…</div>`,
 };
 
 const RegistoLateral = {
@@ -8130,7 +8438,8 @@ const App = {
         <ErpPainel v-else-if="ecra==='erp-painel'" :nome="partes[1]" :key="'pn'+partes[1]"/>
         <ErpContas v-else-if="ecra==='contas'" :lado="partes[1]==='pagar' ? 'pagar' : 'receber'" :key="'ct'+partes[1]"/>
         <ErpImportar v-else-if="ecra==='importar-erp'" :doctype="partes[1]" :key="'im'+partes[1]"/>
-        <ErpLista v-else-if="ecra==='erp' && !partes[2]" :doctype="partes[1]" :key="'l'+partes[1]"/>
+        <ErpListaDocs v-else-if="ecra==='erp' && !partes[2] && DOCS_MOLONI.includes(partes[1])" :doctype="partes[1]" :key="'ld'+partes[1]"/>
+        <ErpLista v-else-if="(ecra==='erp' && !partes[2]) || ecra==='erp-l'" :doctype="partes[1]" :key="'l'+partes[1]"/>
         <ErpProposta v-else-if="ecra==='erp' && partes[1]==='Quotation' && partes[3]!=='completa'" :name="partes[2]" :key="'p'+partes[2]"/>
         <ErpEmitir v-else-if="ecra==='erp' && (partes[1]==='Sales Invoice' || partes[1]==='Delivery Note') && partes[3]!=='completa'" :dt="partes[1]" :name="partes[2]" :key="'e'+partes[1]+'/'+partes[2]"/>
         <ErpRecibo v-else-if="ecra==='erp' && partes[1]==='Payment Entry' && partes[3]!=='completa'" :name="partes[2]" :key="'r'+partes[2]"/>
@@ -8172,9 +8481,10 @@ const App = {
   <div v-else class="arranque">Stratechna Orbit</div>`,
 };
 
-const _app = createApp(App).component("AvFoto", AvFoto).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
+const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
   .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
+_app.config.globalProperties.DOCS_MOLONI = DOCS_MOLONI;
 // 25-11-2026: um ecrã que falha a carregar (ex.: sem permissão) deixava «A carregar…» para sempre — passa a dizer porquê.
 // Só falhas ao ABRIR (setup/mounted): uma falha ao gravar já mostra o aviso e não pode tirar o formulário do ecrã.
 _app.config.errorHandler = (err, inst, info) => {
