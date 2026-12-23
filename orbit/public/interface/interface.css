@@ -1515,3 +1515,4 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 @media (max-width:760px){.lm-av-grelha{grid-template-columns:1fr}.lista-mol .lm-av,.lm-tabela,.lista-mol .lm-sel{margin-left:12px;margin-right:12px}}
 .lm-tabela td.lm-acoes{position:sticky;right:0;background:var(--surface);box-shadow:-6px 0 8px -8px rgba(0,0,0,.35)}.lm-tabela th.lm-acoes{position:sticky;right:0;background:var(--surface-2)}
 .lm-tabela tbody tr:hover td.lm-acoes{background:var(--surface-2)}
+.lm-av .chk-col{display:flex;justify-content:flex-start;align-items:center;gap:7px;margin:3px 0}.lm-av input[type=checkbox]{width:auto;flex:none}
