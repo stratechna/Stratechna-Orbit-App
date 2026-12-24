@@ -26,7 +26,14 @@ API = "https://api.moloni.pt/v1"
 MODULO = {"fatura": "invoices", "fatura_recibo": "invoiceReceipts", "nota_credito": "creditNotes",
           "recibo": "receipts",
           # 25-11-2026: pró-forma (não fiscal) e guia de transporte (comunicada à AT pelo Moloni ao fechar)
-          "proforma": "proFormaInvoices", "guia": "deliveryNotes"}
+          "proforma": "proFormaInvoices",
+          # 24-12-2026 (L3): no Moloni «deliveryNotes» é a GUIA DE REMESSA e «billsOfLading» a GUIA DE TRANSPORTE
+          # (moloni.pt/dev/documents/…); até aqui a guia de transporte do Orbit seguia como guia de remessa (nenhuma
+          # tinha sido emitida). Fatura simplificada e nota de débito novas.
+          "guia": "billsOfLading", "guia_remessa": "deliveryNotes",
+          "fatura_simplificada": "simplifiedInvoices", "nota_debito": "debitNotes"}
+SERIE_BASE = {"fatura_recibo": "fatura", "fatura_simplificada": "fatura", "nota_debito": "fatura", "guia_remessa": "guia"}
+GUIAS = ("guia", "guia_remessa")
 PAISES = {"PT": 1, "ES": 70, "FR": 75, "DE": 56, "IT": 109, "GB": 230, "BR": 31}   # country_id do Moloni
 
 
@@ -171,7 +178,9 @@ class Moloni(Adaptador):
         return None
 
     def _serie(self, tipo: str, series: Optional[dict] = None) -> int:
-        nome = ((series or {}).get(tipo) or self.cfg.get(f"serie_{tipo}") or "").strip().upper()
+        base = SERIE_BASE.get(tipo, "")
+        nome = ((series or {}).get(tipo) or self.cfg.get(f"serie_{tipo}")
+                or (base and ((series or {}).get(base) or self.cfg.get(f"serie_{base}"))) or "").strip().upper()
         if not nome:
             raise ErroFaturacao(f"a ligação não tem série para «{tipo}»")
         if self._series is None:
@@ -339,6 +348,9 @@ class Moloni(Adaptador):
                 linha["exemption_reason"] = l.motivo_isencao
             if relacionados and str(pid) in relacionados:
                 linha["related_id"] = relacionados[str(pid)]
+            elif p.tipo == "nota_debito":
+                raise ErroFaturacao(f"«{l.nome}» não está na fatura associada: na nota de débito só entram artigos dela",
+                                    permanente=True)
             out.append(linha)
         return out
 
@@ -414,10 +426,20 @@ class Moloni(Adaptador):
                                               "value": round(min(p.origem_valor or self._total(p), aberto), 2)}]
             if p.motivo:
                 corpo["notes"] = (p.motivo + ("\n" + p.notas if p.notas else ""))[:1000]
-        if p.associados and p.tipo in ("fatura", "fatura_recibo"):   # pró-forma e guias de origem (25-11)
+        if p.tipo == "nota_debito":   # 24-12-2026 (L3): no Moloni a nota de débito exige o documento associado
+            origem = self._post("documents/getOne", {"document_id": int(p.origem_id_externo)})
+            origem = origem[0] if isinstance(origem, list) and origem else origem
+            # como na nota de crédito, cada linha aponta para a linha do mesmo artigo na fatura («related_id»)
+            relacionados = {str(x.get("product_id")): x.get("document_product_id")
+                            for x in (origem or {}).get("products", []) if x.get("document_product_id")}
+            corpo["associated_documents"] = [{"associated_id": int(p.origem_id_externo),
+                                              "value": round(p.origem_valor or self._total(p), 2)}]
+            if p.motivo:
+                corpo["notes"] = (p.motivo + ("\n" + p.notas if p.notas else ""))[:1000]
+        if p.associados and p.tipo in ("fatura", "fatura_recibo", "fatura_simplificada"):   # pró-forma e guias de origem (25-11)
             corpo["associated_documents"] = [{"associated_id": int(i), "value": round(float(v or 0), 2)}
                                              for i, v in p.associados if i]
-        if p.transporte and p.tipo in ("guia", "fatura", "fatura_recibo"):   # 23-12-2026: a fatura também transporta
+        if p.transporte and p.tipo in ("guia", "guia_remessa", "fatura", "fatura_recibo"):   # 23-12-2026: a fatura também transporta
             t = p.transporte or {}
             corpo.update({k: v for k, v in {
                 "delivery_datetime": t.get("inicio"),
@@ -436,13 +458,20 @@ class Moloni(Adaptador):
                     corpo["vehicle_id"] = viatura
                 else:
                     corpo["notes"] = (f"Matrícula: {t['matricula']}" + ("\n" + corpo["notes"] if corpo.get("notes") else ""))[:1000]
-            if p.tipo == "guia":
+            if p.tipo in GUIAS:
                 corpo.pop("expiration_date", None)
-        if p.tipo == "fatura_recibo":
+        if p.tipo in ("fatura_recibo", "fatura_simplificada"):
             if not self.cfg.get("metodo_pagamento_id"):
-                raise ErroFaturacao("falta o método de pagamento da ligação para emitir faturas-recibo")
-            corpo["payments"] = [{"payment_method_id": int(self.cfg["metodo_pagamento_id"]), "date": p.data,
-                                  "value": self._total(p)}]
+                raise ErroFaturacao("falta o método de pagamento da ligação para emitir faturas-recibo e simplificadas")
+            # 24-12-2026 (L3): os pagamentos escritos no documento (método, data, valor); sem eles, um só pelo total
+            linhas = [{"payment_method_id": self._metodo_id(x), "date": x.get("data") or p.data,
+                       "value": round(x["valor"], 2), "notes": (x.get("observacoes") or "")[:250]}
+                      for x in (p.pagamentos or []) if x.get("valor")]
+            if not linhas or abs(sum(x["value"] for x in linhas) - self._total(p)) > 0.01:
+                linhas = [{"payment_method_id": int(self.cfg["metodo_pagamento_id"]), "date": p.data,
+                           "value": self._total(p)}]
+            corpo["payments"] = linhas
+            corpo["expiration_date"] = p.data
         corpo["products"] = self._linhas(p, relacionados)
         res = self._valido(self._post(f"{MODULO[p.tipo]}/insert", corpo), f"o documento {p.referencia}")
         return self.obter(p.tipo, str(res["document_id"]))
@@ -660,7 +689,7 @@ class Moloni(Adaptador):
     def vendas_desde(self, desde: str) -> list[dict]:
         """Faturas, faturas-recibo e guias fechadas no Moloni desde `desde` (para as que não vieram do Orbit)."""
         out = []
-        for tipo in ("fatura", "fatura_recibo", "guia"):
+        for tipo in ("fatura", "fatura_recibo", "fatura_simplificada", "nota_debito", "guia", "guia_remessa"):
             for d in self._todos(f"{MODULO[tipo]}/getAll"):
                 if str(d.get("date") or "") >= desde[:10] and int(d.get("status") or 0) == 1:
                     d["_tipo"] = tipo

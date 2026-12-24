@@ -372,7 +372,7 @@ def _receber_vendas(lig, ad, desde, erros):
     armazem_omissao = next((r.armazem for r in lig.get("armazens_programa") or []), None)
     for d in ad.vendas_desde(desde):
         did = str(d.get("document_id"))
-        tipo = "guia" if d["_tipo"] == "guia" else "venda"
+        tipo = "guia" if d["_tipo"] in ("guia", "guia_remessa") else "venda"
         if _corr(lig.name, tipo, id_externo=did) or _do_orbit(d.get("our_reference")):
             continue
         try:
@@ -398,6 +398,9 @@ def _receber_vendas(lig, ad, desde, erros):
                                   "posting_date": str(full.get("date") or nowdate())[:10], "set_posting_time": 1,
                                   "items": itens, "orbit_do_programa": 1,
                                   "orbit_numero_certificado": f"{(full.get('document_set') or {}).get('name', '')}/{full.get('number', '')}".strip("/")})
+            # 24-12-2026 (L3): o tipo do Moloni fica escrito (fatura-recibo, simplificada, nota de débito, guia de remessa)
+            doc.orbit_tipo_doc = {"fatura_recibo": "Fatura-recibo", "fatura_simplificada": "Fatura simplificada",
+                                  "nota_debito": "Nota de débito", "guia_remessa": "Guia de remessa"}.get(d["_tipo"], "")
             if doctype == "Sales Invoice":
                 doc.update_stock = 1 if any(i["warehouse"] for i in itens) else 0
                 doc.due_date = str(full.get("expiration_date") or full.get("date") or nowdate())[:10]

@@ -32,6 +32,10 @@ CONVERSAO = {
         "Sales Order": "erpnext.selling.doctype.sales_order.sales_order.make_delivery_note",
         "Sales Invoice": "erpnext.accounts.doctype.sales_invoice.sales_invoice.make_delivery_note",
     },
+    # 24-12-2026 (L3): a nota de encomenda importa do orçamento, como no Moloni
+    "Sales Order": {
+        "Quotation": "erpnext.selling.doctype.quotation.quotation.make_sales_order",
+    },
 }
 ROTULO = {"Quotation": "Proposta", "Sales Order": "Encomenda", "Delivery Note": "Guia", "Sales Invoice": "Fatura",
           "Payment Entry": "Recibo"}

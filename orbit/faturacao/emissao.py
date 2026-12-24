@@ -127,7 +127,8 @@ def ao_submeter_fatura(doc, method=None):
     lig = da_empresa(doc.company)
     if not lig:
         return
-    tipo = "nota_credito" if doc.is_return else ("fatura_recibo" if doc.get("is_pos") else "fatura")
+    from orbit.faturacao.tipos import tipo_fatura   # 24-12-2026 (L3)
+    tipo = tipo_fatura(doc)
     nome = _novo_documento("Sales Invoice", doc.name, lig, tipo)
     doc.db_set("orbit_documento_certificado", nome, update_modified=False)
     frappe.enqueue("orbit.faturacao.emissao.emitir", queue="short", documento=nome, enqueue_after_commit=True)
@@ -140,7 +141,8 @@ def ao_submeter_guia(doc, method=None):
     lig = da_empresa(doc.company)
     if not lig or doc.get("is_return"):
         return
-    nome = _novo_documento("Delivery Note", doc.name, lig, "guia")
+    from orbit.faturacao.tipos import tipo_guia   # 24-12-2026 (L3): guia de transporte ou de remessa
+    nome = _novo_documento("Delivery Note", doc.name, lig, tipo_guia(doc))
     if frappe.get_meta("Delivery Note").has_field("orbit_documento_certificado"):
         doc.db_set("orbit_documento_certificado", nome, update_modified=False)
     frappe.enqueue("orbit.faturacao.emissao.emitir", queue="short", documento=nome, enqueue_after_commit=True)
@@ -291,7 +293,8 @@ def _cancelado_antes(dc, ad, lig):
     frappe.db.commit()
 
 
-ORDEM_TIPO = {"guia": 0, "fatura": 1, "fatura_recibo": 1, "nota_credito": 2, "recibo": 3}
+ORDEM_TIPO = {"guia": 0, "guia_remessa": 0, "fatura": 1, "fatura_recibo": 1, "fatura_simplificada": 1, "nota_debito": 2,
+              "nota_credito": 2, "recibo": 3}
 
 
 def emitir_em_ordem(nomes: list):
@@ -428,7 +431,8 @@ def series_da_marca(lig, marca) -> dict | None:
         return None
     for l in lig.get("series_marca") or []:
         if l.marca == marca:
-            return {t: l.get(f"serie_{t}") for t in ("fatura", "fatura_recibo", "nota_credito", "recibo", "guia", "proforma")
+            return {t: l.get(f"serie_{t}") for t in ("fatura", "fatura_recibo", "fatura_simplificada", "nota_debito", "nota_credito",
+                                                       "recibo", "guia", "guia_remessa", "proforma")
                     if l.get(f"serie_{t}")}
     return None
 
@@ -454,8 +458,15 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
                             motivo_isencao=(motivo_da_linha(it) or motivo) if taxa == 0 else "", resumo=_resumo(it),
                             servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                             id_externo=_id_de("Item", it.item_code, lig.programa), **_eco(si, it)))
-    tipo = "nota_credito" if si.is_return else ("fatura_recibo" if si.get("is_pos") else "fatura")
+    from orbit.faturacao import tipos as T_   # 24-12-2026 (L3)
+    tipo = T_.tipo_fatura(si)
     origem, origem_valor = None, 0.0
+    if tipo == "nota_debito":
+        origem = frappe.db.get_value(DC, {"documento_tipo": "Sales Invoice", "documento": si.return_against,
+                                           "estado": "Emitido"}, "id_externo")
+        if not origem:
+            raise ErroFaturacao(f"a fatura {si.return_against} da nota de débito não está emitida no programa certificado")
+        origem_valor = abs(flt(si.grand_total))
     if tipo == "nota_credito":
         origem = frappe.db.get_value(DC, {"documento_tipo": "Sales Invoice", "documento": si.return_against,
                                            "estado": "Emitido"}, "id_externo")
@@ -463,7 +474,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
             raise ErroFaturacao(f"a fatura de origem {si.return_against} não está emitida no programa certificado")
         origem_valor = abs(flt(si.grand_total))
     associados = []
-    if tipo != "nota_credito":
+    if tipo not in ("nota_credito", "nota_debito"):
         if si.get("orbit_proforma_id"):
             associados.append((si.orbit_proforma_id, flt(si.get("orbit_proforma_valor")) or flt(si.grand_total)))
         guias = {it.get("delivery_note") for it in si.items if it.get("delivery_note")}
@@ -478,7 +489,8 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
                   rascunho=rascunho, origem_id_externo=origem, origem_valor=origem_valor,
                   motivo=si.get("orbit_motivo_nc") or "",
                   # 23-12-2026: a fatura que acompanha a mercadoria leva o transporte, como a guia
-                  transporte=_transporte_fatura(si, tipo), referencia_cliente=si.get("po_no") or "")
+                  transporte=_transporte_fatura(si, tipo), referencia_cliente=si.get("po_no") or "",
+                  pagamentos=T_.pagamentos_do_documento(si) if tipo in T_.COM_PAGAMENTOS else None)
 
 
 def _transporte_fatura(si, tipo):
@@ -511,7 +523,8 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
                     motivo_isencao=motivo_da_linha(it) or codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
                     resumo=_resumo(it, so_series=True), servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                     id_externo=_id_de("Item", it.item_code, lig.programa), **_eco(dn, it)) for it in dn.items]
-    return Pedido(tipo="guia", referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),
+    from orbit.faturacao.tipos import tipo_guia
+    return Pedido(tipo=tipo_guia(dn), referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),
                   cliente=cliente, linhas=linhas, rascunho=rascunho, series=series_da_marca(lig, dn.get("orbit_marca")),
                   notas=_com_textos_eco(dn, dn.get("instructions")),
                   transporte=transp, referencia_cliente=dn.get("po_no") or "")

@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-TIPOS = ("fatura", "fatura_recibo", "nota_credito", "proforma", "guia")
+TIPOS = ("fatura", "fatura_recibo", "fatura_simplificada", "nota_debito", "nota_credito", "proforma", "guia", "guia_remessa")
 
 # Motivos de isenção da AT (campo TaxExemptionCode do SAF-T PT), pela tabela oficial «Códigos de motivo de isenção»
 # v4.0 de 18-06-2026 (M35; a v3.0 de 14-08-2025 trouxe M44, M45 e M46). O texto é a menção que consta da fatura;
@@ -115,7 +115,7 @@ class Linha:
 
 @dataclass
 class Pedido:
-    tipo: str                   # fatura | fatura_recibo | nota_credito
+    tipo: str                   # fatura | fatura_recibo | fatura_simplificada | nota_debito | nota_credito | guia | guia_remessa
     referencia: str             # nome interno no Orbit (ex.: ACC-SINV-2026-00012) — chave de idempotência
     data: str                   # AAAA-MM-DD
     vencimento: str
@@ -130,6 +130,7 @@ class Pedido:
     associados: Optional[list] = None          # 25-11-2026: [(id_externo, valor)] — pró-forma, guias de origem
     transporte: Optional[dict] = None          # 25-11-2026, guias: carga, descarga, início, matrícula
     referencia_cliente: str = ""               # 23-12-2026: «A sua referência» (po_no), como no Moloni
+    pagamentos: Optional[list] = None          # 24-12-2026 (L3): fatura-recibo/simplificada [{metodo, rotulo, id, data, valor, observacoes}]
 
 
 @dataclass
@@ -173,10 +174,12 @@ def validar_pedido(p: Pedido) -> None:
     for l in p.linhas:
         if l.quantidade <= 0:
             raise ErroFaturacao(f"«{l.nome}»: quantidade tem de ser positiva (as devoluções são notas de crédito)")
-        if l.taxa_iva == 0 and p.tipo != "guia" and not codigo_motivo(l.motivo_isencao):
+        if l.taxa_iva == 0 and p.tipo not in ("guia", "guia_remessa") and not codigo_motivo(l.motivo_isencao):
             raise ErroFaturacao(f"«{l.nome}» está a 0 % de IVA sem motivo de isenção válido (M01…M99)")
     if p.tipo == "nota_credito" and not p.origem_id_externo:
         raise ErroFaturacao("a nota de crédito tem de indicar o documento certificado que corrige")
+    if p.tipo == "nota_debito" and not p.origem_id_externo:
+        raise ErroFaturacao("a nota de débito tem de indicar a fatura a que está associada")
 
 
 class Adaptador:

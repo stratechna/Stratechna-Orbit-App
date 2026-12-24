@@ -1572,3 +1572,9 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .dv-at{display:flex;width:100%;text-align:left;background:none;border:0;padding:6px 2px;font:inherit;font-size:13px;color:var(--acao);cursor:pointer;text-decoration:none}
 .dv-at:hover{text-decoration:underline}.dv-at.perigo{color:var(--vermelho,#b20009)}.dv-at:disabled{opacity:.5}
 .dv-at-copia{display:flex;gap:6px;align-items:center;padding:4px 0}.dv-at-copia select{flex:1;min-width:0}
+/* 24-12-2026 (L3): pagamentos da fatura-recibo/simplificada e fatura associada da nota de débito */
+.mol-pagamentos .rec-caixa{border:1px solid var(--borda);border-radius:8px;overflow:hidden}
+.mol-pagamentos .rec-caixa>header{padding:8px 12px;background:var(--fundo-2,rgba(127,127,127,.08));font-weight:600;font-size:13px}
+.mol-pagamentos .rec-tab{width:100%;border-collapse:collapse}
+.mol-pagamentos .rec-resumo{display:flex;flex-wrap:wrap;gap:16px;padding:8px 12px;font-size:13px}
+.mol-nd{display:flex;flex-direction:column;gap:4px;font-size:13px;max-width:420px}

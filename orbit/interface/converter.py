@@ -99,7 +99,36 @@ def conversoes(doctype: str, name: str):
         out.append({"chave": c, "destino": o["doctype"], "rotulo": ROTULOS.get((doctype, c), o["rotulo"]),
                     "motivo": _motivo(doctype, d, c) if d.docstatus == 1 else "",
                     "fechar": d.docstatus == 0})
+    if doctype == "Sales Invoice":
+        # 24-12-2026 (L3), como no Moloni: a fatura-recibo e a simplificada só passam a nota de crédito; a fatura
+        # também a nota de débito; a nota de débito a recibo e nota de crédito
+        from orbit.faturacao.tipos import COM_PAGAMENTOS, tipo_fatura
+        t = tipo_fatura(d)
+        if t in COM_PAGAMENTOS:
+            out = [o for o in out if o["chave"] == "devolucao"]
+        elif t == "nota_debito":
+            out = [o for o in out if o["chave"] in ("pe", "devolucao")]
+        elif frappe.has_permission("Sales Invoice", "create"):
+            i = next((n for n, o in enumerate(out) if o["chave"] == "devolucao"), len(out))
+            out.insert(i + 1, {"chave": "nota_debito", "destino": "Sales Invoice", "rotulo": "Nota de débito",
+                               "motivo": "", "fechar": False})
     return out
+
+
+def _nota_debito(d) -> dict:
+    """A nota de débito por gravar, associada à fatura: o cliente, a marca e a empresa da fatura, sem linhas."""
+    nd = frappe.new_doc("Sales Invoice")
+    for k in ("company", "customer", "customer_name", "currency", "selling_price_list", "taxes_and_charges",
+              "customer_address", "orbit_marca", "cost_center"):
+        if d.get(k) and nd.meta.has_field(k):
+            nd.set(k, d.get(k))
+    nd.orbit_tipo_doc = "Nota de débito"
+    nd.is_debit_note = 1
+    nd.return_against = d.name
+    nd.posting_date = frappe.utils.nowdate()
+    nd.set_missing_values()
+    nd.set("items", [])
+    return nd.as_dict(convert_dates_to_str=True)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -114,6 +143,10 @@ def converter(doctype: str, name: str, chave: str):
         d.submit()
     elif d.docstatus == 2:
         frappe.throw(_("Documento anulado."))
+    if chave == "nota_debito":
+        if doctype != "Sales Invoice" or d.get("is_return"):
+            frappe.throw(_("A nota de débito nasce de uma fatura."))
+        return {"doc": _nota_debito(d), "doctype": "Sales Invoice", "fechado": True}
     m = _motivo(doctype, d, chave)
     if m:
         frappe.throw(m)

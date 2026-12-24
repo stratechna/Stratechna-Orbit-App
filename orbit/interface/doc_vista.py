@@ -16,7 +16,7 @@ from xml.sax.saxutils import escape
 import frappe
 from frappe.utils import add_days, cint, flt, getdate
 
-DOCS = ("Sales Invoice", "Delivery Note")
+DOCS = ("Sales Invoice", "Delivery Note", "Sales Order")   # 24-12-2026 (L3): + nota de encomenda
 PRAZOS = {"Pronto pagamento": 0, "08 dias": 8, "15 dias": 15, "30 dias": 30, "60 dias": 60, "90 dias": 90}
 CAMPO_PRAZO = {"fieldname": "orbit_prazo_vencimento", "label": "Prazo de vencimento", "fieldtype": "Select",
                "options": "\n" + "\n".join(PRAZOS), "insert_after": "due_date", "module": "Orbit"}
@@ -102,7 +102,12 @@ def vista(doctype: str, name: str):
         "name": d.name, "numero": d.get("orbit_numero_certificado") or "", "atcud": d.get("orbit_atcud") or "",
         "codigo_at": d.get("orbit_codigo_at") or "", "docstatus": d.docstatus, "estado": d.get("status") or "",
         "devolucao": cint(d.get("is_return")), "return_against": d.get("return_against") or "",
-        "data": str(d.posting_date), "serie": d.get("orbit_marca") or "", "empresa": d.company,
+        # 24-12-2026 (L3): o tipo do Moloni e os pagamentos da fatura-recibo/simplificada
+        "tipo_doc": d.get("orbit_tipo_doc") or "",
+        "pagamentos": [{"metodo": p.metodo, "data": str(p.data or ""), "valor": flt(p.valor), "observacoes": p.observacoes or ""}
+                       for p in (d.get("orbit_pagamentos") or [])] if fatura else [],
+        "data": str(d.get("posting_date") or d.get("transaction_date")), "entrega": str(d.get("delivery_date") or ""),
+        "serie": d.get("orbit_marca") or "", "empresa": d.company,
         "cliente": {"id": d.customer, "codigo": cli.get("orbit_codigo") or d.customer, "nome": d.get("orbit_cf_nome") or cli.get("customer_name") or d.customer_name,
                     "nif": cli.get("tax_id") or "", **(morada if not d.get("orbit_cf_morada") else
                     {"morada": d.orbit_cf_morada, "cp": d.get("orbit_cf_cp") or "", "localidade": d.get("orbit_cf_localidade") or "", "pais": "Portugal"})},
@@ -133,12 +138,25 @@ def vista(doctype: str, name: str):
 
 def vizinhos(doctype, name):
     """Anterior / Seguinte: o documento do mesmo tipo (fatura ou nota de crédito) emitido antes e depois."""
-    d = frappe.db.get_value(doctype, name, ["posting_date", "creation", "is_return"], as_dict=True)
+    meta = frappe.get_meta(doctype)
+    tem_tipo = meta.has_field("orbit_tipo_doc")
+    dcol = "posting_date" if meta.has_field("posting_date") else "transaction_date"
+    ret = meta.has_field("is_return")
+    d = frappe.db.get_value(doctype, name, [f"{dcol} as posting_date", "creation"] + (["is_return"] if ret else [])
+                            + (["orbit_tipo_doc"] if tem_tipo else []), as_dict=True)
+    # 24-12-2026 (L3): só entre documentos do mesmo tipo (faturas com faturas, faturas-recibo com faturas-recibo…)
+    tipo = "and ifnull(orbit_tipo_doc, '') = %(t)s" if tem_tipo and not cint(d.get("is_return")) else ""
+    base_t = "Fatura" if doctype == "Sales Invoice" else "Guia de transporte"
+    if tipo and (d.get("orbit_tipo_doc") or "") in ("", base_t):
+        d["orbit_tipo_doc"] = base_t
+        tipo = "and ifnull(orbit_tipo_doc, '') in ('', %(t)s)"
 
     def um(op, ordem):
-        r = [x for x in frappe.db.sql(f"""select name from `tab{doctype}` where docstatus != 0 and is_return = %(r)s and name != %(n)s
-                and (posting_date {op} %(p)s or (posting_date = %(p)s and creation {op} %(c)s))
-                order by posting_date {ordem}, creation {ordem} limit 1""", {"r": cint(d.is_return), "n": name, "p": d.posting_date, "c": d.creation}, pluck=True)]
+        cr = "and is_return = %(r)s" if ret else ""
+        r = [x for x in frappe.db.sql(f"""select name from `tab{doctype}` where docstatus != 0 {cr} and name != %(n)s {tipo}
+                and ({dcol} {op} %(p)s or ({dcol} = %(p)s and creation {op} %(c)s))
+                order by {dcol} {ordem}, creation {ordem} limit 1""", {"r": cint(d.get("is_return")), "n": name, "p": d.posting_date, "c": d.creation,
+                                                                            "t": d.get("orbit_tipo_doc") or ""}, pluck=True)]
         return r[0] if r else None
     return {"anterior": um("<", "desc"), "seguinte": um(">", "asc")}
 
@@ -195,10 +213,12 @@ def historico(doctype: str, name: str):
 
 
 def _rot(doctype, d):
-    if doctype == "Sales Invoice":
-        t = "Nota de crédito" if d.get("is_return") else "Fatura"
+    if doctype == "Sales Order":
+        t = "Nota de encomenda"
+    elif doctype == "Sales Invoice":
+        t = "Nota de crédito" if d.get("is_return") else (d.get("orbit_tipo_doc") or "Fatura")
     else:
-        t = "Guia de devolução" if d.get("is_return") else "Guia de transporte"
+        t = "Guia de devolução" if d.get("is_return") else (d.get("orbit_tipo_doc") or "Guia de transporte")
     return f"{t} {d.get('orbit_numero_certificado') or d.name}"
 
 

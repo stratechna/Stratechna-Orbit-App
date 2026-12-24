@@ -24,12 +24,13 @@ ENVIADOS = ("Por emitir", "Emitido", "Erro")
 
 
 def _tipo_da_fatura(doc) -> str:
-    return "nota_credito" if doc.get("is_return") else ("fatura_recibo" if doc.get("is_pos") else "fatura")
+    from orbit.faturacao.tipos import tipo_fatura   # 24-12-2026 (L3)
+    return tipo_fatura(doc)
 
 
 def serie_de(lig, marca, tipo) -> str:
-    from orbit.faturacao.emissao import series_da_marca
-    return (series_da_marca(lig, marca) or {}).get(tipo) or lig.get(f"serie_{tipo}") or ""
+    from orbit.faturacao.tipos import serie   # 24-12-2026 (L3): com a série base quando o tipo não tem própria
+    return serie(lig, marca, tipo)
 
 
 def _pais_do_cliente(doc) -> str:
@@ -110,7 +111,8 @@ def validar_fatura(doc, lig):
     if doc.get("orbit_do_programa") or doc.flags.get("orbit_do_programa"):
         return
     tipo = _tipo_da_fatura(doc)
-    rotulo = {"nota_credito": "nota de crédito", "fatura_recibo": "fatura-recibo"}.get(tipo, "fatura")
+    from orbit.faturacao.tipos import ROTULO
+    rotulo = ROTULO.get(tipo, "fatura")
     if (doc.get("currency") or "EUR") != "EUR":
         frappe.throw(f"A {rotulo} está em {doc.currency}: o programa certificado ligado só emite em euros.")
     if not serie_de(lig, doc.get("orbit_marca"), tipo):
@@ -124,8 +126,12 @@ def validar_fatura(doc, lig):
                                       "estado": "Emitido"}):
             frappe.throw(f"A fatura de origem {doc.return_against} ainda não está emitida no programa certificado: "
                          f"a nota de crédito só se emite depois dela.")
-    if tipo == "fatura_recibo" and not lig.get("metodo_pagamento_id"):
-        frappe.throw("Falta o método de pagamento na Ligação Faturação para emitir faturas-recibo.")
+    if tipo == "nota_debito" and doc.get("return_against") and not frappe.db.exists(
+            DC, {"documento_tipo": "Sales Invoice", "documento": doc.return_against, "estado": "Emitido"}):
+        frappe.throw(f"A fatura {doc.return_against} ainda não está emitida no programa certificado: a nota de débito "
+                     f"só se emite depois dela.")
+    if tipo in ("fatura_recibo", "fatura_simplificada") and not lig.get("metodo_pagamento_id"):
+        frappe.throw(f"Falta o método de pagamento na Ligação Faturação para emitir a {rotulo}.")
     _data("Sales Invoice", doc, tipo, rotulo)
     _cliente(doc, doc.grand_total, rotulo)
     _isencao_e_destino(doc, lig, rotulo)
@@ -135,9 +141,11 @@ def validar_guia(doc, lig):
     """Chamado no validate da Delivery Note quando está a ser SUBMETIDA (docstatus 1)."""
     if doc.get("orbit_do_programa") or doc.flags.get("orbit_do_programa") or doc.get("is_return"):
         return
-    if not serie_de(lig, doc.get("orbit_marca"), "guia"):
+    from orbit.faturacao.tipos import ROTULO, tipo_guia
+    tipo = tipo_guia(doc)
+    if not serie_de(lig, doc.get("orbit_marca"), tipo):
         frappe.throw(f"Não há série de guias na Ligação Faturação de {doc.company} para esta marca.")
-    _data("Delivery Note", doc, "guia", "guia")
+    _data("Delivery Note", doc, tipo, ROTULO[tipo])
     nif = limpar_nif(frappe.db.get_value("Customer", doc.customer, "tax_id") or "", _pais_do_cliente(doc))
     if _pais_do_cliente(doc) == "PT" and nif and nif != CONSUMIDOR_FINAL and not nif_pt_valido(nif):
         frappe.throw(f"O NIF do cliente «{doc.customer_name or doc.customer}» não é válido. Corrija-o antes de submeter a guia.")
