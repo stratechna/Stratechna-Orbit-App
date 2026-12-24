@@ -183,7 +183,8 @@ def gravar(tipo: str, parte: str, data: str, documentos: str, pagamentos: str, d
     if desconto:
         cc = frappe.get_cached_value("Company", pe.company, "cost_center")
         pe.append("deductions", {"account": _conta_desconto(pe.company, fornecedor), "cost_center": cc,
-                                 "amount": desconto, "description": "Desconto financeiro"})
+                                 # no «Pay» o ERPNext conta a diferença ao contrário (desconto obtido)
+                                 "amount": -desconto if fornecedor else desconto, "description": "Desconto financeiro"})
     pe.orbit_desconto_financeiro = desconto
     pe.set("orbit_pagamentos", [])
     for p in pagamentos:
