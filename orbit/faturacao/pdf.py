@@ -98,6 +98,8 @@ def pdf_certificado(doctype: str, name: str):
     if not url:
         frappe.throw("O programa certificado ainda não deu o PDF; tente daqui a uns minutos.")
     f = frappe.get_doc("File", {"file_url": url})
+    from orbit.interface.doc_vista import registar_descarga   # 24-12-2026 (L2): no histórico do documento
+    registar_descarga(doctype, name)
     frappe.local.response.filename = f.file_name
     frappe.local.response.filecontent = f.get_content()
     frappe.local.response.type = "pdf"

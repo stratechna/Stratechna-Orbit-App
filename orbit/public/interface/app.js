@@ -4944,9 +4944,142 @@ const ConverterMenu = {
 };
 const CAMPOS_TRANSP = ["orbit_transporte", "orbit_inicio_transporte", "orbit_expedicao", "orbit_matricula", "orbit_carga_morada", "orbit_carga_cp", "orbit_carga_localidade", "orbit_carga_pais",
   "orbit_descarga_morada", "orbit_descarga_cp", "orbit_descarga_localidade", "orbit_descarga_pais"];
+// ── Vista do documento emitido (L2 do plano docs/PLANO-ORBIT-UI-MOLONI.md, 24-12-2026) ─────────────────────────────
+// Como o «ver documento» do Moloni: separadores Detalhes · Documentos relacionados · Histórico do documento,
+// Anterior/Seguinte e o painel direito (Última atualização, Atalhos, Exportar com 2.ª via, EDI, Converter).
+// Servidor: orbit/interface/doc_vista.py.
+const apiDV = (m, a = {}, post = false) => api("doc_vista." + m, a, post);
+const ErpDocVista = {
+  components: { get EnviarDocEmail() { return EnviarDocEmail; }, get ConverterDoc() { return ConverterDoc; } },
+  props: ["dt", "name"],
+  setup(props) {
+    const v = ref(null), sep = ref("det"), hist = ref(null), abertos = ref({}), mail = ref(false), conv = ref(false), copiar = ref(null), norma = ref(""), a = ref(false);
+    const carregar = async () => { v.value = await apiDV("vista", { doctype: props.dt, name: props.name }); hist.value = null; };
+    onMounted(carregar);
+    watch(() => props.name, () => { sep.value = "det"; carregar(); });
+    watch(sep, async (s) => { if (s === "hist" && !hist.value) hist.value = await apiDV("historico", { doctype: props.dt, name: props.name }); });
+    const fatura = props.dt === "Sales Invoice";
+    const tipo = computed(() => !v.value ? "" : v.value.devolucao ? (fatura ? "Nota de crédito" : "Guia de devolução") : (fatura ? "Fatura" : "Guia de transporte"));
+    const lista = computed(() => !v.value ? "" : v.value.devolucao ? (fatura ? "Notas de crédito" : "Guias de devolução") : (fatura ? "Faturas" : "Guias de transporte"));
+    const numero = computed(() => v.value ? (v.value.numero || v.value.name) : "");
+    const moeda = (x) => moedaEUR(x, v.value?.financeiros.moeda);
+    const dataPt = (d) => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "";
+    const dataHora = (d) => d ? dataPt(d) + " @ " + d.slice(11, 19) : "";
+    const url = (m, extra = "") => `/api/method/orbit.interface.doc_vista.${m}?doctype=${encodeURIComponent(props.dt)}&name=${encodeURIComponent(props.name)}${extra}`;
+    const pdf = computed(() => v.value && v.value.certificado ? `/api/method/orbit.faturacao.pdf.pdf_certificado?doctype=${encodeURIComponent(props.dt)}&name=${encodeURIComponent(props.name)}`
+      : `/api/method/frappe.utils.print_format.download_pdf?doctype=${encodeURIComponent(props.dt)}&name=${encodeURIComponent(props.name)}`);
+    const linha = computed(() => v.value ? { name: v.value.name, numero: v.value.numero, parte: v.value.cliente.nome, parte_id: v.value.cliente.id, docstatus: v.value.docstatus } : null);
+    const novoPdf = async () => { a.value = true; try { await apiDV("novo_pdf", { doctype: props.dt, name: props.name }, true); toast("Novo PDF pedido ao programa certificado"); window.open(pdf.value, "_blank"); hist.value = null; } finally { a.value = false; } };
+    const duplicar = async () => { const r = await apiR("duplicar", { doctype: props.dt, name: props.name }, true);
+      try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {} location.hash = irErp(props.dt, "novo"); };
+    const DESTINOS = [["Quotation", "Orçamento"], ["Sales Order", "Encomenda"], ["Sales Invoice", "Fatura"], ["Delivery Note", "Guia de transporte"]];
+    const fazerCopia = async () => { if (!copiar.value) return; a.value = true;
+      try { const r = await apiDV("copiar", { doctype: props.dt, name: props.name, destino: copiar.value }, true);
+        try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {} location.hash = irErp(r.doctype, "novo"); } finally { a.value = false; } };
+    const anular = async () => {
+      if (v.value.certificado) { toast(fatura ? "Documento já emitido no programa certificado: emita uma nota de crédito ou anule-o no programa — a anulação chega ao Orbit." :
+        "Guia já emitida no programa certificado: anule-a no programa — a anulação chega ao Orbit."); return; }
+      if (!confirm(`Anular ${numero.value}? Fica registado como anulado e já não se altera.`)) return;
+      await api("erp.cancelar", { doctype: props.dt, name: props.name }, true); toast("Documento anulado"); carregar(); };
+    const receber = () => { try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ cliente: v.value.cliente.id, fatura: v.value.name })); } catch (e) {} location.hash = irErp("Payment Entry", "novo"); };
+    const exportarEdi = () => { if (!norma.value) { toast("Escolha a norma"); return; } window.open(url("edi", "&norma=" + encodeURIComponent(norma.value)), "_blank"); hist.value = null; };
+    const temTransp = computed(() => v.value && Object.values(v.value.transporte).some(Boolean));
+    return { v, sep, hist, abertos, mail, conv, copiar, norma, a, fatura, tipo, lista, numero, moeda, dataPt, dataHora, url, pdf, linha, novoPdf, duplicar, DESTINOS, fazerCopia,
+      anular, receber, exportarEdi, temTransp, irErp, statusPt, carregar };
+  },
+  template: `<div v-if="v" class="pad dv">
+    <div class="sub"><a :href="irErp(dt)">{{ lista }}</a></div>
+    <div class="dv-topo"><div><h1>{{ lista }}</h1><div class="sub">Nesta secção pode visualizar {{ fatura && !v.devolucao ? 'a fatura' : (v.devolucao && fatura ? 'a nota de crédito' : 'a guia') }} <b>{{ numero }}</b></div></div>
+      <div class="dv-nav"><a v-if="v.vizinhos.anterior" class="btn sm" :href="irErp(dt, v.vizinhos.anterior)">‹ Anterior</a><span v-else class="btn sm" aria-disabled="true">‹ Anterior</span>
+        <a v-if="v.vizinhos.seguinte" class="btn sm" :href="irErp(dt, v.vizinhos.seguinte)">Seguinte ›</a><span v-else class="btn sm" aria-disabled="true">Seguinte ›</span></div></div>
+    <div class="dv-corpo">
+      <div class="dv-principal">
+        <div class="dv-seps" role="tablist">
+          <button role="tab" :aria-selected="sep==='det'" :class="{on: sep==='det'}" @click="sep='det'">Detalhes de {{ tipo }} N.º {{ numero }}</button>
+          <button role="tab" :aria-selected="sep==='rel'" :class="{on: sep==='rel'}" @click="sep='rel'">Documentos relacionados<span v-if="v.relacionados.origem.length + v.relacionados.destino.length" class="etq">{{ v.relacionados.origem.length + v.relacionados.destino.length }}</span></button>
+          <button role="tab" :aria-selected="sep==='hist'" :class="{on: sep==='hist'}" @click="sep='hist'">Histórico do documento</button>
+          <a class="dv-voltar" :href="irErp(dt)">Voltar à listagem</a>
+        </div>
+        <template v-if="sep==='det'">
+          <section class="cartao dv-cab">
+            <div><div class="dv-num">{{ tipo }} N.º {{ numero }}</div>
+              <div class="dv-dl"><span>Data de emissão</span><b>{{ dataPt(v.data) }}</b><span v-if="v.serie">Série</span><b v-if="v.serie">{{ v.serie }}</b>
+                <span v-if="v.atcud">ATCUD</span><b v-if="v.atcud">{{ v.atcud }}</b><span v-if="v.codigo_at">Código AT</span><b v-if="v.codigo_at">{{ v.codigo_at }}</b>
+                <span>Estado</span><b><span class="etq" :class="v.docstatus===2 ? 'perigo' : ''">{{ v.docstatus===2 ? 'Anulado' : statusPt(v.estado) }}</span></b></div>
+              <div class="sub" style="font-size:12px;margin-top:6px">{{ v.certificado ? 'Emitido no programa certificado' : (v.docstatus===1 ? 'Sem programa certificado ligado' : '') }}<template v-if="v.devolucao && v.return_against"> · corrige <a :href="irErp(dt, v.return_against)">{{ v.return_against }}</a></template></div></div>
+            <div class="dv-cli"><div class="sub">Código do cliente: {{ v.cliente.codigo }}</div><a :href="irErp('Customer', v.cliente.id)"><b>{{ v.cliente.nome }}</b></a>
+              <span v-for="(x, k) in (v.cliente.morada || '').split('\\n').filter(Boolean)" :key="k">{{ x }}</span><span v-if="v.cliente.cp || v.cliente.localidade">{{ v.cliente.cp }} {{ v.cliente.localidade }}</span><span v-if="v.cliente.pais">{{ v.cliente.pais }}</span>
+              <span>Contribuinte: {{ v.cliente.nif || 'Consumidor final' }}</span></div>
+          </section>
+          <section class="cartao"><h2>Dados financeiros</h2>
+            <table class="dv-tab"><thead><tr><th>Ref.ª Cliente</th><th v-if="fatura">Prazo de venc.</th><th v-if="fatura">Data vencimento</th><th>Desc. global</th><th>Moeda</th><th v-if="v.financeiros.cambio">Câmbio</th></tr></thead>
+              <tbody><tr><td>{{ v.financeiros.ref_cliente || '—' }}</td><td v-if="fatura">{{ v.financeiros.prazo || '—' }}</td><td v-if="fatura">{{ dataPt(v.financeiros.vencimento) || '—' }}</td><td>{{ v.financeiros.desc_global ? v.financeiros.desc_global + '%' : '0%' }}</td><td>{{ v.financeiros.moeda }}</td><td v-if="v.financeiros.cambio">{{ v.financeiros.cambio }}</td></tr></tbody></table></section>
+          <section class="cartao"><h2>Artigos <span class="sub" style="font-size:13px;font-weight:400">Total de artigos: {{ v.linhas.length }}</span></h2>
+            <div style="overflow-x:auto"><table class="dv-tab"><thead><tr><th>Referência/EAN</th><th>Designação</th><th class="n">Qtd.</th><th>Unidade</th><th class="n">Preço uni.</th><th class="n">Desconto</th><th>Imposto</th><th class="n">Total líquido</th></tr></thead>
+              <tbody><tr v-for="(l, i) in v.linhas" :key="i"><td><a :href="irErp('Item', l.ref)">{{ l.ref }}</a><div v-if="l.ean" class="sub" style="font-size:11px">{{ l.ean }}</div></td>
+                <td><b>{{ l.designacao }}</b><div v-if="l.resumo" class="sub" style="font-size:12px;white-space:pre-line">{{ l.resumo }}</div></td>
+                <td class="n">{{ l.qtd }}</td><td>{{ l.unidade }}</td><td class="n">{{ moeda(l.preco) }}</td><td class="n">{{ l.desconto ? l.desconto + '%' : '0%' }}</td><td>{{ l.imposto }}</td><td class="n"><b>{{ moeda(l.total) }}</b></td></tr></tbody></table></div>
+            <div class="dv-fim">
+              <div class="cresce"><h3>Resumo de impostos</h3>
+                <table class="dv-tab"><thead><tr><th>Designação</th><th class="n">Valor</th><th class="n">Incidência</th><th class="n">Total</th></tr></thead>
+                  <tbody><tr v-for="(t, i) in v.impostos" :key="i"><td>{{ t.designacao }}</td><td class="n">{{ t.valor }}%</td><td class="n">{{ moeda(t.incidencia) }}</td><td class="n">{{ moeda(t.total) }}</td></tr></tbody></table></div>
+              <div class="mol-totais">
+                <div><span>Total ilíq.</span><b>{{ moeda(v.totais.iliquido) }}</b></div>
+                <div v-if="v.totais.desc_com"><span>Desconto comercial</span><b>{{ moeda(v.totais.desc_com) }}</b></div>
+                <div v-if="v.totais.desc_global"><span>Desconto global</span><b>{{ moeda(v.totais.desc_global) }}</b></div>
+                <div v-for="(t, i) in v.totais.impostos" :key="i"><span>{{ t.d }}</span><b>{{ moeda(t.v) }}</b></div>
+                <div class="mol-total"><span>{{ v.devolucao && fatura ? 'Total a creditar' : 'Total a pagar' }}</span><b>{{ moeda(v.totais.total) }}</b></div>
+                <div v-if="fatura && !v.devolucao && v.docstatus===1"><span>Em dívida</span><b>{{ moeda(v.totais.divida) }}</b></div></div>
+            </div></section>
+          <section v-if="temTransp" class="cartao"><h2>Entrega e transporte</h2>
+            <div class="dv-transp"><div><h3>Transporte</h3><span>Início: {{ dataHora(v.transporte.orbit_inicio_transporte) || '—' }}</span><span>Expedição: {{ v.transporte.orbit_expedicao || '—' }}</span><span>Viatura: {{ v.transporte.orbit_matricula || v.transporte.vehicle_no || '—' }}</span></div>
+              <div><h3>Local de carga</h3><span style="white-space:pre-line">{{ v.transporte.orbit_carga_morada || '—' }}</span><span>{{ v.transporte.orbit_carga_cp }} {{ v.transporte.orbit_carga_localidade }}</span></div>
+              <div><h3>Local de descarga</h3><span style="white-space:pre-line">{{ v.transporte.orbit_descarga_morada || '—' }}</span><span>{{ v.transporte.orbit_descarga_cp }} {{ v.transporte.orbit_descarga_localidade }}</span></div></div></section>
+          <section v-if="v.observacoes" class="cartao"><h2>Observações</h2><div class="dv-obs">{{ v.observacoes }}</div></section>
+        </template>
+        <section v-else-if="sep==='rel'" class="cartao dv-rel">
+          <div class="dv-relbloco"><h3>Documentos de origem</h3><div v-if="!v.relacionados.origem.length" class="sub">Nenhum.</div>
+            <a v-for="x in v.relacionados.origem" :key="'o'+x.doctype+x.name" class="conv-feita" :href="irErp(x.doctype, x.name)">{{ x.tipo }} <b>{{ x.numero || x.name }}</b></a></div>
+          <div class="dv-relbloco"><h3>Documentos gerados a partir deste</h3><div v-if="!v.relacionados.destino.length" class="sub">Nenhum.</div>
+            <a v-for="x in v.relacionados.destino" :key="'d'+x.doctype+x.name" class="conv-feita" :href="irErp(x.doctype, x.name)">{{ x.tipo }} <b>{{ x.numero || x.name }}</b></a></div>
+        </section>
+        <section v-else class="cartao"><div class="sub" style="margin-bottom:8px">O documento {{ tipo }} {{ numero }} tem o seguinte histórico de eventos</div>
+          <div v-if="!hist" class="sub">A carregar…</div>
+          <table v-else class="dv-tab"><thead><tr><th>Tipo</th><th>Autor</th><th>Data</th></tr></thead>
+            <tbody><template v-for="(e, i) in hist" :key="i"><tr><td><b>{{ e.tipo }}</b> <a v-if="e.detalhes.length" href="javascript:void 0" class="sub" @click="abertos[i]=!abertos[i]">({{ abertos[i] ? 'esconder' : 'ver detalhes' }})</a></td><td>{{ e.autor }}</td><td style="white-space:nowrap">{{ dataHora(e.data) }}</td></tr>
+              <tr v-if="abertos[i]"><td colspan="3" class="dv-det"><div v-for="(x, k) in e.detalhes" :key="k">{{ x }}</div></td></tr></template></tbody></table></section>
+        <div style="margin-top:12px"><a class="btn" :href="irErp(dt)">Voltar à listagem</a></div>
+      </div>
+      <aside class="dv-lado">
+        <section class="cartao"><h3>Última atualização</h3><div class="sub">Data: {{ dataPt(v.ultima.data) }} às {{ v.ultima.data.slice(11, 16) }}</div><div class="sub">Autor: {{ v.ultima.autor }}</div></section>
+        <section class="cartao"><h3>Atalhos</h3>
+          <button class="dv-at" @click="mail=true">✉ Enviar por e-mail</button>
+          <button class="dv-at" @click="duplicar">⧉ Duplicar documento</button>
+          <div class="dv-at-copia"><select v-model="copiar" aria-label="Copiar documento para"><option :value="null">⎘ Copiar documento para…</option><option v-for="d in DESTINOS" :key="d[0]" :value="d[0]">{{ d[1] }}</option></select>
+            <button class="btn sm" :disabled="!copiar || a" @click="fazerCopia">Copiar</button></div>
+          <button v-if="v.docstatus===1" class="dv-at perigo" @click="anular">⊘ Anular documento</button>
+          <button v-if="fatura && !v.devolucao && v.docstatus===1 && v.totais.divida > 0" class="dv-at" @click="receber">€ Receber pagamento</button>
+          <a class="dv-at" :href="irErp(dt, name) + '/completa'">Ficha completa</a></section>
+        <section class="cartao"><h3>Exportar</h3>
+          <a class="dv-at" :href="pdf" target="_blank" @click="hist=null">⬇ Descarregar PDF</a>
+          <template v-if="v.certificado"><button class="dv-at" :disabled="a" @click="novoPdf">↻ Gerar novo PDF</button>
+            <a class="dv-at" :href="url('segunda_via')" target="_blank" @click="hist=null">⎘ Gerar 2.ª via</a></template></section>
+        <section v-if="fatura && v.numero && v.docstatus===1" class="cartao"><h3>EDI</h3>
+          <label class="erp-campo"><span>Norma</span><select v-model="norma"><option value="">Seleccionar norma</option><option value="UBL">UBL 2.1</option><option value="CIUS-PT">CIUS-PT (UBL 2.1)</option></select></label>
+          <button class="btn sm" style="margin-top:6px" @click="exportarEdi">Exportar</button></section>
+        <section v-if="v.docstatus===1" class="cartao"><h3>Converter</h3><button class="dv-at" @click="conv=true">↻ Converter para…</button></section>
+      </aside>
+    </div>
+    <EnviarDocEmail v-if="mail" :doctype="dt" :name="name" :titulo="numero" @fechar="mail=false" @enviado="hist=null"/>
+    <ConverterDoc v-if="conv" :doctype="dt" :linha="linha" @fechar="conv=false"/>
+    <div style="padding:16px 0 0"><RegistoArea :doctype="dt" :name="name" :key="'ra'+name"/></div>
+  </div>
+  <div v-else class="pad sub">A carregar…</div>`,
+};
+
 const ErpEmitir = {
   // ClienteProcura/ContactoProcura vêm mais abaixo no ficheiro: getters para não as ler antes de existirem
-  components: { ErpLigacao, ErpRestantes, ErpLinhaCampos, ConverterMenu, get ClienteProcura() { return ClienteProcura; }, get ContactoProcura() { return ContactoProcura; } },
+  components: { ErpDocVista, ErpLigacao, ErpRestantes, ErpLinhaCampos, ConverterMenu, get ClienteProcura() { return ClienteProcura; }, get ContactoProcura() { return ContactoProcura; } },
   props: ["dt", "name"],
   setup(props) {
     const fatura = props.dt === "Sales Invoice";
@@ -4988,7 +5121,7 @@ const ErpEmitir = {
       if (!doc.value.customer) { toast("Escolha o cliente"); return null; }
       if (!(doc.value.items || []).length) { toast("Acrescente pelo menos uma linha"); return null; }
       a.value = true;
-      try { const r = await api("erp.gravar", { doctype: props.dt, dados: JSON.stringify(doc.value) }, true); toast("Gravado");
+      try { const r = await api("erp.gravar", { doctype: props.dt, dados: JSON.stringify(doc.value) }, true); toast("Gravado"); try { clearTimeout(trR); localStorage.removeItem("orbit.rascunho." + props.dt + "." + (props.name || "novo")); } catch (e) {}
         if (novo.value || r.doc.name !== props.name) { location.hash = irErp(props.dt, r.doc.name); return r.doc; }
         doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0); return r.doc; } finally { a.value = false; }
     };
@@ -5011,10 +5144,12 @@ const ErpEmitir = {
     const receber = () => { try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ cliente: doc.value.customer, fatura: doc.value.name })); } catch (e) {} location.hash = irErp("Payment Entry", "novo"); };
     // «Importar de…»
     const abrirImportar = async () => { if (!doc.value.customer) { toast("Escolha primeiro o cliente"); return; }
-      imp.value = { filtro: "", lista: null, escolhido: null, linhas: [], marcadas: {}, aImportar: false };
+      imp.value = { filtro: "", q: "", de: "", ate: "", lista: null, escolhido: null, linhas: [], marcadas: {}, aImportar: false };
       imp.value.lista = await apiE("importaveis", { destino: props.dt, cliente: doc.value.customer }); };
     const tiposImp = computed(() => [...new Set((imp.value?.lista || []).map((x) => x.tipo))]);
-    const listaImp = computed(() => (imp.value?.lista || []).filter((x) => !imp.value.filtro || x.tipo === imp.value.filtro));
+    const listaImp = computed(() => { const f = imp.value || {}; const q = (f.q || "").trim().toLowerCase();
+      return (f.lista || []).filter((x) => (!f.filtro || x.tipo === f.filtro) && (!q || (x.name + " " + (x.tipo || "")).toLowerCase().includes(q))
+        && (!f.de || (x.data || "") >= f.de) && (!f.ate || (x.data || "") <= f.ate)); });
     const escolherImp = async (x) => { imp.value.escolhido = x; imp.value.linhas = await apiE("linhas_de", { doctype: x.doctype, name: x.name, destino: props.dt });
       imp.value.marcadas = Object.fromEntries(imp.value.linhas.map((l) => [l.i, true])); };
     const importar = async () => { const x = imp.value.escolhido; if (!x) return;
@@ -5028,7 +5163,7 @@ const ErpEmitir = {
     const marcaSel = computed(() => marcas.value.find((m) => m.name === doc.value?.orbit_marca));
     const devol = computed(() => !!doc.value?.is_return);
     const titulo = computed(() => { const t = devol.value ? (fatura ? "Nota de crédito" : "Guia de devolução") : (fatura ? "Fatura" : "Guia de transporte");
-      return novo.value ? (devol.value ? "Nova " + t.toLowerCase() : (fatura ? "Nova fatura" : "Nova guia de transporte")) : t + " " + (doc.value?.orbit_numero_certificado || doc.value?.name); });
+      return novo.value ? "Criar " + t : t + " " + (doc.value?.orbit_numero_certificado || doc.value?.name); });
     // 21-12-2026 (L7): emitida no programa certificado → o PDF é o dele
     const pdf = computed(() => doc.value && !novo.value ? (doc.value.orbit_documento_certificado && doc.value.docstatus === 1
       ? `/api/method/orbit.faturacao.pdf.pdf_certificado?doctype=${encodeURIComponent(props.dt)}&name=${encodeURIComponent(doc.value.name)}`
@@ -5114,20 +5249,95 @@ const ErpEmitir = {
     const pedeMotivo = (l) => taxaLinha(l) === 0 && !(iva.value.modelos.find((x) => x.modelo === l.item_tax_template) || {}).motivo && !doc.value?.orbit_motivo_isencao;
     const motivoCodigo = (l) => (String(l.orbit_motivo_isencao || "").match(/M\d\d/) || [""])[0];
     const porMotivo = (l, c) => { const m = iva.value.motivos.find((x) => x.codigo === c); l.orbit_motivo_isencao = m ? m.codigo + " — " + m.texto : ""; };
-    return { temTransp, transpDados, transpPreencher, matOutra, usarMoradaDescarga, moradaDescargaSel, matriculasOpcoes, matAtual, matPor, matEscolher, abrirTransp, transpAgora, transpLimpar, CAMPOS_TRANSP, seriesDe, livres, porSerie, tirarSerie, armCurto, iva, ivaDoc, taxaLinha, mudarIva, pedeMotivo, motivoCodigo, porMotivo, ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
+
+    // ── L2 (24-12-2026): o formulário como o do Moloni ──
+    const PRAZOS = [["Pronto pagamento", 0], ["08 dias", 8], ["15 dias", 15], ["30 dias", 30], ["60 dias", 60], ["90 dias", 90]];
+    const somaDias = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+    const porPrazo = (p) => { doc.value.orbit_prazo_vencimento = p; const x = PRAZOS.find((y) => y[0] === p); if (x && doc.value.posting_date) doc.value.due_date = somaDias(doc.value.posting_date, x[1]); };
+    watch(() => doc.value?.posting_date, (d) => { if (d && doc.value.orbit_prazo_vencimento && !ro.value) porPrazo(doc.value.orbit_prazo_vencimento); });
+    const cancelar = () => { if (sujo.value && !confirm("Sair sem guardar? As alterações ficam guardadas neste computador e pode recuperá-las ao voltar a abrir o documento.")) return; location.hash = irErp(props.dt); };
+    // modais: desconto global em €, câmbio, preço com IVA, desconto da linha em €
+    const mod = ref(null);
+    const totalSemDesc = () => (doc.value.items || []).reduce((k, l) => k + Number(l.amount || 0), 0);
+    const abrirDescGlobal = () => { mod.value = { tipo: "descg", total: totalSemDesc(), valor: doc.value.discount_amount || "" }; };
+    const abrirCambio = () => { mod.value = { tipo: "cambio", moeda: doc.value.currency || "EUR", taxa: doc.value.conversion_rate || 1 }; };
+    const baseLinha = (l) => Number(l.price_list_rate || l.rate || 0);
+    const abrirPreco = (l) => { const t = taxaLinha(l); mod.value = { tipo: "preco", l, sem: baseLinha(l), com: Math.round(baseLinha(l) * (1 + t / 100) * 100) / 100, taxa: t }; };
+    const calcPreco = () => { const m = mod.value; m.sem = Math.round(Number(m.com || 0) / (1 + m.taxa / 100) * 10000) / 10000; };
+    const abrirDescLinha = (l) => { mod.value = { tipo: "descl", l, total: baseLinha(l) * Number(l.qty || 0), valor: Math.round(baseLinha(l) * Number(l.qty || 0) * Number(l.discount_percentage || 0)) / 100 }; };
+    const aplicarMod = () => { const m = mod.value, d = doc.value;
+      if (m.tipo === "descg") { const v = Number(m.valor || 0); if (v < 0 || v > m.total) { toast("O desconto não pode passar o total líquido"); return; }
+        d.additional_discount_percentage = m.total ? Math.round(v / m.total * 1000000) / 10000 : 0; }
+      if (m.tipo === "cambio") { d.currency = m.moeda; if (Number(m.taxa) > 0) d.conversion_rate = Number(m.taxa); }
+      if (m.tipo === "preco") { const l = m.l, dp = Number(l.discount_percentage || 0); l.price_list_rate = Number(m.sem); l.rate = Math.round(Number(m.sem) * (1 - dp / 100) * 10000) / 10000; }
+      if (m.tipo === "descl") { const v = Number(m.valor || 0); if (v < 0 || v > m.total) { toast("O desconto não pode passar o total da linha"); return; }
+        const l = m.l; if (!l.price_list_rate) l.price_list_rate = l.rate; l.discount_percentage = m.total ? Math.round(v / m.total * 1000000) / 10000 : 0; l.rate = Math.round(baseLinha(l) * (1 - l.discount_percentage / 100) * 10000) / 10000; }
+      mod.value = null; };
+    const descComercial = computed(() => (doc.value?.items || []).reduce((k, l) => k + Math.max(0, (Number(l.price_list_rate || 0) - Number(l.rate || 0)) * Number(l.qty || 0)), 0));
+    // artigos: pesquisa simples | importação múltipla, pesquisa avançada, criar artigo
+    const sepArt = ref("simples"), multi = ref(""), aMulti = ref(false);
+    const juntarLinha = (codigo, qty, rate) => { doc.value.items = doc.value.items || []; const nome = "novo-" + Math.random().toString(36).slice(2, 9); porPedir.add(nome);
+      const l = { name: nome, doctype: props.dt + " Item", item_code: codigo, qty: qty || 1 }; if (rate != null && rate !== "") { l.rate = Number(rate); l.price_list_rate = Number(rate); } doc.value.items.push(l); };
+    const importarMulti = async () => { if (!multi.value.trim()) return; aMulti.value = true;
+      try { const r = await apiDV("artigos_por_ref", { texto: multi.value }); r.artigos.forEach((x) => juntarLinha(x.item_code, x.qty, x.rate));
+        toast(r.artigos.length + " artigo(s) importado(s)" + (r.nao_encontrados.length ? " · não encontrados: " + r.nao_encontrados.join(", ") : "")); if (!r.nao_encontrados.length) multi.value = ""; }
+      finally { aMulti.value = false; } };
+    const arv = ref(null);
+    const arvIr = async (grupo, q) => { const r = await apiDV("arvore_artigos", { grupo: grupo || undefined, q: q || undefined, lista_precos: doc.value.selling_price_list || undefined });
+      arv.value = { ...(arv.value || { marcados: {}, q: "" }), ...r, caminho: grupo ? [...((arv.value || {}).caminho || []).filter((x) => x !== grupo), grupo] : [] }; };
+    const abrirArvore = () => { arv.value = null; arvIr(); };
+    const arvMarcar = (a, on) => { if (on) arv.value.marcados[a.codigo] = arv.value.marcados[a.codigo] || 1; else delete arv.value.marcados[a.codigo]; };
+    const arvAdicionar = () => { const m = arv.value.marcados; Object.keys(m).forEach((c) => juntarLinha(c, Number(m[c]) || 1)); toast(Object.keys(m).length + " artigo(s) acrescentado(s)"); arv.value = null; };
+    const novoArt = ref(null);
+    const abrirCriarArtigo = async () => { const o = await apiDV("opcoes_artigo");
+      novoArt.value = { o, categoria: "", tipo: "Produto", referencia: o.sugestao || "", ean: "", designacao: "", preco: 0, unidade: "Nos", imposto: (o.impostos[0] || {}).modelo || "", a: false }; };
+    const criarArtigo = async () => { const n = novoArt.value; if (!n.categoria || !n.referencia || !n.designacao) { toast("Preencha a categoria, a referência e a designação"); return; } n.a = true;
+      try { const r = await apiDV("criar_artigo", { categoria: n.categoria, tipo: n.tipo, referencia: n.referencia, designacao: n.designacao, preco: n.preco, unidade: n.unidade, imposto: n.imposto, ean: n.ean }, true);
+        juntarLinha(r.item_code, 1, n.preco); toast("Artigo " + r.item_code + " criado"); novoArt.value = null; } finally { if (novoArt.value) novoArt.value.a = false; } };
+    // linhas: escolher, arrastar, agrupar, opções em massa
+    const selL = ref({}), opcArt = ref(false);
+    const opc = ref({ qtd: false, vqtd: 1, preco: false, vpreco: 0, desc: false, vdesc: 0, imposto: "", motivo: "", semResumo: false, eliminar: false, resumo: false });
+    const linhasSel = computed(() => (doc.value?.items || []).filter((l) => selL.value[l.name]));
+    const selTodasL = (on) => { (doc.value.items || []).forEach((l) => { selL.value[l.name] = on; }); };
+    const aplicarOpc = () => { const o = opc.value, ls = linhasSel.value; if (!ls.length) { toast("Escolha as linhas a alterar"); return; }
+      if (o.eliminar) { if (!confirm(`Eliminar ${ls.length} linha(s)?`)) return; doc.value.items = doc.value.items.filter((l) => !selL.value[l.name]); selL.value = {}; opcArt.value = false; return; }
+      ls.forEach((l) => { if (o.qtd) l.qty = Number(o.vqtd); if (o.preco) { l.price_list_rate = Number(o.vpreco); l.rate = Math.round(Number(o.vpreco) * (1 - Number(l.discount_percentage || 0) / 100) * 10000) / 10000; }
+        if (o.desc) { if (!l.price_list_rate) l.price_list_rate = l.rate; l.discount_percentage = Number(o.vdesc); l.rate = Math.round(baseLinha(l) * (1 - Number(o.vdesc) / 100) * 10000) / 10000; }
+        if (o.imposto) mudarIva(l, o.imposto); if (o.motivo) porMotivo(l, o.motivo); if (o.semResumo) l.description = l.item_name; if (o.resumo) linhaMais.value[l.name] = !linhaMais.value[l.name]; });
+      toast("Aplicado a " + ls.length + " linha(s)"); opcArt.value = false; };
+    const agrupar = () => { const ls = linhasSel.value; if (ls.length < 2) return; const grupos = {};
+      ls.forEach((l) => { const k = [l.item_code, l.rate, l.discount_percentage || 0, l.item_tax_template || "", l.warehouse || ""].join("|"); (grupos[k] = grupos[k] || []).push(l); });
+      let tirar = new Set(); Object.values(grupos).forEach((g) => { if (g.length < 2) return; g[0].qty = g.reduce((k, l) => k + Number(l.qty || 0), 0); g.slice(1).forEach((l) => tirar.add(l)); });
+      if (!tirar.size) { toast("As linhas escolhidas não têm o mesmo artigo, preço e imposto"); return; }
+      doc.value.items = doc.value.items.filter((l) => !tirar.has(l)); selL.value = {}; toast(tirar.size + " linha(s) agrupada(s)"); };
+    let arrasta = null;
+    const largar = (alvo) => { if (arrasta == null) return; const it = doc.value.items; const i = it.indexOf(arrasta), j = it.indexOf(alvo); if (i < 0 || j < 0 || i === j) { arrasta = null; return; }
+      it.splice(j, 0, it.splice(i, 1)[0]); it.forEach((l, k) => { l.idx = k + 1; }); arrasta = null; };
+    // alterações não guardadas: ficam neste computador e recuperam-se ao voltar (como o aviso do Moloni)
+    const chaveRasc = () => "orbit.rascunho." + props.dt + "." + (props.name || "novo");
+    const recuperar = ref(null); let trR;
+    watch(doc, () => { if (!doc.value || ro.value || !sujo.value) return; clearTimeout(trR); trR = setTimeout(() => { try { localStorage.setItem(chaveRasc(), JSON.stringify({ em: Date.now(), doc: doc.value })); } catch (e) {} }, 1200); }, { deep: true });
+    const esquecerRasc = () => { clearTimeout(trR); try { localStorage.removeItem(chaveRasc()); } catch (e) {} recuperar.value = null; };
+    watch(() => !!doc.value, (ok) => { if (!ok) return; setTimeout(() => { try { const x = JSON.parse(localStorage.getItem(chaveRasc()) || "null");
+      if (x && x.doc && !ro.value && fotoDoc(x.doc) !== fotoDoc(doc.value)) recuperar.value = x; else if (x) localStorage.removeItem(chaveRasc()); } catch (e) {} }, 600); });
+    const fazerRecuperar = () => { const x = recuperar.value; if (!x) return; doc.value = x.doc; recuperar.value = null; try { localStorage.removeItem(chaveRasc()); } catch (e) {} toast("Alterações recuperadas"); };
+    return { recalcular, PRAZOS, porPrazo, cancelar, mod, abrirDescGlobal, abrirCambio, abrirPreco, calcPreco, abrirDescLinha, aplicarMod, descComercial, sepArt, multi, aMulti, importarMulti, arv, arvIr, abrirArvore, arvMarcar, arvAdicionar,
+      novoArt, abrirCriarArtigo, criarArtigo, selL, opcArt, opc, linhasSel, selTodasL, aplicarOpc, agrupar, largar, setArrasta: (l) => { arrasta = l; }, recuperar, esquecerRasc, fazerRecuperar,
+      temTransp, transpDados, transpPreencher, matOutra, usarMoradaDescarga, moradaDescargaSel, matriculasOpcoes, matAtual, matPor, matEscolher, abrirTransp, transpAgora, transpLimpar, CAMPOS_TRANSP, seriesDe, livres, porSerie, tirarSerie, armCurto, iva, ivaDoc, taxaLinha, mudarIva, pedeMotivo, motivoCodigo, porMotivo, ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
       abrirImportar, tiposImp, listaImp, escolherImp, importar, origens, titulo, pdf, irErp, link, ESTADO_DOC, statusPt, ROT_DT };
   },
-  template: `<div v-if="doc" class="pad prop">
+  template: `<ErpDocVista v-if="doc && !novo && doc.docstatus !== 0" :dt="dt" :name="name"/>
+  <div v-else-if="doc" class="pad prop">
     <div class="sub"><a :href="irErp(dt)">← {{ fatura ? (devol ? 'Notas de crédito' : 'Faturas') : (devol ? 'Guias de devolução' : 'Guias de transporte') }}</a> · <a v-if="!novo" :href="irErp(dt, doc.name) + '/completa'">ficha completa</a><template v-if="devol && doc.return_against"> · corrige <a :href="irErp(dt, doc.return_against)">{{ doc.return_against }}</a></template></div>
     <div class="prop-topo">
       <div><div class="prop-tit"><h1>{{ titulo }}</h1><span class="etq" :class="ESTADO_DOC[docstatus][1]">{{ docstatus===0 ? 'Rascunho' : (doc.status ? statusPt(doc.status) : ESTADO_DOC[docstatus][0]) }}</span><span v-if="sujo" class="etq ambar">Por gravar</span><span v-if="doc.orbit_proforma_numero" class="etq">Pró-forma {{ doc.orbit_proforma_numero }}</span></div>
-        <div class="sub" v-if="!novo">{{ doc.name }} · {{ doc.company }}</div></div>
+        <div class="sub">{{ devol ? (fatura ? 'Nota de crédito' : 'Guia de devolução') : (fatura ? 'Fatura' : 'Guia de transporte') }} N.º <b class="mol-serie">{{ doc.orbit_marca ? doc.orbit_marca + '/' : '' }}</b> (Provisório){{ novo ? '' : ' · ' + doc.name }} · {{ doc.company }}</div></div>
       <div class="prop-accoes">
+        <button v-if="!ro" class="btn" @click="cancelar">Cancelar</button>
         <a v-if="pdf" class="btn" :href="pdf" target="_blank">PDF</a>
-        <button v-if="!ro && (novo || sujo)" class="btn" :disabled="a" @click="gravar">Guardar rascunho</button>
+        <button v-if="!ro" class="btn escuro" :disabled="a" @click="gravar">Guardar rascunho</button>
         <button v-if="fatura && !novo && docstatus===0 && !ro" class="btn" :disabled="a" @click="proforma">{{ doc.orbit_proforma_numero ? 'Nova pró-forma' : 'Emitir pró-forma' }}</button>
-        <button v-if="docstatus===0 && !ro" class="btn prim" :disabled="a" @click="emitir">{{ fatura ? (doc.orbit_proforma_numero ? 'Converter em fatura' : 'Emitir fatura') : 'Emitir e comunicar à AT' }}</button>
-        <button v-if="fatura && docstatus===1 && doc.outstanding_amount > 0 && !devol" class="btn prim" @click="receber">Receber pagamento</button>
+        <button v-if="docstatus===0 && !ro" class="btn prim" :disabled="a" @click="emitir">{{ fatura && doc.orbit_proforma_numero ? 'Converter em fatura' : 'Guardar e finalizar documento' }}</button>
         <ConverterMenu :doctype="dt" :doc="doc" :sujo="sujo" :novo="novo"/>
       </div>
     </div>
@@ -5164,30 +5374,39 @@ const ErpEmitir = {
         </section>
         <details class="cartao mol-sec"><summary><h2>Dados financeiros</h2><span v-if="fatura && doc.due_date" class="sub" style="font-size:12px">vence a {{ doc.due_date.split('-').reverse().join('-') }}</span></summary>
           <div class="mol-grelha" style="padding-top:10px">
-            <label v-if="fatura">Data de vencimento<input type="date" v-model="doc.due_date" :disabled="ro"></label>
+            <label v-if="fatura && !devol">Prazo de vencimento<select :value="doc.orbit_prazo_vencimento || ''" :disabled="ro" @change="porPrazo($event.target.value)"><option value="">— escolher —</option><option v-for="p in PRAZOS" :key="p[0]" :value="p[0]">{{ p[0] }}</option></select></label>
+            <label v-if="fatura">Data de vencimento<input type="date" v-model="doc.due_date" :disabled="ro" @input="doc.orbit_prazo_vencimento=''"></label>
             <label>Referência do cliente<input v-model="doc.po_no" :disabled="ro" placeholder="N.º de encomenda do cliente"></label>
-            <label v-if="fatura">Desconto global (%)<input type="number" min="0" max="100" step="0.01" v-model.number="doc.additional_discount_percentage" :disabled="ro" style="text-align:right"></label>
-            <label>Moeda<ErpLigacao v-model="doc.currency" alvo="Currency" :ro="ro"/></label>
+            <label v-if="fatura">Desc. global (%)<span class="mol-desc"><input type="number" min="0" max="100" step="0.01" v-model.number="doc.additional_discount_percentage" :disabled="ro" style="text-align:right"><button v-if="!ro" type="button" class="btn sm" @click="abrirDescGlobal">Definir desconto</button></span></label>
+            <div class="mol-cambio"><span class="sub">Câmbio de moeda: <b>{{ doc.currency || 'EUR' }}</b>{{ doc.conversion_rate && Number(doc.conversion_rate) !== 1 ? ' · taxa ' + doc.conversion_rate : '' }}</span><button v-if="!ro" type="button" class="btn sm" @click="abrirCambio">Configurar câmbio</button></div>
           </div>
         </details>
         <details class="cartao mol-sec" :open="!!origens.length || undefined"><summary><h2>Documentos relacionados</h2><span v-if="origens.length || assoc.length" class="etq">{{ origens.length + assoc.length }}</span></summary>
           <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
             <div v-if="origens.length" class="sub">Linhas importadas de <template v-for="(o, i) in origens" :key="o.n">{{ i ? ', ' : '' }}<a :href="irErp(o.dt, o.n)">{{ ROT_DT[o.dt] || o.dt }} {{ o.n }}</a></template></div>
             <div v-for="x in assoc" :key="x.doctype+x.name" class="sub"><a :href="irErp(x.doctype, x.name)"><b>{{ x.tipo }}</b> {{ x.name }}</a> · {{ x.docstatus===0 ? 'Rascunho' : statusPt(x.estado) }}</div>
-            <div v-if="!origens.length && !assoc.length" class="sub">Relacionar este documento com outros.</div>
-            <div v-if="!ro"><button type="button" class="btn" @click="abrirImportar">Importar de {{ fatura ? 'orçamento, encomenda ou guia' : 'encomenda ou fatura' }}…</button></div>
+            
+            <div v-if="!ro" class="mol-rel"><span>Relacionar este documento com outros</span><button type="button" class="btn" :disabled="!doc.customer" @click="abrirImportar">Gerir documentos relacionados</button></div>
           </div>
         </details>
         <section class="cartao" aria-label="Artigos" style="display:flex;flex-direction:column;gap:10px">
           <h2 style="margin:0">Artigos</h2>
-          <div v-if="!ro" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <label class="cresce" style="min-width:220px"><span class="so-leitor">Pesquisar em artigos</span><ErpLigacao v-model="novaLinha" alvo="Item"/></label>
-          </div>
+          <template v-if="!ro">
+            <div class="mol-seps" role="tablist"><button type="button" role="tab" :class="{on: sepArt==='simples'}" :aria-selected="sepArt==='simples'" @click="sepArt='simples'">Pesquisa simples</button><button type="button" role="tab" :class="{on: sepArt==='multi'}" :aria-selected="sepArt==='multi'" @click="sepArt='multi'">Importação múltipla de artigos</button></div>
+            <div v-if="sepArt==='simples'" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <label class="cresce" style="min-width:220px"><span class="so-leitor">Pesquisar em artigos</span><ErpLigacao v-model="novaLinha" alvo="Item"/></label>
+              <button type="button" class="btn" @click="abrirArvore">Pesquisa avançada</button><button type="button" class="btn prim" @click="abrirCriarArtigo">Criar artigo ⊕</button></div>
+            <div v-else style="display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="cresce" v-model="multi" placeholder="xpto1(3)(5,00); xpto2; xpto3(8)(2,00)" aria-label="Referências a importar" @keydown.enter.prevent="importarMulti" style="min-width:220px">
+                <button type="button" class="btn escuro" :disabled="aMulti" @click="importarMulti">Importar artigos</button><button type="button" class="btn prim" @click="abrirCriarArtigo">Criar artigo ⊕</button></div>
+              <span class="sub" style="font-size:12px">Para adicionar vários artigos ao mesmo tempo, escreva as referências (ou códigos de barras) separadas por ; — pode indicar a quantidade e o preço entre parênteses à frente de cada uma.</span></div>
+          </template>
           <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px">
             <table class="tab-emitir" style="width:100%;border-collapse:collapse;min-width:620px;font-size:13px">
-              <thead><tr><th style="text-align:left;width:130px">Referência</th><th style="text-align:left">Designação</th><th>Qtd.</th><th>Preço uni.</th><th v-if="fatura">Desconto (%)</th><th>Imposto</th><th>Total líquido</th><th v-if="!ro"></th></tr></thead>
+              <thead><tr><th v-if="!ro" style="width:44px"><input type="checkbox" aria-label="Escolher todas as linhas" :checked="(doc.items||[]).length && linhasSel.length===(doc.items||[]).length" @change="selTodasL($event.target.checked)"></th><th style="text-align:left;width:130px">Referência</th><th style="text-align:left">Designação</th><th>Qtd.</th><th>Preço uni.</th><th v-if="fatura">Desconto (%)</th><th>Imposto</th><th>Total líquido</th><th v-if="!ro"></th></tr></thead>
               <tbody>
-                <template v-for="l in doc.items || []" :key="l.name"><tr>
+                <template v-for="l in doc.items || []" :key="l.name"><tr @dragover.prevent @drop="largar(l)">
+                  <td v-if="!ro" style="vertical-align:top;white-space:nowrap"><span class="mol-pega" draggable="true" @dragstart="setArrasta(l)" title="Arrastar para mudar a ordem" aria-label="Arrastar a linha">⠿</span><input type="checkbox" v-model="selL[l.name]" :aria-label="'Escolher ' + (l.item_name || l.item_code)"></td>
                   <td style="vertical-align:top"><div style="display:flex;gap:8px;align-items:flex-start"><img v-if="l.image" :src="l.image" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;flex:none">
                     <div style="min-width:0;font-size:12px"><a :href="irErp('Item', l.item_code)" target="_blank">{{ l.item_code }}</a><div v-if="l.warehouse" class="sub">{{ armCurto(l.warehouse) }}</div></div></div></td>
                   <td><div style="min-width:0"><div style="display:flex;gap:4px;align-items:center"><input v-model="l.item_name" :disabled="ro" :aria-label="'Designação de ' + l.item_code" style="flex:1;min-width:160px">
@@ -5205,8 +5424,8 @@ const ErpEmitir = {
                     <div v-if="pedeMotivo(l)" class="sl-campo"><label>Motivo de isenção de IVA<span class="obrig">*</span>
                       <select :value="motivoCodigo(l)" :disabled="ro" @change="porMotivo(l, $event.target.value)" style="max-width:100%"><option value="">— escolher —</option><option v-for="m in iva.motivos" :key="m.codigo" :value="m.codigo">{{ m.codigo }} — {{ m.texto }}</option></select></label></div></td>
                   <td style="text-align:right;vertical-align:top"><input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro" style="width:80px;text-align:right"><div class="sub" style="font-size:11px">{{ l.uom === 'Nos' ? 'Un' : (l.uom || '') }}</div></td>
-                  <td style="text-align:right;vertical-align:top"><input type="number" min="0" step="0.01" v-model.number="l.rate" :disabled="ro" style="width:110px;text-align:right"></td>
-                  <td v-if="fatura" style="text-align:right;vertical-align:top"><input type="number" min="0" max="100" step="0.01" v-model.number="l.discount_percentage" :disabled="ro" style="width:70px;text-align:right"></td>
+                  <td style="text-align:right;vertical-align:top;white-space:nowrap"><input type="number" min="0" step="0.01" v-model.number="l.rate" :disabled="ro" style="width:100px;text-align:right"><button v-if="!ro" type="button" class="btn sm mol-lapis" title="Preço com IVA" :aria-label="'Modificar o preço unitário de ' + (l.item_name || l.item_code)" @click="abrirPreco(l)">✎</button></td>
+                  <td v-if="fatura" style="text-align:right;vertical-align:top;white-space:nowrap"><input type="number" min="0" max="100" step="0.01" v-model.number="l.discount_percentage" :disabled="ro" style="width:64px;text-align:right"><button v-if="!ro" type="button" class="btn sm mol-lapis" title="Desconto em €" :aria-label="'Definir o desconto em euros de ' + (l.item_name || l.item_code)" @click="abrirDescLinha(l)">✎</button></td>
                   <td style="text-align:right;vertical-align:top"><select :value="l.item_tax_template || ''" :disabled="ro" @change="mudarIva(l, $event.target.value)" :aria-label="'IVA de ' + (l.item_name || l.item_code)" style="width:118px">
                       <option value="">{{ ivaDoc }} % (do documento)</option>
                       <option v-for="m in iva.modelos" :key="m.modelo" :value="m.modelo">{{ m.rotulo }}</option>
@@ -5214,20 +5433,39 @@ const ErpEmitir = {
                   <td style="text-align:right;font-weight:600;vertical-align:top">{{ moeda(l.amount) }}</td>
                   <td v-if="!ro" style="vertical-align:top"><button type="button" class="btn sm" @click="remover(l)" aria-label="Remover linha">×</button></td>
                 </tr>
-                <tr v-if="linhaMais[l.name]"><td :colspan="(fatura ? 7 : 6) + (ro ? 0 : 1)" style="padding:0"><ErpLinhaCampos :doctype="dt + ' Item'" :linha="l" :parent="doc" :ro="ro" :excluir="['item_code','item_name','qty','rate','discount_percentage','amount','serial_no','batch_no','serial_and_batch_bundle','use_serial_batch_fields','item_tax_template','orbit_motivo_isencao','image','image_view','net_rate','net_amount','distributed_discount_amount','stock_uom','stock_qty','price_list_rate','discount_amount','stock_uom_rate','item_tax_rate']"/></td></tr></template>
-                <tr v-if="!(doc.items||[]).length"><td :colspan="fatura ? 8 : 7" class="sub" style="text-align:center;padding:14px">Sem linhas — acrescente um artigo ou importe de outro documento.</td></tr>
+                <tr v-if="linhaMais[l.name]"><td :colspan="(fatura ? 7 : 6) + (ro ? 0 : 2)" style="padding:0"><ErpLinhaCampos :doctype="dt + ' Item'" :linha="l" :parent="doc" :ro="ro" :excluir="['item_code','item_name','qty','rate','discount_percentage','amount','serial_no','batch_no','serial_and_batch_bundle','use_serial_batch_fields','item_tax_template','orbit_motivo_isencao','image','image_view','net_rate','net_amount','distributed_discount_amount','stock_uom','stock_qty','price_list_rate','discount_amount','stock_uom_rate','item_tax_rate']"/></td></tr></template>
+                <tr v-if="!(doc.items||[]).length"><td :colspan="(fatura ? 8 : 7) + (ro ? 0 : 1)" class="sub" style="text-align:center;padding:14px">Sem linhas — acrescente um artigo ou importe de outro documento.</td></tr>
               </tbody>
             </table>
           </div>
+          <div v-if="!ro && (doc.items||[]).length" class="mol-barra">
+            <button type="button" class="btn escuro sm" @click="recalcular">Atualizar totais</button>
+            <button type="button" class="btn sm" :disabled="linhasSel.length < 2" @click="agrupar">Agrupar artigos</button>
+            <span class="cresce"></span>
+            <button type="button" class="btn sm" :aria-expanded="opcArt" @click="opcArt=!opcArt">Opções de artigos {{ opcArt ? '⌃' : '⌄' }}</button></div>
+          <div v-if="opcArt && !ro" class="mol-opc">
+            <div class="sub" style="font-size:12px">As alterações são aplicadas a todos os artigos escolhidos ({{ linhasSel.length }}).</div>
+            <label class="chk-col"><input type="checkbox" :checked="(doc.items||[]).length && linhasSel.length===(doc.items||[]).length" @change="selTodasL($event.target.checked)"> Selecionar todos os artigos</label>
+            <div class="mol-opc-grelha">
+              <label class="chk-col"><input type="checkbox" v-model="opc.qtd"> Qtd.<input type="number" step="any" v-model.number="opc.vqtd" :disabled="!opc.qtd" style="width:80px"></label>
+              <label class="chk-col"><input type="checkbox" v-model="opc.preco"> Preço<input type="number" step="0.01" v-model.number="opc.vpreco" :disabled="!opc.preco" style="width:90px"></label>
+              <label v-if="fatura" class="chk-col"><input type="checkbox" v-model="opc.desc"> Desconto (%)<input type="number" step="0.01" min="0" max="100" v-model.number="opc.vdesc" :disabled="!opc.desc" style="width:70px"></label>
+              <label>Imposto<select v-model="opc.imposto"><option value="">— não mudar —</option><option v-for="m in iva.modelos" :key="m.modelo" :value="m.modelo">{{ m.rotulo }}</option></select></label>
+              <label>Justificação de isenção<select v-model="opc.motivo" style="max-width:260px"><option value="">— não mudar —</option><option v-for="m in iva.motivos" :key="m.codigo" :value="m.codigo">{{ m.codigo }} — {{ m.texto }}</option></select></label></div>
+            <label class="chk-col"><input type="checkbox" v-model="opc.semResumo"> Eliminar o resumo dos artigos escolhidos</label>
+            <label class="chk-col"><input type="checkbox" v-model="opc.eliminar"> Eliminar os artigos escolhidos</label>
+            <label class="chk-col"><input type="checkbox" v-model="opc.resumo"> Mostrar/ocultar o resumo dos artigos escolhidos</label>
+            <div><button type="button" class="btn prim sm" @click="aplicarOpc">Aplicar</button></div></div>
           <div class="mol-totais">
-            <div><span>Total ilíq.</span><b>{{ moeda(doc.net_total) }}</b></div>
+            <div><span>Total ilíq.</span><b>{{ moeda(doc.net_total + (doc.discount_amount || 0) + descComercial) }}</b></div>
+            <div v-if="descComercial"><span>Desconto comercial</span><b>−{{ moeda(descComercial) }}</b></div>
             <div v-if="doc.discount_amount"><span>Desconto global</span><b>−{{ moeda(doc.discount_amount) }}</b></div>
             <div v-for="t in doc.taxes || []" :key="t.name || t.idx"><span>{{ t.description }}</span><b>{{ moeda(t.tax_amount) }}</b></div>
             <div class="mol-total"><span>Total a pagar</span><b>{{ moeda(doc.grand_total) }}</b></div>
             <div v-if="fatura && docstatus===1"><span>Em dívida</span><b>{{ moeda(doc.outstanding_amount) }}</b></div>
           </div>
         </section>
-        <details class="cartao transp mol-sec" :open="temTransp || undefined" aria-label="Entrega e transporte">
+        <details v-if="!(fatura && devol)" class="cartao transp mol-sec" :open="temTransp || undefined" aria-label="Entrega e transporte">
           <summary><h2 style="margin:0">Entrega e transporte</h2><span v-if="temTransp && (doc.orbit_matricula || doc.vehicle_no)" class="etq">{{ doc.orbit_matricula || doc.vehicle_no }}</span></summary>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <label v-if="fatura && !devol" class="transp-sw"><input type="checkbox" :checked="!!doc.orbit_transporte" :disabled="ro" @change="doc.orbit_transporte = $event.target.checked ? 1 : 0; if ($event.target.checked) abrirTransp()"> Documento de transporte <span class="sub">(a fatura acompanha a mercadoria)</span></label></div>
@@ -5258,11 +5496,12 @@ const ErpEmitir = {
         </details>
         <details class="cartao mol-sec" open><summary><h2>Observações</h2></summary><textarea rows="3" v-model="doc.remarks" :disabled="ro" aria-label="Observações" style="width:100%;box-sizing:border-box;margin-top:8px"></textarea></details>
         <details class="cartao mol-sec mol-outros"><summary><h2>Outros campos</h2><span class="sub" style="font-size:12px">pouco usados</span></summary>
-        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP, ['po_no', 'currency', 'additional_discount_percentage'])"/>
+        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP, ['po_no', 'currency', 'conversion_rate', 'additional_discount_percentage', 'orbit_prazo_vencimento'])"/>
         </details>
         <div v-if="docstatus===0 && !ro" class="mol-fim">
-          <button v-if="novo || sujo" class="btn" :disabled="a" @click="gravar">Guardar rascunho</button>
-          <button class="btn prim" :disabled="a" @click="emitir">{{ fatura ? (doc.orbit_proforma_numero ? 'Converter em fatura' : 'Emitir fatura') : 'Emitir e comunicar à AT' }}</button>
+          <button class="btn" @click="cancelar">Cancelar</button>
+          <button class="btn escuro" :disabled="a" @click="gravar">Guardar rascunho</button>
+          <button class="btn prim" :disabled="a" @click="emitir">{{ fatura && doc.orbit_proforma_numero ? 'Converter em fatura' : 'Guardar e finalizar documento' }}</button>
         </div>
       </div>
       <aside class="prop-lado" aria-label="Resumo">
@@ -5290,9 +5529,10 @@ const ErpEmitir = {
         <div class="reg-botoes"><button type="button" class="btn prim" @click="nsAplicar">Aplicar</button></div>
       </div></div></div>
     <div v-if="imp" class="modal-fundo" @click.self="imp=null"><div class="modal" style="max-width:860px">
-      <header><b>Importar para a {{ fatura ? 'fatura' : 'guia' }}</b><button class="btn sm" @click="imp=null">Fechar</button></header>
+      <header><b>Relacionar com outros documentos</b><button class="btn sm" @click="imp=null">Fechar</button></header>
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
         <div class="sub">Documentos de {{ doc.customer_name || doc.customer }} que ainda têm alguma coisa por {{ fatura ? 'faturar' : 'enviar' }}.</div>
+        <div class="mol-relfiltros"><input v-model="imp.q" placeholder="Pesquisa" aria-label="Pesquisar nos documentos"><label>Data emissão início<input type="date" v-model="imp.de"></label><label>Fim<input type="date" v-model="imp.ate"></label></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" :class="{prim: !imp.filtro}" @click="imp.filtro=''">Todos</button><button v-for="t in tiposImp" :key="t" class="btn sm" :class="{prim: imp.filtro===t}" @click="imp.filtro=t">{{ t }}</button></div>
         <div v-if="!imp.lista" class="sub">A procurar…</div>
         <div v-else-if="!listaImp.length" class="sub">Não há nada por {{ fatura ? 'faturar' : 'enviar' }} deste cliente.</div>
@@ -5309,6 +5549,52 @@ const ErpEmitir = {
         <p class="sub" style="margin:0;font-size:12px">As linhas vêm com o preço e o desconto do documento de origem e os dois documentos ficam associados.</p>
         <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" @click="imp=null">Cancelar</button><button class="btn prim" :disabled="!imp.escolhido || imp.aImportar" @click="importar">{{ imp.aImportar ? 'A importar…' : 'Importar' }}</button></div>
       </div></div></div>
+    <div v-if="recuperar" class="mol-recuperar" role="status"><span>Foram detetadas alterações não guardadas neste documento. Pretende recuperá-las?</span><button type="button" class="btn sm prim" @click="fazerRecuperar">Clique aqui para recuperar</button><button type="button" class="btn sm" aria-label="Esquecer as alterações" @click="esquecerRasc">✕</button></div>
+    <div v-if="mod" class="modal-fundo" @click.self="mod=null"><div class="modal" style="max-width:460px">
+      <header><b>{{ mod.tipo==='descg' || mod.tipo==='descl' ? 'Definir valor do desconto' : mod.tipo==='cambio' ? 'Câmbio de moeda' : 'Modificar preço unitário' }}</b><button class="btn sm" @click="mod=null">Fechar</button></header>
+      <div class="reg-form">
+        <template v-if="mod.tipo==='descg'"><div class="sub" style="font-size:12px">Use esta opção para o sistema calcular a percentagem do desconto a aplicar a partir de um valor em euros.</div>
+          <div class="prop-tot"><span>Total líquido</span><b>{{ moeda(mod.total) }}</b></div>
+          <label class="erp-campo"><span>Desconto global (€)<span class="obrig">*</span></span><input type="number" min="0" step="0.01" v-model.number="mod.valor" autofocus></label></template>
+        <template v-else-if="mod.tipo==='descl'"><div class="prop-tot"><span>Quantidade</span><b>{{ mod.l.qty }}</b></div><div class="prop-tot"><span>Total líquido</span><b>{{ moeda(mod.total) }}</b></div>
+          <label class="erp-campo"><span>Desconto comercial (€)<span class="obrig">*</span></span><input type="number" min="0" step="0.01" v-model.number="mod.valor" autofocus></label></template>
+        <template v-else-if="mod.tipo==='cambio'"><div class="sub" style="font-size:12px">Esta ferramenta permite definir uma segunda moeda para este documento. Sem taxa, fica a sugerida pelo Orbit no dia do documento.</div>
+          <label class="erp-campo"><span>Moeda de destino</span><ErpLigacao v-model="mod.moeda" alvo="Currency"/></label>
+          <label class="erp-campo"><span>Taxa de conversão</span><input type="number" min="0" step="any" v-model.number="mod.taxa"></label></template>
+        <template v-else><div class="sub" style="font-size:12px">Use esta opção para indicar o preço final do artigo já com IVA ({{ mod.taxa }} %); o sistema recalcula o preço unitário sem IVA.</div>
+          <label class="erp-campo"><span>Preço unitário sem IVA (€)<span class="obrig">*</span></span><input type="number" min="0" step="any" v-model.number="mod.sem"></label>
+          <div class="sub" style="font-size:12px">Desconto comercial aplicado: {{ mod.l.discount_percentage || 0 }}%</div>
+          <label class="erp-campo"><span>Preço unitário com IVA (€)</span><span style="display:flex;gap:6px"><input type="number" min="0" step="0.01" v-model.number="mod.com" @keydown.enter.prevent="calcPreco" style="flex:1"><button type="button" class="btn" @click="calcPreco">Calcular</button></span></label></template>
+        <div class="reg-botoes"><button type="button" class="btn" @click="mod=null">Cancelar</button><button type="button" class="btn prim" @click="aplicarMod">Atualizar</button></div>
+      </div></div></div>
+    <div v-if="arv" class="modal-fundo" @click.self="arv=null"><div class="modal" style="max-width:820px">
+      <header><b>Pesquisa avançada de artigos</b><button class="btn sm" @click="arv=null">Fechar</button></header>
+      <div class="reg-form">
+        <div style="display:flex;gap:8px"><input class="cresce" v-model="arv.q" placeholder="Insira palavras para pesquisar" @keydown.enter.prevent="arvIr(null, arv.q)"><button type="button" class="btn" @click="arvIr(null, arv.q)">Pesquisar</button><button type="button" class="btn" @click="arv.q=''; arvIr()">Pesquisa em árvore</button></div>
+        <div class="sub" style="font-size:12px">Escolha os artigos a acrescentar ao documento e carregue em «Adicionar artigos».</div>
+        <div v-if="arv.pai" class="sub"><a href="javascript:void 0" @click="arvIr(arv.pai === 'All Item Groups' ? null : arv.pai)">‹ {{ arv.pai === 'All Item Groups' ? 'Todas as categorias' : arv.pai }}</a> · <b>{{ arv.grupo }}</b></div>
+        <div class="mol-arv">
+          <button v-for="c in arv.categorias" :key="c.nome" type="button" class="mol-arv-cat" @click="arvIr(c.nome)"><span>⊕ {{ c.nome }}</span><small class="sub">{{ c.categorias ? 'Categorias ' + c.categorias + ' · ' : '' }}Artigos {{ c.artigos }}</small></button>
+          <label v-for="x in arv.artigos" :key="x.codigo" class="mol-arv-art"><input type="checkbox" :checked="!!arv.marcados[x.codigo]" @change="arvMarcar(x, $event.target.checked)">
+            <img v-if="x.imagem" :src="x.imagem" alt=""><span class="cresce"><span class="sub" style="font-size:11px">Cód.: {{ x.codigo }}</span><b>{{ x.nome }}</b><i v-if="x.resumo" class="sub" style="font-size:12px">{{ x.resumo }}</i></span>
+            <span class="sub" style="font-size:12px;white-space:nowrap">{{ moeda(x.preco) }}</span><input v-if="arv.marcados[x.codigo]" type="number" min="0" step="any" v-model.number="arv.marcados[x.codigo]" aria-label="Quantidade" style="width:64px"></label>
+          <div v-if="!arv.categorias.length && !arv.artigos.length" class="sub">Nada encontrado.</div></div>
+        <div class="reg-botoes"><button type="button" class="btn" @click="arv=null">Cancelar</button><button type="button" class="btn prim" :disabled="!Object.keys(arv.marcados).length" @click="arvAdicionar">Adicionar artigos ({{ Object.keys(arv.marcados).length }})</button></div>
+      </div></div></div>
+    <div v-if="novoArt" class="modal-fundo" @click.self="novoArt=null"><div class="modal" style="max-width:560px">
+      <header><b>Criar artigo</b><button class="btn sm" @click="novoArt=null">Fechar</button></header>
+      <form class="reg-form" @submit.prevent="criarArtigo">
+        <div class="aviso" style="margin:0">O artigo fica criado na ficha de artigos e pode ser usado noutros documentos.</div>
+        <label class="erp-campo"><span>Categoria<span class="obrig">*</span></span><select v-model="novoArt.categoria" required><option value="">— escolher —</option><option v-for="c in novoArt.o.categorias" :key="c" :value="c">{{ c }}</option></select></label>
+        <label class="erp-campo"><span>Tipo<span class="obrig">*</span></span><select v-model="novoArt.tipo"><option>Produto</option><option>Serviço</option><option>Impostos, taxas e encargos parafiscais</option><option>Outro</option></select></label>
+        <label class="erp-campo"><span>Referência<span class="obrig">*</span> <small class="sub">último: {{ novoArt.o.ultimo || '—' }}</small></span><input v-model="novoArt.referencia" required></label>
+        <label class="erp-campo"><span>EAN (código de barras)</span><input v-model="novoArt.ean"></label>
+        <label class="erp-campo"><span>Designação<span class="obrig">*</span></span><input v-model="novoArt.designacao" required></label>
+        <div class="reg-linha3"><label class="erp-campo"><span>Preço sem impostos<span class="obrig">*</span></span><input type="number" min="0" step="0.01" v-model.number="novoArt.preco"></label>
+          <label class="erp-campo"><span>Unidade<span class="obrig">*</span></span><select v-model="novoArt.unidade"><option v-for="u in novoArt.o.unidades" :key="u.v" :value="u.v">{{ u.r }}</option></select></label>
+          <label class="erp-campo"><span>Imposto<span class="obrig">*</span></span><select v-model="novoArt.imposto"><option v-for="m in novoArt.o.impostos" :key="m.modelo" :value="m.modelo">{{ m.rotulo }}</option></select></label></div>
+        <div class="reg-botoes"><button type="button" class="btn" @click="novoArt=null">Cancelar</button><button class="btn prim" :disabled="novoArt.a">Inserir</button></div>
+      </form></div></div>
     <div style="padding:0 24px 24px"><RegistoArea v-if="name && name!=='novo'" :doctype="dt" :name="name" :key="'ra'+name"/></div>
   </div>`,
 };
