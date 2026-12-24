@@ -1534,3 +1534,4 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .rec-falta{color:var(--acao);font-weight:600}.rec-gerir-filtros{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .rec-gerir-filtros label{display:flex;flex-direction:column;font-size:12px;color:var(--ink-3)}.rec-gerir-filtros>input{flex:1;min-width:160px}
 @media (max-width:760px){.rec-pag thead{display:none}.rec-pag tr{display:grid;grid-template-columns:1fr 1fr;gap:4px}.rec-pag td{border:0}}
+.rec-parte .erp-ligacao,.rec-parte .erp-ligacao input{width:100%;box-sizing:border-box}
