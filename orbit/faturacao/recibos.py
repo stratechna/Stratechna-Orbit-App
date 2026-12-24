@@ -163,7 +163,10 @@ def gravar(tipo: str, parte: str, data: str, documentos: str, pagamentos: str, d
     pe.mode_of_payment = principal["metodo"]
     # a conta de destino segue o método principal (Numerário → caixa, Transferência → banco)
     from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
-    conta = (get_bank_cash_account(principal["metodo"], pe.company) or {}).get("account")
+    conta = None
+    if frappe.db.exists("Mode of Payment Account", {"parent": principal["metodo"], "company": pe.company,
+                                                    "default_account": ["is", "set"]}):
+        conta = (get_bank_cash_account(principal["metodo"], pe.company) or {}).get("account")
     if conta:
         pe.set("paid_from" if fornecedor else "paid_to", conta)
     pe.posting_date = data or nowdate()
