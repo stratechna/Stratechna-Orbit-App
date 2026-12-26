@@ -4950,7 +4950,7 @@ const CAMPOS_TRANSP = ["orbit_transporte", "orbit_inicio_transporte", "orbit_exp
 // Servidor: orbit/interface/doc_vista.py.
 const apiDV = (m, a = {}, post = false) => api("doc_vista." + m, a, post);
 // ── Tabelas ao estilo do Moloni (L5, 26-12-2026): Clientes, Fornecedores, Categorias & Artigos, Importações ─────────
-const apiT = (m, a = {}, post = false) => api("tabelas." + m, a, post);
+const apiTab = (m, a = {}, post = false) => api("tabelas." + m, a, post);
 const urlT = (m, a = {}) => "/api/method/orbit.interface.tabelas." + m + "?" + new URLSearchParams(Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined && v !== null && v !== ""))).toString();
 const tmMoeda = (v) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(v || 0);
 const tmData = (d) => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "";
@@ -4974,7 +4974,7 @@ const ErpEntidades = {
     const d = ref(null), q = ref(""), qAplicado = ref(""), zonas = ref([]), verAv = ref(false), inativos = ref(false), pagina = ref(1), ordem = ref("codigo asc");
     const sel = ref([]), verExp = ref(false), a = ref(false);
     const carregar = async () => { a.value = true;
-      try { d.value = await apiT("lista", { tipo, q: qAplicado.value, zonas: JSON.stringify(zonas.value), inativos: inativos.value ? 1 : 0, pagina: pagina.value, ordem: ordem.value }); sel.value = []; }
+      try { d.value = await apiTab("lista", { tipo, q: qAplicado.value, zonas: JSON.stringify(zonas.value), inativos: inativos.value ? 1 : 0, pagina: pagina.value, ordem: ordem.value }); sel.value = []; }
       finally { a.value = false; } };
     onMounted(carregar);
     const pesquisar = () => { qAplicado.value = q.value; pagina.value = 1; carregar(); };
@@ -4983,7 +4983,7 @@ const ErpEntidades = {
     const verInativos = (v) => { inativos.value = v; pagina.value = 1; carregar(); };
     const exportar = (f) => { verExp.value = false; window.open(urlT("exportar", { tipo, formato: f, q: qAplicado.value, zonas: JSON.stringify(zonas.value), inativos: inativos.value ? 1 : 0 }), "_blank"); };
     const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} ${cli ? "cliente(s)" : "fornecedor(es)"}? Esta ação não se desfaz.`)) return;
-      const r = await apiT("eliminar", { tipo, nomes: JSON.stringify(sel.value) }, true);
+      const r = await apiTab("eliminar", { tipo, nomes: JSON.stringify(sel.value) }, true);
       toast(`${r.eliminados.length} eliminado(s)` + (r.com_documentos.length ? ` · ${r.com_documentos.length} com documentos ficaram` : "")); carregar(); };
     const verDivida = (l) => { const t = tipoLista(cli ? "Faturas" : "Faturas de fornecedor");
       try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: t[1], filtros: (t[2] || []).concat([[cli ? "customer" : "supplier", "=", l.name], ["outstanding_amount", ">", 0], ["docstatus", "=", 1]]) })); } catch (e) {}
@@ -5046,7 +5046,7 @@ const ErpEntidade = {
     const f = ref(null), op = ref(null), sep = ref("geral"), vies = ref(null), a = ref(false), cc = ref(null), ccPag = ref(1), ccQtd = ref(10), verCC = ref(false);
     const novo = computed(() => !props.name || props.name === "novo");
     const carregar = async () => {
-      const [x, o] = await Promise.all([apiT("ficha", { tipo, nome: novo.value ? "" : props.name }), op.value ? Promise.resolve(op.value) : apiT("opcoes_ficha", { tipo })]);
+      const [x, o] = await Promise.all([apiTab("ficha", { tipo, nome: novo.value ? "" : props.name }), op.value ? Promise.resolve(op.value) : apiTab("opcoes_ficha", { tipo })]);
       x.faturacao = Object.assign({ disabled: 0, language: "pt" }, x.faturacao || {}); x.contacto = x.contacto || {}; x.copias = x.copias || {};
       if (x.novo) Object.assign(x, { name: "", nome: "", nif: "", website: "", codigo: "" });
       f.value = x; op.value = o; };
@@ -5055,7 +5055,7 @@ const ErpEntidade = {
       .concat(novo.value ? [] : [["documentos", "Documentos"], ["rgpd", "RGPD"]]));
     const porDefeito = (ev) => { if (!ev.target.checked) return; const m = f.value.morada; m.morada = m.morada || "Desconhecido"; m.cp = m.cp || "0000-000"; m.localidade = m.localidade || "Desconhecido"; m.pais = m.pais || "Portugal"; };
     const verificar = async () => { if (!f.value.nif) { toast("Indique o contribuinte"); return; } vies.value = { estado: "a" };
-      vies.value = await apiT("verificar_vies", { nif: f.value.nif, pais: f.value.morada.pais || "Portugal" }).catch(() => ({ estado: "indisponivel" }));
+      vies.value = await apiTab("verificar_vies", { nif: f.value.nif, pais: f.value.morada.pais || "Portugal" }).catch(() => ({ estado: "indisponivel" }));
       const r = vies.value; if (r.estado === "valido") { if (r.nome && !f.value.nome) f.value.nome = r.nome;
         if (r.morada && (!f.value.morada.morada || f.value.morada.morada === "Desconhecido")) Object.assign(f.value.morada, { morada: r.morada, cp: r.cp || f.value.morada.cp, localidade: r.localidade || f.value.morada.localidade }); } };
     const novaMorada = () => f.value.moradas.push({ name: "", titulo: "", morada: "", cp: "", localidade: "", pais: f.value.morada.pais || "Portugal", zona: "", nova: 1 });
@@ -5064,11 +5064,11 @@ const ErpEntidade = {
       if (!x.nome) { sep.value = "geral"; toast("Indique o nome"); return; }
       if (!x.morada.morada || !x.morada.localidade || !x.morada.pais) { sep.value = "geral"; toast("Preencha a morada, a localidade e o país (ou «Preencher com dados por defeito»)"); return; }
       a.value = true;
-      try { const r = await apiT("gravar", { tipo, dados: JSON.stringify(x) }, true); toast(novo.value ? (cli ? "Cliente inserido" : "Fornecedor inserido") : "Atualizado");
+      try { const r = await apiTab("gravar", { tipo, dados: JSON.stringify(x) }, true); toast(novo.value ? (cli ? "Cliente inserido" : "Fornecedor inserido") : "Atualizado");
         if (novo.value) location.hash = irErp(props.dt, r.name); else carregar(); }
       finally { a.value = false; } };
     const cancelar = () => { location.hash = irErp(props.dt); };
-    const lerCC = async () => { verCC.value = true; cc.value = await apiT("conta_corrente", { tipo, parte: props.name, pagina: ccPag.value, qtd: ccQtd.value }); };
+    const lerCC = async () => { verCC.value = true; cc.value = await apiTab("conta_corrente", { tipo, parte: props.name, pagina: ccPag.value, qtd: ccQtd.value }); };
     const docsEmitidos = () => { const t = tipoLista(cli ? "Faturas" : "Faturas de fornecedor");
       try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: t[1], filtros: (t[2] || []).concat([[cli ? "customer" : "supplier", "=", props.name]]) })); } catch (e) {}
       location.hash = irErp(t[1]); window.dispatchEvent(new Event("orbit-erp-filtro")); };
@@ -5080,7 +5080,7 @@ const ErpEntidade = {
     const rgpd = async (qual) => { const email = f.value.morada.email || f.value.contacto.email;
       if (!email) { toast("A ficha não tem e-mail: preencha o e-mail geral ou o do contacto."); return; }
       if (!confirm(qual === "dados" ? `Enviar a ficha de dados pessoais para ${email}?` : `Enviar o pedido de consentimento para ${email}?`)) return;
-      const r = await apiT("rgpd_enviar", { tipo, nome: props.name, qual }, true); toast("Enviado para " + r.email); };
+      const r = await apiTab("rgpd_enviar", { tipo, nome: props.name, qual }, true); toast("Enviado para " + r.email); };
     const verDoc = (l) => { location.hash = irErp(l.doctype, l.name); };
     const copiasOps = [0, 1, 2, 3, 4, 5];
     return { cli, f, op, sep, separadores, novo, vies, a, cc, ccPag, ccQtd, verCC, porDefeito, verificar, novaMorada, tirarMorada, gravar, cancelar, lerCC, docsEmitidos, pendentes,
@@ -5202,7 +5202,7 @@ const ErpCategorias = {
   props: ["pai"],
   setup(props) {
     const d = ref(null), q = ref(""), qA = ref(""), por = ref(10), pagina = ref(1), sel = ref([]), verAd = ref(false), edit = ref(null), expo = ref("artigos");
-    const carregar = async () => { d.value = await apiT("categorias", { pai: props.pai || "", q: qA.value, pagina: pagina.value, por_pagina: por.value }); sel.value = []; };
+    const carregar = async () => { d.value = await apiTab("categorias", { pai: props.pai || "", q: qA.value, pagina: pagina.value, por_pagina: por.value }); sel.value = []; };
     onMounted(carregar);
     const pesquisar = () => { qA.value = q.value; pagina.value = 1; carregar(); };
     const ir = (p) => { pagina.value = p; carregar(); };
@@ -5212,9 +5212,9 @@ const ErpCategorias = {
     const novoArt = () => { verAd.value = false; location.hash = irErp("Item", "novo"); };
     const editar = (l) => { edit.value = { nome: l.name, pai: l.pai, antigo: l.name }; };
     const gravarCat = async () => { const e = edit.value; if (!e.nome) { toast("Indique o nome"); return; }
-      await apiT("gravar_categoria", { nome: e.nome, pai: e.pai || "", antigo: e.antigo || "" }, true); toast(e.antigo ? "Categoria atualizada" : "Categoria inserida"); edit.value = null; carregar(); };
+      await apiTab("gravar_categoria", { nome: e.nome, pai: e.pai || "", antigo: e.antigo || "" }, true); toast(e.antigo ? "Categoria atualizada" : "Categoria inserida"); edit.value = null; carregar(); };
     const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} categoria(s)?`)) return;
-      const r = await apiT("eliminar_categorias", { nomes: JSON.stringify(sel.value) }, true); toast(`${r.eliminados.length} eliminada(s)`); carregar(); };
+      const r = await apiTab("eliminar_categorias", { nomes: JSON.stringify(sel.value) }, true); toast(`${r.eliminados.length} eliminada(s)`); carregar(); };
     const exportar = (formato) => window.open(urlT("exportar_artigos", { o_que: expo.value, formato }), "_blank");
     const fichas = () => window.open(urlT("exportar_artigos", { o_que: "fichas", formato: "pdf" }), "_blank");
     return { d, q, por, pagina, sel, verAd, edit, expo, pesquisar, ir, irCat, irArt, novaCat, novoArt, editar, gravarCat, eliminar, exportar, fichas, carregar };
@@ -5261,15 +5261,15 @@ const ErpArtigosCategoria = {
   props: ["grupo"],
   setup(props) {
     const d = ref(null), q = ref(""), qA = ref(""), por = ref(10), pagina = ref(1), sel = ref([]), inativos = ref(false), ordem = ref("item_name asc"), expo = ref("artigos");
-    const carregar = async () => { d.value = await apiT("artigos", { grupo: props.grupo, q: qA.value, inativos: inativos.value ? 1 : 0, pagina: pagina.value, por_pagina: por.value, ordem: ordem.value }); sel.value = []; };
+    const carregar = async () => { d.value = await apiTab("artigos", { grupo: props.grupo, q: qA.value, inativos: inativos.value ? 1 : 0, pagina: pagina.value, por_pagina: por.value, ordem: ordem.value }); sel.value = []; };
     onMounted(carregar);
     const pesquisar = () => { qA.value = q.value; pagina.value = 1; carregar(); };
     const ir = (p) => { pagina.value = p; carregar(); };
     const ordenar = (k) => { ordem.value = ordem.value === k + " asc" ? k + " desc" : k + " asc"; carregar(); };
     const alternar = () => { inativos.value = !inativos.value; pagina.value = 1; carregar(); };
-    const duplicar = async (l) => { const r = await apiT("duplicar_artigo", { nome: l.name }, true); toast("Artigo duplicado: " + r.name); location.hash = irErp("Item", r.name); };
+    const duplicar = async (l) => { const r = await apiTab("duplicar_artigo", { nome: l.name }, true); toast("Artigo duplicado: " + r.name); location.hash = irErp("Item", r.name); };
     const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} artigo(s)? Esta ação não se desfaz.`)) return;
-      const r = await apiT("eliminar_artigos", { nomes: JSON.stringify(sel.value) }, true); toast(`${r.eliminados.length} eliminado(s)` + (r.ficaram.length ? ` · ${r.ficaram.length} em uso ficaram` : "")); carregar(); };
+      const r = await apiTab("eliminar_artigos", { nomes: JSON.stringify(sel.value) }, true); toast(`${r.eliminados.length} eliminado(s)` + (r.ficaram.length ? ` · ${r.ficaram.length} em uso ficaram` : "")); carregar(); };
     const exportar = (formato) => window.open(urlT("exportar_artigos", { o_que: expo.value, formato, grupo: props.grupo }), "_blank");
     const fichas = () => window.open(urlT("exportar_artigos", { o_que: "fichas", formato: "pdf", grupo: props.grupo }), "_blank");
     const marcavel = computed(() => (d.value?.linhas || []).filter((l) => l.eliminavel).map((l) => l.name));
@@ -5313,15 +5313,15 @@ const ErpImportacoes = {
   setup() {
     const tabela = ref("artigos"), fich = ref(null), saftF = ref(null), saft = ref({ clientes: true, fornecedores: true, artigos: true, impostos: true }), est = ref(null), a = ref(false); let tp;
     const ROT = { artigos: "Artigos", categorias: "Categorias", clientes: "Clientes", fornecedores: "Fornecedores" };
-    const seguir = () => { clearInterval(tp); tp = setInterval(async () => { est.value = await apiT("estado_importacao").catch(() => est.value); if (!est.value || est.value.fim) clearInterval(tp); }, 2000); };
-    onMounted(async () => { est.value = await apiT("estado_importacao").catch(() => null); if (est.value && est.value.total && !est.value.fim) seguir(); });
+    const seguir = () => { clearInterval(tp); tp = setInterval(async () => { est.value = await apiTab("estado_importacao").catch(() => est.value); if (!est.value || est.value.fim) clearInterval(tp); }, 2000); };
+    onMounted(async () => { est.value = await apiTab("estado_importacao").catch(() => null); if (est.value && est.value.total && !est.value.fim) seguir(); });
     onUnmounted(() => clearInterval(tp));
     const importar = async () => { if (!fich.value) { toast("Escolha o ficheiro"); return; } a.value = true;
-      try { const url = await carregarFicheiro(fich.value, {}); est.value = await apiT("importar", { tabela: tabela.value, ficheiro: url }, true); seguir(); }
+      try { const url = await carregarFicheiro(fich.value, {}); est.value = await apiTab("importar", { tabela: tabela.value, ficheiro: url }, true); seguir(); }
       catch (e) { toast(e.message); } finally { a.value = false; } };
     const importarSaft = async () => { if (!saftF.value) { toast("Escolha o ficheiro SAF-T"); return; } const partes = Object.keys(saft.value).filter((k) => saft.value[k]);
       if (!partes.length) { toast("Escolha o que importar"); return; } a.value = true;
-      try { const url = await carregarFicheiro(saftF.value, {}); est.value = await apiT("importar_saft", { ficheiro: url, partes: JSON.stringify(partes) }, true); seguir(); }
+      try { const url = await carregarFicheiro(saftF.value, {}); est.value = await apiTab("importar_saft", { ficheiro: url, partes: JSON.stringify(partes) }, true); seguir(); }
       catch (e) { toast(e.message); } finally { a.value = false; } };
     const modelo = () => window.open(urlT("modelo", { tabela: tabela.value }), "_blank");
     const pct = computed(() => est.value && est.value.total ? Math.round(100 * est.value.feitos / est.value.total) : 0);
@@ -5581,7 +5581,7 @@ const ErpEmitir = {
     const aplicarPadrao = (l) => { const x = padr.value || {}; if (x.desc_comercial && comDesc && !l.discount_percentage) l.discount_percentage = x.desc_comercial;
       if (x.imposto && !forn && !l.item_tax_template) l.item_tax_template = x.imposto; };
     watch(() => doc.value && novo.value ? doc.value[pc] : "", async (p) => { if (!p) { padr.value = {}; return; }
-      padr.value = (await apiT("padroes", { tipo: forn ? "fornecedor" : "cliente", nome: p }).catch(() => ({}))) || {};
+      padr.value = (await apiTab("padroes", { tipo: forn ? "fornecedor" : "cliente", nome: p }).catch(() => ({}))) || {};
       const d = doc.value, x = padr.value; if (!d) return;
       if (x.desc_global && comDesc && !d.additional_discount_percentage) d.additional_discount_percentage = x.desc_global;
       if (x.obs && !d.remarks) d.remarks = x.obs;
