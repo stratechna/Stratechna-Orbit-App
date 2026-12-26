@@ -1578,3 +1578,6 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .mol-pagamentos .rec-tab{width:100%;border-collapse:collapse}
 .mol-pagamentos .rec-resumo{display:flex;flex-wrap:wrap;gap:16px;padding:8px 12px;font-size:13px}
 .mol-nd{display:flex;flex-direction:column;gap:4px;font-size:13px;max-width:420px}
+/* 26-12-2026 (L4): «Ficheiro Anexo» dos documentos de fornecedor */
+.mol-anexo{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.mol-anexo label{display:flex;flex-direction:column;gap:6px;font-weight:600}

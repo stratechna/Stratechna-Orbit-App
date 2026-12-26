@@ -212,8 +212,10 @@ doc_events = {
     "Payment Entry": {"on_submit": "orbit.faturacao.emissao.ao_submeter_pagamento",
                       "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_pagamento"},
     # 24-11-2026 (fatura de compra F2): rascunho do Docs só se submete com todas as linhas ligadas
-    "Purchase Invoice": {"before_submit": "orbit.compras.rascunho.antes_de_submeter",
-                         "on_submit": "orbit.faturacao.sincronizacao.ao_submeter_compra"},
+    # 26-12-2026 (L4): tipo do Moloni (fatura, simplificada com pagamentos, nota de débito) — orbit/faturacao/tipos.py
+    "Purchase Invoice": {"before_validate": "orbit.faturacao.tipos.antes_de_validar_compra",
+                         "before_submit": ["orbit.compras.rascunho.antes_de_submeter", "orbit.faturacao.tipos.antes_de_submeter_compra"],
+                         "on_submit": ["orbit.faturacao.sincronizacao.ao_submeter_compra", "orbit.faturacao.tipos.ao_finalizar_compra"]},
     # 25-11-2026: sincronização bidireccional com o programa certificado (opção na Ligação Faturação)
     "Purchase Order": {"on_submit": ["orbit.faturacao.sincronizacao.ao_submeter_compra", "orbit.funis.compra_submetida"]},
     "CRM Deal Status": {"validate": "orbit.funis.fase_antes_de_gravar", "on_update": "orbit.funis.fase_actualizada"},

@@ -112,6 +112,14 @@ def conversoes(doctype: str, name: str):
             i = next((n for n, o in enumerate(out) if o["chave"] == "devolucao"), len(out))
             out.insert(i + 1, {"chave": "nota_debito", "destino": "Sales Invoice", "rotulo": "Nota de débito",
                                "motivo": "", "fechar": False})
+    elif doctype == "Purchase Invoice":
+        # 26-12-2026 (L4): a fatura simplificada de fornecedor já vem paga — só passa a nota de crédito
+        from orbit.faturacao.tipos import tipo_compra
+        if tipo_compra(d) == "fatura_simplificada":
+            out = [o for o in out if o["chave"] == "devolucao"]
+        for o in out:
+            if o["chave"] == "devolucao":
+                o["rotulo"] = "Nota de crédito de fornecedor"
     return out
 
 

@@ -4307,7 +4307,7 @@ const ErpLista = {
     onMounted(() => window.addEventListener("orbit-erp-filtro", doMenu)); onUnmounted(() => window.removeEventListener("orbit-erp-filtro", doMenu));
     // devoluções: nascem sempre de um documento original (como o «Criar › Devolução» do ERPNext)
     const DEVOL = { "Sales Invoice": ["Nova nota de crédito", "Fatura a corrigir"], "Delivery Note": ["Nova guia de devolução", "Guia a devolver"],
-      "Purchase Invoice": ["Nova nota de débito", "Fatura de fornecedor a corrigir"], "Purchase Receipt": ["Nova devolução a fornecedor", "Receção a devolver"] };
+      "Purchase Invoice": ["Nova nota de crédito de fornecedor", "Fatura de fornecedor a corrigir"], "Purchase Receipt": ["Nova nota de devolução", "Receção a devolver"] };
     const eDevol = computed(() => !!DEVOL[props.doctype] && filtros.value.some((f) => f[0] === "is_return" && Number(f[2]) === 1));
     const rotDevol = computed(() => (DEVOL[props.doctype] || [])[0] || ""); const rotOrig = computed(() => (DEVOL[props.doctype] || [])[1] || "");
     const orig = ref(null);
@@ -4375,7 +4375,7 @@ const ErpLista = {
     const fechar = () => { menuV.value = false; maisAc.value = false; }; onMounted(() => document.addEventListener("click", fechar)); onUnmounted(() => document.removeEventListener("click", fechar));
     // o «Estado» do documento já tem coluna própria (selo); não se repete o campo status
     const colunasVis = computed(() => colunas.value.filter((c) => !(meta.value?.submetivel && c === "status")));
-    const TIT_DEVOL = { "Sales Invoice": "Notas de crédito", "Delivery Note": "Guias de devolução", "Purchase Invoice": "Notas de débito", "Purchase Receipt": "Devoluções a fornecedor" };
+    const TIT_DEVOL = { "Sales Invoice": "Notas de crédito", "Delivery Note": "Guias de devolução", "Purchase Invoice": "Notas de crédito de fornecedor", "Purchase Receipt": "Notas de devolução a fornecedor" };
     return { TIT_DEVOL, eDevol, rotDevol, rotOrig, orig, procurarOrig, abrirOrig, devolver, modo, campoK, campoC, colunasVis, meta, def, linhas, mais, q, colunas, titulo, a, total, campo, cdef, textoValor, ordenar, ordem, maisLinhas, abrir, irErp, ESTADO_DOC, COR_STATUS, statusPt, cor, ini, tr,
       filtros, novoF, abrirFiltro, opsDe, juntarFiltro, tirarFiltro, limpar, rotuloOp, rotuloValor, PERIODOS_ERP, tipoOp, verCols, alternarCol, moverCol, colunasPadrao, colEscolhidas,
       vs, vistaAtiva, menuV, aplicarVista, vistaPorOmissao, gravarVista, vistaAtual, apagarVista, porOmissao, sel, todos, massa, opsMassa, camposEditaveis, pessoasL, aplicarMassa, pdfLote, exportar, maisAc };
@@ -4959,6 +4959,8 @@ const ErpDocVista = {
     watch(() => props.name, () => { sep.value = "det"; carregar(); });
     watch(sep, async (s) => { if (s === "hist" && !hist.value) hist.value = await apiDV("historico", { doctype: props.dt, name: props.name }); });
     const fatura = props.dt === "Sales Invoice";
+    const forn = ["Purchase Invoice", "Purchase Order", "Purchase Receipt"].includes(props.dt);   // 26-12-2026 (L4)
+    const faturaF = props.dt === "Purchase Invoice";
     // 24-12-2026 (L3): o tipo do Moloni (fatura-recibo, simplificada, nota de débito, guia de remessa, nota de encomenda)
     const tdoc = computed(() => !v.value ? null : tipoDoDoc(props.dt, { is_return: v.value.devolucao, orbit_tipo_doc: v.value.tipo_doc }));
     const tipo = computed(() => tdoc.value ? tdoc.value[3] : "");
@@ -4985,10 +4987,10 @@ const ErpDocVista = {
         "Guia já emitida no programa certificado: anule-a no programa — a anulação chega ao Orbit."); return; }
       if (!confirm(`Anular ${numero.value}? Fica registado como anulado e já não se altera.`)) return;
       await api("erp.cancelar", { doctype: props.dt, name: props.name }, true); toast("Documento anulado"); carregar(); };
-    const receber = () => { try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ cliente: v.value.cliente.id, fatura: v.value.name })); } catch (e) {} location.hash = irErp("Payment Entry", "novo"); };
+    const receber = () => { try { sessionStorage.setItem("orbit.recibo", JSON.stringify(forn ? { tipo: "fornecedor", parte: v.value.cliente.id, fatura: v.value.name } : { cliente: v.value.cliente.id, fatura: v.value.name })); } catch (e) {} location.hash = irErp("Payment Entry", "novo"); };
     const exportarEdi = () => { if (!norma.value) { toast("Escolha a norma"); return; } window.open(url("edi", "&norma=" + encodeURIComponent(norma.value)), "_blank"); hist.value = null; };
     const temTransp = computed(() => v.value && Object.values(v.value.transporte).some(Boolean));
-    return { v, sep, hist, abertos, mail, conv, copiar, norma, a, fatura, tipo, lista, voltar, rotMetodo, numero, moeda, dataPt, dataHora, url, pdf, linha, novoPdf, duplicar, DESTINOS, fazerCopia,
+    return { v, sep, hist, abertos, mail, conv, copiar, norma, a, fatura, forn, faturaF, tipo, lista, voltar, rotMetodo, numero, moeda, dataPt, dataHora, url, pdf, linha, novoPdf, duplicar, DESTINOS, fazerCopia,
       anular, receber, exportarEdi, temTransp, irErp, statusPt, carregar };
   },
   template: `<div v-if="v" class="pad dv">
@@ -5010,14 +5012,14 @@ const ErpDocVista = {
               <div class="dv-dl"><span>Data de emissão</span><b>{{ dataPt(v.data) }}</b><span v-if="v.serie">Série</span><b v-if="v.serie">{{ v.serie }}</b>
                 <span v-if="v.atcud">ATCUD</span><b v-if="v.atcud">{{ v.atcud }}</b><span v-if="v.codigo_at">Código AT</span><b v-if="v.codigo_at">{{ v.codigo_at }}</b>
                 <span>Estado</span><b><span class="etq" :class="v.docstatus===2 ? 'perigo' : ''">{{ v.docstatus===2 ? 'Anulado' : statusPt(v.estado) }}</span></b></div>
-              <div class="sub" style="font-size:12px;margin-top:6px">{{ v.certificado ? 'Emitido no programa certificado' : (v.docstatus===1 ? 'Sem programa certificado ligado' : '') }}<template v-if="v.devolucao && v.return_against"> · corrige <a :href="irErp(dt, v.return_against)">{{ v.return_against }}</a></template></div></div>
-            <div class="dv-cli"><div class="sub">Código do cliente: {{ v.cliente.codigo }}</div><a :href="irErp('Customer', v.cliente.id)"><b>{{ v.cliente.nome }}</b></a>
+              <div class="sub" style="font-size:12px;margin-top:6px">{{ forn ? (v.origem ? 'Documento do fornecedor ' + v.origem : '') : v.certificado ? 'Emitido no programa certificado' : (v.docstatus===1 ? 'Sem programa certificado ligado' : '') }}<template v-if="v.devolucao && v.return_against"> · corrige <a :href="irErp(dt, v.return_against)">{{ v.return_against }}</a></template></div></div>
+            <div class="dv-cli"><div class="sub">Código do {{ forn ? 'fornecedor' : 'cliente' }}: {{ v.cliente.codigo }}</div><a :href="irErp(forn ? 'Supplier' : 'Customer', v.cliente.id)"><b>{{ v.cliente.nome }}</b></a>
               <span v-for="(x, k) in (v.cliente.morada || '').split('\\n').filter(Boolean)" :key="k">{{ x }}</span><span v-if="v.cliente.cp || v.cliente.localidade">{{ v.cliente.cp }} {{ v.cliente.localidade }}</span><span v-if="v.cliente.pais">{{ v.cliente.pais }}</span>
-              <span>Contribuinte: {{ v.cliente.nif || 'Consumidor final' }}</span></div>
+              <span>Contribuinte: {{ v.cliente.nif || (forn ? '—' : 'Consumidor final') }}</span></div>
           </section>
           <section class="cartao"><h2>Dados financeiros</h2>
-            <table class="dv-tab"><thead><tr><th>Ref.ª Cliente</th><th v-if="fatura">Prazo de venc.</th><th v-if="fatura">Data vencimento</th><th v-if="v.entrega">Data de entrega</th><th>Desc. global</th><th>Moeda</th><th v-if="v.financeiros.cambio">Câmbio</th></tr></thead>
-              <tbody><tr><td>{{ v.financeiros.ref_cliente || '—' }}</td><td v-if="fatura">{{ v.financeiros.prazo || '—' }}</td><td v-if="fatura">{{ dataPt(v.financeiros.vencimento) || '—' }}</td><td v-if="v.entrega">{{ dataPt(v.entrega) }}</td><td>{{ v.financeiros.desc_global ? v.financeiros.desc_global + '%' : '0%' }}</td><td>{{ v.financeiros.moeda }}</td><td v-if="v.financeiros.cambio">{{ v.financeiros.cambio }}</td></tr></tbody></table></section>
+            <table class="dv-tab"><thead><tr><th>{{ forn ? 'Série/Número de origem' : 'Ref.ª Cliente' }}</th><th v-if="fatura">Prazo de venc.</th><th v-if="fatura || faturaF">Data vencimento</th><th v-if="v.entrega">Data de entrega</th><th>Desc. global</th><th>Moeda</th><th v-if="v.financeiros.cambio">Câmbio</th></tr></thead>
+              <tbody><tr><td>{{ v.financeiros.ref_cliente || '—' }}</td><td v-if="fatura">{{ v.financeiros.prazo || '—' }}</td><td v-if="fatura || faturaF">{{ dataPt(v.financeiros.vencimento) || '—' }}</td><td v-if="v.entrega">{{ dataPt(v.entrega) }}</td><td>{{ v.financeiros.desc_global ? v.financeiros.desc_global + '%' : '0%' }}</td><td>{{ v.financeiros.moeda }}</td><td v-if="v.financeiros.cambio">{{ v.financeiros.cambio }}</td></tr></tbody></table></section>
           <section class="cartao"><h2>Artigos <span class="sub" style="font-size:13px;font-weight:400">Total de artigos: {{ v.linhas.length }}</span></h2>
             <div style="overflow-x:auto"><table class="dv-tab"><thead><tr><th>Referência/EAN</th><th>Designação</th><th class="n">Qtd.</th><th>Unidade</th><th class="n">Preço uni.</th><th class="n">Desconto</th><th>Imposto</th><th class="n">Total líquido</th></tr></thead>
               <tbody><tr v-for="(l, i) in v.linhas" :key="i"><td><a :href="irErp('Item', l.ref)">{{ l.ref }}</a><div v-if="l.ean" class="sub" style="font-size:11px">{{ l.ean }}</div></td>
@@ -5032,8 +5034,8 @@ const ErpDocVista = {
                 <div v-if="v.totais.desc_com"><span>Desconto comercial</span><b>{{ moeda(v.totais.desc_com) }}</b></div>
                 <div v-if="v.totais.desc_global"><span>Desconto global</span><b>{{ moeda(v.totais.desc_global) }}</b></div>
                 <div v-for="(t, i) in v.totais.impostos" :key="i"><span>{{ t.d }}</span><b>{{ moeda(t.v) }}</b></div>
-                <div class="mol-total"><span>{{ v.devolucao && fatura ? 'Total a creditar' : 'Total a pagar' }}</span><b>{{ moeda(v.totais.total) }}</b></div>
-                <div v-if="fatura && !v.devolucao && v.docstatus===1"><span>Em dívida</span><b>{{ moeda(v.totais.divida) }}</b></div></div>
+                <div class="mol-total"><span>{{ v.devolucao && (fatura || faturaF) ? 'Total a creditar' : 'Total a pagar' }}</span><b>{{ moeda(v.totais.total) }}</b></div>
+                <div v-if="(fatura || faturaF) && !v.devolucao && v.docstatus===1"><span>Em dívida</span><b>{{ moeda(v.totais.divida) }}</b></div></div>
             </div></section>
           <section v-if="v.pagamentos && v.pagamentos.length" class="cartao"><h2>Pagamentos</h2>
             <table class="dv-tab"><thead><tr><th>Método de Pagamento</th><th>Data</th><th class="num">Valor</th><th>Observações</th></tr></thead>
@@ -5062,10 +5064,10 @@ const ErpDocVista = {
         <section class="cartao"><h3>Atalhos</h3>
           <button class="dv-at" @click="mail=true">✉ Enviar por e-mail</button>
           <button class="dv-at" @click="duplicar">⧉ Duplicar documento</button>
-          <div class="dv-at-copia"><select v-model="copiar" aria-label="Copiar documento para"><option :value="null">⎘ Copiar documento para…</option><option v-for="d in DESTINOS" :key="d[0]" :value="d[0]">{{ d[1] }}</option></select>
+          <div v-if="!forn" class="dv-at-copia"><select v-model="copiar" aria-label="Copiar documento para"><option :value="null">⎘ Copiar documento para…</option><option v-for="d in DESTINOS" :key="d[0]" :value="d[0]">{{ d[1] }}</option></select>
             <button class="btn sm" :disabled="!copiar || a" @click="fazerCopia">Copiar</button></div>
           <button v-if="v.docstatus===1" class="dv-at perigo" @click="anular">⊘ Anular documento</button>
-          <button v-if="fatura && !v.devolucao && v.docstatus===1 && v.totais.divida > 0" class="dv-at" @click="receber">€ Receber pagamento</button>
+          <button v-if="(fatura || faturaF) && !v.devolucao && v.docstatus===1 && v.totais.divida > 0" class="dv-at" @click="receber">€ {{ forn ? 'Pagar ao fornecedor' : 'Receber pagamento' }}</button>
           <a class="dv-at" :href="irErp(dt, name) + '/completa'">Ficha completa</a></section>
         <section class="cartao"><h3>Exportar</h3>
           <a class="dv-at" :href="pdf" target="_blank" @click="hist=null">⬇ Descarregar PDF</a>
@@ -5091,7 +5093,12 @@ const ErpEmitir = {
   setup(props) {
     const fatura = props.dt === "Sales Invoice";
     const encomenda = props.dt === "Sales Order";   // 24-12-2026 (L3): a nota de encomenda no mesmo formulário
-    const campoData = encomenda ? "transaction_date" : "posting_date";
+    // 26-12-2026 (L4): os documentos de fornecedor no mesmo formulário (fornecedor em vez de cliente)
+    const forn = ["Purchase Invoice", "Purchase Order", "Purchase Receipt"].includes(props.dt);
+    const faturaF = props.dt === "Purchase Invoice", encF = props.dt === "Purchase Order";
+    const pc = forn ? "supplier" : "customer";
+    const comDesc = fatura || forn;
+    const campoData = (encomenda || encF) ? "transaction_date" : "posting_date";
     const doc = ref(null), novo = ref(false), sujo = ref(false), a = ref(false), aviso = ref(""), podeGravar = ref(true);
     const marcas = ref([]), assoc = ref([]), imp = ref(null), novaLinha = ref("");
     const moeda = (v) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: doc.value?.currency || "EUR" }).format(v || 0);
@@ -5102,7 +5109,8 @@ const ErpEmitir = {
         if (p && p.doctype === props.dt) { doc.value = p; (doc.value.items || []).forEach((l, i) => { if (!l.name) l.name = "novo-" + i; }); }
         else { let c = null; try { c = JSON.parse(sessionStorage.getItem("orbit.erp.campos") || "null"); sessionStorage.removeItem("orbit.erp.campos"); } catch (e) {}
           if (c && c.doctype === props.dt) Object.assign(doc.value, c.campos || {}); }   // 24-12-2026 (L3): o tipo da lista de onde veio
-        if (encomenda && !doc.value.delivery_date) doc.value.delivery_date = doc.value.transaction_date; }
+        if (encomenda && !doc.value.delivery_date) doc.value.delivery_date = doc.value.transaction_date;
+        if (encF && !doc.value.schedule_date) doc.value.schedule_date = doc.value.transaction_date; }
       assoc.value = r.novo ? [] : (await apiE("associados", { doctype: props.dt, name: props.name }).catch(() => [])) || [];
       await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0);
     };
@@ -5114,7 +5122,7 @@ const ErpEmitir = {
     const ro = computed(() => !podeGravar.value || (doc.value?.docstatus || 0) !== 0);
     const docstatus = computed(() => doc.value?.docstatus || 0);
     let ultima = "", tr0;
-    const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d.customer, d.orbit_marca, d.taxes_and_charges, d.additional_discount_percentage, d.currency, (d.items || []).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.warehouse, l.item_tax_template])]); };
+    const assin = () => { const d = doc.value; if (!d) return ""; return JSON.stringify([d[pc], d.orbit_marca, d.taxes_and_charges, d.additional_discount_percentage, d.currency, (d.items || []).map((l) => [l.item_code, l.qty, l.rate, l.discount_percentage, l.warehouse, l.item_tax_template])]); };
     let nRec = 0;
     const recalcular = async () => { if (ro.value) return; const n = ++nRec; const enviado = JSON.parse(JSON.stringify(doc.value));
       const r = await api("erp.recalcular", { doctype: props.dt, dados: JSON.stringify(enviado) }, true).catch(() => null);
@@ -5130,25 +5138,26 @@ const ErpEmitir = {
     watch(novaLinha, (v) => { if (v) acrescentar(v); });
     const remover = (l) => { doc.value.items = doc.value.items.filter((x) => x !== l); };
     const gravar = async () => {
-      if (!doc.value.customer) { toast("Escolha o cliente"); return null; }
+      if (!doc.value[pc]) { toast(forn ? "Escolha o fornecedor" : "Escolha o cliente"); return null; }
       if (!(doc.value.items || []).length) { toast("Acrescente pelo menos uma linha"); return null; }
       a.value = true;
-      try { const r = await api("erp.gravar", { doctype: props.dt, dados: JSON.stringify(doc.value) }, true); toast("Gravado"); try { clearTimeout(trR); localStorage.removeItem("orbit.rascunho." + props.dt + "." + (props.name || "novo")); } catch (e) {}
+      try { const r = await api("erp.gravar", { doctype: props.dt, dados: JSON.stringify(doc.value) }, true); toast("Gravado");
+        if (anexoPend.value) { try { await carregarFicheiro(anexoPend.value, { doctype: props.dt, docname: r.doc.name }); anexoPend.value = null; } catch (e) { toast("O documento ficou gravado, mas o anexo não: " + e.message); } } try { clearTimeout(trR); localStorage.removeItem("orbit.rascunho." + props.dt + "." + (props.name || "novo")); } catch (e) {}
         if (novo.value || r.doc.name !== props.name) { location.hash = irErp(props.dt, r.doc.name); return r.doc; }
         doc.value = r.doc; await nextTick(); limpo(); ultima = assin(); clearTimeout(tr0); return r.doc; } finally { a.value = false; }
     };
     const emitir = async () => {
       const nomeT = (tdoc.value ? tdoc.value[3] : "documento").toLowerCase();
-      const txt = encomenda ? "Finalizar esta nota de encomenda?" : fatura ? `Emitir esta ${nomeT}? Depois de emitida já não se altera (corrige-se com nota de crédito).` : `Emitir esta ${nomeT}? O stock sai do armazém e a guia segue para comunicação à AT.`;
+      const txt = forn ? `Finalizar esta ${nomeT}? Fica registada nas compras e já não se altera.` : encomenda ? "Finalizar esta nota de encomenda?" : fatura ? `Emitir esta ${nomeT}? Depois de emitida já não se altera (corrige-se com nota de crédito).` : `Emitir esta ${nomeT}? O stock sai do armazém e a guia segue para comunicação à AT.`;
       // 24-12-2026 (L3): fatura-recibo e simplificada levam os pagamentos; a nota de débito, a fatura associada
       if (comPag.value) { if (!(doc.value.orbit_pagamentos || []).length) { toast("Insira os pagamentos (método, data e valor)"); return; }
         if (Math.abs(faltaPag.value) > 0.004) { toast(faltaPag.value > 0 ? "Falta inserir " + moeda(faltaPag.value) + " nos pagamentos" : "Os pagamentos passam o total em " + moeda(-faltaPag.value)); return; } }
       if (notaDebito.value && !doc.value.return_against) { toast("Escolha a fatura associada (Documentos relacionados)"); return; }
       const fm = (doc.value.items || []).find((l) => pedeMotivo(l) && !motivoCodigo(l)); if (fm) { toast("Indique o motivo de isenção de IVA em «" + (fm.item_name || fm.item_code) + "»"); return; }
-      const fs = faltaSerie(); if (fs && !encomenda && (!fatura || doc.value.update_stock)) { toast("Faltam números de série em «" + (fs.item_name || fs.item_code) + "»"); abrirSeries(fs); return; }
+      const fs = forn ? null : faltaSerie(); if (fs && !encomenda && (!fatura || doc.value.update_stock)) { toast("Faltam números de série em «" + (fs.item_name || fs.item_code) + "»"); abrirSeries(fs); return; }
       if (!confirm(txt)) return;
       if (sujo.value || novo.value) { const g = await gravar(); if (!g || novo.value) return; }
-      a.value = true; try { const r = await api("erp.submeter", { doctype: props.dt, name: doc.value.name }, true); doc.value = r.doc; await nextTick(); limpo(); toast((tdoc.value ? tdoc.value[3] : "Documento") + (encomenda ? " finalizada" : " emitida")); await carregar(); } finally { a.value = false; }
+      a.value = true; try { const r = await api("erp.submeter", { doctype: props.dt, name: doc.value.name }, true); doc.value = r.doc; await nextTick(); limpo(); toast((tdoc.value ? tdoc.value[3] : "Documento") + (encomenda || forn ? " finalizada" : " emitida")); await carregar(); } finally { a.value = false; }
     };
     const proforma = async () => {
       if (sujo.value || novo.value) { toast("Grave a fatura primeiro"); return; }
@@ -5158,11 +5167,18 @@ const ErpEmitir = {
     };
     const converter = async (destino) => { const r = await api("erp.criar_de", { doctype: props.dt, name: doc.value.name, destino }, true);
       try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify(r.doc)); } catch (e) {} location.hash = irErp(destino, "novo"); };
-    const receber = () => { try { sessionStorage.setItem("orbit.recibo", JSON.stringify({ cliente: doc.value.customer, fatura: doc.value.name })); } catch (e) {} location.hash = irErp("Payment Entry", "novo"); };
+    const receber = () => { try { sessionStorage.setItem("orbit.recibo", JSON.stringify(forn ? { tipo: "fornecedor", parte: doc.value.supplier, fatura: doc.value.name } : { cliente: doc.value.customer, fatura: doc.value.name })); } catch (e) {} location.hash = irErp("Payment Entry", "novo"); };
+    // 26-12-2026 (L4): o bloco «Fornecedor» e o «Ficheiro Anexo» do Moloni (doc, docx, pdf, zip)
+    const dadosForn = ref({}), anexoPend = ref(null), raKey = ref(0);
+    watch(() => forn && doc.value ? doc.value.supplier : "", async (f) => { dadosForn.value = f ? (await apiDV("dados_fornecedor", { fornecedor: f }).catch(() => ({})) || {}) : {}; }, { immediate: true });
+    const escolherAnexo = async (ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if (!f) return;
+      if (!/\.(docx?|pdf|zip)$/i.test(f.name)) { toast("Formatos permitidos: doc, docx, pdf, zip"); return; }
+      if (novo.value) { anexoPend.value = f; toast("O anexo fica no documento ao gravar"); return; }
+      try { await carregarFicheiro(f, { doctype: props.dt, docname: doc.value.name }); toast("Anexo carregado"); raKey.value++; } catch (e) { toast(e.message); } };
     // «Importar de…»
-    const abrirImportar = async () => { if (!doc.value.customer) { toast("Escolha primeiro o cliente"); return; }
+    const abrirImportar = async () => { if (!doc.value[pc]) { toast(forn ? "Escolha primeiro o fornecedor" : "Escolha primeiro o cliente"); return; }
       imp.value = { filtro: "", q: "", de: "", ate: "", lista: null, escolhido: null, linhas: [], marcadas: {}, aImportar: false };
-      imp.value.lista = await apiE("importaveis", { destino: props.dt, cliente: doc.value.customer }); };
+      imp.value.lista = await apiE("importaveis", { destino: props.dt, cliente: doc.value[pc] }); };
     const tiposImp = computed(() => [...new Set((imp.value?.lista || []).map((x) => x.tipo))]);
     const listaImp = computed(() => { const f = imp.value || {}; const q = (f.q || "").trim().toLowerCase();
       return (f.lista || []).filter((x) => (!f.filtro || x.tipo === f.filtro) && (!q || (x.name + " " + (x.tipo || "")).toLowerCase().includes(q))
@@ -5184,11 +5200,12 @@ const ErpEmitir = {
     const titulo = computed(() => { const t = tdoc.value ? tdoc.value[3] : "";
       return novo.value ? "Criar " + t : t + " " + (doc.value?.orbit_numero_certificado || doc.value?.name); });
     const voltarLista = () => irListaTipo(tdoc.value);
-    const comPag = computed(() => fatura && !devol.value && ["Fatura-recibo", "Fatura simplificada"].includes(doc.value?.orbit_tipo_doc));
+    const comPag = computed(() => (fatura && !devol.value && ["Fatura-recibo", "Fatura simplificada"].includes(doc.value?.orbit_tipo_doc))
+      || (faturaF && !devol.value && doc.value?.orbit_tipo_doc === "Fatura simplificada"));
     const simplificada = computed(() => fatura && doc.value?.orbit_tipo_doc === "Fatura simplificada");
     const notaDebito = computed(() => fatura && !devol.value && doc.value?.orbit_tipo_doc === "Nota de débito");
     const modosPag = ref([]), np = ref({ metodo: "", data: "", valor: null, observacoes: "", verObs: false });
-    watch(comPag, async (v) => { if (!v || modosPag.value.length) return; const r = await apiRec("dados", { tipo: "cliente" }).catch(() => null);
+    watch(comPag, async (v) => { if (!v || modosPag.value.length) return; const r = await apiRec("dados", { tipo: forn ? "fornecedor" : "cliente" }).catch(() => null);
       if (r) { modosPag.value = r.modos || []; if (!np.value.metodo) np.value.metodo = r.omissao || ""; } }, { immediate: true });
     const somaPag = computed(() => (doc.value?.orbit_pagamentos || []).reduce((t, x) => t + (Number(x.valor) || 0), 0));
     const faltaPag = computed(() => Math.round(((doc.value?.rounded_total || doc.value?.grand_total || 0) - somaPag.value) * 100) / 100);
@@ -5205,7 +5222,7 @@ const ErpEmitir = {
     // números de série e lotes: pedidos na linha quando o artigo os exige
     const sl = ref({});
     const nSeries = (l) => (l.serial_no || "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean).length;
-    watch(() => doc.value ? (doc.value.items || []).map((l) => l.item_code).join("|") + "@" + (doc.value.set_warehouse || "") : "", async (k) => {
+    watch(() => doc.value && !forn ? (doc.value.items || []).map((l) => l.item_code).join("|") + "@" + (doc.value.set_warehouse || "") : "", async (k) => {
       const cods = [...new Set((doc.value?.items || []).map((l) => l.item_code).filter(Boolean))]; if (!cods.length) { sl.value = {}; return; }
       sl.value = await api("clientes_venda.serie_lote", { codigos: JSON.stringify(cods), armazem: fatura ? "" : (doc.value.set_warehouse || "") }).catch(() => ({})) || {};
       // 22-12-2026 (Vítor): ao escolher um equipamento com número de série, abre logo a escolha dos números
@@ -5227,10 +5244,10 @@ const ErpEmitir = {
     const faltaSerie = () => (doc.value?.items || []).find((l) => sl.value[l.item_code]?.serie && nSeries(l) !== Math.abs(Number(l.qty) || 0));
     const linhaMais = ref({});
     // 23-12-2026 (Vítor): «Entrega e transporte» como no Moloni — a guia tem-no sempre; a fatura quando acompanha a mercadoria
-    const temTransp = computed(() => !fatura || !!doc.value?.orbit_transporte);
+    const temTransp = computed(() => !forn && (!fatura || !!doc.value?.orbit_transporte));
     const transpDados = ref({ nif: "", empresa: {}, cliente: {}, matriculas: [], matriculas_empresa: [], moradas: [], consumidor_final: false, expedicao: ["Viatura própria", "Viatura do cliente", "Transportadora"] });
     const matOutra = ref(false);
-    const carregarTransp = async () => { const d = doc.value; if (!d) return;
+    const carregarTransp = async () => { const d = doc.value; if (!d || forn) return;
       const armazem = d.set_warehouse || ((d.items || []).find((l) => l.warehouse) || {}).warehouse || "";
       const r = await api("orbit.faturacao.transporte.dados", { cliente: d.customer || "", empresa: d.company || "", armazem, endereco: d.shipping_address_name || "" }).catch(() => null);
       if (r) transpDados.value = r; };
@@ -5273,14 +5290,14 @@ const ErpEmitir = {
     const armCurto = (a) => String(a || "").replace(/ - [^-]+$/, "");
     // 23-12-2026 (Vítor): IVA da linha à vista e alterável; a 0 % pede o motivo de isenção
     const iva = ref({ modelos: [], motivos: [] });
-    watch(() => doc.value?.company, async (c) => { if (c) iva.value = await api("orbit.faturacao.iva_linha.opcoes", { empresa: c }).catch(() => ({ modelos: [], motivos: [] })) || { modelos: [], motivos: [] }; }, { immediate: true });
+    watch(() => doc.value?.company, async (c) => { if (c) iva.value = await api("orbit.faturacao.iva_linha.opcoes", { empresa: c, compra: forn ? 1 : 0 }).catch(() => ({ modelos: [], motivos: [] })) || { modelos: [], motivos: [] }; }, { immediate: true });
     const ivaDoc = computed(() => { const ts = (doc.value?.taxes || []).filter((t) => t.charge_type === "On Net Total" && Number(t.rate) > 0); return ts.reduce((k, t) => k + Number(t.rate || 0), 0); });
     const taxaLinha = (l) => { const m = iva.value.modelos.find((x) => x.modelo === l.item_tax_template); if (m) return m.taxa;
       if (l.item_tax_template && l.item_tax_rate) { try { const v = Object.values(JSON.parse(l.item_tax_rate) || {}); if (v.length) return Math.max(...v.map(Number)); } catch (e) {} }
       return ivaDoc.value; };
     const mudarIva = (l, v) => { l.item_tax_template = v; const m = iva.value.modelos.find((x) => x.modelo === v);
       if (!m || m.taxa !== 0 || m.motivo) l.orbit_motivo_isencao = ""; };
-    const pedeMotivo = (l) => taxaLinha(l) === 0 && !(iva.value.modelos.find((x) => x.modelo === l.item_tax_template) || {}).motivo && !doc.value?.orbit_motivo_isencao;
+    const pedeMotivo = (l) => !forn && taxaLinha(l) === 0 && !(iva.value.modelos.find((x) => x.modelo === l.item_tax_template) || {}).motivo && !doc.value?.orbit_motivo_isencao;
     const motivoCodigo = (l) => (String(l.orbit_motivo_isencao || "").match(/M\d\d/) || [""])[0];
     const porMotivo = (l, c) => { const m = iva.value.motivos.find((x) => x.codigo === c); l.orbit_motivo_isencao = m ? m.codigo + " — " + m.texto : ""; };
 
@@ -5317,7 +5334,7 @@ const ErpEmitir = {
         toast(r.artigos.length + " artigo(s) importado(s)" + (r.nao_encontrados.length ? " · não encontrados: " + r.nao_encontrados.join(", ") : "")); if (!r.nao_encontrados.length) multi.value = ""; }
       finally { aMulti.value = false; } };
     const arv = ref(null);
-    const arvIr = async (grupo, q) => { const r = await apiDV("arvore_artigos", { grupo: grupo || undefined, q: q || undefined, lista_precos: doc.value.selling_price_list || undefined });
+    const arvIr = async (grupo, q) => { const r = await apiDV("arvore_artigos", { grupo: grupo || undefined, q: q || undefined, lista_precos: (forn ? doc.value.buying_price_list : doc.value.selling_price_list) || undefined });
       arv.value = { ...(arv.value || { marcados: {}, q: "" }), ...r, caminho: grupo ? [...((arv.value || {}).caminho || []).filter((x) => x !== grupo), grupo] : [] }; };
     const abrirArvore = () => { arv.value = null; arvIr(); };
     const arvMarcar = (a, on) => { if (on) arv.value.marcados[a.codigo] = arv.value.marcados[a.codigo] || 1; else delete arv.value.marcados[a.codigo]; };
@@ -5359,7 +5376,7 @@ const ErpEmitir = {
       novoArt, abrirCriarArtigo, criarArtigo, selL, opcArt, opc, linhasSel, selTodasL, aplicarOpc, agrupar, largar, setArrasta: (l) => { arrasta = l; }, recuperar, esquecerRasc, fazerRecuperar,
       temTransp, transpDados, transpPreencher, matOutra, usarMoradaDescarga, moradaDescargaSel, matriculasOpcoes, matAtual, matPor, matEscolher, abrirTransp, transpAgora, transpLimpar, CAMPOS_TRANSP, seriesDe, livres, porSerie, tirarSerie, armCurto, iva, ivaDoc, taxaLinha, mudarIva, pedeMotivo, motivoCodigo, porMotivo, ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
       abrirImportar, tiposImp, listaImp, escolherImp, importar, origens, titulo, pdf, irErp, link, ESTADO_DOC, statusPt, ROT_DT,
-      encomenda, campoData, tdoc, voltarLista, comPag, simplificada, notaDebito, modosPag, np, somaPag, faltaPag, euroPag, inserirPag, rotModoPag };
+      encomenda, campoData, tdoc, voltarLista, forn, faturaF, encF, pc, comDesc, dadosForn, anexoPend, raKey, escolherAnexo, comPag, simplificada, notaDebito, modosPag, np, somaPag, faltaPag, euroPag, inserirPag, rotModoPag };
   },
   template: `<ErpDocVista v-if="doc && !novo && doc.docstatus !== 0" :dt="dt" :name="name"/>
   <div v-else-if="doc" class="pad prop">
@@ -5379,15 +5396,32 @@ const ErpEmitir = {
     <div v-if="aviso" class="aviso">{{ aviso }}</div>
     <div class="prop-corpo">
       <div class="prop-principal">
-        <section class="cartao mol-bloco" :aria-label="fatura ? 'Dados da fatura' : 'Dados da guia'">
+        <section class="cartao mol-bloco" :aria-label="tdoc ? tdoc[3] : 'Documento'">
           <div class="mol-linha1">
             <label>Data de emissão<input type="date" v-model="doc[campoData]" :disabled="ro"></label>
             <label v-if="marcas.length">Série<select :value="doc.orbit_marca || ''" :disabled="ro" @change="doc.orbit_marca = $event.target.value"><option value="">— escolher —</option><option v-for="m in marcas" :key="m.name" :value="m.name">{{ m.name }}</option></select></label>
-            <label v-if="!fatura">Armazém de saída<ErpLigacao v-model="doc.set_warehouse" alvo="Warehouse" :ro="ro" :filtros="JSON.stringify({is_group: 0, company: doc.company})"/></label>
-            <span class="sub" style="font-size:12px;align-self:end;padding-bottom:8px">{{ fatura ? 'Faturada' : 'Emitida' }} por <b>{{ doc.company }}</b></span>
+            <label v-if="!fatura && !faturaF">{{ forn ? 'Armazém de entrada' : 'Armazém de saída' }}<ErpLigacao v-model="doc.set_warehouse" alvo="Warehouse" :ro="ro" :filtros="JSON.stringify({is_group: 0, company: doc.company})"/></label>
+            <span class="sub" style="font-size:12px;align-self:end;padding-bottom:8px">{{ forn ? 'Registado em' : fatura ? 'Faturada por' : 'Emitida por' }} <b>{{ doc.company }}</b></span>
           </div>
         </section>
-        <section class="cartao mol-caixa" aria-label="Cliente"><div class="mol-caixa-tit">Cliente</div>
+        <section v-if="forn" class="cartao mol-caixa" aria-label="Fornecedor"><div class="mol-caixa-tit">Fornecedor</div>
+          <div class="mol-caixa-corpo">
+            <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="cresce" style="min-width:240px"><span class="so-leitor">Fornecedor</span><ErpLigacao v-model="doc.supplier" alvo="Supplier" :ro="ro"/></label>
+              <a v-if="!ro" class="btn prim" :href="irErp('Supplier', 'novo')" target="_blank" rel="noopener">Criar fornecedor ⊕</a></div>
+            <div v-if="doc.supplier" class="mol-cli">
+              <div><div class="sub">Código</div><b>{{ dadosForn.codigo || doc.supplier }}</b></div>
+              <div><div class="sub">Contribuinte</div><b>{{ dadosForn.nif || '—' }}</b></div>
+              <div class="mol-cli-dados"><b>{{ doc.supplier_name || doc.supplier }}</b>
+                <template v-if="dadosForn.morada && dadosForn.morada.morada"><span v-for="(x, k) in dadosForn.morada.morada.split('\\n')" :key="k">{{ x }}</span><span>{{ dadosForn.morada.cp }} {{ dadosForn.morada.localidade }}</span><span v-if="dadosForn.morada.pais">{{ dadosForn.morada.pais }}</span></template>
+                <span v-else class="sub">Sem morada no fornecedor</span>
+                <span v-if="dadosForn.telefone">Telefone: {{ dadosForn.telefone }}</span><span v-if="dadosForn.email">E-mail: {{ dadosForn.email }}</span></div>
+            </div>
+            <label class="mol-campo">Ao cuidado de<ContactoProcura v-model="doc.contact_person" :parte="doc.supplier" tipo="Supplier" :ro="ro"/></label>
+          </div>
+        </section>
+        <section v-if="forn && !ro" class="cartao mol-anexo" aria-label="Ficheiro anexo"><label>Ficheiro Anexo<input type="file" accept=".doc,.docx,.pdf,.zip" @change="escolherAnexo"></label>
+          <span class="sub" style="font-size:12px">Formatos permitidos: doc, docx, pdf, zip{{ anexoPend ? ' · por carregar: ' + anexoPend.name : '' }}</span></section>
+        <section v-if="!forn" class="cartao mol-caixa" aria-label="Cliente"><div class="mol-caixa-tit">Cliente</div>
           <div class="mol-caixa-corpo">
             <ClienteProcura v-model="doc.customer" :ro="ro" @contacto="(c)=>{ if(!doc.contact_person) doc.contact_person=c }"/>
             <div v-if="doc.customer" class="mol-cli">
@@ -5407,13 +5441,16 @@ const ErpEmitir = {
             <label class="mol-campo">Ao cuidado de<ContactoProcura v-model="doc.contact_person" :parte="doc.customer" tipo="Customer" :ro="ro"/></label>
           </div>
         </section>
-        <details class="cartao mol-sec"><summary><h2>Dados financeiros</h2><span v-if="fatura && doc.due_date" class="sub" style="font-size:12px">vence a {{ doc.due_date.split('-').reverse().join('-') }}</span></summary>
+        <details class="cartao mol-sec"><summary><h2>Dados financeiros</h2><span v-if="(fatura || faturaF) && doc.due_date" class="sub" style="font-size:12px">vence a {{ doc.due_date.split('-').reverse().join('-') }}</span></summary>
           <div class="mol-grelha" style="padding-top:10px">
-            <label v-if="fatura && !devol && !comPag">Prazo de vencimento<select :value="doc.orbit_prazo_vencimento || ''" :disabled="ro" @change="porPrazo($event.target.value)"><option value="">— escolher —</option><option v-for="p in PRAZOS" :key="p[0]" :value="p[0]">{{ p[0] }}</option></select></label>
-            <label v-if="fatura && !comPag">Data de vencimento<input type="date" v-model="doc.due_date" :disabled="ro" @input="doc.orbit_prazo_vencimento=''"></label>
+            <label v-if="(fatura || faturaF) && !devol && !comPag">Prazo de vencimento<select :value="doc.orbit_prazo_vencimento || ''" :disabled="ro" @change="porPrazo($event.target.value)"><option value="">— escolher —</option><option v-for="p in PRAZOS" :key="p[0]" :value="p[0]">{{ p[0] }}</option></select></label>
+            <label v-if="(fatura || faturaF) && !comPag">Data de vencimento<input type="date" v-model="doc.due_date" :disabled="ro" @input="doc.orbit_prazo_vencimento=''"></label>
             <label v-if="encomenda">Data de entrega<input type="date" v-model="doc.delivery_date" :disabled="ro"></label>
-            <label>Referência do cliente<input v-model="doc.po_no" :disabled="ro" placeholder="N.º de encomenda do cliente"></label>
-            <label v-if="fatura">Desc. global (%)<span class="mol-desc"><input type="number" min="0" max="100" step="0.01" v-model.number="doc.additional_discount_percentage" :disabled="ro" style="text-align:right"><button v-if="!ro" type="button" class="btn sm" @click="abrirDescGlobal">Definir desconto</button></span></label>
+            <label v-if="encF">Data de entrega prevista<input type="date" v-model="doc.schedule_date" :disabled="ro"></label>
+            <label v-if="!forn">Referência do cliente<input v-model="doc.po_no" :disabled="ro" placeholder="N.º de encomenda do cliente"></label>
+            <label v-if="faturaF">Série/Número de origem<input v-model="doc.bill_no" :disabled="ro" placeholder="Ex.: FT A/1234 — o número no documento do fornecedor"></label>
+            <label v-if="dt==='Purchase Receipt'">Guia do fornecedor<input v-model="doc.supplier_delivery_note" :disabled="ro" placeholder="N.º da guia do fornecedor"></label>
+            <label v-if="comDesc">Desc. global (%)<span class="mol-desc"><input type="number" min="0" max="100" step="0.01" v-model.number="doc.additional_discount_percentage" :disabled="ro" style="text-align:right"><button v-if="!ro" type="button" class="btn sm" @click="abrirDescGlobal">Definir desconto</button></span></label>
             <div class="mol-cambio"><span class="sub">Câmbio de moeda: <b>{{ doc.currency || 'EUR' }}</b>{{ doc.conversion_rate && Number(doc.conversion_rate) !== 1 ? ' · taxa ' + doc.conversion_rate : '' }}</span><button v-if="!ro" type="button" class="btn sm" @click="abrirCambio">Configurar câmbio</button></div>
           </div>
         </details>
@@ -5423,7 +5460,7 @@ const ErpEmitir = {
             <div v-for="x in assoc" :key="x.doctype+x.name" class="sub"><a :href="irErp(x.doctype, x.name)"><b>{{ x.tipo }}</b> {{ x.name }}</a> · {{ x.docstatus===0 ? 'Rascunho' : statusPt(x.estado) }}</div>
             
             <label v-if="notaDebito" class="mol-nd">Fatura associada (obrigatória na nota de débito; só entram artigos desta fatura)<ErpLigacao v-model="doc.return_against" alvo="Sales Invoice" :ro="ro" :filtros="JSON.stringify({docstatus: 1, is_return: 0, customer: doc.customer || ''})"/></label>
-            <div v-if="!ro && !notaDebito" class="mol-rel"><span>Relacionar este documento com outros</span><button type="button" class="btn" :disabled="!doc.customer" @click="abrirImportar">Gerir documentos relacionados</button></div>
+            <div v-if="!ro && !notaDebito" class="mol-rel"><span>Relacionar este documento com outros</span><button type="button" class="btn" :disabled="!doc[pc]" @click="abrirImportar">Gerir documentos relacionados</button></div>
           </div>
         </details>
         <section class="cartao" aria-label="Artigos" style="display:flex;flex-direction:column;gap:10px">
@@ -5440,7 +5477,7 @@ const ErpEmitir = {
           </template>
           <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px">
             <table class="tab-emitir" style="width:100%;border-collapse:collapse;min-width:620px;font-size:13px">
-              <thead><tr><th v-if="!ro" style="width:44px"><input type="checkbox" aria-label="Escolher todas as linhas" :checked="(doc.items||[]).length && linhasSel.length===(doc.items||[]).length" @change="selTodasL($event.target.checked)"></th><th style="text-align:left;width:130px">Referência</th><th style="text-align:left">Designação</th><th>Qtd.</th><th>Preço uni.</th><th v-if="fatura">Desconto (%)</th><th>Imposto</th><th>Total líquido</th><th v-if="!ro"></th></tr></thead>
+              <thead><tr><th v-if="!ro" style="width:44px"><input type="checkbox" aria-label="Escolher todas as linhas" :checked="(doc.items||[]).length && linhasSel.length===(doc.items||[]).length" @change="selTodasL($event.target.checked)"></th><th style="text-align:left;width:130px">Referência</th><th style="text-align:left">Designação</th><th>Qtd.</th><th>Preço uni.</th><th v-if="comDesc">Desconto (%)</th><th>Imposto</th><th>Total líquido</th><th v-if="!ro"></th></tr></thead>
               <tbody>
                 <template v-for="l in doc.items || []" :key="l.name"><tr @dragover.prevent @drop="largar(l)">
                   <td v-if="!ro" style="vertical-align:top;white-space:nowrap"><span class="mol-pega" draggable="true" @dragstart="setArrasta(l)" title="Arrastar para mudar a ordem" aria-label="Arrastar a linha">⠿</span><input type="checkbox" v-model="selL[l.name]" :aria-label="'Escolher ' + (l.item_name || l.item_code)"></td>
@@ -5462,7 +5499,7 @@ const ErpEmitir = {
                       <select :value="motivoCodigo(l)" :disabled="ro" @change="porMotivo(l, $event.target.value)" style="max-width:100%"><option value="">— escolher —</option><option v-for="m in iva.motivos" :key="m.codigo" :value="m.codigo">{{ m.codigo }} — {{ m.texto }}</option></select></label></div></td>
                   <td style="text-align:right;vertical-align:top"><input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro" style="width:80px;text-align:right"><div class="sub" style="font-size:11px">{{ l.uom === 'Nos' ? 'Un' : (l.uom || '') }}</div></td>
                   <td style="text-align:right;vertical-align:top;white-space:nowrap"><input type="number" min="0" step="0.01" v-model.number="l.rate" :disabled="ro" style="width:100px;text-align:right"><button v-if="!ro" type="button" class="btn sm mol-lapis" title="Preço com IVA" :aria-label="'Modificar o preço unitário de ' + (l.item_name || l.item_code)" @click="abrirPreco(l)">✎</button></td>
-                  <td v-if="fatura" style="text-align:right;vertical-align:top;white-space:nowrap"><input type="number" min="0" max="100" step="0.01" v-model.number="l.discount_percentage" :disabled="ro" style="width:64px;text-align:right"><button v-if="!ro" type="button" class="btn sm mol-lapis" title="Desconto em €" :aria-label="'Definir o desconto em euros de ' + (l.item_name || l.item_code)" @click="abrirDescLinha(l)">✎</button></td>
+                  <td v-if="comDesc" style="text-align:right;vertical-align:top;white-space:nowrap"><input type="number" min="0" max="100" step="0.01" v-model.number="l.discount_percentage" :disabled="ro" style="width:64px;text-align:right"><button v-if="!ro" type="button" class="btn sm mol-lapis" title="Desconto em €" :aria-label="'Definir o desconto em euros de ' + (l.item_name || l.item_code)" @click="abrirDescLinha(l)">✎</button></td>
                   <td style="text-align:right;vertical-align:top"><select :value="l.item_tax_template || ''" :disabled="ro" @change="mudarIva(l, $event.target.value)" :aria-label="'IVA de ' + (l.item_name || l.item_code)" style="width:118px">
                       <option value="">{{ ivaDoc }} % (do documento)</option>
                       <option v-for="m in iva.modelos" :key="m.modelo" :value="m.modelo">{{ m.rotulo }}</option>
@@ -5470,8 +5507,8 @@ const ErpEmitir = {
                   <td style="text-align:right;font-weight:600;vertical-align:top">{{ moeda(l.amount) }}</td>
                   <td v-if="!ro" style="vertical-align:top"><button type="button" class="btn sm" @click="remover(l)" aria-label="Remover linha">×</button></td>
                 </tr>
-                <tr v-if="linhaMais[l.name]"><td :colspan="(fatura ? 7 : 6) + (ro ? 0 : 2)" style="padding:0"><ErpLinhaCampos :doctype="dt + ' Item'" :linha="l" :parent="doc" :ro="ro" :excluir="['item_code','item_name','qty','rate','discount_percentage','amount','serial_no','batch_no','serial_and_batch_bundle','use_serial_batch_fields','item_tax_template','orbit_motivo_isencao','image','image_view','net_rate','net_amount','distributed_discount_amount','stock_uom','stock_qty','price_list_rate','discount_amount','stock_uom_rate','item_tax_rate']"/></td></tr></template>
-                <tr v-if="!(doc.items||[]).length"><td :colspan="(fatura ? 8 : 7) + (ro ? 0 : 1)" class="sub" style="text-align:center;padding:14px">Sem linhas — acrescente um artigo ou importe de outro documento.</td></tr>
+                <tr v-if="linhaMais[l.name]"><td :colspan="(comDesc ? 7 : 6) + (ro ? 0 : 2)" style="padding:0"><ErpLinhaCampos :doctype="dt + ' Item'" :linha="l" :parent="doc" :ro="ro" :excluir="['item_code','item_name','qty','rate','discount_percentage','amount','serial_no','batch_no','serial_and_batch_bundle','use_serial_batch_fields','item_tax_template','orbit_motivo_isencao','image','image_view','net_rate','net_amount','distributed_discount_amount','stock_uom','stock_qty','price_list_rate','discount_amount','stock_uom_rate','item_tax_rate']"/></td></tr></template>
+                <tr v-if="!(doc.items||[]).length"><td :colspan="(comDesc ? 8 : 7) + (ro ? 0 : 1)" class="sub" style="text-align:center;padding:14px">Sem linhas — acrescente um artigo ou importe de outro documento.</td></tr>
               </tbody>
             </table>
           </div>
@@ -5486,7 +5523,7 @@ const ErpEmitir = {
             <div class="mol-opc-grelha">
               <label class="chk-col"><input type="checkbox" v-model="opc.qtd"> Qtd.<input type="number" step="any" v-model.number="opc.vqtd" :disabled="!opc.qtd" style="width:80px"></label>
               <label class="chk-col"><input type="checkbox" v-model="opc.preco"> Preço<input type="number" step="0.01" v-model.number="opc.vpreco" :disabled="!opc.preco" style="width:90px"></label>
-              <label v-if="fatura" class="chk-col"><input type="checkbox" v-model="opc.desc"> Desconto (%)<input type="number" step="0.01" min="0" max="100" v-model.number="opc.vdesc" :disabled="!opc.desc" style="width:70px"></label>
+              <label v-if="comDesc" class="chk-col"><input type="checkbox" v-model="opc.desc"> Desconto (%)<input type="number" step="0.01" min="0" max="100" v-model.number="opc.vdesc" :disabled="!opc.desc" style="width:70px"></label>
               <label>Imposto<select v-model="opc.imposto"><option value="">— não mudar —</option><option v-for="m in iva.modelos" :key="m.modelo" :value="m.modelo">{{ m.rotulo }}</option></select></label>
               <label>Justificação de isenção<select v-model="opc.motivo" style="max-width:260px"><option value="">— não mudar —</option><option v-for="m in iva.motivos" :key="m.codigo" :value="m.codigo">{{ m.codigo }} — {{ m.texto }}</option></select></label></div>
             <label class="chk-col"><input type="checkbox" v-model="opc.semResumo"> Eliminar o resumo dos artigos escolhidos</label>
@@ -5499,7 +5536,7 @@ const ErpEmitir = {
             <div v-if="doc.discount_amount"><span>Desconto global</span><b>−{{ moeda(doc.discount_amount) }}</b></div>
             <div v-for="t in doc.taxes || []" :key="t.name || t.idx"><span>{{ t.description }}</span><b>{{ moeda(t.tax_amount) }}</b></div>
             <div class="mol-total"><span>Total a pagar</span><b>{{ moeda(doc.grand_total) }}</b></div>
-            <div v-if="fatura && docstatus===1"><span>Em dívida</span><b>{{ moeda(doc.outstanding_amount) }}</b></div>
+            <div v-if="(fatura || faturaF) && docstatus===1"><span>Em dívida</span><b>{{ moeda(doc.outstanding_amount) }}</b></div>
           </div>
         </section>
         <section v-if="comPag" class="cartao mol-pagamentos" aria-label="Pagamentos"><h2 style="margin:0 0 8px">Pagamentos</h2>
@@ -5519,7 +5556,7 @@ const ErpEmitir = {
               <span v-if="Math.abs(faltaPag)>0.004" class="rec-falta">{{ faltaPag > 0 ? 'Falta inserir ' + moeda(faltaPag) : 'Pagamentos a mais: ' + moeda(-faltaPag) }}</span></div>
             <div v-if="simplificada" class="sub" style="font-size:12px;margin-top:6px">A fatura simplificada só serve até 1.000 € (100 € para clientes com contribuinte), art. 40.º do CIVA.</div>
           </div></section>
-        <details v-if="!(fatura && devol) && !encomenda && !simplificada && !notaDebito" class="cartao transp mol-sec" :open="temTransp || undefined" aria-label="Entrega e transporte">
+        <details v-if="!(fatura && devol) && !encomenda && !simplificada && !notaDebito && !forn" class="cartao transp mol-sec" :open="temTransp || undefined" aria-label="Entrega e transporte">
           <summary><h2 style="margin:0">Entrega e transporte</h2><span v-if="temTransp && (doc.orbit_matricula || doc.vehicle_no)" class="etq">{{ doc.orbit_matricula || doc.vehicle_no }}</span></summary>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <label v-if="fatura && !devol" class="transp-sw"><input type="checkbox" :checked="!!doc.orbit_transporte" :disabled="ro" @change="doc.orbit_transporte = $event.target.checked ? 1 : 0; if ($event.target.checked) abrirTransp()"> Documento de transporte <span class="sub">(a fatura acompanha a mercadoria)</span></label></div>
@@ -5550,7 +5587,7 @@ const ErpEmitir = {
         </details>
         <details class="cartao mol-sec" open><summary><h2>Observações</h2></summary><textarea rows="3" v-model="doc.remarks" :disabled="ro" aria-label="Observações" style="width:100%;box-sizing:border-box;margin-top:8px"></textarea></details>
         <details class="cartao mol-sec mol-outros"><summary><h2>Outros campos</h2><span class="sub" style="font-size:12px">pouco usados</span></summary>
-        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP, ['po_no', 'currency', 'conversion_rate', 'additional_discount_percentage', 'orbit_prazo_vencimento', 'orbit_tipo_doc', 'orbit_pagamentos', 'transaction_date', 'delivery_date', 'is_debit_note', 'return_against'])"/>
+        <ErpRestantes :doctype="dt" :doc="doc" :ro="ro" :novo="novo" :excluir="['customer','contact_person','posting_date','due_date','remarks','set_warehouse','shipping_address_name','vehicle_no','items','orbit_marca'].concat(CAMPOS_TRANSP, ['po_no', 'currency', 'conversion_rate', 'additional_discount_percentage', 'orbit_prazo_vencimento', 'orbit_tipo_doc', 'orbit_pagamentos', 'transaction_date', 'delivery_date', 'is_debit_note', 'return_against', 'supplier', 'bill_no', 'schedule_date', 'supplier_delivery_note'])"/>
         </details>
         <div v-if="docstatus===0 && !ro" class="mol-fim">
           <button class="btn" @click="cancelar">Cancelar</button>
@@ -5559,7 +5596,7 @@ const ErpEmitir = {
         </div>
       </div>
       <aside class="prop-lado" aria-label="Resumo">
-        <section v-if="!encomenda" class="cartao" aria-label="Programa certificado">
+        <section v-if="!encomenda && !forn" class="cartao" aria-label="Programa certificado">
           <h2>{{ fatura ? 'Documento certificado' : 'Comunicação à AT' }}</h2>
           <div class="prop-tot"><span>N.º certificado</span><span>{{ doc.orbit_numero_certificado || '—' }}</span></div>
           <div class="prop-tot" v-if="fatura"><span>ATCUD</span><span>{{ doc.orbit_atcud || '—' }}</span></div>
@@ -5585,11 +5622,11 @@ const ErpEmitir = {
     <div v-if="imp" class="modal-fundo" @click.self="imp=null"><div class="modal" style="max-width:860px">
       <header><b>Relacionar com outros documentos</b><button class="btn sm" @click="imp=null">Fechar</button></header>
       <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
-        <div class="sub">Documentos de {{ doc.customer_name || doc.customer }} que ainda têm alguma coisa por {{ fatura ? 'faturar' : 'enviar' }}.</div>
+        <div class="sub">Documentos de {{ forn ? (doc.supplier_name || doc.supplier) : (doc.customer_name || doc.customer) }} que ainda têm alguma coisa por {{ fatura || faturaF ? 'faturar' : forn ? 'receber' : 'enviar' }}.</div>
         <div class="mol-relfiltros"><input v-model="imp.q" placeholder="Pesquisa" aria-label="Pesquisar nos documentos"><label>Data emissão início<input type="date" v-model="imp.de"></label><label>Fim<input type="date" v-model="imp.ate"></label></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" :class="{prim: !imp.filtro}" @click="imp.filtro=''">Todos</button><button v-for="t in tiposImp" :key="t" class="btn sm" :class="{prim: imp.filtro===t}" @click="imp.filtro=t">{{ t }}</button></div>
         <div v-if="!imp.lista" class="sub">A procurar…</div>
-        <div v-else-if="!listaImp.length" class="sub">Não há nada por {{ fatura ? 'faturar' : 'enviar' }} deste cliente.</div>
+        <div v-else-if="!listaImp.length" class="sub">Não há nada por {{ fatura || faturaF ? 'faturar' : forn ? 'receber' : 'enviar' }} deste {{ forn ? 'fornecedor' : 'cliente' }}.</div>
         <div v-else style="overflow-x:auto;border:1px solid var(--line);border-radius:10px"><table class="tab-emitir" style="width:100%;border-collapse:collapse;min-width:560px;font-size:13px">
           <thead><tr><th></th><th style="text-align:left">Documento</th><th style="text-align:left">Data</th><th style="text-align:left">Estado</th><th>Valor</th></tr></thead>
           <tbody><tr v-for="x in listaImp" :key="x.doctype+x.name" :style="imp.escolhido===x ? {background:'var(--surface-2,#f6f8f9)'} : {}">
@@ -5649,7 +5686,7 @@ const ErpEmitir = {
           <label class="erp-campo"><span>Imposto<span class="obrig">*</span></span><select v-model="novoArt.imposto"><option v-for="m in novoArt.o.impostos" :key="m.modelo" :value="m.modelo">{{ m.rotulo }}</option></select></label></div>
         <div class="reg-botoes"><button type="button" class="btn" @click="novoArt=null">Cancelar</button><button class="btn prim" :disabled="novoArt.a">Inserir</button></div>
       </form></div></div>
-    <div style="padding:0 24px 24px"><RegistoArea v-if="name && name!=='novo'" :doctype="dt" :name="name" :key="'ra'+name"/></div>
+    <div style="padding:0 24px 24px"><RegistoArea v-if="name && name!=='novo'" :doctype="dt" :name="name" :key="'ra'+name+'-'+raKey"/></div>
   </div>`,
 };
 
@@ -6477,6 +6514,7 @@ const DOCS_MOLONI = ["Sales Invoice", "Delivery Note", "Sales Order", "Quotation
 // 24-12-2026 (L3): os tipos de documento do Moloni sobre os doctypes do ERPNext — [lista, doctype, filtros com que abre,
 // nome do documento, rótulo do «+ Novo», campos do documento novo] (orbit/faturacao/tipos.py)
 const NI_FAT = ["Fatura-recibo", "Fatura simplificada", "Nota de débito"];
+const NI_COMPRA = ["Fatura simplificada", "Nota de débito"];
 const TIPOS_DOC = [
   ["Faturas", "Sales Invoice", [["is_return", "=", 0], ["orbit_tipo_doc", "not in", NI_FAT]], "Fatura", "Nova fatura", {}],
   ["Faturas simplificadas", "Sales Invoice", [["is_return", "=", 0], ["orbit_tipo_doc", "=", "Fatura simplificada"]], "Fatura simplificada", "Nova fatura simplificada", { orbit_tipo_doc: "Fatura simplificada" }],
@@ -6488,6 +6526,14 @@ const TIPOS_DOC = [
   ["Guias de transporte", "Delivery Note", [["is_return", "=", 0], ["orbit_tipo_doc", "!=", "Guia de remessa"]], "Guia de transporte", "Nova guia de transporte", {}],
   ["Guias de devolução", "Delivery Note", [["is_return", "=", 1]], "Guia de devolução", "Nova guia de devolução", null],
   ["Notas de encomenda", "Sales Order", [], "Nota de encomenda", "Nova nota de encomenda", {}],
+  // 26-12-2026 (L4): documentos de fornecedor, como no menu Fornecedores do Moloni
+  ["Notas de encomenda a fornecedor", "Purchase Order", [], "Nota de encomenda a fornecedor", "Nova nota de encomenda", {}],
+  ["Faturas de fornecedor", "Purchase Invoice", [["is_return", "=", 0], ["orbit_tipo_doc", "not in", NI_COMPRA]], "Fatura de fornecedor", "Nova fatura de fornecedor", {}],
+  ["Faturas simplificadas de fornecedor", "Purchase Invoice", [["is_return", "=", 0], ["orbit_tipo_doc", "=", "Fatura simplificada"]], "Fatura simplificada de fornecedor", "Nova fatura simplificada", { orbit_tipo_doc: "Fatura simplificada" }],
+  ["Notas de crédito de fornecedor", "Purchase Invoice", [["is_return", "=", 1]], "Nota de crédito de fornecedor", "Nova nota de crédito", null],
+  ["Notas de débito de fornecedor", "Purchase Invoice", [["is_return", "=", 0], ["orbit_tipo_doc", "=", "Nota de débito"]], "Nota de débito de fornecedor", "Nova nota de débito", { orbit_tipo_doc: "Nota de débito" }],
+  ["Notas de devolução a fornecedor", "Purchase Receipt", [["is_return", "=", 1]], "Nota de devolução a fornecedor", "Nova nota de devolução", null],
+  ["Receções", "Purchase Receipt", [["is_return", "=", 0]], "Receção", "Nova receção", {}],
 ];
 const tipoLista = (n) => TIPOS_DOC.find((t) => t[0] === n);
 const tipoDaLista = (dt, f) => { const j = JSON.stringify(f || []); return TIPOS_DOC.find((t) => t[1] === dt && JSON.stringify(t[2]) === j); };
@@ -6495,13 +6541,16 @@ const tipoDoDoc = (dt, d) => { d = d || {};
   if (dt === "Sales Order") return tipoLista("Notas de encomenda");
   if (dt === "Sales Invoice") return tipoLista(Number(d.is_return) ? "Notas de crédito" : ({ "Fatura-recibo": "Faturas-recibo", "Fatura simplificada": "Faturas simplificadas", "Nota de débito": "Notas de débito" }[d.orbit_tipo_doc] || (Number(d.is_debit_note) ? "Notas de débito" : "Faturas")));
   if (dt === "Delivery Note") return tipoLista(Number(d.is_return) ? "Guias de devolução" : (d.orbit_tipo_doc === "Guia de remessa" ? "Guias de remessa" : "Guias de transporte"));
+  if (dt === "Purchase Order") return tipoLista("Notas de encomenda a fornecedor");
+  if (dt === "Purchase Invoice") return tipoLista(Number(d.is_return) ? "Notas de crédito de fornecedor" : ({ "Fatura simplificada": "Faturas simplificadas de fornecedor", "Nota de débito": "Notas de débito de fornecedor" }[d.orbit_tipo_doc] || "Faturas de fornecedor"));
+  if (dt === "Purchase Receipt") return tipoLista(Number(d.is_return) ? "Notas de devolução a fornecedor" : "Receções");
   return null; };
 const irListaTipo = (t) => { if (!t) return; try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: t[1], filtros: t[2] })); } catch (e) {}
   location.hash = irErp(t[1]); window.dispatchEvent(new Event("orbit-erp-filtro")); };
-const navTipo = (n, ic) => { const t = tipoLista(n); return ["erp/" + t[1], ic, n, t[2]]; };
+const navTipo = (n, ic, rot) => { const t = tipoLista(n); return ["erp/" + t[1], ic, rot || n, t[2]]; };
 const TIT_DOCS = { "Sales Invoice": ["Faturas", "Notas de crédito"], "Delivery Note": ["Guias de transporte", "Guias de devolução"], "Sales Order": ["Notas de encomenda"],
-  Quotation: ["Orçamentos"], "Payment Entry": ["Recibos e pagamentos"], "Purchase Invoice": ["Faturas de fornecedor", "Notas de débito"],
-  "Purchase Order": ["Encomendas a fornecedor"], "Purchase Receipt": ["Receções", "Devoluções a fornecedor"] };
+  Quotation: ["Orçamentos"], "Payment Entry": ["Recibos e pagamentos"], "Purchase Invoice": ["Faturas de fornecedor", "Notas de crédito de fornecedor"],
+  "Purchase Order": ["Notas de encomenda a fornecedor"], "Purchase Receipt": ["Receções", "Notas de devolução a fornecedor"] };
 const NOVO_DOCS = { "Sales Invoice": ["Nova fatura", "Nova nota de crédito"], "Delivery Note": ["Nova guia de transporte", "Nova guia de devolução"], "Sales Order": ["Nova nota de encomenda"],
   Quotation: ["Novo orçamento"], "Purchase Invoice": ["Nova fatura de fornecedor", "Nova nota de débito"], "Purchase Order": ["Nova encomenda a fornecedor"],
   "Purchase Receipt": ["Nova receção", "Nova devolução a fornecedor"] };
@@ -6641,7 +6690,7 @@ const ErpListaDocs = {
       campos.value = (g && g.campos) || op.value.pesq_doc.map((c) => c.k); camposArt.value = (g && g.camposArt) || [];
       pagina.value = 0; avAplicada.value = {}; q.value = ""; carregar(); };
     onMounted(() => { const f = lerMenu(); iniciar(f || (props.doctype === "Payment Entry" ? [["payment_type", "=", "Receive"]] : props.doctype === "Sales Invoice" ? tipoLista("Faturas")[2]
-        : props.doctype === "Delivery Note" ? tipoLista("Guias de transporte")[2] : ["Purchase Invoice", "Purchase Receipt"].includes(props.doctype) ? [["is_return", "=", 0]] : [])); });
+        : props.doctype === "Delivery Note" ? tipoLista("Guias de transporte")[2] : props.doctype === "Purchase Invoice" ? tipoLista("Faturas de fornecedor")[2] : props.doctype === "Purchase Receipt" ? [["is_return", "=", 0]] : [])); });
     const doMenu = () => { const f = lerMenu(); if (f) iniciar(f); };
     const fecharMenus = () => { menu.value = null; verPesq.value = false; verCols.value = false; };
     onMounted(() => { window.addEventListener("orbit-erp-filtro", doMenu); document.addEventListener("click", fecharMenus); });
@@ -8655,10 +8704,12 @@ const APPS = {
       ["sec", "Tabelas"], ["erp/Customer", "pessoas", "Clientes"],
       // 02-12-2026: as encomendas das lojas WooCommerce geridas aqui (docs/PLANO-ENCOMENDAS-LOJAS-ORBIT.md)
       ["sec", "Lojas online"], ["encomendas", "caixa", "Encomendas das lojas"], ["lojas-estatisticas", "grelha", "Estatísticas das lojas"],
-      ["sec", "Compras"], ["compras", "euro", "Faturas de compra"], ["erp/Purchase Invoice", "euro", "Faturas de fornecedor", [["is_return", "=", 0]]],
-      ["erp/Purchase Invoice", "euro", "Notas de débito", [["is_return", "=", 1]]], ["erp/Material Request", "nota", "Pedidos de material"], ["erp/Supplier Quotation", "nota", "Cotações de fornecedor"],
-      ["erp/Purchase Order", "nota", "Encomendas a fornecedor"], ["erp/Purchase Receipt", "cubo", "Receções", [["is_return", "=", 0]]],
-      ["erp/Purchase Receipt", "cubo", "Devoluções a fornecedor", [["is_return", "=", 1]]], ["erp/Payment Entry", "euro", "Pagamentos", [["payment_type", "=", "Pay"]]], ["erp/Supplier", "pessoas", "Fornecedores"],
+      // 26-12-2026 (L4): o menu Fornecedores do Moloni; a revisão do Docs e o resto das compras do ERP a seguir
+      ["sec", "Fornecedores"], navTipo("Notas de encomenda a fornecedor", "nota", "Notas de encomenda"), navTipo("Faturas de fornecedor", "euro", "Faturas"),
+      navTipo("Faturas simplificadas de fornecedor", "euro", "Faturas simplificadas"), navTipo("Notas de crédito de fornecedor", "euro", "Notas de crédito"),
+      navTipo("Notas de débito de fornecedor", "euro", "Notas de débito"), navTipo("Notas de devolução a fornecedor", "cubo", "Notas de devolução"),
+      ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Pay"]]], ["erp/Supplier", "pessoas", "Fornecedores"],
+      ["sec", "Compras"], ["compras", "euro", "Faturas de compra"], navTipo("Receções", "cubo"), ["erp/Material Request", "nota", "Pedidos de material"], ["erp/Supplier Quotation", "nota", "Cotações de fornecedor"],
       ["sec", "Stock"], ["erp-stock", "cubo", "Inventário"], ["erp/Stock Entry", "cubo", "Movimentos de stock"], ["erp/Stock Reconciliation", "cubo", "Acertos de inventário"], ["erp/Item", "cubo", "Artigos"], ["precos-massa", "euro", "Alteração de preços em massa"]],
     modulos: ["Selling", "Buying", "Stock", "Assets", "Manufacturing", "Subcontracting", "Quality"], defs: ["Vendas e faturação"] },
   // 22-11-2026: o Marketing com o mesmo aspecto das outras apps (os ecrãs dele são da secretária, mostrados cá dentro).
@@ -8888,7 +8939,7 @@ const App = {
         <ErpListaDocs v-else-if="ecra==='erp' && !partes[2] && DOCS_MOLONI.includes(partes[1])" :doctype="partes[1]" :key="'ld'+partes[1]"/>
         <ErpLista v-else-if="(ecra==='erp' && !partes[2]) || ecra==='erp-l'" :doctype="partes[1]" :key="'l'+partes[1]"/>
         <ErpProposta v-else-if="ecra==='erp' && partes[1]==='Quotation' && partes[3]!=='completa'" :name="partes[2]" :key="'p'+partes[2]"/>
-        <ErpEmitir v-else-if="ecra==='erp' && (partes[1]==='Sales Invoice' || partes[1]==='Delivery Note' || partes[1]==='Sales Order') && partes[3]!=='completa'" :dt="partes[1]" :name="partes[2]" :key="'e'+partes[1]+'/'+partes[2]"/>
+        <ErpEmitir v-else-if="ecra==='erp' && ['Sales Invoice','Delivery Note','Sales Order','Purchase Invoice','Purchase Order','Purchase Receipt'].includes(partes[1]) && partes[3]!=='completa'" :dt="partes[1]" :name="partes[2]" :key="'e'+partes[1]+'/'+partes[2]"/>
         <ErpRecibo v-else-if="ecra==='erp' && partes[1]==='Payment Entry' && partes[3]!=='completa'" :name="partes[2]" :key="'r'+partes[2]"/>
         <ErpProduto v-else-if="ecra==='erp' && partes[1]==='Item' && fichaProduto && partes[2]!=='novo' && partes[3]!=='completa'" :name="partes[2]" :key="'pf'+partes[2]"/>
         <ErpFicha v-else-if="ecra==='erp'" :doctype="partes[1]" :name="partes[2]" :key="'f'+partes[1]+'/'+partes[2]"/>

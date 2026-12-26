@@ -9,6 +9,7 @@ Como no Moloni: cada linha mostra a taxa de IVA e pode mudá-la pontualmente; a 
   lê-o primeiro (`isencao_artigo.motivo_da_linha`), depois o do modelo do artigo, depois o do documento.
 """
 import frappe
+from frappe.utils import cint
 
 from orbit.faturacao.base import MOTIVOS_ISENCAO, OPCOES_MOTIVO, codigo_motivo
 from orbit.faturacao.isencao_artigo import ITT, contas_iva
@@ -55,10 +56,18 @@ def garantir_modelo(empresa, t):
 
 
 @frappe.whitelist()
-def opcoes(empresa: str = None):
-    """As taxas que a linha pode escolher nesta empresa e a lista dos motivos de isenção."""
+def opcoes(empresa: str = None, compra: int = 0):
+    """As taxas que a linha pode escolher nesta empresa e a lista dos motivos de isenção.
+    compra=1 (L4, 26-12-2026): os modelos «IVA compras …» dos documentos de fornecedor (orbit/compras/preparar.py)."""
     empresa = empresa or frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
     modelos = []
+    if cint(compra):
+        if empresa and frappe.db.exists("DocType", ITT):
+            for t in TAXAS:
+                n = frappe.db.get_value(ITT, {"company": empresa, "title": f"IVA compras {t} %" if t else "IVA compras isento", "disabled": 0})
+                if n:
+                    modelos.append({"modelo": n, "taxa": t, "rotulo": f"{t} %" if t else "Isento (0 %)", "motivo": ""})
+        return {"modelos": modelos, "motivos": [{"codigo": c, "texto": t} for c, t in MOTIVOS_ISENCAO.items()]}
     if empresa and frappe.db.exists("DocType", ITT):
         for t in TAXAS:
             n = garantir_modelo(empresa, t)

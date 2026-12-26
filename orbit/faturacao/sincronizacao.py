@@ -178,6 +178,12 @@ def ao_submeter_compra(doc, method=None):
     """Purchase Order / Purchase Invoice submetidas → programa (encomenda ou fatura de compra)."""
     if doc.get("orbit_do_programa") or not _da_empresa(doc.company, "sinc_compras"):
         return
+    # 26-12-2026 (L4): só a fatura e a encomenda seguem para o programa — nota de crédito/débito e simplificada de
+    # fornecedor não (antes a nota de crédito ia como se fosse uma fatura)
+    if doc.doctype == "Purchase Invoice":
+        from orbit.faturacao.tipos import tipo_compra
+        if tipo_compra(doc) != "fatura":
+            return
     frappe.enqueue("orbit.faturacao.sincronizacao.enviar_compra", queue="short", doctype=doc.doctype, name=doc.name,
                    enqueue_after_commit=True)
 

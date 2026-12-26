@@ -19,7 +19,7 @@ from orbit.interface.api import _guarda
 
 CAMPO_ORIGENS = {"fieldname": "orbit_origens", "fieldtype": "Small Text", "label": "Documentos de origem",
                  "read_only": 1, "no_copy": 1, "hidden": 1}
-DOCTYPES_ORIGENS = ("Sales Invoice", "Delivery Note", "Sales Order")
+DOCTYPES_ORIGENS = ("Sales Invoice", "Delivery Note", "Sales Order", "Purchase Invoice", "Purchase Receipt", "Purchase Order")
 
 # destino → {origem: função de conversão do ERPNext}
 CONVERSAO = {
@@ -36,9 +36,18 @@ CONVERSAO = {
     "Sales Order": {
         "Quotation": "erpnext.selling.doctype.quotation.quotation.make_sales_order",
     },
+    # 26-12-2026 (L4): documentos de fornecedor
+    "Purchase Invoice": {
+        "Purchase Order": "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice",
+        "Purchase Receipt": "erpnext.stock.doctype.purchase_receipt.purchase_receipt.make_purchase_invoice",
+    },
+    "Purchase Receipt": {
+        "Purchase Order": "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_receipt",
+    },
 }
 ROTULO = {"Quotation": "Proposta", "Sales Order": "Encomenda", "Delivery Note": "Guia", "Sales Invoice": "Fatura",
-          "Payment Entry": "Recibo"}
+          "Payment Entry": "Recibo", "Purchase Order": "Nota de encomenda a fornecedor", "Purchase Receipt": "Receção",
+          "Purchase Invoice": "Fatura de fornecedor"}
 
 
 def garantir():
@@ -74,13 +83,23 @@ def importaveis(destino: str, cliente: str = None, q: str = None):
         if not frappe.has_permission(origem, "read"):
             continue
         filtros = {"docstatus": 1}
-        campos = ["name", "transaction_date" if origem in ("Quotation", "Sales Order") else "posting_date",
+        campos = ["name", "transaction_date" if origem in ("Quotation", "Sales Order", "Purchase Order") else "posting_date",
                   "grand_total", "net_total", "status", "currency"]
         if origem == "Quotation":
             filtros["status"] = ["in", ["Open", "Replied", "Partially Ordered"]]
             campos += ["quotation_to", "party_name", "customer_name", "orbit_marca"]
             if cliente:
                 filtros["party_name"] = cliente
+        elif origem.startswith("Purchase"):   # 26-12-2026 (L4): «cliente» é aqui o fornecedor
+            campos += ["supplier", "supplier_name"]
+            if cliente:
+                filtros["supplier"] = cliente
+            if origem == "Purchase Order":
+                filtros["status"] = ["not in", ["Closed", "Completed", "On Hold"]]
+                filtros["per_billed" if destino == "Purchase Invoice" else "per_received"] = ["<", 100]
+            elif origem == "Purchase Receipt":
+                filtros["per_billed"] = ["<", 100]
+                filtros["is_return"] = 0
         else:
             campos += ["customer", "customer_name"]
             if cliente:
@@ -105,7 +124,7 @@ def importaveis(destino: str, cliente: str = None, q: str = None):
             out.append({"doctype": origem, "tipo": ROTULO[origem], "name": d.name,
                         "data": str(d.get("transaction_date") or d.get("posting_date") or ""),
                         "total": flt(d.grand_total), "sem_iva": flt(d.net_total), "estado": d.status,
-                        "cliente": d.get("customer_name") or d.get("party_name") or d.get("customer"),
+                        "cliente": d.get("customer_name") or d.get("supplier_name") or d.get("party_name") or d.get("customer"),
                         "marca": d.get("orbit_marca")})
     out.sort(key=lambda x: x["data"], reverse=True)
     return out
@@ -209,6 +228,24 @@ def _vizinhos(doctype, name):
     elif doctype == "Quotation":
         for r in frappe.get_all("Sales Order Item", filters={"prevdoc_docname": name}, pluck="parent"):
             _juntar(acc, "Sales Order", r)
+    elif doctype == "Purchase Invoice":   # 26-12-2026 (L4)
+        for l in d.items:
+            _juntar(acc, "Purchase Order", l.get("purchase_order"))
+            _juntar(acc, "Purchase Receipt", l.get("purchase_receipt"))
+        for r in frappe.get_all("Payment Entry Reference", filters={"reference_doctype": doctype, "reference_name": name,
+                                                                    "docstatus": ["<", 2]}, pluck="parent"):
+            _juntar(acc, "Payment Entry", r)
+        _juntar(acc, "Purchase Invoice", d.get("return_against"))
+    elif doctype == "Purchase Receipt":
+        for l in d.items:
+            _juntar(acc, "Purchase Order", l.get("purchase_order"))
+        for r in frappe.get_all("Purchase Invoice Item", filters={"purchase_receipt": name}, pluck="parent"):
+            _juntar(acc, "Purchase Invoice", r)
+        _juntar(acc, "Purchase Receipt", d.get("return_against"))
+    elif doctype == "Purchase Order":
+        for dt in ("Purchase Invoice", "Purchase Receipt"):
+            for r in frappe.get_all(dt + " Item", filters={"purchase_order": name}, pluck="parent"):
+                _juntar(acc, dt, r)
     elif doctype == "Payment Entry":
         for r in d.get("references") or []:
             _juntar(acc, r.reference_doctype, r.reference_name)
@@ -237,7 +274,7 @@ def associados(doctype: str, name: str):
                 vistos.add(v)
                 fila.append((v[0], v[1], nivel + 1))
     vistos.discard((doctype, name))
-    ordem = ["Quotation", "Sales Order", "Delivery Note", "Sales Invoice", "Payment Entry"]
+    ordem = ["Quotation", "Sales Order", "Delivery Note", "Sales Invoice", "Purchase Order", "Purchase Receipt", "Purchase Invoice", "Payment Entry"]
     out = []
     for dt, n in sorted(vistos, key=lambda x: (ordem.index(x[0]) if x[0] in ordem else 9, x[1])):
         if not frappe.has_permission(dt, "read"):

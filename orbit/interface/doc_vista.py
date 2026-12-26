@@ -16,7 +16,9 @@ from xml.sax.saxutils import escape
 import frappe
 from frappe.utils import add_days, cint, flt, getdate
 
-DOCS = ("Sales Invoice", "Delivery Note", "Sales Order")   # 24-12-2026 (L3): + nota de encomenda
+DOCS = ("Sales Invoice", "Delivery Note", "Sales Order",   # 24-12-2026 (L3): + nota de encomenda
+        "Purchase Invoice", "Purchase Order", "Purchase Receipt")   # 26-12-2026 (L4): documentos de fornecedor
+COMPRAS = ("Purchase Invoice", "Purchase Order", "Purchase Receipt")
 PRAZOS = {"Pronto pagamento": 0, "08 dias": 8, "15 dias": 15, "30 dias": 30, "60 dias": 60, "90 dias": 90}
 CAMPO_PRAZO = {"fieldname": "orbit_prazo_vencimento", "label": "Prazo de vencimento", "fieldtype": "Select",
                "options": "\n" + "\n".join(PRAZOS), "insert_after": "due_date", "module": "Orbit"}
@@ -84,10 +86,13 @@ def _resumo_impostos(doc):
 @frappe.whitelist()
 def vista(doctype: str, name: str):
     d = _ler(doctype, name)
-    fatura = doctype == "Sales Invoice"
-    cli = frappe.db.get_value("Customer", d.customer, ["customer_name", "tax_id", "orbit_codigo" if frappe.get_meta("Customer").has_field("orbit_codigo") else "name"],
+    forn = doctype in COMPRAS   # 26-12-2026 (L4): o mesmo ecrã para os documentos de fornecedor
+    fatura = doctype in ("Sales Invoice", "Purchase Invoice")
+    pdt, pid = ("Supplier", d.supplier) if forn else ("Customer", d.customer)
+    pnome = "supplier_name" if forn else "customer_name"
+    cli = frappe.db.get_value(pdt, pid, [pnome + " as customer_name", "tax_id", "orbit_codigo" if frappe.get_meta(pdt).has_field("orbit_codigo") else "name"],
                               as_dict=True) or {}
-    morada = _morada("Customer", d.customer, d.get("customer_address"))
+    morada = _morada(pdt, pid, d.get("supplier_address") if forn else d.get("customer_address"))
     from orbit.interface.lista_docs import relacionados
     linhas = [{"ref": it.item_code, "ean": frappe.db.get_value("Item Barcode", {"parent": it.item_code}, "barcode") or "",
                "designacao": it.item_name, "resumo": "" if (it.description or "").strip() in ("", it.item_name) else frappe.utils.strip_html(it.description or ""),
@@ -106,12 +111,13 @@ def vista(doctype: str, name: str):
         "tipo_doc": d.get("orbit_tipo_doc") or "",
         "pagamentos": [{"metodo": p.metodo, "data": str(p.data or ""), "valor": flt(p.valor), "observacoes": p.observacoes or ""}
                        for p in (d.get("orbit_pagamentos") or [])] if fatura else [],
+        "fornecedor": 1 if forn else 0, "origem": d.get("bill_no") or "",
         "data": str(d.get("posting_date") or d.get("transaction_date")), "entrega": str(d.get("delivery_date") or ""),
         "serie": d.get("orbit_marca") or "", "empresa": d.company,
-        "cliente": {"id": d.customer, "codigo": cli.get("orbit_codigo") or d.customer, "nome": d.get("orbit_cf_nome") or cli.get("customer_name") or d.customer_name,
+        "cliente": {"id": pid, "codigo": cli.get("orbit_codigo") or pid, "nome": d.get("orbit_cf_nome") or cli.get("customer_name") or d.get(pnome),
                     "nif": cli.get("tax_id") or "", **(morada if not d.get("orbit_cf_morada") else
                     {"morada": d.orbit_cf_morada, "cp": d.get("orbit_cf_cp") or "", "localidade": d.get("orbit_cf_localidade") or "", "pais": "Portugal"})},
-        "financeiros": {"ref_cliente": d.get("po_no") or "", "prazo": d.get("orbit_prazo_vencimento") or "",
+        "financeiros": {"ref_cliente": (d.get("bill_no") if forn else d.get("po_no")) or "", "prazo": d.get("orbit_prazo_vencimento") or "",
                         "vencimento": str(d.get("due_date") or "") if fatura else "", "desc_global": flt(d.get("additional_discount_percentage")),
                         "moeda": d.currency, "cambio": flt(d.get("conversion_rate")) if d.currency != frappe.db.get_value("Company", d.company, "default_currency") else 0},
         "linhas": linhas, "impostos": [{**x, "incidencia": abs(x["incidencia"]), "total": abs(x["total"])} for x in _resumo_impostos(d)],
@@ -146,7 +152,7 @@ def vizinhos(doctype, name):
                             + (["orbit_tipo_doc"] if tem_tipo else []), as_dict=True)
     # 24-12-2026 (L3): só entre documentos do mesmo tipo (faturas com faturas, faturas-recibo com faturas-recibo…)
     tipo = "and ifnull(orbit_tipo_doc, '') = %(t)s" if tem_tipo and not cint(d.get("is_return")) else ""
-    base_t = "Fatura" if doctype == "Sales Invoice" else "Guia de transporte"
+    base_t = "Guia de transporte" if doctype == "Delivery Note" else "Fatura"
     if tipo and (d.get("orbit_tipo_doc") or "") in ("", base_t):
         d["orbit_tipo_doc"] = base_t
         tipo = "and ifnull(orbit_tipo_doc, '') in ('', %(t)s)"
@@ -538,3 +544,20 @@ def criar_artigo(categoria: str, tipo: str, referencia: str, designacao: str, pr
         it.append("taxes", {"item_tax_template": imposto})
     it.insert()
     return {"item_code": it.name}
+
+
+@frappe.whitelist()
+def dados_fornecedor(fornecedor: str):
+    """Bloco «Fornecedor» do formulário (L4): código, contribuinte, morada, telefone e email."""
+    if not fornecedor or not frappe.db.exists("Supplier", fornecedor):
+        return {}
+    frappe.has_permission("Supplier", "read", fornecedor, throw=True)
+    f = frappe.db.get_value("Supplier", fornecedor, ["supplier_name", "tax_id"] + (["orbit_codigo"] if frappe.get_meta("Supplier").has_field("orbit_codigo") else []),
+                            as_dict=True)
+    c = frappe.db.get_value("Dynamic Link", {"link_doctype": "Supplier", "link_name": fornecedor, "parenttype": "Contact"}, "parent")
+    tel, mail = ("", "")
+    if c:
+        tel, mail = frappe.db.get_value("Contact", c, ["phone", "email_id"]) or ("", "")
+        tel = tel or frappe.db.get_value("Contact", c, "mobile_no") or ""
+    return {"codigo": f.get("orbit_codigo") or fornecedor, "nif": f.tax_id or "", "nome": f.supplier_name, "morada": _morada("Supplier", fornecedor),
+            "telefone": tel or "", "email": mail or ""}

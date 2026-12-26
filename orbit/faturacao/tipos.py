@@ -9,6 +9,11 @@ A fatura-recibo e a fatura simplificada trazem os pagamentos no próprio documen
 `orbit_pagamentos`): ao finalizar, o Orbit regista-os num pagamento ligado à fatura — que não segue para o programa
 como recibo, porque a fatura-recibo já é o recibo. A nota de débito acrescenta a uma fatura emitida (`return_against`,
 `is_debit_note`), como no Moloni, onde o documento associado é obrigatório.
+
+L4 (26-12-2026) — documentos de fornecedor, no mesmo campo da Purchase Invoice: Fatura · Fatura simplificada · Nota
+de débito (a nota de crédito do fornecedor continua a ser a devolução, `is_return`). A fatura simplificada de
+fornecedor traz os pagamentos como a de venda e, ao finalizar, nasce o pagamento ao fornecedor ligado a ela. Estes
+documentos são registos do que o fornecedor emitiu: nada sai para a AT por aqui.
 """
 import frappe
 from frappe import _
@@ -24,6 +29,9 @@ ROTULO = {"fatura": "fatura", "fatura_recibo": "fatura-recibo", "fatura_simplifi
 SERIE_BASE = {"fatura_recibo": "fatura", "fatura_simplificada": "fatura", "nota_debito": "fatura",
               "guia_remessa": "guia"}
 COM_PAGAMENTOS = ("fatura_recibo", "fatura_simplificada")
+TIPOS_COMPRA = {"": "fatura", "Fatura": "fatura", "Fatura simplificada": "fatura_simplificada", "Nota de débito": "nota_debito"}
+ROTULO_COMPRA = {"fatura": "fatura de fornecedor", "fatura_simplificada": "fatura simplificada de fornecedor",
+                 "nota_debito": "nota de débito de fornecedor", "nota_credito": "nota de crédito de fornecedor"}
 LIMITE_FS = 1000.0          # CIVA art. 40.º n.º 1 a): retalhistas a não sujeitos passivos
 LIMITE_FS_EMPRESA = 100.0   # CIVA art. 40.º n.º 1 b): outras transmissões
 
@@ -38,6 +46,12 @@ def tipo_fatura(doc) -> str:
         if cint(doc.get("is_pos")):
             return "fatura_recibo"
     return TIPOS_FATURA.get(t, "fatura")
+
+
+def tipo_compra(doc) -> str:
+    if cint(doc.get("is_return")):
+        return "nota_credito"
+    return TIPOS_COMPRA.get((doc.get("orbit_tipo_doc") or "").strip(), "fatura")
 
 
 def tipo_guia(doc) -> str:
@@ -71,10 +85,16 @@ def garantir():
              "insert_after": "naming_series", "in_standard_filter": 1, "module": "Orbit"},
         ],
     }
+    if frappe.db.exists("DocType", "Purchase Invoice"):   # L4 (26-12-2026): documentos de fornecedor
+        campos["Purchase Invoice"] = [
+            {"fieldname": "orbit_tipo_doc", "fieldtype": "Select", "label": "Tipo de documento",
+             "options": "\n".join(["", "Fatura", "Fatura simplificada", "Nota de débito"]),
+             "insert_after": "naming_series", "in_standard_filter": 1, "module": "Orbit"}]
     if frappe.db.exists("DocType", "Pagamento do Recibo"):
-        campos["Sales Invoice"].append({"fieldname": "orbit_pagamentos", "fieldtype": "Table", "label": "Pagamentos",
-                                        "options": "Pagamento do Recibo", "insert_after": "orbit_tipo_doc",
-                                        "no_copy": 1, "module": "Orbit"})
+        for dt in [x for x in ("Sales Invoice", "Purchase Invoice") if x in campos]:
+            campos[dt].append({"fieldname": "orbit_pagamentos", "fieldtype": "Table", "label": "Pagamentos",
+                               "options": "Pagamento do Recibo", "insert_after": "orbit_tipo_doc",
+                               "no_copy": 1, "module": "Orbit"})
     create_custom_fields(campos, update=True)
     frappe.db.sql("""update `tabSales Invoice` set orbit_tipo_doc = 'Fatura-recibo'
                      where is_pos = 1 and ifnull(orbit_tipo_doc, '') = ''""")
@@ -175,3 +195,50 @@ def pagamentos_do_documento(si) -> list:
              "id": frappe.db.get_value("Mode of Payment", p.metodo, "orbit_metodo_programa") or "",
              "data": str(p.data or si.posting_date), "valor": flt(p.valor), "observacoes": p.observacoes or ""}
             for p in (si.get("orbit_pagamentos") or [])]
+
+
+# ── documentos de fornecedor (L4, 26-12-2026): before_validate / before_submit / on_submit da Purchase Invoice ──
+def antes_de_validar_compra(doc, method=None):
+    t = (doc.get("orbit_tipo_doc") or "").strip()
+    if cint(doc.get("is_return")):
+        if t:
+            doc.orbit_tipo_doc = ""   # a devolução é a nota de crédito do fornecedor
+        return
+    if t == "Fatura simplificada":
+        doc.due_date = doc.posting_date
+        if doc.meta.has_field("payment_terms_template"):
+            doc.payment_terms_template = None
+            doc.set("payment_schedule", [])
+        for p in doc.get("orbit_pagamentos") or []:
+            if not p.data:
+                p.data = doc.posting_date
+    elif doc.get("orbit_pagamentos"):
+        doc.set("orbit_pagamentos", [])   # só a simplificada traz os pagamentos no documento
+
+
+def antes_de_submeter_compra(doc, method=None):
+    if _do_programa(doc) or tipo_compra(doc) != "fatura_simplificada":
+        return
+    pago = round(sum(flt(p.valor) for p in (doc.get("orbit_pagamentos") or [])), 2)
+    total = round(_total(doc), 2)
+    if not doc.get("orbit_pagamentos"):
+        frappe.throw(_("Insira os pagamentos da fatura simplificada de fornecedor (método, data e valor)."))
+    if abs(pago - total) > 0.01:
+        frappe.throw(_("Os pagamentos somam {0} e a fatura simplificada de fornecedor tem {1}: têm de ser iguais.").format(
+            frappe.format_value(pago, "Currency"), frappe.format_value(total, "Currency")))
+
+
+def ao_finalizar_compra(doc, method=None):
+    """Fatura simplificada de fornecedor: os pagamentos ficam num pagamento ao fornecedor ligado a ela."""
+    if _do_programa(doc) or tipo_compra(doc) != "fatura_simplificada" or not doc.get("orbit_pagamentos"):
+        return
+    aberto = flt(frappe.db.get_value("Purchase Invoice", doc.name, "outstanding_amount"))
+    if aberto <= 0.004:
+        return
+    from orbit.faturacao import recibos
+    pagamentos = [{"metodo": p.metodo, "data": str(p.data or doc.posting_date), "valor": flt(p.valor),
+                   "observacoes": p.observacoes or ""} for p in doc.orbit_pagamentos]
+    pago = round(sum(p["valor"] for p in pagamentos), 2)
+    recibos.gravar("fornecedor", doc.supplier, str(doc.posting_date), [{"name": doc.name, "valor": min(aberto, pago)}],
+                   pagamentos, 0, observacoes=f"Pagamento da fatura simplificada de fornecedor {doc.bill_no or doc.name}",
+                   submeter=1)
