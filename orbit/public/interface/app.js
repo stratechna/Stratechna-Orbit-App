@@ -5355,6 +5355,383 @@ const ErpImportacoes = {
   </div></div>`,
 };
 
+// ── Stocks ao estilo do Moloni (L6, 26-12-2026): Controlo de stocks, Notas de quebra, Entradas e Saídas de inventário,
+//    Movimentos em massa, Contagens de existências (orbit/interface/stocks.py) ─────────────────────────────────────
+const apiSt = (m, a = {}, post = false) => api("stocks." + m, a, post);
+const urlSt = (m, a = {}) => "/api/method/orbit.interface.stocks." + m + "?" + new URLSearchParams(Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined && v !== null && v !== ""))).toString();
+const stQtd = (v, u) => new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 3 }).format(v || 0) + (u ? " " + u : "");
+const ST_FILTRO_ART = JSON.stringify({ is_stock_item: 1, disabled: 0, has_variants: 0 });
+const ST_TIPOS = { quebra: "Notas de quebra", entrada: "Entradas de inventário", saida: "Saídas de inventário", movimento: "Histórico de movimentos" };
+const ST_NOVO = { quebra: "Adicionar nota de quebra", entrada: "Adicionar Entrada de Inventário", saida: "Adicionar Saída de Inventário", movimento: "Inserção manual" };
+
+// Movimentos de um artigo (a linha aberta do Controlo de stocks) e «Adicionar movimento»
+const StMovimentos = {
+  components: { TmPaginas },
+  props: ["item", "designacao"], emits: ["mudou"],
+  setup(props, { emit }) {
+    const d = ref(null), pagina = ref(1), verExp = ref(false), novo = ref(null), info = ref(null), a = ref(false);
+    const carregar = async () => { d.value = await apiSt("movimentos", { item: props.item, pagina: pagina.value, por_pagina: 10 }); };
+    onMounted(carregar);
+    const ir = (p) => { pagina.value = p; carregar(); };
+    const exportar = (f) => { verExp.value = false; window.open(urlSt("movimentos_exportar", { item: props.item, formato: f }), "_blank"); };
+    const abrirNovo = async () => { novo.value = { ordem: "Entrada", data: new Date().toISOString().slice(0, 10), armazem: "", qtd: 1, custo: "", obs: "", series: [], seriesTxt: "" };
+      const c = await apiSt("doc", { tipo: "movimento" }); novo.value.armazens = c.armazens; novo.value.armazem = c.armazem || (c.armazens[0] || {}).v || ""; await lerArtigo(); };
+    const lerArtigo = async () => { if (!novo.value) return; info.value = await apiSt("artigo_linha", { item: props.item, armazem: novo.value.armazem });
+      if (novo.value.custo === "" || novo.value.custo == null) novo.value.custo = info.value.custo; };
+    const gravar = async () => { const n = novo.value; a.value = true;
+      try {
+        const series = info.value?.serie ? (n.ordem === "Entrada" ? n.seriesTxt.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean) : n.series) : [];
+        const qtd = info.value?.serie ? series.length : n.qtd;
+        await apiSt("gravar_doc", { tipo: "movimento", finalizar: 1, dados: JSON.stringify({ ordem: n.ordem, data: n.data, armazem: n.armazem, obs: n.obs,
+          linhas: [{ item: props.item, qtd, custo: n.ordem === "Entrada" ? n.custo : null, series }] }) }, true);
+        toast("Movimento registado"); novo.value = null; pagina.value = 1; carregar(); emit("mudou");
+      } finally { a.value = false; } };
+    const ST_DE = { "Nota de quebra": "quebra", "Entrada de inventário": "entrada", "Saída de inventário": "saida" };
+    const ligar = (m) => m.doctype === "Stock Entry" ? "#/stock-doc/" + (ST_DE[m.tipo] || "movimento") + "/" + encodeURIComponent(m.name)
+      : m.doctype === "Stock Reconciliation" ? "#/contagem/" + encodeURIComponent(m.name) : irErp(m.doctype, m.name);
+    return { d, pagina, verExp, novo, info, a, ir, exportar, abrirNovo, lerArtigo, gravar, ligar, irErp, tmMoeda, tmData, stQtd };
+  },
+  template: `<div class="st-movs">
+    <div class="st-movs-cab"><b>Movimentos - {{ designacao }}</b>
+      <span class="tm-bts"><span class="reg-menu"><button class="btn sm" @click="verExp=!verExp">Exportar ⌄</button>
+        <div v-if="verExp" class="cartao reg-menu-lista" style="right:0;left:auto" @click.stop><button @click="exportar('csv')">Exportar CSV</button><button @click="exportar('pdf')">Exportar PDF</button></div></span>
+        <button class="btn sm escuro" @click="abrirNovo">Adicionar movimento ⊕</button></span></div>
+    <div class="lm-tabela"><table class="st-movs-t">
+      <thead><tr><th>Data</th><th>Tipo</th><th>Ordem</th><th>Armazém</th><th>Observações</th><th>Utilizador</th><th>Última alteração</th>
+        <th class="num">Valor custo</th><th class="num">Valor unit.</th><th class="num">Qtd.</th><th class="num">Valor Total</th><th class="num">Stock acumulado</th></tr></thead>
+      <tbody><tr v-for="(m,i) in (d?.linhas||[])" :key="i">
+        <td>{{ tmData(m.data) }} {{ m.data.slice(11) }}</td>
+        <td><a :href="ligar(m)">{{ m.tipo }} {{ m.numero }}</a><div v-if="m.parte" class="sub">{{ m.parte }}</div></td>
+        <td><span class="st-ordem" :class="m.ordem==='Entrada' ? 'ent' : 'sai'">{{ m.ordem }}</span></td>
+        <td>{{ m.armazem }}</td><td class="sub">{{ m.obs || '---' }}</td><td>{{ m.utilizador }}</td><td class="sub">{{ tmData(m.alterado) }} {{ m.alterado.slice(11) }}</td>
+        <td class="num">{{ tmMoeda(m.custo) }}</td><td class="num">{{ tmMoeda(m.unit) }}</td><td class="num">{{ stQtd(m.qtd, d.unidade) }}</td>
+        <td class="num">{{ tmMoeda(m.total) }}</td><td class="num"><b>{{ stQtd(m.acumulado, d.unidade) }}</b></td></tr>
+        <tr v-if="d && !d.linhas.length"><td colspan="12" class="sub" style="text-align:center;padding:16px">Este artigo ainda não tem movimentos.</td></tr>
+        <tr v-if="!d"><td colspan="12" class="sub" style="text-align:center;padding:16px">A carregar…</td></tr></tbody></table></div>
+    <TmPaginas v-if="d && d.total > 10" :pagina="pagina" :total="d.total" :por="10" @ir="ir"/>
+    <div v-if="novo" class="modal-fundo" @click.self="novo=null"><div class="modal cartao" style="max-width:520px">
+      <h3 style="margin-top:0">Adicionar movimento — {{ designacao }}</h3>
+      <div class="tm-f"><span class="tm-r">Ordem</span><div class="tm-radios"><label><input type="radio" value="Entrada" v-model="novo.ordem"> Entrada</label><label><input type="radio" value="Saída" v-model="novo.ordem"> Saída</label></div></div>
+      <div class="tm-f"><span class="tm-r">Data</span><input type="date" v-model="novo.data"></div>
+      <div class="tm-f"><span class="tm-r">Armazém</span><select v-model="novo.armazem" @change="lerArtigo"><option v-for="w in novo.armazens" :key="w.v" :value="w.v">{{ w.r }}</option></select></div>
+      <div v-if="info" class="tm-f"><span class="tm-r">Stock no armazém</span><span style="padding-top:7px">{{ stQtd(info.stock, info.unidade) }}</span></div>
+      <template v-if="info && info.serie">
+        <div v-if="novo.ordem==='Entrada'" class="tm-f"><span class="tm-r">Números de série</span><div><textarea v-model="novo.seriesTxt" rows="3" placeholder="Um por linha"></textarea><div class="tm-dica sub">A quantidade é o número de séries indicadas.</div></div></div>
+        <div v-else class="tm-f"><span class="tm-r">Números de série</span><div class="st-series"><label v-for="s in info.series_disp" :key="s" class="chk-col"><input type="checkbox" :value="s" v-model="novo.series"> {{ s }}</label><span v-if="!info.series_disp.length" class="sub">Nenhum número de série em stock neste armazém.</span></div></div>
+      </template>
+      <div v-else class="tm-f"><span class="tm-r">Quantidade</span><input type="number" min="0" step="any" v-model.number="novo.qtd"></div>
+      <div v-if="novo.ordem==='Entrada'" class="tm-f"><span class="tm-r">Valor custo unit.</span><input type="number" min="0" step="any" v-model.number="novo.custo"></div>
+      <div class="tm-f"><span class="tm-r">Observações</span><textarea v-model="novo.obs" rows="2"></textarea></div>
+      <div class="reg-botoes"><button class="btn" @click="novo=null">Cancelar</button><button class="btn prim" :disabled="a" @click="gravar">{{ a ? 'A gravar…' : 'Adicionar movimento' }}</button></div>
+    </div></div>
+  </div>`,
+};
+
+// Controlo de stocks
+const ErpControloStocks = {
+  components: { TmPaginas, StMovimentos },
+  setup() {
+    const d = ref(null), r = ref(null), verResumo = ref(true), q = ref(""), qA = ref(""), filtro = ref("todos"), armazem = ref(""), pagina = ref(1), ordem = ref("item_name");
+    const aberto = ref(""), verExp = ref(false), verInv = ref(false), verMassa = ref(false), aR = ref(false);
+    const carregar = async () => { d.value = await apiSt("controlo", { q: qA.value, filtro: filtro.value, armazem: armazem.value, pagina: pagina.value, ordem: ordem.value }); };
+    const lerResumo = async (atualizar) => { aR.value = true; try { r.value = await apiSt("resumo", { atualizar: atualizar ? 1 : 0 }); } finally { aR.value = false; } };
+    onMounted(() => { carregar(); lerResumo(false); });
+    const pesquisar = () => { qA.value = q.value; pagina.value = 1; carregar(); };
+    const ir = (p) => { pagina.value = p; aberto.value = ""; carregar(); };
+    const ordenar = (k) => { ordem.value = ordem.value === k ? "-" + k : k; carregar(); };
+    const exportar = (f) => { verExp.value = false; window.open(urlSt("controlo_exportar", { formato: f, q: qA.value, filtro: filtro.value, armazem: armazem.value }), "_blank"); };
+    const quando = computed(() => { const t = r.value?.quando; if (!t) return ""; const hoje = new Date().toISOString().slice(0, 10);
+      return (t.slice(0, 10) === hoje ? "Hoje" : tmData(t)) + " às " + t.slice(11, 16); });
+    const mudou = () => { carregar(); lerResumo(true); };
+    return { d, r, verResumo, q, filtro, armazem, pagina, ordem, aberto, verExp, verInv, verMassa, aR, carregar, lerResumo, pesquisar, ir, ordenar, exportar, quando, mudou, irErp, tmMoeda, stQtd };
+  },
+  template: `<div class="tm"><div class="tm-corpo">
+    <div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/">Painel Principal</a> › Controlo de stocks</div><h1>Controlo de stocks</h1></div>
+        <div class="tm-bts">
+          <span class="reg-menu"><button class="btn" @click="verInv=!verInv">Exportar inventário ⌄</button>
+            <div v-if="verInv" class="cartao reg-menu-lista" style="right:0;left:auto" @click.stop><a href="#/erp-stock" @click="verInv=false">Inventário em PDF (com a marca)</a><a href="#/erp-stock" @click="verInv=false">Folha de contagem</a><a href="#/erp-stock" @click="verInv=false">Ficheiro de inventário para a AT</a></div></span>
+          <span class="reg-menu"><button class="btn prim" @click="verMassa=!verMassa">Movimentos em massa ⌄</button>
+            <div v-if="verMassa" class="cartao reg-menu-lista" style="right:0;left:auto" @click.stop><a href="#/stock-doc/movimento/novo" @click="verMassa=false">Inserção manual</a><a href="#/stock-docs/movimento" @click="verMassa=false">Histórico de movimentos</a></div></span></div></div>
+      <div class="cartao st-resumo"><button class="st-resumo-t" @click="verResumo=!verResumo">{{ verResumo ? '⌃' : '⌄' }} Resumo</button>
+        <div v-if="verResumo" class="st-resumo-c">
+          <div class="st-cartoes"><div class="st-c"><span class="sub">Valor existências</span><b>{{ r ? tmMoeda(r.valor) : '…' }}</b></div>
+            <div class="st-c"><span class="sub">Valor realizável</span><b class="st-azul">{{ r ? tmMoeda(r.realizavel) : '…' }}</b></div></div>
+          <a href="" class="st-atualizar" @click.prevent="lerResumo(true)">{{ aR ? 'A atualizar…' : 'Atualizar valores ↻' }}</a>
+          <div class="sub st-quando">Última Atualização: {{ quando }} · valor existências ao custo (método de custeio do Orbit); valor realizável = stock × preço de venda sem IVA</div></div></div>
+      <div class="tm-pesq"><span class="tm-pesq-t">Pesquisa simples</span>
+        <div class="tm-pesq-l"><select v-model="filtro" @change="pagina=1; carregar()"><option v-for="(t,k) in (d?.filtros||{todos:'Todos os artigos'})" :key="k" :value="k">{{ t }}</option></select>
+          <select v-model="armazem" @change="pagina=1; carregar()"><option value="">Todos os armazéns</option><option v-for="w in (d?.armazens||[])" :key="w.v" :value="w.v">{{ w.r }}</option></select>
+          <input v-model="q" placeholder="Referência, designação ou EAN" @keyup.enter="pesquisar"><button class="btn prim" @click="pesquisar">Pesquisar</button></div></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||30" @ir="ir"/>
+        <span class="reg-menu"><button class="btn escuro" @click="verExp=!verExp">Exportar ⌄</button>
+          <div v-if="verExp" class="cartao reg-menu-lista" style="right:0;left:auto" @click.stop><button @click="exportar('csv')">Exportar CSV</button><button @click="exportar('pdf')">Exportar PDF</button></div></span></div>
+      <div class="lm-tabela tm-tab"><table class="st-tab">
+        <thead><tr><th class="ord" @click="ordenar('item_name')">Artigo</th><th class="num">Custo valorizado</th><th class="num">Preço venda unit.</th>
+          <th class="num ord" @click="ordenar('valor')" title="Stock ao custo">Valor existências ⓘ</th><th class="num" title="Stock × preço de venda sem IVA">Valor realizável ⓘ</th><th class="num ord" @click="ordenar('stock')">Stock</th></tr></thead>
+        <tbody><template v-for="l in (d?.linhas||[])" :key="l.name">
+          <tr class="st-art" :class="{aberto: aberto===l.name}" @click="aberto = aberto===l.name ? '' : l.name">
+            <td><div class="st-art-c"><span class="st-seta">{{ aberto===l.name ? '⌃' : '⌄' }}</span><img v-if="l.imagem" :src="l.imagem" alt="" loading="lazy"><span v-else class="st-sem-img"></span>
+              <div><a :href="irErp('Item', l.name)" @click.stop>{{ l.designacao }}</a><div class="sub">Referência: {{ l.referencia }}</div>
+                <div class="sub">Categoria: <a :href="'#/artigos-categoria/'+encodeURIComponent(l.categoria)" @click.stop>{{ l.categoria }}</a></div><div v-if="l.ean" class="sub">Código EAN: {{ l.ean }}</div></div></div></td>
+            <td class="num">{{ tmMoeda(l.custo) }}</td><td class="num">{{ tmMoeda(l.preco) }}</td><td class="num">{{ tmMoeda(l.valor) }}</td><td class="num">{{ tmMoeda(l.realizavel) }}</td>
+            <td class="num"><b :class="l.stock > 0 ? 'st-pos' : l.stock < 0 ? 'st-neg' : 'sub'">{{ stQtd(l.stock, l.unidade) }}</b></td></tr>
+          <tr v-if="aberto===l.name" class="st-aberta"><td colspan="6"><StMovimentos :item="l.name" :designacao="l.designacao" @mudou="mudou"/></td></tr>
+        </template>
+        <tr v-if="d && !d.linhas.length"><td colspan="6" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</td></tr>
+        <tr v-if="!d"><td colspan="6" class="sub" style="text-align:center;padding:24px">A carregar…</td></tr></tbody></table></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||30" @ir="ir"/></div>
+    </div>
+    <aside class="tm-lado"><h3>Documentos de stock</h3><a href="#/stock-docs/quebra">Notas de quebra</a><a href="#/stock-docs/entrada">Entradas de inventário</a><a href="#/stock-docs/saida">Saídas de inventário</a>
+      <h3>Contagens</h3><a href="#/contagens">Contagens de existências</a><a href="#/erp-stock">Folha de contagem</a>
+      <h3>Atalhos</h3><a href="#/categorias">Categorias & Artigos</a><a href="#/erp-stock">Stock por armazém</a><a href="#/erp-l/Stock Ledger Entry">Livro de stock do ERP</a></aside>
+  </div></div>`,
+};
+
+// Notas de quebra · Entradas de inventário · Saídas de inventário · Histórico de movimentos — listagem
+const ErpDocsStock = {
+  components: { TmPaginas },
+  props: ["tipo"],
+  setup(props) {
+    const d = ref(null), q = ref(""), qA = ref(""), verAv = ref(false), ini = ref(""), fim = ref(""), estados = ref([]), pagina = ref(1), sel = ref([]);
+    const carregar = async () => { d.value = await apiSt("docs", { tipo: props.tipo, q: qA.value, inicio: ini.value, fim: fim.value, estados: JSON.stringify(estados.value), pagina: pagina.value }); sel.value = []; };
+    onMounted(carregar);
+    const pesquisar = () => { qA.value = q.value; pagina.value = 1; carregar(); };
+    const ir = (p) => { pagina.value = p; carregar(); };
+    const periodo = (v) => { const h = new Date(), f = (x) => x.toISOString().slice(0, 10); let a, b = h;
+      if (v === "hoje") a = h; else if (v === "mes") a = new Date(h.getFullYear(), h.getMonth(), 1); else if (v === "30") a = new Date(h - 30 * 864e5);
+      else if (v === "ano") a = new Date(h.getFullYear(), 0, 1); else if (v === "mes_ant") { a = new Date(h.getFullYear(), h.getMonth() - 1, 1); b = new Date(h.getFullYear(), h.getMonth(), 0); } else return;
+      ini.value = f(a); fim.value = f(b); };
+    const rascunhos = computed(() => (d.value?.linhas || []).filter((l) => l.docstatus === 0).map((l) => l.name));
+    const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} rascunho(s)?`)) return;
+      const r = await apiSt("eliminar_docs", { nomes: JSON.stringify(sel.value) }, true); toast(`${r.eliminados.length} eliminado(s)`); carregar(); };
+    return { d, q, verAv, ini, fim, estados, pagina, sel, pesquisar, ir, periodo, rascunhos, eliminar, ST_TIPOS, ST_NOVO, urlSt, tmMoeda, tmData };
+  },
+  template: `<div class="tm"><div class="tm-corpo">
+    <div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/controlo-stocks">Stocks</a> › {{ ST_TIPOS[tipo] }}</div><h1>{{ ST_TIPOS[tipo] }}</h1>
+        <div class="sub">{{ tipo==='movimento' ? 'Nesta secção pode consultar os movimentos de stock inseridos à mão' : 'Nesta secção pode administrar as ' + ST_TIPOS[tipo].toLowerCase() }}</div></div>
+        <button class="btn" :class="{escuro: verAv}" @click="verAv=!verAv">{{ verAv ? 'Pesquisa simples' : 'Pesquisa avançada' }}</button></div>
+      <div class="tm-pesq"><span class="tm-pesq-t">Pesquisa simples</span>
+        <div class="tm-pesq-l"><label>Insira palavras para pesquisar</label><input v-model="q" placeholder="N.º, observações, motivo ou artigo" @keyup.enter="pesquisar"><button class="btn prim" @click="pesquisar">Pesquisar</button></div></div>
+      <div v-if="verAv" class="cartao tm-av">
+        <div class="tm-f"><span class="tm-r">Intervalo de datas</span><div class="tm-cp">Início <input type="date" v-model="ini"> Fim <input type="date" v-model="fim"> Ou
+          <select @change="periodo($event.target.value)"><option value="">Escolha uma opção</option><option value="hoje">Hoje</option><option value="mes">Este mês</option><option value="30">Últimos 30 dias</option><option value="mes_ant">Mês anterior</option><option value="ano">Este ano</option></select></div></div>
+        <div class="tm-f"><span class="tm-r">Estado</span><div class="tm-radios"><label><input type="checkbox" :value="0" v-model="estados"> Rascunho</label><label><input type="checkbox" :value="1" v-model="estados"> Fechado</label><label><input type="checkbox" :value="2" v-model="estados"> Anulado</label></div></div>
+        <div class="reg-botoes"><button class="btn" @click="ini='';fim='';estados=[];q='';pesquisar()">Todos os documentos</button><button class="btn prim" @click="pesquisar">Pesquisar</button></div></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||40" @ir="ir"/>
+        <div class="tm-bts"><a class="btn prim" :href="'#/stock-doc/'+tipo+'/novo'">{{ ST_NOVO[tipo] }}</a><button class="btn" :disabled="!sel.length" @click="eliminar">Eliminar</button></div></div>
+      <div class="lm-tabela tm-tab"><table>
+        <thead><tr><th>N.º</th><th>Data</th><th v-if="tipo==='movimento'">Ordem</th><th>Armazém</th><th class="num">Artigos</th><th>{{ tipo==='quebra' ? 'Motivo' : 'Observações' }}</th>
+          <th class="num">Total (custo)</th><th>Estado</th><th>Utilizador</th><th>Ações</th><th class="tm-elim">Eliminar</th></tr></thead>
+        <tbody><tr v-for="l in (d?.linhas||[])" :key="l.name">
+          <td><a :href="'#/stock-doc/'+tipo+'/'+encodeURIComponent(l.name)"><b>{{ l.name }}</b></a><div v-if="l.do_programa" class="sub">do programa de faturação</div></td>
+          <td>{{ tmData(l.data) }}</td><td v-if="tipo==='movimento'"><span class="st-ordem" :class="l.ordem==='Entrada' ? 'ent' : 'sai'">{{ l.ordem }}</span></td>
+          <td>{{ l.armazem }}</td><td class="num">{{ l.artigos }}</td><td class="sub">{{ l.obs || '---' }}</td><td class="num">{{ tmMoeda(l.total) }}</td>
+          <td><span class="lm-estado" :class="'e'+l.docstatus">{{ l.estado }}</span></td><td>{{ l.utilizador }}</td>
+          <td><a :href="'#/stock-doc/'+tipo+'/'+encodeURIComponent(l.name)">Ver</a> · <a :href="urlSt('doc_pdf', {name: l.name})" target="_blank">PDF</a></td>
+          <td class="tm-elim"><input v-if="l.docstatus===0" type="checkbox" :value="l.name" v-model="sel" :aria-label="'Eliminar '+l.name"><span v-else class="sub">---</span></td></tr>
+          <tr v-if="d && !d.linhas.length"><td colspan="11" class="sub" style="text-align:center;padding:28px"><b>Pronto para emitir documentos?</b><br>Ainda não existe nenhum. Para começar, escolha «{{ ST_NOVO[tipo] }}».</td></tr>
+          <tr v-if="!d"><td colspan="11" class="sub" style="text-align:center;padding:24px">A carregar…</td></tr></tbody></table></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||40" @ir="ir"/></div>
+    </div>
+    <aside class="tm-lado"><h3>Stocks</h3><a href="#/controlo-stocks">Controlo de stocks</a><a href="#/stock-docs/quebra">Notas de quebra</a><a href="#/stock-docs/entrada">Entradas de inventário</a>
+      <a href="#/stock-docs/saida">Saídas de inventário</a><a href="#/stock-docs/movimento">Histórico de movimentos</a><a href="#/contagens">Contagens de existências</a></aside>
+  </div></div>`,
+};
+
+// Um documento de stock: criar, gravar rascunho, finalizar, ver, anular
+const ErpDocStock = {
+  components: { ErpLigacao },
+  props: ["tipo", "nome"],
+  setup(props) {
+    const d = ref(null), a = ref(false), novoArt = ref("");
+    const carregar = async () => { const r = await apiSt("doc", { tipo: props.tipo, name: props.nome && props.nome !== "novo" ? props.nome : undefined });
+      r.linhas = r.linhas.map((l) => ({ ...l, seriesTxt: (l.series || []).join("\n"), disp: null })); d.value = r;
+      if (r.docstatus === 0) for (const l of r.linhas) if (l.serie && saida.value) lerDisp(l); };
+    onMounted(carregar);
+    const ro = computed(() => !d.value || d.value.docstatus !== 0 || !d.value.pode_escrever);
+    const saida = computed(() => d.value && (props.tipo === "movimento" ? d.value.ordem === "Saída" : props.tipo !== "entrada"));
+    const lerDisp = async (l) => { const r = await apiSt("artigo_linha", { item: l.item, armazem: d.value.armazem }); l.disp = r.series_disp; l.stock = r.stock; };
+    watch(novoArt, async (v) => { if (!v) return; const r = await apiSt("artigo_linha", { item: v, armazem: d.value.armazem });
+      const l = { item: r.item, designacao: r.designacao, unidade: r.unidade, qtd: r.serie ? 0 : 1, custo: r.custo, serie: r.serie, series: [], seriesTxt: "", disp: r.series_disp, stock: r.stock };
+      d.value.linhas.push(l); setTimeout(() => (novoArt.value = ""), 0); });
+    watch(() => d.value?.armazem, (w, antes) => { if (!antes || !d.value || ro.value) return; for (const l of d.value.linhas) { l.series = []; if (l.serie) lerDisp(l); } });
+    const seriesDe = (l) => l.serie ? (saida.value ? l.series : l.seriesTxt.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean)) : [];
+    const qtdDe = (l) => l.serie ? seriesDe(l).length : (Number(l.qtd) || 0);
+    const total = computed(() => (d.value?.linhas || []).reduce((s, l) => s + qtdDe(l) * (Number(l.custo) || 0), 0));
+    const gravar = async (finalizar) => { if (finalizar && !confirm(`Fechar ${d.value.nome_doc.toLowerCase()}? O stock é atualizado e o documento deixa de se poder alterar (só anular).`)) return;
+      a.value = true;
+      try { const dados = { name: d.value.name, data: d.value.data, armazem: d.value.armazem, ordem: d.value.ordem, obs: d.value.obs, motivo: d.value.motivo,
+          linhas: d.value.linhas.map((l) => ({ item: l.item, qtd: qtdDe(l), custo: l.custo, series: seriesDe(l) })) };
+        const r = await apiSt("gravar_doc", { tipo: props.tipo, dados: JSON.stringify(dados), finalizar: finalizar ? 1 : 0 }, true);
+        toast(finalizar ? "Documento fechado" : "Rascunho guardado");
+        const alvo = "#/stock-doc/" + props.tipo + "/" + encodeURIComponent(r.name); if (location.hash !== alvo) location.hash = alvo; else carregar();
+      } finally { a.value = false; } };
+    const anular = async () => { if (!confirm("Anular este documento? Os movimentos de stock são revertidos.")) return; await apiSt("anular_doc", { name: d.value.name }, true); toast("Documento anulado"); carregar(); };
+    const tirar = (i) => d.value.linhas.splice(i, 1);
+    return { d, a, novoArt, ro, saida, total, gravar, anular, tirar, qtdDe, seriesDe, ST_FILTRO_ART, ST_TIPOS, urlSt, irErp, tmMoeda, stQtd };
+  },
+  template: `<div class="tm"><div v-if="d" class="tm-corpo">
+    <div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/controlo-stocks">Stocks</a> › <a :href="'#/stock-docs/'+tipo">{{ ST_TIPOS[tipo] }}</a> › {{ d.name || 'Novo' }}</div>
+        <h1>{{ d.name ? d.nome_doc + ' ' + d.name : (tipo==='movimento' ? 'Inserção manual de movimentos' : 'Criar ' + d.nome_doc) }} <span v-if="d.name" class="lm-estado" :class="'e'+d.docstatus" style="font-size:12px;vertical-align:middle">{{ d.estado }}</span></h1></div>
+        <div class="tm-bts" v-if="!ro"><a class="btn" :href="'#/stock-docs/'+tipo">Cancelar</a><button class="btn" :disabled="a" @click="gravar(false)">Guardar rascunho</button><button class="btn prim" :disabled="a || !d.linhas.length" @click="gravar(true)">Guardar e finalizar</button></div>
+        <div class="tm-bts" v-else><a class="btn" :href="urlSt('doc_pdf', {name: d.name})" target="_blank">PDF</a><button v-if="d.pode_anular" class="btn" @click="anular">Anular</button></div></div>
+      <div v-if="d.do_programa" class="tm-nota">Movimento feito no programa de faturação e trazido para o Orbit.</div>
+      <div class="tm-form"><h2>Dados do documento</h2>
+        <div class="tm-f"><span class="tm-r">Data <span class="tm-obr">(*)</span></span><input type="date" v-model="d.data" :disabled="ro"></div>
+        <div v-if="tipo==='movimento'" class="tm-f"><span class="tm-r">Ordem</span><div class="tm-radios"><label><input type="radio" value="Entrada" v-model="d.ordem" :disabled="ro || d.linhas.length"> Entrada</label><label><input type="radio" value="Saída" v-model="d.ordem" :disabled="ro || d.linhas.length"> Saída</label></div></div>
+        <div class="tm-f"><span class="tm-r">Armazém <span class="tm-obr">(*)</span></span><select v-model="d.armazem" :disabled="ro"><option v-for="w in d.armazens" :key="w.v" :value="w.v">{{ w.r }}</option></select></div>
+        <div v-if="tipo==='quebra'" class="tm-f"><span class="tm-r">Motivo da quebra <span class="tm-obr">(*)</span></span><textarea v-model="d.motivo" rows="2" :disabled="ro" placeholder="Ex.: danificado no transporte, fora de validade, furto"></textarea></div>
+        <div class="tm-f"><span class="tm-r">Observações</span><textarea v-model="d.obs" rows="2" :disabled="ro"></textarea></div></div>
+      <h2 style="font-size:17px;margin:8px 0">Artigos</h2>
+      <div class="lm-tabela"><table class="st-linhas">
+        <thead><tr><th>Artigo</th><th>Designação</th><th class="num">Qtd.</th><th class="num">Custo unit.</th><th class="num">Total</th><th v-if="!ro"></th></tr></thead>
+        <tbody><tr v-for="(l,i) in d.linhas" :key="i">
+          <td><a :href="irErp('Item', l.item)">{{ l.item }}</a></td>
+          <td>{{ l.designacao }}<div v-if="saida && !ro && l.stock !== undefined" class="sub">Em stock: {{ stQtd(l.stock, l.unidade) }}</div>
+            <div v-if="l.serie" class="st-series-l"><template v-if="ro"><span class="sub">N.º de série: {{ (l.series||[]).join(', ') || '—' }}</span></template>
+              <template v-else-if="saida"><span class="sub">Números de série a dar saída:</span><div class="st-series"><label v-for="s in (l.disp||[])" :key="s" class="chk-col"><input type="checkbox" :value="s" v-model="l.series"> {{ s }}</label><span v-if="l.disp && !l.disp.length" class="tm-erro">Nenhum em stock neste armazém.</span></div></template>
+              <template v-else><textarea v-model="l.seriesTxt" rows="2" placeholder="Números de série, um por linha"></textarea></template></div></td>
+          <td class="num"><input v-if="!ro && !l.serie" type="number" min="0" step="any" v-model.number="l.qtd" class="st-num"><span v-else>{{ stQtd(qtdDe(l), l.unidade) }}</span></td>
+          <td class="num"><input v-if="!ro && !saida" type="number" min="0" step="any" v-model.number="l.custo" class="st-num"><span v-else>{{ tmMoeda(l.custo) }}</span></td>
+          <td class="num">{{ tmMoeda(qtdDe(l) * (Number(l.custo)||0)) }}</td>
+          <td v-if="!ro"><button class="btn sm" @click="tirar(i)" title="Tirar a linha">✕</button></td></tr>
+          <tr v-if="!ro"><td colspan="6"><div class="st-acr"><span class="sub">Acrescentar artigo:</span><ErpLigacao v-model="novoArt" alvo="Item" :filtros="ST_FILTRO_ART"/></div></td></tr>
+          <tr v-if="ro && !d.linhas.length"><td colspan="6" class="sub" style="text-align:center">Sem artigos.</td></tr></tbody>
+        <tfoot><tr><td colspan="4" class="num"><b>Total ao custo</b></td><td class="num"><b>{{ tmMoeda(total) }}</b></td><td v-if="!ro"></td></tr></tfoot></table></div>
+      <div v-if="saida && !ro" class="tm-dica sub">Na saída o custo é o do método de custeio do Orbit, calculado ao fechar.</div>
+      <div class="tm-fim" v-if="!ro"><a class="btn" :href="'#/stock-docs/'+tipo">Cancelar</a><button class="btn" :disabled="a" @click="gravar(false)">Guardar rascunho</button><button class="btn prim" :disabled="a || !d.linhas.length" @click="gravar(true)">Guardar e finalizar</button></div>
+    </div>
+    <aside class="tm-lado"><template v-if="d.name"><h3>Informação</h3><div class="sub">Criado: {{ d.criado }}</div><div class="sub">Alterado: {{ d.alterado }}</div></template>
+      <h3>Atalhos</h3><a :href="'#/stock-docs/'+tipo">{{ ST_TIPOS[tipo] }}</a><a href="#/controlo-stocks">Controlo de stocks</a>
+      <a v-if="d.name" :href="irErp('Stock Entry', d.name) + '/completa'">Ficha completa do ERP</a></aside>
+  </div><div v-else class="sub" style="padding:24px">A carregar…</div></div>`,
+};
+
+// Contagens de existências — listagem
+const ErpContagens = {
+  components: { TmPaginas },
+  setup() {
+    const d = ref(null), ini = ref(""), fim = ref(""), ops = ref([]), est = ref([]), tits = ref([]), seg = ref(""), pagina = ref(1), sel = ref([]), nova = ref(null);
+    const args = () => ({ inicio: ini.value, fim: fim.value, operadores: JSON.stringify(ops.value), estados: JSON.stringify(est.value), titulos: JSON.stringify(tits.value) });
+    const carregar = async () => { d.value = await apiSt("contagens", { ...args(), pagina: pagina.value }); sel.value = []; };
+    onMounted(carregar);
+    const filtrar = () => { pagina.value = 1; carregar(); };
+    const ir = (p) => { pagina.value = p; carregar(); };
+    const periodo = (v) => { const h = new Date(), f = (x) => x.toISOString().slice(0, 10); let a, b = h;
+      if (v === "mes") a = new Date(h.getFullYear(), h.getMonth(), 1); else if (v === "30") a = new Date(h - 30 * 864e5); else if (v === "ano") a = new Date(h.getFullYear(), 0, 1);
+      else if (v === "ano_ant") { a = new Date(h.getFullYear() - 1, 0, 1); b = new Date(h.getFullYear() - 1, 11, 31); } else return; ini.value = f(a); fim.value = f(b); };
+    const exportar = (f) => window.open(urlSt("contagens_exportar", { formato: f, ...args() }), "_blank");
+    const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} contagem(ns) em rascunho?`)) return;
+      const r = await apiSt("eliminar_docs", { nomes: JSON.stringify(sel.value), doctype: "Stock Reconciliation" }, true); toast(`${r.eliminados.length} eliminada(s)`); carregar(); };
+    const abrirNova = () => { nova.value = { armazem: (d.value?.armazens || [])[0]?.v || "", zeros: false }; };
+    const comecar = () => { sessionStorage.setItem("orbit.contagem.nova", JSON.stringify(nova.value)); nova.value = null; location.hash = "#/contagem/nova"; };
+    return { d, ini, fim, ops, est, tits, seg, pagina, sel, nova, filtrar, ir, periodo, exportar, eliminar, abrirNova, comecar, tmMoeda, tmData, stQtd };
+  },
+  template: `<div class="tm"><div class="tm-corpo">
+    <div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/controlo-stocks">Stocks</a> › Contagens de existências</div><h1>Listagem de contagens</h1>
+        <div class="sub">Nesta secção pode consultar todas as contagens de existências</div></div>
+        <button v-if="d?.pode_criar" class="btn prim" @click="abrirNova">Nova contagem</button></div>
+      <div class="cartao tm-av" style="margin-top:12px"><div class="tm-av-t"><b>Filtragem</b></div>
+        <div class="tm-f"><span class="tm-r">Intervalo de datas</span><div class="tm-cp">Início <input type="date" v-model="ini"> Fim <input type="date" v-model="fim"> Ou
+          <select @change="periodo($event.target.value)"><option value="">Escolha uma opção</option><option value="mes">Este mês</option><option value="30">Últimos 30 dias</option><option value="ano">Este ano</option><option value="ano_ant">Ano anterior</option></select></div></div>
+        <div class="st-seg"><button :class="{on: seg==='op'}" @click="seg = seg==='op' ? '' : 'op'">Segmentar por <b>Operador</b> {{ seg==='op' ? '⌃' : '⌄' }}</button>
+          <button :class="{on: seg==='est'}" @click="seg = seg==='est' ? '' : 'est'">Segmentar por <b>Estado</b> {{ seg==='est' ? '⌃' : '⌄' }}</button>
+          <button :class="{on: seg==='tit'}" @click="seg = seg==='tit' ? '' : 'tit'">Segmentar por <b>Título</b> {{ seg==='tit' ? '⌃' : '⌄' }}</button></div>
+        <div v-if="seg==='op'" class="tm-zonas"><label v-for="o in (d?.operadores||[])" :key="o.v" class="chk-col"><input type="checkbox" :value="o.v" v-model="ops"> {{ o.r }}</label><span v-if="!(d?.operadores||[]).length" class="sub">Ainda sem contagens.</span></div>
+        <div v-if="seg==='est'" class="tm-zonas"><label class="chk-col"><input type="checkbox" :value="0" v-model="est"> Rascunho</label><label class="chk-col"><input type="checkbox" :value="1" v-model="est"> Fechado</label><label class="chk-col"><input type="checkbox" :value="2" v-model="est"> Anulado</label></div>
+        <div v-if="seg==='tit'" class="tm-zonas"><label v-for="t in (d?.titulos||[])" :key="t" class="chk-col"><input type="checkbox" :value="t" v-model="tits"> {{ t }}</label><span v-if="!(d?.titulos||[]).length" class="sub">Ainda sem títulos.</span></div>
+        <div class="reg-botoes"><button class="btn" @click="ini='';fim='';ops=[];est=[];tits=[];filtrar()">Limpar</button><button class="btn prim" @click="filtrar">Filtrar</button></div></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||40" @ir="ir"/><button class="btn" :disabled="!sel.length" @click="eliminar">Eliminar</button></div>
+      <div class="lm-tabela tm-tab"><table>
+        <thead><tr><th>N.º</th><th>Título</th><th>Data</th><th>Operador</th><th>Armazéns</th><th class="num">Artigos</th><th class="num">Diferença (qtd.)</th><th class="num">Diferença (valor)</th><th>Estado</th><th class="tm-elim">Eliminar</th></tr></thead>
+        <tbody><tr v-for="l in (d?.linhas||[])" :key="l.name">
+          <td><a :href="'#/contagem/'+encodeURIComponent(l.name)"><b>{{ l.name }}</b></a></td><td>{{ l.titulo || '---' }}</td><td>{{ tmData(l.data) }}</td><td>{{ l.operador }}</td>
+          <td>{{ l.armazens }}</td><td class="num">{{ l.artigos }}</td><td class="num">{{ l.docstatus===1 ? stQtd(l.dif_qtd) : '---' }}</td><td class="num">{{ l.docstatus===1 ? tmMoeda(l.dif_valor) : '---' }}</td>
+          <td><span class="lm-estado" :class="'e'+l.docstatus">{{ l.estado }}</span></td>
+          <td class="tm-elim"><input v-if="l.docstatus===0" type="checkbox" :value="l.name" v-model="sel"><span v-else class="sub">---</span></td></tr>
+          <tr v-if="d && !d.linhas.length"><td colspan="10" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</td></tr>
+          <tr v-if="!d"><td colspan="10" class="sub" style="text-align:center;padding:24px">A carregar…</td></tr></tbody></table></div>
+    </div>
+    <aside class="tm-lado"><h3>Exportar PDF</h3><button class="btn escuro bloco" @click="exportar('pdf')">Listagem</button>
+      <h3>Exportar CSV</h3><button class="btn escuro bloco" @click="exportar('csv')">Listagem</button>
+      <h3>Atalhos</h3><a href="#/erp-stock">Folha de contagem (PDF/CSV)</a><a href="#/controlo-stocks">Controlo de stocks</a></aside>
+  </div>
+  <div v-if="nova" class="modal-fundo" @click.self="nova=null"><div class="modal cartao" style="max-width:480px">
+    <h3 style="margin-top:0">Nova contagem</h3>
+    <label class="tm-modal-campo">Armazém<select v-model="nova.armazem"><option v-for="w in (d?.armazens||[])" :key="w.v" :value="w.v">{{ w.r }}</option></select></label>
+    <label class="chk-col"><input type="checkbox" v-model="nova.zeros"> Incluir os artigos com stock zero neste armazém</label>
+    <div class="reg-botoes"><button class="btn" @click="nova=null">Cancelar</button><button class="btn prim" @click="comecar">Começar a contagem</button></div></div></div>
+  </div>`,
+};
+
+// Uma contagem: a coluna «Contado» (à mão ou a partir do CSV da folha de contagem); ao fechar, o stock acerta
+const ErpContagem = {
+  props: ["nome"],
+  setup(props) {
+    const d = ref(null), a = ref(false), q = ref(""), soDif = ref(false);
+    const carregar = async () => {
+      if (props.nome && props.nome !== "nova") { d.value = await apiSt("contagem", { name: props.nome }); return; }
+      let p = {}; try { p = JSON.parse(sessionStorage.getItem("orbit.contagem.nova") || "{}"); } catch (e) {}
+      d.value = await apiSt("contagem", { armazem: p.armazem || undefined, com_zeros: p.zeros ? 1 : 0 }); };
+    onMounted(carregar);
+    const ro = computed(() => !d.value || d.value.docstatus !== 0 || !d.value.pode_escrever);
+    const dif = (l) => (l.contado === null || l.contado === "" || l.contado === undefined) ? null : Number(l.contado) - Number(l.atual);
+    const vistas = computed(() => (d.value?.linhas || []).filter((l) => (!q.value || (l.item + " " + l.designacao).toLowerCase().includes(q.value.toLowerCase())) && (!soDif.value || (dif(l) !== null && dif(l) !== 0))));
+    const contadas = computed(() => (d.value?.linhas || []).filter((l) => dif(l) !== null).length);
+    const comDif = computed(() => (d.value?.linhas || []).filter((l) => dif(l)).length);
+    const igualar = () => { for (const l of d.value.linhas) if (dif(l) === null) l.contado = l.atual; };
+    // o CSV da folha de contagem (Código; Designação; …; Contagem) preenche a coluna «Contado»
+    const lerCsv = async (ev) => { const f = ev.target.files[0]; if (!f) return; const txt = await f.text(); ev.target.value = "";
+      const sep = (txt.split("\n")[0].match(/;/g) || []).length >= (txt.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+      const filas = txt.replace(/^﻿/, "").split(/\r?\n/).filter(Boolean).map((x) => x.split(sep).map((c) => c.replace(/^"|"$/g, "").replace(/""/g, '"').trim()));
+      const cab = (filas.shift() || []).map((c) => c.toLowerCase()); const iC = cab.findIndex((c) => c.startsWith("código") || c.startsWith("codigo") || c.startsWith("refer"));
+      const iN = cab.findIndex((c) => c.startsWith("contag") || c.startsWith("contado")); if (iC < 0 || iN < 0) { toast("O ficheiro tem de ter as colunas «Código» e «Contagem»."); return; }
+      const somas = {}; for (const r of filas) { if (!r[iC] || r[iN] === "" || r[iN] === undefined) continue; somas[r[iC]] = (somas[r[iC]] || 0) + Number(String(r[iN]).replace(",", ".")); }
+      let n = 0; for (const l of d.value.linhas) if (somas[l.item] !== undefined && !isNaN(somas[l.item])) { l.contado = somas[l.item]; n++; }
+      toast(`${n} artigo(s) preenchido(s) a partir do ficheiro`); };
+    const gravar = async (finalizar) => {
+      if (finalizar && !confirm(`Fechar a contagem? O stock de ${comDif.value} artigo(s) com diferença é acertado para a quantidade contada.`)) return;
+      a.value = true;
+      try { const r = await apiSt("gravar_contagem", { finalizar: finalizar ? 1 : 0, dados: JSON.stringify({ name: d.value.name, titulo: d.value.titulo, data: d.value.data, armazem: d.value.armazem,
+          linhas: d.value.linhas.map((l) => ({ item: l.item, armazem: l.armazem, atual: l.atual, contado: l.contado, custo: l.custo })) }) }, true);
+        toast(finalizar ? "Contagem fechada e stock acertado" : "Contagem guardada");
+        const alvo = "#/contagem/" + encodeURIComponent(r.name); if (location.hash !== alvo) location.hash = alvo; else carregar();
+      } finally { a.value = false; } };
+    const anular = async () => { if (!confirm("Anular a contagem? Os acertos de stock são revertidos.")) return; await apiSt("anular_contagem", { name: d.value.name }, true); toast("Contagem anulada"); carregar(); };
+    return { d, a, q, soDif, ro, dif, vistas, contadas, comDif, igualar, lerCsv, gravar, anular, irErp, tmMoeda, stQtd };
+  },
+  template: `<div class="tm"><div v-if="d" class="tm-corpo">
+    <div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/contagens">Contagens de existências</a> › {{ d.name || 'Nova' }}</div>
+        <h1>{{ d.name ? 'Contagem ' + d.name : 'Nova contagem' }} <span v-if="d.name" class="lm-estado" :class="'e'+d.docstatus" style="font-size:12px;vertical-align:middle">{{ d.estado }}</span></h1>
+        <div class="sub">{{ d.armazem }}<template v-if="d.operador"> · {{ d.operador }}</template></div></div>
+        <div class="tm-bts" v-if="!ro"><a class="btn" href="#/contagens">Cancelar</a><button class="btn" :disabled="a" @click="gravar(false)">Guardar rascunho</button><button class="btn prim" :disabled="a || !contadas" @click="gravar(true)">Fechar contagem</button></div>
+        <div class="tm-bts" v-else><button v-if="d.pode_anular" class="btn" @click="anular">Anular</button></div></div>
+      <div class="tm-form" style="margin-top:12px">
+        <div class="tm-f"><span class="tm-r">Título</span><input v-model="d.titulo" :disabled="ro" placeholder="Ex.: Inventário de fim de ano 2026"></div>
+        <div class="tm-f"><span class="tm-r">Data</span><input type="date" v-model="d.data" :disabled="ro"></div></div>
+      <div v-if="d.com_serie_fora" class="tm-nota">{{ d.com_serie_fora }} artigo(s) com número de série neste armazém ficam fora desta contagem: confira-os pela <a href="#/erp-stock">folha de contagem</a> e acerte-os número a número na ficha completa do ERP.</div>
+      <div class="tm-barra"><div class="tm-pesq-l"><input v-model="q" placeholder="Procurar artigo"><label class="chk-col"><input type="checkbox" v-model="soDif"> Só com diferença</label></div>
+        <div class="tm-bts" v-if="!ro"><label class="btn">Preencher a partir do CSV da folha<input type="file" accept=".csv,text/csv" hidden @change="lerCsv"></label><button class="btn" @click="igualar">Igualar os não contados ao stock</button></div></div>
+      <div class="sub" style="font-size:12px;margin-bottom:6px">{{ contadas }} de {{ d.linhas.length }} artigo(s) contado(s) · {{ comDif }} com diferença</div>
+      <div class="lm-tabela"><table>
+        <thead><tr><th>Referência</th><th>Designação</th><th class="num">Stock</th><th class="num">Contado</th><th class="num">Diferença</th><th class="num">Custo unit.</th><th class="num">Diferença (valor)</th></tr></thead>
+        <tbody><tr v-for="l in vistas" :key="l.item + l.armazem">
+          <td><a :href="irErp('Item', l.item)">{{ l.item }}</a></td><td>{{ l.designacao }}</td><td class="num">{{ stQtd(l.atual) }}</td>
+          <td class="num"><input v-if="!ro" type="number" min="0" step="any" v-model="l.contado" class="st-num"><span v-else>{{ stQtd(l.contado) }}</span></td>
+          <td class="num"><b :class="dif(l) > 0 ? 'st-pos' : dif(l) < 0 ? 'st-neg' : 'sub'">{{ dif(l) === null ? '—' : stQtd(dif(l)) }}</b></td>
+          <td class="num">{{ tmMoeda(l.custo) }}</td><td class="num">{{ dif(l) === null ? '—' : tmMoeda((ro && l.dif_valor !== undefined) ? l.dif_valor : dif(l) * l.custo) }}</td></tr>
+          <tr v-if="!vistas.length"><td colspan="7" class="sub" style="text-align:center;padding:18px">{{ d.linhas.length ? 'Nenhum artigo com este filtro.' : 'Este armazém não tem artigos para contar.' }}</td></tr></tbody></table></div>
+    </div>
+    <aside class="tm-lado"><h3>Como funciona</h3><span class="sub">Escreva a quantidade contada (ou preencha a partir do CSV da folha de contagem, coluna «Contagem»). Ao fechar, só os artigos contados com diferença acertam o stock, ao custo indicado.</span>
+      <h3>Atalhos</h3><a href="#/contagens">Contagens de existências</a><a href="#/erp-stock">Folha de contagem</a><a v-if="d.name" :href="irErp('Stock Reconciliation', d.name) + '/completa'">Ficha completa do ERP</a></aside>
+  </div><div v-else class="sub" style="padding:24px">A carregar…</div></div>`,
+};
+
 const ErpDocVista = {
   components: { get EnviarDocEmail() { return EnviarDocEmail; }, get ConverterDoc() { return ConverterDoc; } },
   props: ["dt", "name"],
@@ -9118,7 +9495,9 @@ const APPS = {
       ["sec", "Outros documentos"], navTipo("Notas de encomenda", "nota"), ["erp/Quotation", "nota", "Orçamentos"], navTipo("Faturas pro forma", "nota"),
       ["sec", "Liquidações"], ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Receive"]]], navTipo("Notas de crédito", "euro"),
       // 26-12-2026 (L5): o menu Tabelas do Moloni
-      ["sec", "Tabelas"], ["erp/Customer", "pessoas", "Clientes"], ["erp/Supplier", "pessoas", "Fornecedores"], ["categorias", "cubo", "Categorias & Artigos"], ["importacoes", "nota", "Importações"],
+      ["sec", "Tabelas"], ["erp/Customer", "pessoas", "Clientes"], ["erp/Supplier", "pessoas", "Fornecedores"], ["categorias", "cubo", "Categorias & Artigos"], ["controlo-stocks", "cubo", "Controlo de stocks"], ["contagens", "tarefa", "Contagens de existências"], ["importacoes", "nota", "Importações"],
+      // 26-12-2026 (L6): Documentos › Stocks do Moloni
+      ["sec", "Documentos de stock"], ["stock-docs/quebra", "nota", "Notas de quebra"], ["stock-docs/entrada", "cubo", "Entradas de inventário"], ["stock-docs/saida", "cubo", "Saídas de inventário"],
       // 02-12-2026: as encomendas das lojas WooCommerce geridas aqui (docs/PLANO-ENCOMENDAS-LOJAS-ORBIT.md)
       ["sec", "Lojas online"], ["encomendas", "caixa", "Encomendas das lojas"], ["lojas-estatisticas", "grelha", "Estatísticas das lojas"],
       // 26-12-2026 (L4): o menu Fornecedores do Moloni; a revisão do Docs e o resto das compras do ERP a seguir
@@ -9366,6 +9745,11 @@ const App = {
         <ErpCategorias v-else-if="ecra==='categorias'" :pai="partes[1]" :key="'cat'+(partes[1]||'')"/>
         <ErpArtigosCategoria v-else-if="ecra==='artigos-categoria'" :grupo="partes[1]" :key="'ac'+partes[1]"/>
         <ErpImportacoes v-else-if="ecra==='importacoes'"/>
+        <ErpControloStocks v-else-if="ecra==='controlo-stocks'"/>
+        <ErpDocsStock v-else-if="ecra==='stock-docs'" :tipo="partes[1]||'quebra'" :key="'sd'+partes[1]"/>
+        <ErpDocStock v-else-if="ecra==='stock-doc'" :tipo="partes[1]||'quebra'" :nome="partes[2]" :key="'sdoc'+partes[1]+(partes[2]||'')"/>
+        <ErpContagens v-else-if="ecra==='contagens'"/>
+        <ErpContagem v-else-if="ecra==='contagem'" :nome="partes[1]" :key="'cont'+(partes[1]||'')"/>
         <ErpStock v-else-if="ecra==='erp-stock'" :artigo="partes[1]" :key="'s'+(partes[1]||'')"/>
         <ErpPessoas v-else-if="ecra==='pessoas'"/>
         <RhAprovar v-else-if="ecra==='rh-aprovar'"/>
@@ -9401,7 +9785,7 @@ const App = {
   <div v-else class="arranque">Stratechna Orbit</div>`,
 };
 
-const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
+const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
   .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
 _app.config.globalProperties.DOCS_MOLONI = DOCS_MOLONI;

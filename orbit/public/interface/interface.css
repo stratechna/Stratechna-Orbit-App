@@ -1630,3 +1630,26 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .tm-barra-prog div{height:100%;background:var(--accent,#b20009);transition:width .4s}
 @media (max-width:900px){.tm{padding:12px}.tm-corpo{grid-template-columns:1fr}.tm-lado{position:static}
   .tm-f{grid-template-columns:1fr;gap:4px}.tm-r{text-align:left;padding-top:0}}
+/* L6 (26-12-2026): Stocks ao estilo do Moloni */
+.st-resumo{padding:10px 14px;margin:12px 0}.st-resumo-t{background:none;border:0;font:inherit;font-weight:600;cursor:pointer;padding:0;color:var(--ink-1,#1f2328)}
+.st-resumo-c{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;margin-top:8px}
+.st-cartoes{display:flex;gap:10px;flex-wrap:wrap}.st-c{background:var(--surface-2,#eef3f8);border-radius:6px;padding:6px 12px;display:flex;flex-direction:column;min-width:130px}
+.st-c b{font-size:17px}.st-azul{color:var(--accent,#b20009)}.st-atualizar{font-size:13px;white-space:nowrap}.st-quando{grid-column:1/-1;font-size:11px}
+.st-tab tr.st-art{cursor:pointer}.st-tab tr.st-art:hover td{background:var(--surface-2,#f4f6f9)}
+.st-tab tr.st-art.aberto td{background:var(--grafite,#22303d);color:#fff}.st-tab tr.st-art.aberto td a,.st-tab tr.st-art.aberto td .sub{color:#fff}
+.st-art-c{display:flex;gap:10px;align-items:flex-start}.st-art-c img,.st-sem-img{width:40px;height:40px;object-fit:cover;border-radius:4px;flex:none;background:var(--surface-2,#eef1f4)}
+.st-seta{width:14px;flex:none;color:var(--ink-3)}.st-art-c .sub{font-size:11.5px}
+.st-pos{color:#2e7d32}.st-neg{color:#c62828}
+.st-aberta>td{padding:0!important;background:var(--surface,#fff)}
+.st-movs{border-left:3px solid var(--grafite,#22303d);padding:10px 12px;overflow-x:auto}
+.st-movs-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.st-movs-cab b{color:var(--accent,#b20009)}
+.st-movs-t{min-width:980px;font-size:12.5px}
+.st-ordem{font-size:11px;padding:2px 8px;border-radius:4px;white-space:nowrap}.st-ordem.ent{background:#e6f4ea;color:#2e7d32}.st-ordem.sai{background:#fdecea;color:#c62828}
+.st-series{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px;max-height:160px;overflow:auto;padding-top:4px}
+.st-series-l{margin-top:4px}.st-series-l textarea{width:100%;box-sizing:border-box;font-size:12px}
+.st-num{width:90px;text-align:right}
+.st-linhas{min-width:720px}.st-linhas tfoot td{border-top:1px solid var(--line);padding-top:8px}
+.st-acr{display:flex;gap:10px;align-items:center}.st-acr .erp-ligacao{flex:1;max-width:460px}
+.st-seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.st-seg button{background:var(--surface,#fff);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+.st-seg button.on{border-color:var(--accent,#b20009)}
+@media (max-width:900px){.st-resumo-c{grid-template-columns:1fr}}
