@@ -4949,6 +4949,412 @@ const CAMPOS_TRANSP = ["orbit_transporte", "orbit_inicio_transporte", "orbit_exp
 // Anterior/Seguinte e o painel direito (Última atualização, Atalhos, Exportar com 2.ª via, EDI, Converter).
 // Servidor: orbit/interface/doc_vista.py.
 const apiDV = (m, a = {}, post = false) => api("doc_vista." + m, a, post);
+// ── Tabelas ao estilo do Moloni (L5, 26-12-2026): Clientes, Fornecedores, Categorias & Artigos, Importações ─────────
+const apiT = (m, a = {}, post = false) => api("tabelas." + m, a, post);
+const urlT = (m, a = {}) => "/api/method/orbit.interface.tabelas." + m + "?" + new URLSearchParams(Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined && v !== null && v !== ""))).toString();
+const tmMoeda = (v) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(v || 0);
+const tmData = (d) => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "";
+const TmPaginas = {
+  props: ["pagina", "total", "por"], emits: ["ir"],
+  setup(p) { const n = computed(() => Math.max(1, Math.ceil((p.total || 0) / (p.por || 1))));
+    const lista = computed(() => { const out = [], a = Math.max(1, p.pagina - 3), b = Math.min(n.value, a + 6); for (let i = a; i <= b; i++) out.push(i); return out; });
+    return { n, lista }; },
+  template: `<div class="tm-pags"><span class="sub">Registo(s) {{ total ? (pagina-1)*por+1 : 0 }} a {{ Math.min(pagina*por, total) }} de um total de {{ total }}</span>
+    <span v-if="n>1" class="tm-pag-bts"><button v-if="pagina>1" class="btn sm" @click="$emit('ir', pagina-1)">Anterior</button>
+      <button v-for="i in lista" :key="i" class="btn sm" :class="{prim: i===pagina}" @click="$emit('ir', i)">{{ i }}</button>
+      <button v-if="pagina<n" class="btn sm" @click="$emit('ir', pagina+1)">Seguinte</button></span></div>`,
+};
+
+// Clientes / Fornecedores — listagem
+const ErpEntidades = {
+  components: { TmPaginas },
+  props: ["dt"],
+  setup(props) {
+    const cli = props.dt === "Customer", tipo = cli ? "cliente" : "fornecedor";
+    const d = ref(null), q = ref(""), qAplicado = ref(""), zonas = ref([]), verAv = ref(false), inativos = ref(false), pagina = ref(1), ordem = ref("codigo asc");
+    const sel = ref([]), verExp = ref(false), a = ref(false);
+    const carregar = async () => { a.value = true;
+      try { d.value = await apiT("lista", { tipo, q: qAplicado.value, zonas: JSON.stringify(zonas.value), inativos: inativos.value ? 1 : 0, pagina: pagina.value, ordem: ordem.value }); sel.value = []; }
+      finally { a.value = false; } };
+    onMounted(carregar);
+    const pesquisar = () => { qAplicado.value = q.value; pagina.value = 1; carregar(); };
+    const ir = (p) => { pagina.value = p; carregar(); };
+    const ordenar = (k) => { ordem.value = ordem.value === k + " asc" ? k + " desc" : k + " asc"; carregar(); };
+    const verInativos = (v) => { inativos.value = v; pagina.value = 1; carregar(); };
+    const exportar = (f) => { verExp.value = false; window.open(urlT("exportar", { tipo, formato: f, q: qAplicado.value, zonas: JSON.stringify(zonas.value), inativos: inativos.value ? 1 : 0 }), "_blank"); };
+    const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} ${cli ? "cliente(s)" : "fornecedor(es)"}? Esta ação não se desfaz.`)) return;
+      const r = await apiT("eliminar", { tipo, nomes: JSON.stringify(sel.value) }, true);
+      toast(`${r.eliminados.length} eliminado(s)` + (r.com_documentos.length ? ` · ${r.com_documentos.length} com documentos ficaram` : "")); carregar(); };
+    const verDivida = (l) => { const t = tipoLista(cli ? "Faturas" : "Faturas de fornecedor");
+      try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: t[1], filtros: (t[2] || []).concat([[cli ? "customer" : "supplier", "=", l.name], ["outstanding_amount", ">", 0], ["docstatus", "=", 1]]) })); } catch (e) {}
+      location.hash = irErp(t[1]); window.dispatchEvent(new Event("orbit-erp-filtro")); };
+    const marcavel = computed(() => (d.value?.linhas || []).filter((l) => l.eliminavel).map((l) => l.name));
+    const todos = (ev) => { sel.value = ev.target.checked ? marcavel.value.slice() : []; };
+    return { cli, d, q, zonas, verAv, inativos, pagina, sel, verExp, a, pesquisar, ir, ordenar, ordem, verInativos, exportar, eliminar, verDivida, marcavel, todos, irErp, tmMoeda };
+  },
+  template: `<div class="tm">
+    <div class="tm-corpo">
+      <div class="tm-princ">
+        <div class="tm-cab"><div><h1>{{ cli ? 'Clientes' : 'Fornecedores' }}<span v-if="inativos" class="sub" style="font-size:14px"> · inativos</span></h1>
+          <div class="sub">Nesta secção pode administrar os {{ cli ? 'clientes' : 'fornecedores' }} da sua empresa</div></div>
+          <button class="btn" @click="verAv=!verAv">Pesquisa avançada</button></div>
+        <div class="tm-pesq"><span class="tm-pesq-t">Pesquisa simples</span>
+          <div class="tm-pesq-l"><label for="tm-q">Insira palavras para pesquisar</label><input id="tm-q" v-model="q" placeholder="Pesquisar" @keyup.enter="pesquisar"><button class="btn prim" @click="pesquisar">Pesquisar</button></div></div>
+        <div v-if="verAv" class="cartao tm-av"><div class="tm-av-t">Segmentar por <b>Zonas Geográficas</b></div>
+          <div class="tm-zonas"><label v-for="z in (d?.zonas||[])" :key="z" class="chk-col"><input type="checkbox" :value="z" v-model="zonas"> {{ z }}</label></div>
+          <div class="reg-botoes"><button class="btn" @click="zonas=[]; pesquisar()">Limpar</button><button class="btn prim" @click="pesquisar(); verAv=false">Filtrar {{ cli ? 'Clientes' : 'Fornecedores' }}</button></div></div>
+        <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||30" @ir="ir"/>
+          <div class="tm-bts"><a v-if="d?.pode.criar" class="btn prim" :href="irErp(cli ? 'Customer' : 'Supplier', 'novo')">Adicionar {{ cli ? 'Cliente' : 'Fornecedor' }}</a>
+            <span class="reg-menu"><button class="btn escuro" @click="verExp=!verExp">Exportar ⌄</button>
+              <div v-if="verExp" class="cartao reg-menu-lista" style="right:0;left:auto" @click.stop><button @click="exportar('csv')">Exportar CSV</button><button @click="exportar('pdf')">Exportar PDF</button></div></span>
+            <button class="btn" :disabled="!sel.length" @click="eliminar">Eliminar</button></div></div>
+        <div class="lm-tabela tm-tab"><table>
+          <thead><tr><th class="ord" @click="ordenar('codigo')">Código ⌄</th><th class="ord" @click="ordenar('nome')">Nome ›</th><th>Contactos</th><th class="ord" @click="ordenar('nif')">Contribuinte ›</th>
+            <th v-if="cli" class="ord" @click="ordenar('vendedor')">Vendedor ›</th><th class="num">Dívida</th><th>Editar</th>
+            <th class="tm-elim">Eliminar <input v-if="marcavel.length" type="checkbox" :checked="sel.length && sel.length===marcavel.length" @change="todos" aria-label="Escolher todos"></th></tr></thead>
+          <tbody>
+            <tr v-for="l in (d?.linhas||[])" :key="l.name">
+              <td>{{ l.name }}</td>
+              <td><a class="tm-nome" :href="irErp(cli ? 'Customer' : 'Supplier', l.name)"><b>{{ l.nome }}</b></a>
+                <div class="tm-mor"><span v-for="(m,k) in l.morada" :key="k">{{ m }}</span><span v-if="l.cp || l.localidade">{{ l.cp }} {{ l.localidade }}</span><span>{{ l.pais }}</span></div></td>
+              <td class="tm-cont"><div v-if="l.contacto">Contacto: <span>{{ l.contacto }}</span></div>
+                <div v-if="l.email">E-mail Geral: <a :href="'mailto:'+l.email">{{ l.email }}</a></div><div v-if="l.telefone">Telefone: <span>{{ l.telefone }}</span></div>
+                <div v-if="!l.email && l.contacto_email">E-mail: <a :href="'mailto:'+l.contacto_email">{{ l.contacto_email }}</a></div></td>
+              <td>{{ l.nif }}</td><td v-if="cli">{{ l.vendedor }}</td>
+              <td class="num"><a v-if="l.divida > 0" href="" @click.prevent="verDivida(l)">{{ tmMoeda(l.divida) }}</a><span v-else>{{ tmMoeda(l.divida) }}</span></td>
+              <td><a :href="irErp(cli ? 'Customer' : 'Supplier', l.name)">Editar</a></td>
+              <td class="tm-elim"><input v-if="l.eliminavel" type="checkbox" :value="l.name" v-model="sel" :aria-label="'Eliminar '+l.nome"><span v-else class="sub" title="Tem documentos: não se elimina">---</span></td>
+            </tr>
+            <tr v-if="d && !d.linhas.length"><td colspan="8" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</td></tr>
+            <tr v-if="!d"><td colspan="8" class="sub" style="text-align:center;padding:24px">A carregar…</td></tr>
+          </tbody></table></div>
+        <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||30" @ir="ir"/></div>
+      </div>
+      <aside class="tm-lado"><h3>Atalhos</h3>
+        <a v-if="!inativos" href="" @click.prevent="verInativos(true)">Ver Inativos</a><a v-else href="" @click.prevent="verInativos(false)">Ver Ativos</a>
+        <a :href="'#/erp-l/'+(cli ? 'Customer' : 'Supplier')">Lista do ERP (todos os campos e filtros)</a>
+        <a href="#/importacoes">Importar {{ cli ? 'clientes' : 'fornecedores' }}</a></aside>
+    </div></div>`,
+};
+
+// Cliente / Fornecedor — ficha em separadores
+const ErpEntidade = {
+  components: { TmPaginas },
+  props: ["dt", "name"],
+  setup(props) {
+    const cli = props.dt === "Customer", tipo = cli ? "cliente" : "fornecedor";
+    const f = ref(null), op = ref(null), sep = ref("geral"), vies = ref(null), a = ref(false), cc = ref(null), ccPag = ref(1), ccQtd = ref(10), verCC = ref(false);
+    const novo = computed(() => !props.name || props.name === "novo");
+    const carregar = async () => {
+      const [x, o] = await Promise.all([apiT("ficha", { tipo, nome: novo.value ? "" : props.name }), op.value ? Promise.resolve(op.value) : apiT("opcoes_ficha", { tipo })]);
+      x.faturacao = Object.assign({ disabled: 0, language: "pt" }, x.faturacao || {}); x.contacto = x.contacto || {}; x.copias = x.copias || {};
+      if (x.novo) Object.assign(x, { name: "", nome: "", nif: "", website: "", codigo: "" });
+      f.value = x; op.value = o; };
+    onMounted(carregar);
+    const separadores = computed(() => [["geral", "Geral"], ["contactos", "Contactos"], ["moradas", "Moradas Alternativas"], ["faturacao", "Configurações de Faturação"], ["copias", "Número de Cópias"]]
+      .concat(novo.value ? [] : [["documentos", "Documentos"], ["rgpd", "RGPD"]]));
+    const porDefeito = (ev) => { if (!ev.target.checked) return; const m = f.value.morada; m.morada = m.morada || "Desconhecido"; m.cp = m.cp || "0000-000"; m.localidade = m.localidade || "Desconhecido"; m.pais = m.pais || "Portugal"; };
+    const verificar = async () => { if (!f.value.nif) { toast("Indique o contribuinte"); return; } vies.value = { estado: "a" };
+      vies.value = await apiT("verificar_vies", { nif: f.value.nif, pais: f.value.morada.pais || "Portugal" }).catch(() => ({ estado: "indisponivel" }));
+      const r = vies.value; if (r.estado === "valido") { if (r.nome && !f.value.nome) f.value.nome = r.nome;
+        if (r.morada && (!f.value.morada.morada || f.value.morada.morada === "Desconhecido")) Object.assign(f.value.morada, { morada: r.morada, cp: r.cp || f.value.morada.cp, localidade: r.localidade || f.value.morada.localidade }); } };
+    const novaMorada = () => f.value.moradas.push({ name: "", titulo: "", morada: "", cp: "", localidade: "", pais: f.value.morada.pais || "Portugal", zona: "", nova: 1 });
+    const tirarMorada = (m, i) => { if (m.name) m.apagar = 1; else f.value.moradas.splice(i, 1); };
+    const gravar = async () => { const x = f.value;
+      if (!x.nome) { sep.value = "geral"; toast("Indique o nome"); return; }
+      if (!x.morada.morada || !x.morada.localidade || !x.morada.pais) { sep.value = "geral"; toast("Preencha a morada, a localidade e o país (ou «Preencher com dados por defeito»)"); return; }
+      a.value = true;
+      try { const r = await apiT("gravar", { tipo, dados: JSON.stringify(x) }, true); toast(novo.value ? (cli ? "Cliente inserido" : "Fornecedor inserido") : "Atualizado");
+        if (novo.value) location.hash = irErp(props.dt, r.name); else carregar(); }
+      finally { a.value = false; } };
+    const cancelar = () => { location.hash = irErp(props.dt); };
+    const lerCC = async () => { verCC.value = true; cc.value = await apiT("conta_corrente", { tipo, parte: props.name, pagina: ccPag.value, qtd: ccQtd.value }); };
+    const docsEmitidos = () => { const t = tipoLista(cli ? "Faturas" : "Faturas de fornecedor");
+      try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: t[1], filtros: (t[2] || []).concat([[cli ? "customer" : "supplier", "=", props.name]]) })); } catch (e) {}
+      location.hash = irErp(t[1]); window.dispatchEvent(new Event("orbit-erp-filtro")); };
+    const pendentes = () => { const t = tipoLista(cli ? "Faturas" : "Faturas de fornecedor");
+      try { sessionStorage.setItem("orbit.erp.filtro", JSON.stringify({ doctype: t[1], filtros: (t[2] || []).concat([[cli ? "customer" : "supplier", "=", props.name], ["outstanding_amount", ">", 0], ["docstatus", "=", 1]]) })); } catch (e) {}
+      location.hash = irErp(t[1]); window.dispatchEvent(new Event("orbit-erp-filtro")); };
+    const exportarFicha = (rgpd) => window.open(urlT("exportar_ficha", { tipo, nome: props.name, rgpd: rgpd ? 1 : 0 }), "_blank");
+    const exportarCC = (formato) => window.open(urlT("conta_corrente_exportar", { tipo, parte: props.name, formato }), "_blank");
+    const rgpd = async (qual) => { const email = f.value.morada.email || f.value.contacto.email;
+      if (!email) { toast("A ficha não tem e-mail: preencha o e-mail geral ou o do contacto."); return; }
+      if (!confirm(qual === "dados" ? `Enviar a ficha de dados pessoais para ${email}?` : `Enviar o pedido de consentimento para ${email}?`)) return;
+      const r = await apiT("rgpd_enviar", { tipo, nome: props.name, qual }, true); toast("Enviado para " + r.email); };
+    const verDoc = (l) => { location.hash = irErp(l.doctype, l.name); };
+    const copiasOps = [0, 1, 2, 3, 4, 5];
+    return { cli, f, op, sep, separadores, novo, vies, a, cc, ccPag, ccQtd, verCC, porDefeito, verificar, novaMorada, tirarMorada, gravar, cancelar, lerCC, docsEmitidos, pendentes,
+      exportarFicha, exportarCC, rgpd, verDoc, copiasOps, tmMoeda, tmData, irErp };
+  },
+  template: `<div class="tm" v-if="f && op">
+    <div class="tm-corpo">
+      <div class="tm-princ">
+        <div class="tm-cab"><div><div class="tm-migalha"><a :href="irErp(dt)">{{ cli ? 'Clientes' : 'Fornecedores' }}</a><span v-if="!novo"> [{{ f.nome }}]</span></div>
+          <h1>{{ cli ? 'Clientes' : 'Fornecedores' }}</h1>
+          <div class="sub" v-if="novo">Nesta secção pode inserir um novo {{ cli ? 'cliente' : 'fornecedor' }}</div><div class="sub" v-else>Nesta secção pode alterar o {{ cli ? 'cliente' : 'fornecedor' }} <b>{{ f.nome }}</b></div></div></div>
+        <div class="tm-seps"><div class="tm-sep-l" role="tablist"><button v-for="s in separadores" :key="s[0]" role="tab" :aria-selected="sep===s[0]" :class="{on: sep===s[0]}" @click="sep=s[0]">{{ s[1] }}</button></div>
+          <div class="tm-bts"><button class="btn" @click="cancelar">Cancelar</button><button v-if="novo || f.pode?.gravar" class="btn prim" :disabled="a" @click="gravar">{{ novo ? 'Inserir' : 'Atualizar' }}</button></div></div>
+        <div class="tm-nota"><b>NOTA:</b> Todos os campos marcados com <span class="tm-obr">(*)</span> são de preenchimento obrigatório</div>
+
+        <section v-show="sep==='geral'" class="tm-form"><h2>Informação Geral</h2>
+          <div v-if="!novo" class="tm-f"><span class="tm-r">Última alteração</span><span>{{ f.ultima.quem }} | {{ f.ultima.quando }}</span></div>
+          <div class="tm-f"><span class="tm-r">Contribuinte</span><div><div v-if="f.com_documentos" class="tm-aviso">Nota: Não pode alterar este campo do {{ cli ? 'cliente' : 'fornecedor' }} porque já existem documentos emitidos em seu nome</div>
+            <input v-model="f.nif" :disabled="!!f.com_documentos" placeholder="Consumidor final" style="max-width:220px"> <span class="tm-obr">(*) Deve ser um valor único</span></div></div>
+          <div class="tm-f"><span class="tm-r">Verificar contribuinte no sistema VIES</span><div><div class="tm-ok">Nota: A verificação dos contribuintes no Sistema VIES só é possível para as empresas da União Europeia! <b>Esta verificação é opcional!</b></div>
+            <button class="btn" @click="verificar" :disabled="vies && vies.estado==='a'">Compreendi e quero verificar!</button>
+            <span v-if="vies && vies.estado==='valido'" class="tm-ok"> ✓ Contribuinte válido no VIES{{ vies.nome ? ' — ' + vies.nome : '' }}</span>
+            <span v-else-if="vies && vies.estado==='invalido'" class="tm-erro"> ✕ O VIES diz que este contribuinte não é válido para operações intracomunitárias</span>
+            <span v-else-if="vies && vies.estado==='indisponivel'" class="tm-aviso"> O VIES não respondeu; tente mais tarde</span></div></div>
+          <div class="tm-f"><span class="tm-r">Código de {{ cli ? 'Cliente' : 'Fornecedor' }}</span><div>
+            <template v-if="novo"><div class="tm-ok" v-if="f.ultimo_codigo">Último Código: {{ f.ultimo_codigo }}</div>
+              <input v-model="f.codigo" placeholder="Atribuído ao inserir" style="max-width:220px"> <span class="sub" style="font-size:12px">Deixe em branco para o Orbit atribuir o seguinte.</span></template>
+            <template v-else><div v-if="f.com_documentos" class="tm-aviso">Nota: Não pode alterar este campo do {{ cli ? 'cliente' : 'fornecedor' }} porque já existem documentos emitidos em seu nome</div>
+              <input :value="f.name" disabled style="max-width:220px"></template></div></div>
+          <div class="tm-f"><span class="tm-r">Nome</span><div><input v-model="f.nome" style="max-width:420px"> <span class="tm-obr">(*)</span></div></div>
+          <label class="tm-faixa"><input type="checkbox" @change="porDefeito"> Preencher com dados por defeito</label>
+          <div class="tm-f"><span class="tm-r">Morada</span><div><textarea v-model="f.morada.morada" rows="3" style="max-width:420px" placeholder="Desconhecido"></textarea> <span class="tm-obr">(*)</span></div></div>
+          <div class="tm-f"><span class="tm-r">Código Postal</span><div class="tm-cp"><input v-model="f.morada.cp" placeholder="0000-000" style="width:110px"><span class="tm-r">Localidade</span><input v-model="f.morada.localidade" placeholder="Desconhecido"> <span class="tm-obr">(*)</span></div></div>
+          <div class="tm-f"><span class="tm-r">País</span><div><select v-model="f.morada.pais" style="max-width:420px"><option v-for="p in op.paises" :key="p" :value="p">{{ p }}</option></select> <span class="tm-obr">(*)</span></div></div>
+          <div class="tm-f"><span class="tm-r">Zona geográfica</span><div><select v-model="f.morada.zona" style="max-width:420px"><option value="">Escolha uma opção</option><option v-for="z in op.zonas" :key="z" :value="z">{{ z }}</option></select></div></div>
+          <div class="tm-f"><span class="tm-r">E-mail</span><div><input type="email" v-model="f.morada.email" style="max-width:420px"></div></div>
+        </section>
+
+        <section v-show="sep==='contactos'" class="tm-form"><h2>Contactos</h2>
+          <div class="tm-f"><span class="tm-r">Telefone</span><div><input v-model="f.morada.telefone" style="max-width:420px"></div></div>
+          <div class="tm-f"><span class="tm-r">Fax</span><div><input v-model="f.morada.fax" style="max-width:420px"></div></div>
+          <div class="tm-f"><span class="tm-r">Site</span><div><input v-model="f.website" placeholder="www.exemplo.pt" style="max-width:420px"></div></div>
+          <div class="tm-f"><span class="tm-r">Pessoa de Contacto</span><div><input v-model="f.contacto.nome" style="max-width:420px"></div></div>
+          <div class="tm-f"><span class="tm-r">E-mail do Contacto</span><div><input type="email" v-model="f.contacto.email" style="max-width:420px"></div></div>
+          <div class="tm-f"><span class="tm-r">Telefone do Contacto</span><div><input v-model="f.contacto.telefone" style="max-width:420px"></div></div>
+          <div class="tm-f"><span class="tm-r">Observações do Contacto</span><div><textarea v-model="f.contacto.obs" rows="3" style="max-width:420px"></textarea><div class="sub tm-dica">Nota: Por favor, minimize a utilização de dados pessoais.</div></div></div>
+        </section>
+
+        <section v-show="sep==='moradas'" class="tm-form"><h2>Moradas Alternativas</h2>
+          <div v-if="!f.moradas.filter(m=>!m.apagar).length" class="sub" style="padding:8px 0">Não há informação para apresentar.</div>
+          <div v-for="(m,i) in f.moradas" :key="m.name||('n'+i)" v-show="!m.apagar" class="cartao tm-morada">
+            <div class="tm-f"><span class="tm-r">Designação</span><div><input v-model="m.titulo" placeholder="Ex.: Armazém, Loja do Porto" style="max-width:420px"></div></div>
+            <div class="tm-f"><span class="tm-r">Morada</span><div><textarea v-model="m.morada" rows="2" style="max-width:420px"></textarea></div></div>
+            <div class="tm-f"><span class="tm-r">Código Postal</span><div class="tm-cp"><input v-model="m.cp" placeholder="0000-000" style="width:110px"><span class="tm-r">Localidade</span><input v-model="m.localidade"></div></div>
+            <div class="tm-f"><span class="tm-r">País</span><div><select v-model="m.pais" style="max-width:420px"><option v-for="p in op.paises" :key="p" :value="p">{{ p }}</option></select></div></div>
+            <div class="tm-f"><span class="tm-r">Zona geográfica</span><div><select v-model="m.zona" style="max-width:420px"><option value="">Escolha uma opção</option><option v-for="z in op.zonas" :key="z" :value="z">{{ z }}</option></select></div></div>
+            <div style="text-align:right"><button class="btn sm perigo" @click="tirarMorada(m,i)">Retirar esta morada</button></div></div>
+          <button class="btn prim" @click="novaMorada">Adicionar Morada alternativa</button>
+        </section>
+
+        <section v-show="sep==='faturacao'" class="tm-form"><h2>Configurações de Faturação</h2>
+          <div class="tm-f"><span class="tm-r">Visibilidade</span><div><select v-model.number="f.faturacao.disabled" style="max-width:420px"><option :value="0">Visível</option><option :value="1">Inativo</option></select> <span class="tm-obr">(*)</span></div></div>
+          <div class="tm-f"><span class="tm-r">Idioma</span><div><select v-model="f.faturacao.language" style="max-width:420px"><option v-for="l in op.linguas" :key="l.v" :value="l.v">{{ l.r }}</option></select> <span class="tm-obr">(*)</span></div></div>
+          <div class="tm-f"><span class="tm-r">{{ cli ? 'Cliente' : 'Fornecedor' }} com Regime de IVA de Caixa ativo</span><label class="chk-col"><input type="checkbox" v-model="f.faturacao.orbit_iva_caixa" :true-value="1" :false-value="0"> Sim</label></div>
+          <div class="tm-f"><span class="tm-r">Imposto por defeito</span><div><select v-model="f.faturacao.orbit_imposto" style="max-width:420px"><option value="">Escolha uma opção</option><option v-for="x in op.impostos" :key="x" :value="x">{{ x }}</option></select></div></div>
+          <div class="tm-f"><span class="tm-r">Prazo de Vencimento</span><div><select v-model="f.faturacao.payment_terms" style="max-width:420px"><option value="">Escolha uma opção</option><option v-for="x in op.prazos" :key="x" :value="x">{{ x }}</option></select></div></div>
+          <div class="tm-f"><span class="tm-r">Dia de Pagamento</span><div><input type="number" min="0" max="31" v-model.number="f.faturacao.orbit_dia_pagamento" style="max-width:420px"><div class="sub tm-dica">Dia do mês em que o {{ cli ? 'cliente' : 'fornecedor' }} costuma pagar (0 = sem dia fixo).</div></div></div>
+          <div class="tm-f"><span class="tm-r">Desconto global</span><div><input type="number" min="0" max="100" step="0.01" v-model.number="f.faturacao.orbit_desc_global" style="max-width:420px"><div class="sub tm-dica">Aplicado ao total de cada documento novo deste {{ cli ? 'cliente' : 'fornecedor' }} (%).</div></div></div>
+          <div class="tm-f"><span class="tm-r">Desconto Comercial</span><div><input type="number" min="0" max="100" step="0.01" v-model.number="f.faturacao.orbit_desc_comercial" style="max-width:420px"><div class="sub tm-dica">Aplicado a cada linha de artigo dos documentos novos (%).</div></div></div>
+          <div class="tm-f"><span class="tm-r">Limite de Crédito</span><div><input type="number" min="0" step="0.01" v-model.number="f.faturacao.orbit_limite_credito" style="max-width:420px"></div></div>
+          <div class="tm-f"><span class="tm-r">Método de Pagamento</span><div><select v-model="f.faturacao.orbit_metodo_pagamento" style="max-width:420px"><option value="">Escolha uma opção</option><option v-for="x in op.metodos" :key="x" :value="x">{{ x }}</option></select></div></div>
+          <div class="tm-f"><span class="tm-r">Método de Expedição</span><div><input v-model="f.faturacao.orbit_metodo_expedicao" list="tm-expedicao" style="max-width:420px">
+            <datalist id="tm-expedicao"><option>Publicação Digital</option><option>Correio</option><option>Transportadora</option><option>Levantamento nas instalações</option><option>Viatura própria</option></datalist></div></div>
+          <div v-if="cli" class="tm-f"><span class="tm-r">Vendedor</span><div><select v-model="f.faturacao.account_manager" style="max-width:420px"><option value="">Escolha uma opção</option><option v-for="u in op.vendedores" :key="u.v" :value="u.v">{{ u.r }}</option></select></div></div>
+          <div class="tm-f"><span class="tm-r">Observações</span><div><textarea v-model="f.faturacao.orbit_obs" rows="3" style="max-width:420px"></textarea><div class="sub tm-dica">Nota: Por favor, minimize a utilização de dados pessoais.</div></div></div>
+          <div class="tm-f"><span class="tm-r">Imprime observações nos documentos</span><label class="chk-col"><input type="checkbox" v-model="f.faturacao.orbit_obs_docs" :true-value="1" :false-value="0"> Sim. Adiciona as observações do {{ cli ? 'cliente' : 'fornecedor' }} ao campo das observações nos documentos de forma automática</label></div>
+        </section>
+
+        <section v-show="sep==='copias'" class="tm-form"><h2>Número de Cópias</h2>
+          <div class="sub" style="margin-bottom:8px">Quantas cópias se imprimem de cada tipo de documento deste {{ cli ? 'cliente' : 'fornecedor' }} (o original conta como uma).</div>
+          <div v-for="t in f.copias_tipos" :key="t" class="tm-f"><span class="tm-r">{{ t }}</span><div><select v-model.number="f.copias[t]" style="max-width:220px"><option :value="undefined">Escolha uma opção</option><option v-for="n in copiasOps.slice(1)" :key="n" :value="n">{{ n === 1 ? '1 (só o original)' : n + ' (original + ' + (n-1) + ')' }}</option></select></div></div>
+        </section>
+
+        <section v-show="sep==='documentos'" class="tm-form"><h2>Documentos</h2>
+          <div class="tm-ligs"><a href="" @click.prevent="lerCC">- Consultar a conta corrente</a><a href="" @click.prevent="docsEmitidos">- Listar documentos emitidos</a></div>
+          <template v-if="verCC && cc"><div class="tm-cab" style="margin-top:12px"><h2 class="tm-azul">Conta-corrente</h2>
+            <div class="tm-bts"><button class="btn escuro" @click="exportarCC('csv')">Exportar CSV</button><button class="btn escuro" @click="exportarCC('pdf')">Exportar PDF</button></div></div>
+            <div class="tm-barra"><TmPaginas :pagina="ccPag" :total="cc.total" :por="cc.qtd" @ir="p=>{ccPag=p; lerCC()}"/>
+              <label class="tm-qtd">Qtd. <select v-model.number="ccQtd" @change="ccPag=1; lerCC()"><option v-for="n in [10,25,50,100]" :key="n" :value="n">{{ n }}</option></select></label></div>
+            <div class="lm-tabela tm-tab"><table><thead><tr><th>Tipo de Documento</th><th>N.º Doc.</th><th>Referência</th><th>Data de Emissão</th><th>Data Vencimento</th><th>Ações</th><th class="num">Débito</th><th class="num">Crédito</th><th class="num">Saldo</th></tr></thead>
+              <tbody><tr v-for="l in cc.linhas" :key="l.doctype+l.name"><td>{{ l.tipo }}</td><td>{{ l.numero }}</td><td>{{ l.referencia }}</td><td>{{ tmData(l.data) }}</td><td>{{ tmData(l.venc) }}</td>
+                <td><button class="lm-ic" title="Ver documento" aria-label="Ver documento" @click="verDoc(l)">🔍</button></td>
+                <td class="num">{{ l.debito ? tmMoeda(l.debito) : '---' }}</td><td class="num">{{ l.credito ? tmMoeda(l.credito) : '---' }}</td><td class="num"><b>{{ tmMoeda(l.saldo) }}</b></td></tr>
+                <tr v-if="!cc.linhas.length"><td colspan="9" class="sub" style="text-align:center;padding:18px">Não há movimentos.</td></tr></tbody></table></div></template>
+        </section>
+
+        <section v-show="sep==='rgpd'" class="tm-form"><h2>RGPD</h2>
+          <div class="tm-ligs"><a href="" @click.prevent="exportarFicha(true)">- Exportar ficha de dados pessoais</a><a href="" @click.prevent="rgpd('dados')">- Envio de dados pessoais por e-mail</a><a href="" @click.prevent="rgpd('consentimento')">- Envio do consentimento para tratamento dos dados por email</a></div>
+          <div class="tm-f" style="margin-top:12px"><span class="tm-r">Observações RGPD</span><div><textarea v-model="f.obs_rgpd" rows="5" style="max-width:420px"></textarea><div class="sub tm-dica">Nota: Por favor, minimize a utilização de dados pessoais.</div></div></div>
+        </section>
+
+        <div class="tm-fim"><button class="btn" @click="cancelar">Cancelar</button><button v-if="novo || f.pode?.gravar" class="btn prim" :disabled="a" @click="gravar">{{ novo ? 'Inserir' : 'Atualizar' }}</button></div>
+      </div>
+      <aside class="tm-lado">
+        <template v-if="!novo"><h3>Montante em Dívida</h3><div class="tm-div"><span>Total</span><b>{{ tmMoeda(f.divida) }}</b></div>
+          <a href="" @click.prevent="pendentes">Listagem de pendentes</a>
+          <h3>Atalhos</h3><a href="" @click.prevent="sep='documentos'; lerCC()">Conta-corrente</a><a href="" @click.prevent="docsEmitidos">Listagem de documentos</a>
+          <a href="" @click.prevent="exportarFicha(false)">Exportar ficha de {{ cli ? 'cliente' : 'fornecedor' }}</a>
+          <a :href="irErp(dt, name) + '/completa'">Ficha completa do ERP</a></template>
+        <template v-else><h3>Atalhos</h3><a href="#/importacoes">Importar {{ cli ? 'clientes' : 'fornecedores' }}</a></template>
+      </aside>
+    </div></div>
+  <div v-else class="pad sub">A carregar…</div>`,
+};
+
+// Categorias de artigos
+const ErpCategorias = {
+  components: { TmPaginas, ErpLigacao },
+  props: ["pai"],
+  setup(props) {
+    const d = ref(null), q = ref(""), qA = ref(""), por = ref(10), pagina = ref(1), sel = ref([]), verAd = ref(false), edit = ref(null), expo = ref("artigos");
+    const carregar = async () => { d.value = await apiT("categorias", { pai: props.pai || "", q: qA.value, pagina: pagina.value, por_pagina: por.value }); sel.value = []; };
+    onMounted(carregar);
+    const pesquisar = () => { qA.value = q.value; pagina.value = 1; carregar(); };
+    const ir = (p) => { pagina.value = p; carregar(); };
+    const irCat = (n) => { location.hash = "#/categorias/" + encodeURIComponent(n); };
+    const irArt = (n) => { location.hash = "#/artigos-categoria/" + encodeURIComponent(n); };
+    const novaCat = () => { verAd.value = false; edit.value = { nome: "", pai: d.value.pai, antigo: "" }; };
+    const novoArt = () => { verAd.value = false; location.hash = irErp("Item", "novo"); };
+    const editar = (l) => { edit.value = { nome: l.name, pai: l.pai, antigo: l.name }; };
+    const gravarCat = async () => { const e = edit.value; if (!e.nome) { toast("Indique o nome"); return; }
+      await apiT("gravar_categoria", { nome: e.nome, pai: e.pai || "", antigo: e.antigo || "" }, true); toast(e.antigo ? "Categoria atualizada" : "Categoria inserida"); edit.value = null; carregar(); };
+    const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} categoria(s)?`)) return;
+      const r = await apiT("eliminar_categorias", { nomes: JSON.stringify(sel.value) }, true); toast(`${r.eliminados.length} eliminada(s)`); carregar(); };
+    const exportar = (formato) => window.open(urlT("exportar_artigos", { o_que: expo.value, formato }), "_blank");
+    const fichas = () => window.open(urlT("exportar_artigos", { o_que: "fichas", formato: "pdf" }), "_blank");
+    return { d, q, por, pagina, sel, verAd, edit, expo, pesquisar, ir, irCat, irArt, novaCat, novoArt, editar, gravarCat, eliminar, exportar, fichas, carregar };
+  },
+  template: `<div class="tm" v-if="d">
+    <div class="tm-corpo"><div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/categorias">Categorias de artigos</a><template v-for="c in d.caminho" :key="c"> › <a :href="'#/categorias/'+encodeURIComponent(c)">{{ c }}</a></template></div>
+        <h1>Categorias de artigos</h1><div class="sub">Nesta secção pode administrar as categorias de artigos{{ d.caminho.length ? ' em ' : '' }}<b v-if="d.caminho.length">{{ d.caminho[d.caminho.length-1] }}</b></div></div></div>
+      <div class="tm-pesq"><span class="tm-pesq-t">Pesquisa simples</span>
+        <div class="tm-pesq-l"><label for="tm-qc">Insira palavras para pesquisar</label><input id="tm-qc" v-model="q" placeholder="Pesquisar" @keyup.enter="pesquisar">
+          <select v-model.number="por" @change="pesquisar" aria-label="Quantidade por página"><option v-for="n in [10,25,50,100]" :key="n" :value="n">{{ n }}</option></select><button class="btn prim" @click="pesquisar">Pesquisar</button></div></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d.total" :por="d.por_pagina" @ir="ir"/>
+        <div class="tm-bts"><span class="reg-menu"><button class="btn prim" @click="verAd=!verAd">Adicionar ⌄</button>
+            <div v-if="verAd" class="cartao reg-menu-lista" style="right:0;left:auto"><button v-if="d.pode.criar_artigo" @click="novoArt">Artigo</button><button v-if="d.pode.criar" @click="novaCat">Categoria</button></div></span>
+          <button class="btn" :disabled="!sel.length" @click="eliminar">Eliminar</button></div></div>
+      <div class="lm-tabela tm-tab"><table>
+        <thead><tr><th>Categorias Disponíveis ^</th><th>Editar</th><th>Admin. Categorias</th><th>Admin. Artigos</th><th class="tm-elim">Eliminar</th></tr></thead>
+        <tbody><tr v-for="l in d.linhas" :key="l.name">
+          <td><span v-if="l.subs" class="tm-mais" title="Tem subcategorias">⊕</span> <a href="" @click.prevent="l.subs ? irCat(l.name) : irArt(l.name)">{{ l.name }}</a></td>
+          <td><a href="" @click.prevent="editar(l)">Editar</a></td>
+          <td><a href="" @click.prevent="irCat(l.name)">Admin. Categorias</a> <span v-if="l.subs" class="tm-cont-n">{{ l.subs }}</span></td>
+          <td><a href="" @click.prevent="irArt(l.name)">Admin. Artigos</a> <span v-if="l.artigos" class="tm-cont-n">{{ l.artigos }}</span></td>
+          <td class="tm-elim"><input v-if="l.eliminavel" type="checkbox" :value="l.name" v-model="sel" :aria-label="'Eliminar '+l.name"><span v-else class="sub" title="Tem subcategorias ou artigos">---</span></td></tr>
+          <tr v-if="!d.linhas.length"><td colspan="5" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</td></tr></tbody></table></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d.total" :por="d.por_pagina" @ir="ir"/></div>
+    </div>
+    <aside class="tm-lado"><h3>Importar Artigos</h3><a href="#/importacoes">- Formato CSV</a><a href="#/importacoes">- Formato SAFT</a>
+      <h3>Exportar Listagem</h3><select v-model="expo" aria-label="O que exportar"><option value="artigos">Listagem de artigos</option><option value="categorias">Listagem de categorias</option></select>
+      <div class="sub tm-dica">Escolha as informações que deseja exportar</div>
+      <button class="btn escuro bloco" @click="exportar('pdf')">Exportar PDF</button><button class="btn escuro bloco" @click="exportar('csv')">Exportar CSV</button>
+      <h3>Exportar Fichas de Artigos</h3><div class="sub tm-dica">Todas as fichas dos artigos ativos, com preço e resumo</div><button class="btn escuro bloco" @click="fichas">Exportar PDF</button></aside>
+    </div>
+    <div v-if="edit" class="modal-fundo" @click.self="edit=null"><div class="cartao modal" role="dialog" aria-label="Categoria" style="max-width:460px">
+      <h2>{{ edit.antigo ? 'Editar categoria' : 'Nova categoria' }}</h2>
+      <label class="tm-modal-campo">Nome <span class="tm-obr">(*)</span><input v-model="edit.nome" autofocus></label>
+      <label class="tm-modal-campo">Categoria-mãe<ErpLigacao v-model="edit.pai" alvo="Item Group"/></label>
+      <div class="reg-botoes"><button class="btn" @click="edit=null">Cancelar</button><button class="btn prim" @click="gravarCat">{{ edit.antigo ? 'Atualizar' : 'Inserir' }}</button></div></div></div>
+  </div><div v-else class="pad sub">A carregar…</div>`,
+};
+
+// Artigos de uma categoria
+const ErpArtigosCategoria = {
+  components: { TmPaginas },
+  props: ["grupo"],
+  setup(props) {
+    const d = ref(null), q = ref(""), qA = ref(""), por = ref(10), pagina = ref(1), sel = ref([]), inativos = ref(false), ordem = ref("item_name asc"), expo = ref("artigos");
+    const carregar = async () => { d.value = await apiT("artigos", { grupo: props.grupo, q: qA.value, inativos: inativos.value ? 1 : 0, pagina: pagina.value, por_pagina: por.value, ordem: ordem.value }); sel.value = []; };
+    onMounted(carregar);
+    const pesquisar = () => { qA.value = q.value; pagina.value = 1; carregar(); };
+    const ir = (p) => { pagina.value = p; carregar(); };
+    const ordenar = (k) => { ordem.value = ordem.value === k + " asc" ? k + " desc" : k + " asc"; carregar(); };
+    const alternar = () => { inativos.value = !inativos.value; pagina.value = 1; carregar(); };
+    const duplicar = async (l) => { const r = await apiT("duplicar_artigo", { nome: l.name }, true); toast("Artigo duplicado: " + r.name); location.hash = irErp("Item", r.name); };
+    const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} artigo(s)? Esta ação não se desfaz.`)) return;
+      const r = await apiT("eliminar_artigos", { nomes: JSON.stringify(sel.value) }, true); toast(`${r.eliminados.length} eliminado(s)` + (r.ficaram.length ? ` · ${r.ficaram.length} em uso ficaram` : "")); carregar(); };
+    const exportar = (formato) => window.open(urlT("exportar_artigos", { o_que: expo.value, formato, grupo: props.grupo }), "_blank");
+    const fichas = () => window.open(urlT("exportar_artigos", { o_que: "fichas", formato: "pdf", grupo: props.grupo }), "_blank");
+    const marcavel = computed(() => (d.value?.linhas || []).filter((l) => l.eliminavel).map((l) => l.name));
+    const novo = () => { try { sessionStorage.setItem("orbit.erp.novo", JSON.stringify({ doctype: "Item", item_group: props.grupo })); } catch (e) {} location.hash = irErp("Item", "novo"); };
+    return { d, q, por, pagina, sel, inativos, ordem, expo, pesquisar, ir, ordenar, alternar, duplicar, eliminar, exportar, fichas, marcavel, novo, tmMoeda, irErp };
+  },
+  template: `<div class="tm" v-if="d">
+    <div class="tm-corpo"><div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/categorias">Categorias de artigos</a> [{{ grupo }}] › Artigos</div>
+        <h1>Artigos de {{ grupo }}<span v-if="inativos" class="sub" style="font-size:14px"> · inativos</span></h1><div class="sub">Nesta secção pode administrar os artigos na categoria <b>{{ grupo }}</b></div></div></div>
+      <div class="tm-pesq"><span class="tm-pesq-t">Pesquisa simples</span>
+        <div class="tm-pesq-l"><label for="tm-qa">Insira palavras para pesquisar</label><input id="tm-qa" v-model="q" placeholder="Pesquisar" @keyup.enter="pesquisar">
+          <select v-model.number="por" @change="pesquisar" aria-label="Quantidade por página"><option v-for="n in [10,25,50,100]" :key="n" :value="n">{{ n }}</option></select><button class="btn prim" @click="pesquisar">Pesquisar</button></div></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d.total" :por="d.por_pagina" @ir="ir"/>
+        <div class="tm-bts"><button class="btn escuro" @click="alternar">{{ inativos ? 'Ver Ativos' : 'Ver Inativos' }}</button><button v-if="d.pode.criar" class="btn prim" @click="novo">Adicionar Artigo</button>
+          <button class="btn" :disabled="!sel.length" @click="eliminar">Eliminar</button></div></div>
+      <div class="lm-tabela tm-tab"><table>
+        <thead><tr><th class="ord" @click="ordenar('item_name')">Designação ›</th><th class="ord" @click="ordenar('item_code')">Referência ›</th><th>Ref.ª Fornecedor</th><th>Código EAN ›</th>
+          <th class="num">Preço sem IVA ›</th><th class="num">Valor IVA</th><th class="num">Preço com Impostos</th><th class="num">Stock ›</th><th>Unidade</th><th>Editar</th><th>Duplicar</th>
+          <th class="tm-elim">Eliminar</th></tr></thead>
+        <tbody><tr v-for="l in d.linhas" :key="l.name">
+          <td><a :href="irErp('Item', l.name)">{{ l.designacao }}</a></td><td>{{ l.referencia }}</td><td>{{ l.ref_forn || '---' }}</td><td>{{ l.ean || '---' }}</td>
+          <td class="num" :title="l.lista ? 'Lista de preços: ' + l.lista : 'Sem preço de venda'">{{ tmMoeda(l.preco) }}</td><td class="num">{{ l.valor_iva.toLocaleString('pt-PT', {minimumFractionDigits: 3, maximumFractionDigits: 3}) }} €</td><td class="num">{{ tmMoeda(l.preco_iva) }}</td>
+          <td class="num">{{ l.stock === null ? '---' : l.stock.toLocaleString('pt-PT') }}</td><td>{{ l.unidade }}</td>
+          <td><a :href="irErp('Item', l.name)">Editar</a></td><td><a href="" @click.prevent="duplicar(l)">Duplicar</a></td>
+          <td class="tm-elim"><input v-if="l.eliminavel" type="checkbox" :value="l.name" v-model="sel" :aria-label="'Eliminar '+l.designacao"><span v-else class="sub" title="Usado em documentos ou no stock">---</span></td></tr>
+          <tr v-if="!d.linhas.length"><td colspan="12" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</td></tr></tbody></table></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d.total" :por="d.por_pagina" @ir="ir"/>
+        <div class="tm-bts"><button class="btn escuro" @click="alternar">{{ inativos ? 'Ver Ativos' : 'Ver Inativos' }}</button><button v-if="d.pode.criar" class="btn prim" @click="novo">Adicionar Artigo</button><button class="btn" :disabled="!sel.length" @click="eliminar">Eliminar</button></div></div>
+    </div>
+    <aside class="tm-lado"><h3>Exportar Listagem</h3><select v-model="expo" aria-label="O que exportar"><option value="artigos">Artigos desta categoria</option><option value="categorias">Listagem de categorias</option></select>
+      <div class="sub tm-dica">Escolha as informações que deseja exportar</div>
+      <button class="btn escuro bloco" @click="exportar('pdf')">Exportar PDF</button><button class="btn escuro bloco" @click="exportar('csv')">Exportar CSV</button>
+      <h3>Exportar Fichas de Artigos</h3><div class="sub tm-dica">As fichas dos artigos ativos desta categoria</div><button class="btn escuro bloco" @click="fichas">Exportar PDF</button>
+      <h3>Atalhos</h3><a href="#/importacoes">Importar artigos</a><a :href="'#/categorias'">Categorias de artigos</a></aside>
+    </div></div><div v-else class="pad sub">A carregar…</div>`,
+};
+
+// Ferramentas - Importações
+const ErpImportacoes = {
+  setup() {
+    const tabela = ref("artigos"), fich = ref(null), saftF = ref(null), saft = ref({ clientes: true, fornecedores: true, artigos: true, impostos: true }), est = ref(null), a = ref(false); let tp;
+    const ROT = { artigos: "Artigos", categorias: "Categorias", clientes: "Clientes", fornecedores: "Fornecedores" };
+    const seguir = () => { clearInterval(tp); tp = setInterval(async () => { est.value = await apiT("estado_importacao").catch(() => est.value); if (!est.value || est.value.fim) clearInterval(tp); }, 2000); };
+    onMounted(async () => { est.value = await apiT("estado_importacao").catch(() => null); if (est.value && est.value.total && !est.value.fim) seguir(); });
+    onUnmounted(() => clearInterval(tp));
+    const importar = async () => { if (!fich.value) { toast("Escolha o ficheiro"); return; } a.value = true;
+      try { const url = await carregarFicheiro(fich.value, {}); est.value = await apiT("importar", { tabela: tabela.value, ficheiro: url }, true); seguir(); }
+      catch (e) { toast(e.message); } finally { a.value = false; } };
+    const importarSaft = async () => { if (!saftF.value) { toast("Escolha o ficheiro SAF-T"); return; } const partes = Object.keys(saft.value).filter((k) => saft.value[k]);
+      if (!partes.length) { toast("Escolha o que importar"); return; } a.value = true;
+      try { const url = await carregarFicheiro(saftF.value, {}); est.value = await apiT("importar_saft", { ficheiro: url, partes: JSON.stringify(partes) }, true); seguir(); }
+      catch (e) { toast(e.message); } finally { a.value = false; } };
+    const modelo = () => window.open(urlT("modelo", { tabela: tabela.value }), "_blank");
+    const pct = computed(() => est.value && est.value.total ? Math.round(100 * est.value.feitos / est.value.total) : 0);
+    return { tabela, fich, saftF, saft, est, a, ROT, importar, importarSaft, modelo, pct };
+  },
+  template: `<div class="tm"><div class="tm-corpo"><div class="tm-princ">
+    <div class="tm-cab"><div><h1>Ferramentas - Importações</h1><div class="sub">Nesta secção pode administrar importações</div></div></div>
+    <section class="tm-form"><h2>Importar Tabelas</h2>
+      <div class="tm-f"><span class="tm-r">Importar dados de <span class="tm-obr">(*)</span></span><div class="tm-radios"><label v-for="(r,k) in ROT" :key="k"><input type="radio" :value="k" v-model="tabela"> {{ r }}</label></div></div>
+      <div class="tm-f"><span class="tm-r">Upload ficheiros <span class="tm-obr">(*)</span></span><div class="tm-cp"><input type="file" accept=".csv,.xlsx,.xls" @change="e=>fich=e.target.files[0]"><button class="btn prim" :disabled="a" @click="importar">Importar {{ ROT[tabela] }}</button></div></div>
+      <div class="tm-nota"><b>NOTA:</b> O ficheiro é CSV (separado por ; ou ,) ou Excel, com os nomes das colunas na primeira linha. Os registos que já existem (mesma referência ou contribuinte) são atualizados. <a href="" @click.prevent="modelo">Descarregar o modelo de {{ ROT[tabela].toLowerCase() }}</a></div>
+    </section>
+    <section class="tm-form"><h2>Importar SAFT-PT</h2>
+      <div class="tm-f"><span class="tm-r">Importar dados de <span class="tm-obr">(*)</span></span><div class="tm-radios">
+        <label><input type="checkbox" v-model="saft.clientes"> Clientes</label><label><input type="checkbox" v-model="saft.fornecedores"> Fornecedores</label>
+        <label><input type="checkbox" v-model="saft.artigos"> Artigos</label><label><input type="checkbox" v-model="saft.impostos"> Impostos</label>
+        <label class="sub" title="No Orbit os documentos e as séries são do programa de faturação certificado"><input type="checkbox" disabled> Documentos</label>
+        <label class="sub" title="No Orbit os documentos e as séries são do programa de faturação certificado"><input type="checkbox" disabled> Séries</label></div></div>
+      <div class="tm-f"><span class="tm-r">Importar SAFT-PT <span class="tm-obr">(*)</span></span><div class="tm-cp"><input type="file" accept=".xml" @change="e=>saftF=e.target.files[0]"><button class="btn prim" :disabled="a" @click="importarSaft">Importar SAFT-PT</button></div></div>
+      <div class="tm-nota"><b>NOTA:</b> Os documentos e as séries não se importam: no Orbit quem emite e numera é o programa de faturação certificado, e lançar faturas antigas mexeria na contabilidade. Os Impostos são conferidos com as taxas de IVA do Orbit.</div>
+    </section>
+    <section v-if="est && est.total" class="cartao tm-imp"><h2>{{ est.fim ? 'Importação concluída' : 'A importar…' }}</h2>
+      <div class="tm-barra-prog"><div :style="{width: pct + '%'}"></div></div>
+      <div>{{ est.feitos }} de {{ est.total }} · <b>{{ est.criados }}</b> criados · <b>{{ est.atualizados }}</b> atualizados<template v-if="est.erros && est.erros.length"> · <b class="tm-erro">{{ est.erros.length }}</b> com erro</template></div>
+      <div v-if="est.impostos && est.impostos.length" class="sub" style="margin-top:6px">Impostos do SAF-T: <span v-for="i in est.impostos" :key="i.regiao+i.taxa">{{ i.taxa }} % ({{ i.regiao }}) {{ i.existe ? '✓' : '— sem modelo no Orbit' }} · </span></div>
+      <details v-if="est.erros && est.erros.length" style="margin-top:6px"><summary>Ver as linhas com erro</summary>
+        <div v-for="e in est.erros" :key="e.linha" class="sub" style="font-size:12px">Linha {{ e.linha }}: {{ e.erro }}</div></details></section>
+    </div>
+    <aside class="tm-lado"><h3>Atalhos</h3><a href="#/erp/Customer">Clientes</a><a href="#/erp/Supplier">Fornecedores</a><a href="#/categorias">Categorias &amp; Artigos</a>
+      <a href="#/importar-erp/Item" title="O importador do ERP, com todos os campos">Importador do ERP (avançado)</a></aside>
+  </div></div>`,
+};
+
 const ErpDocVista = {
   components: { get EnviarDocEmail() { return EnviarDocEmail; }, get ConverterDoc() { return ConverterDoc; } },
   props: ["dt", "name"],
@@ -5133,7 +5539,7 @@ const ErpEmitir = {
     watch(() => assin(), (s) => { if (s === ultima) return; ultima = s; clearTimeout(tr0); tr0 = setTimeout(recalcular, 450); });
     const acrescentar = (codigo) => { if (!codigo) return; doc.value.items = doc.value.items || [];
       const nome = "novo-" + Math.random().toString(36).slice(2, 9); porPedir.add(nome);
-      doc.value.items.push({ name: nome, doctype: props.dt + " Item", item_code: codigo, qty: 1 }); novaLinha.value = ""; };
+      const l0 = { name: nome, doctype: props.dt + " Item", item_code: codigo, qty: 1 }; aplicarPadrao(l0); doc.value.items.push(l0); novaLinha.value = ""; };
     const porPedir = new Set();
     watch(novaLinha, (v) => { if (v) acrescentar(v); });
     const remover = (l) => { doc.value.items = doc.value.items.filter((x) => x !== l); };
@@ -5170,6 +5576,16 @@ const ErpEmitir = {
     const receber = () => { try { sessionStorage.setItem("orbit.recibo", JSON.stringify(forn ? { tipo: "fornecedor", parte: doc.value.supplier, fatura: doc.value.name } : { cliente: doc.value.customer, fatura: doc.value.name })); } catch (e) {} location.hash = irErp("Payment Entry", "novo"); };
     // 26-12-2026 (L4): o bloco «Fornecedor» e o «Ficheiro Anexo» do Moloni (doc, docx, pdf, zip)
     const dadosForn = ref({}), anexoPend = ref(null), raKey = ref(0);
+    // 26-12-2026 (L5): as Configurações de faturação da ficha (desconto global e comercial, imposto, observações) nos documentos novos
+    const padr = ref({});
+    const aplicarPadrao = (l) => { const x = padr.value || {}; if (x.desc_comercial && comDesc && !l.discount_percentage) l.discount_percentage = x.desc_comercial;
+      if (x.imposto && !forn && !l.item_tax_template) l.item_tax_template = x.imposto; };
+    watch(() => doc.value && novo.value ? doc.value[pc] : "", async (p) => { if (!p) { padr.value = {}; return; }
+      padr.value = (await apiT("padroes", { tipo: forn ? "fornecedor" : "cliente", nome: p }).catch(() => ({}))) || {};
+      const d = doc.value, x = padr.value; if (!d) return;
+      if (x.desc_global && comDesc && !d.additional_discount_percentage) d.additional_discount_percentage = x.desc_global;
+      if (x.obs && !d.remarks) d.remarks = x.obs;
+      (d.items || []).forEach(aplicarPadrao); });
     watch(() => forn && doc.value ? doc.value.supplier : "", async (f) => { dadosForn.value = f ? (await apiDV("dados_fornecedor", { fornecedor: f }).catch(() => ({})) || {}) : {}; }, { immediate: true });
     const escolherAnexo = async (ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if (!f) return;
       if (!/\.(docx?|pdf|zip)$/i.test(f.name)) { toast("Formatos permitidos: doc, docx, pdf, zip"); return; }
@@ -5328,7 +5744,7 @@ const ErpEmitir = {
     // artigos: pesquisa simples | importação múltipla, pesquisa avançada, criar artigo
     const sepArt = ref("simples"), multi = ref(""), aMulti = ref(false);
     const juntarLinha = (codigo, qty, rate) => { doc.value.items = doc.value.items || []; const nome = "novo-" + Math.random().toString(36).slice(2, 9); porPedir.add(nome);
-      const l = { name: nome, doctype: props.dt + " Item", item_code: codigo, qty: qty || 1 }; if (rate != null && rate !== "") { l.rate = Number(rate); l.price_list_rate = Number(rate); } doc.value.items.push(l); };
+      const l = { name: nome, doctype: props.dt + " Item", item_code: codigo, qty: qty || 1 }; if (rate != null && rate !== "") { l.rate = Number(rate); l.price_list_rate = Number(rate); } aplicarPadrao(l); doc.value.items.push(l); };
     const importarMulti = async () => { if (!multi.value.trim()) return; aMulti.value = true;
       try { const r = await apiDV("artigos_por_ref", { texto: multi.value }); r.artigos.forEach((x) => juntarLinha(x.item_code, x.qty, x.rate));
         toast(r.artigos.length + " artigo(s) importado(s)" + (r.nao_encontrados.length ? " · não encontrados: " + r.nao_encontrados.join(", ") : "")); if (!r.nao_encontrados.length) multi.value = ""; }
@@ -8701,14 +9117,15 @@ const APPS = {
       ["sec", "Transporte"], navTipo("Guias de remessa", "cubo"), navTipo("Guias de transporte", "cubo"), navTipo("Guias de devolução", "cubo"),
       ["sec", "Outros documentos"], navTipo("Notas de encomenda", "nota"), ["erp/Quotation", "nota", "Orçamentos"], navTipo("Faturas pro forma", "nota"),
       ["sec", "Liquidações"], ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Receive"]]], navTipo("Notas de crédito", "euro"),
-      ["sec", "Tabelas"], ["erp/Customer", "pessoas", "Clientes"],
+      // 26-12-2026 (L5): o menu Tabelas do Moloni
+      ["sec", "Tabelas"], ["erp/Customer", "pessoas", "Clientes"], ["erp/Supplier", "pessoas", "Fornecedores"], ["categorias", "cubo", "Categorias & Artigos"], ["importacoes", "nota", "Importações"],
       // 02-12-2026: as encomendas das lojas WooCommerce geridas aqui (docs/PLANO-ENCOMENDAS-LOJAS-ORBIT.md)
       ["sec", "Lojas online"], ["encomendas", "caixa", "Encomendas das lojas"], ["lojas-estatisticas", "grelha", "Estatísticas das lojas"],
       // 26-12-2026 (L4): o menu Fornecedores do Moloni; a revisão do Docs e o resto das compras do ERP a seguir
       ["sec", "Fornecedores"], navTipo("Notas de encomenda a fornecedor", "nota", "Notas de encomenda"), navTipo("Faturas de fornecedor", "euro", "Faturas"),
       navTipo("Faturas simplificadas de fornecedor", "euro", "Faturas simplificadas"), navTipo("Notas de crédito de fornecedor", "euro", "Notas de crédito"),
       navTipo("Notas de débito de fornecedor", "euro", "Notas de débito"), navTipo("Notas de devolução a fornecedor", "cubo", "Notas de devolução"),
-      ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Pay"]]], ["erp/Supplier", "pessoas", "Fornecedores"],
+      ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Pay"]]],
       ["sec", "Compras"], ["compras", "euro", "Faturas de compra"], navTipo("Receções", "cubo"), ["erp/Material Request", "nota", "Pedidos de material"], ["erp/Supplier Quotation", "nota", "Cotações de fornecedor"],
       ["sec", "Stock"], ["erp-stock", "cubo", "Inventário"], ["erp/Stock Entry", "cubo", "Movimentos de stock"], ["erp/Stock Reconciliation", "cubo", "Acertos de inventário"], ["erp/Item", "cubo", "Artigos"], ["precos-massa", "euro", "Alteração de preços em massa"]],
     modulos: ["Selling", "Buying", "Stock", "Assets", "Manufacturing", "Subcontracting", "Quality"], defs: ["Vendas e faturação"] },
@@ -8937,13 +9354,18 @@ const App = {
         <ErpContas v-else-if="ecra==='contas'" :lado="partes[1]==='pagar' ? 'pagar' : 'receber'" :key="'ct'+partes[1]"/>
         <ErpImportar v-else-if="ecra==='importar-erp'" :doctype="partes[1]" :key="'im'+partes[1]"/>
         <ErpListaDocs v-else-if="ecra==='erp' && !partes[2] && DOCS_MOLONI.includes(partes[1])" :doctype="partes[1]" :key="'ld'+partes[1]"/>
+        <ErpEntidades v-else-if="ecra==='erp' && !partes[2] && ['Customer','Supplier'].includes(partes[1])" :dt="partes[1]" :key="'en'+partes[1]"/>
         <ErpLista v-else-if="(ecra==='erp' && !partes[2]) || ecra==='erp-l'" :doctype="partes[1]" :key="'l'+partes[1]"/>
         <ErpProposta v-else-if="ecra==='erp' && partes[1]==='Quotation' && partes[3]!=='completa'" :name="partes[2]" :key="'p'+partes[2]"/>
         <ErpEmitir v-else-if="ecra==='erp' && ['Sales Invoice','Delivery Note','Sales Order','Purchase Invoice','Purchase Order','Purchase Receipt'].includes(partes[1]) && partes[3]!=='completa'" :dt="partes[1]" :name="partes[2]" :key="'e'+partes[1]+'/'+partes[2]"/>
+        <ErpEntidade v-else-if="ecra==='erp' && ['Customer','Supplier'].includes(partes[1]) && partes[3]!=='completa'" :dt="partes[1]" :name="partes[2]" :key="'et'+partes[1]+'/'+partes[2]"/>
         <ErpRecibo v-else-if="ecra==='erp' && partes[1]==='Payment Entry' && partes[3]!=='completa'" :name="partes[2]" :key="'r'+partes[2]"/>
         <ErpProduto v-else-if="ecra==='erp' && partes[1]==='Item' && fichaProduto && partes[2]!=='novo' && partes[3]!=='completa'" :name="partes[2]" :key="'pf'+partes[2]"/>
         <ErpFicha v-else-if="ecra==='erp'" :doctype="partes[1]" :name="partes[2]" :key="'f'+partes[1]+'/'+partes[2]"/>
         <PrecosMassa v-else-if="ecra==='precos-massa'"/>
+        <ErpCategorias v-else-if="ecra==='categorias'" :pai="partes[1]" :key="'cat'+(partes[1]||'')"/>
+        <ErpArtigosCategoria v-else-if="ecra==='artigos-categoria'" :grupo="partes[1]" :key="'ac'+partes[1]"/>
+        <ErpImportacoes v-else-if="ecra==='importacoes'"/>
         <ErpStock v-else-if="ecra==='erp-stock'" :artigo="partes[1]" :key="'s'+(partes[1]||'')"/>
         <ErpPessoas v-else-if="ecra==='pessoas'"/>
         <RhAprovar v-else-if="ecra==='rh-aprovar'"/>
@@ -8979,7 +9401,7 @@ const App = {
   <div v-else class="arranque">Stratechna Orbit</div>`,
 };
 
-const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
+const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
   .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
 _app.config.globalProperties.DOCS_MOLONI = DOCS_MOLONI;
