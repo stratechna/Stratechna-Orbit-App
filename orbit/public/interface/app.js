@@ -6095,9 +6095,14 @@ const ErpEmitir = {
     const porMotivo = (l, c) => { const m = iva.value.motivos.find((x) => x.codigo === c); l.orbit_motivo_isencao = m ? m.codigo + " — " + m.texto : ""; };
 
     // ── L2 (24-12-2026): o formulário como o do Moloni ──
-    const PRAZOS = [["Pronto pagamento", 0], ["08 dias", 8], ["15 dias", 15], ["30 dias", 30], ["60 dias", 60], ["90 dias", 90]];
+    // 27-12-2026 (L9): os prazos vêm da tabela «Prazos de vencimento» das Configurações; o por defeito da empresa entra nos novos
+    const PRAZOS = ref([["Pronto pagamento", 0], ["08 dias", 8], ["15 dias", 15], ["30 dias", 30], ["60 dias", 60], ["90 dias", 90]]);
     const somaDias = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
-    const porPrazo = (p) => { doc.value.orbit_prazo_vencimento = p; const x = PRAZOS.find((y) => y[0] === p); if (x && doc.value.posting_date) doc.value.due_date = somaDias(doc.value.posting_date, x[1]); };
+    const porPrazo = (p) => { doc.value.orbit_prazo_vencimento = p; const x = PRAZOS.value.find((y) => y[0] === p); if (x && doc.value.posting_date) doc.value.due_date = somaDias(doc.value.posting_date, x[1]); };
+    watch(() => doc.value?.company, async (c) => { if (!c || !(fatura || faturaF)) return;
+      const r = await api("orbit.interface.configuracoes.prazos", { empresa: c }).catch(() => null); if (!r) return;
+      if (r.lista?.length) PRAZOS.value = r.lista;
+      if (r.omissao && novo.value && !devol.value && !comPag.value && doc.value && !doc.value.orbit_prazo_vencimento) porPrazo(r.omissao); }, { immediate: true });
     watch(() => doc.value?.posting_date, (d) => { if (d && doc.value.orbit_prazo_vencimento && !ro.value) porPrazo(doc.value.orbit_prazo_vencimento); });
     const cancelar = () => { if (sujo.value && !confirm("Sair sem guardar? As alterações ficam guardadas neste computador e pode recuperá-las ao voltar a abrir o documento.")) return; irListaTipo(tdoc.value); };
     // modais: desconto global em €, câmbio, preço com IVA, desconto da linha em €
@@ -7856,6 +7861,176 @@ const ErpAtExportacoes = {
         <div class="cs-datas" style="margin-top:6px"><span>Data de fim</span> <input type="date" v-model="fim2"> <button class="btn" @click="inv('csv', 1)">Formato CSV</button> <button class="btn" @click="inv('xml', 1)">Formato XML</button></div>
         <p class="sub" style="margin-top:12px">O ficheiro sai do stock do Orbit a essa data, com o NIF da empresa, e é carregado no Portal das Finanças. Não é enviado a lado nenhum.</p></template></div>
   </div></div>`,
+};
+
+// ── L9 (27-12-2026): Configurações como no Moloni ────────────────────────────────────────────────────
+const apiCf = (m, a = {}, post = false) => api("configuracoes." + m, a, post);
+const CF_LADO = [["config/empresa", "Empresa"], ["config/series", "Séries de Documentos"], ["config/templates", "Templates de Identificação"],
+  ["config/impostos", "Impostos e taxas"], ["config/retencoes", "Retenções"], ["config/pagamento", "Métodos de Pagamento"], ["config/prazos", "Prazos de Vencimento"],
+  ["config/expedicao", "Métodos de Expedição"], ["config/unidades", "Unidades"], ["config/zonas", "Zonas Geográficas"], ["config/viaturas", "Viaturas"],
+  ["config/bancarios", "Dados Bancários"], ["config/mensagens", "Mensagens de E-mail"], ["definicoes/utilizadores", "Utilizadores"]];
+const CfLado = {
+  props: ["atual"],
+  setup() { return { CF_LADO }; },
+  template: `<aside class="tm-lado"><h3>Configurações</h3><a v-for="x in CF_LADO" :key="x[0]" :href="'#/'+x[0]" :class="{'cs-on': atual===x[0]}">{{ x[1] }}</a></aside>`,
+};
+
+// Uma tabela de configuração: o molde comum do Moloni (Adicionar · Eliminar · colunas ordenáveis · Editar · Eliminar)
+const ErpConfigTabela = {
+  components: { TmPaginas, CfLado },
+  props: ["chave", "embutida", "empresa"],
+  setup(props) {
+    const d = ref(null), ordem = ref(""), desc = ref(false), pagina = ref(1), sel = ref([]), novo = ref(""), inativos = ref(false), q = ref("");
+    const POR = 50;
+    const carregar = async () => { d.value = await apiCf("listar", { chave: props.chave, empresa: props.empresa || undefined }); sel.value = []; };
+    onMounted(carregar);
+    watch(() => props.chave, () => { d.value = null; ordem.value = ""; pagina.value = 1; q.value = ""; carregar(); });
+    const temInativos = computed(() => (d.value?.linhas || []).some((l) => l.inativo));
+    const filtradas = computed(() => { let r = (d.value?.linhas || []).filter((l) => inativos.value || !l.inativo);
+      const t = q.value.trim().toLowerCase(); if (t) r = r.filter((l) => (d.value.colunas || []).some((c) => String(l[c.k] ?? "").toLowerCase().includes(t)));
+      if (ordem.value) { const k = ordem.value, s = desc.value ? -1 : 1;
+        r = [...r].sort((a, b) => { const x = a[k], y = b[k]; return (typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""), "pt", { numeric: true })) * s; }); }
+      return r; });
+    const vis = computed(() => filtradas.value.slice((pagina.value - 1) * POR, pagina.value * POR));
+    const ordenar = (k) => { if (ordem.value === k) desc.value = !desc.value; else { ordem.value = k; desc.value = false; } };
+    const eliminar = async () => { if (!sel.value.length || !confirm(`Eliminar ${sel.value.length} registo(s)?`)) return;
+      const r = await apiCf("eliminar", { chave: props.chave, nomes: JSON.stringify(sel.value), empresa: d.value.empresa }, true);
+      const ok = r.resultado.filter((x) => x.ok).length, nao = r.resultado.filter((x) => !x.ok);
+      toast(ok + " eliminado(s)" + (nao.length ? " · " + nao.length + " não: " + nao.map((x) => x.name + " (" + x.motivo + ")").join("; ") : "")); carregar(); };
+    const adicionar = async () => { if (!novo.value.trim()) return;
+      try { d.value = await apiCf("adicionar", { chave: props.chave, valor: novo.value, empresa: d.value.empresa }, true); novo.value = ""; toast("Acrescentado"); } catch (e) {} };
+    const visivel = (v) => v === true ? "👁" : v === false ? "—" : v;
+    return { d, ordem, desc, pagina, sel, novo, inativos, q, POR, temInativos, filtradas, vis, ordenar, eliminar, adicionar, visivel };
+  },
+  template: `<div :class="embutida ? '' : 'tm'"><div :class="embutida ? '' : 'tm-corpo'">
+    <div :class="embutida ? '' : 'tm-princ'">
+      <div v-if="!embutida" class="tm-cab"><div><div class="tm-migalha"><a href="#/config">Configurações</a> › {{ d?.titulo || '…' }}</div><h1>{{ d?.titulo || 'A carregar…' }}</h1>
+        <div class="sub">{{ d?.texto }}</div></div>
+        <div class="tm-bts"><a v-if="d?.ligacao" class="btn" :href="d.ligacao">Ligação ao programa certificado</a>
+          <button v-if="temInativos" class="btn" :class="{escuro: inativos}" @click="inativos=!inativos">{{ inativos ? 'Esconder inativos' : 'Ver inativos' }}</button></div></div>
+      <div v-if="d?.ajuda" class="cf-ajuda sub">{{ d.ajuda }}</div>
+      <div v-if="d?.inline && d.pode_criar" class="tm-pesq"><span class="tm-pesq-t">{{ d.botao }}</span>
+        <div class="tm-pesq-l"><label>{{ chave==='viaturas' ? 'Matrícula' : 'Designação' }}</label><input v-model="novo" :placeholder="chave==='viaturas' ? 'AA-00-BB' : 'Ex.: Transportadora, Correio registado…'" @keyup.enter="adicionar"><button class="btn prim" @click="adicionar">Adicionar</button></div></div>
+      <div v-else-if="(d?.linhas||[]).length > 12" class="tm-pesq"><span class="tm-pesq-t">Pesquisa</span>
+        <div class="tm-pesq-l"><label>Insira palavras para pesquisar</label><input v-model="q" placeholder="Pesquisar nesta tabela" @input="pagina=1"></div></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="filtradas.length" :por="POR" @ir="(p) => pagina = p"/>
+        <div class="tm-bts"><a v-if="d?.adicionar" class="btn prim" :href="d.adicionar">{{ d.botao }}</a>
+          <button v-if="d?.pode_eliminar" class="btn" :disabled="!sel.length" @click="eliminar">Eliminar</button></div></div>
+      <div class="lm-tabela tm-tab"><table>
+        <thead><tr><th v-for="c in (d?.colunas||[])" :key="c.k" class="cf-ord" @click="ordenar(c.k)">{{ c.rot }} <span class="sub">{{ ordem===c.k ? (desc ? '⌄' : '⌃') : '›' }}</span></th>
+          <th v-if="d && !d.inline">Editar</th><th v-if="d?.pode_eliminar" class="tm-elim">Eliminar</th></tr></thead>
+        <tbody><tr v-for="l in vis" :key="l.name" :class="{'cf-inativo': l.inativo}">
+          <td v-for="(c, i) in d.colunas" :key="c.k" :class="{sub: c.k==='mensagem'}"><b v-if="i===0">{{ visivel(l[c.k]) }}</b><template v-else>{{ visivel(l[c.k]) }}</template></td>
+          <td v-if="!d.inline"><a v-if="l.editar" :href="l.editar">Editar</a></td>
+          <td v-if="d.pode_eliminar" class="tm-elim"><input v-if="l.pode_eliminar" type="checkbox" :value="l.name" v-model="sel" :aria-label="'Eliminar '+l.name"><span v-else class="sub">…</span></td></tr>
+          <tr v-if="d && !filtradas.length"><td :colspan="(d.colunas||[]).length+2" class="sub" style="text-align:center;padding:28px">Ainda não existe nenhum registo.<span v-if="d.botao && d.pode_criar"> Para começar, escolha «{{ d.botao }}».</span></td></tr>
+          <tr v-if="!d"><td colspan="6" class="sub" style="text-align:center;padding:24px">A carregar…</td></tr></tbody></table></div>
+      <div class="tm-barra"><TmPaginas :pagina="pagina" :total="filtradas.length" :por="POR" @ir="(p) => pagina = p"/></div>
+    </div>
+    <CfLado v-if="!embutida" :atual="'config/'+chave"/>
+  </div></div>`,
+};
+
+// O índice das Configurações
+const ErpConfigIndice = {
+  components: { CfLado },
+  setup() { const d = ref(null); onMounted(async () => { d.value = await apiCf("indice"); }); return { d }; },
+  template: `<div class="tm"><div class="tm-corpo"><div class="tm-princ">
+    <div class="tm-cab"><div><h1>Configurações</h1><div class="sub">Nesta secção pode administrar a empresa e as tabelas usadas nos documentos</div></div></div>
+    <div class="cf-grelha">
+      <a class="cartao cf-cartao" href="#/config/empresa"><b>Empresa</b><span class="sub">Dados da empresa, morada, dados bancários, faturação, documentos e preferências</span></a>
+      <a v-for="t in (d?.tabelas||[])" :key="t.chave" class="cartao cf-cartao" :href="'#/config/'+t.chave"><b>{{ t.titulo }} <span v-if="t.n!==null && t.n!==undefined" class="cf-n">{{ t.n }}</span></b><span class="sub">{{ t.texto.replace('Nesta secção pode ', '').replace(/^./, (x) => x.toUpperCase()) }}</span></a>
+      <a class="cartao cf-cartao" href="#/definicoes/utilizadores"><b>Utilizadores</b><span class="sub">Utilizadores do Orbit e licenças</span></a>
+    </div>
+    <p v-if="!d" class="sub">A carregar…</p></div><CfLado atual="config"/></div></div>`,
+};
+
+// A ficha «Empresa» em separadores, como no Moloni
+const CF_SEPS = [["geral", "Geral"], ["bancarios", "Dados bancários"], ["at", "Configuração AT"], ["faturacao", "Faturação"], ["documentos", "Documentos"], ["emails", "E-mails"], ["preferencias", "Preferências"]];
+const ErpConfigEmpresa = {
+  components: { CfLado, ErpConfigTabela },
+  setup() {
+    const d = ref(null), f = ref(null), sep = ref("geral"), ocupado = ref(false), empresa = ref("");
+    const copia = (x) => JSON.parse(JSON.stringify(x));
+    const carregar = async () => { const r = await apiCf("empresa_ler", { empresa: empresa.value || undefined }); d.value = r; empresa.value = r.empresa;
+      f.value = { geral: copia(r.geral), morada: copia(r.morada || {}), faturacao: copia(r.faturacao), preferencias: copia(r.preferencias), opcoes: copia(r.opcoes), casas: r.casas.valor }; };
+    onMounted(() => { const h = (location.hash.match(/tab=([a-z]+)/) || [])[1]; if (h && CF_SEPS.some((s) => s[0] === h)) sep.value = h; carregar(); });
+    const ro = computed(() => !d.value?.pode_escrever);
+    const seccoes = computed(() => { const out = {}; (f.value?.opcoes || []).forEach((o) => { (out[o.sec] = out[o.sec] || []).push(o); }); return out; });
+    const guardar = async () => { if (ro.value) return; ocupado.value = true;
+      try { const r = await apiCf("empresa_guardar", { empresa: empresa.value, dados: JSON.stringify(f.value) }, true); d.value = r;
+        f.value = { geral: copia(r.geral), morada: copia(r.morada || {}), faturacao: copia(r.faturacao), preferencias: copia(r.preferencias), opcoes: copia(r.opcoes), casas: r.casas.valor };
+        toast("Empresa atualizada"); } finally { ocupado.value = false; } };
+    const mudarEmpresa = (e) => { empresa.value = e; d.value = null; carregar(); };
+    return { d, f, sep, ocupado, empresa, ro, seccoes, guardar, carregar, mudarEmpresa, CF_SEPS };
+  },
+  template: `<div class="tm"><div class="tm-corpo"><div class="tm-princ">
+    <div class="tm-cab"><div><div class="tm-migalha"><a href="#/config">Configurações</a> › Empresa</div><h1>Empresa</h1>
+      <div class="sub">Nesta secção pode alterar os dados da sua empresa <b>{{ d?.empresa }}</b></div></div>
+      <div class="tm-bts"><select v-if="(d?.empresas||[]).length>1" :value="empresa" @change="mudarEmpresa($event.target.value)"><option v-for="e in d.empresas" :key="e" :value="e">{{ e }}</option></select>
+        <button class="btn" @click="carregar">Cancelar</button><button v-if="!ro" class="btn prim" :disabled="ocupado" @click="guardar">Atualizar</button></div></div>
+    <div class="pa-seps"><button v-for="s in CF_SEPS" :key="s[0]" :class="{on: sep===s[0]}" @click="sep=s[0]">{{ s[1] }}</button></div>
+    <div v-if="!d || !f" class="sub" style="padding:24px">A carregar…</div>
+    <template v-else>
+      <div v-if="sep==='geral'" class="cartao cf-sec">
+        <h3>1. Informação Geral <span class="sub" style="font-weight:400">Última alteração {{ d.ultima.quem }} | {{ d.ultima.quando }}</span></h3>
+        <div class="cf-campos">
+          <label>1.1. Nome (*)<input :value="f.geral.company_name" disabled></label>
+          <label>1.2. Contribuinte (*)<input :value="f.geral.tax_id" disabled></label>
+          <label>1.3. Capital Social<input type="number" step="0.01" v-model="f.geral.orbit_capital_social" :disabled="ro"></label>
+          <label>1.4. Número de Registo Comercial<input v-model="f.geral.orbit_registo_comercial" :disabled="ro"></label>
+          <label>1.5. Conservatória<input v-model="f.geral.orbit_conservatoria" :disabled="ro"></label>
+          <label>1.6. Logótipo<span class="cf-logo"><img v-if="f.geral.company_logo" :src="f.geral.company_logo" alt="Logótipo"><span v-else class="sub">Sem logótipo</span>
+            <a class="btn sm" :href="'#/erp/Company/'+encodeURIComponent(d.empresa)">Alterar na ficha completa</a></span></label></div>
+        <h3>2. Morada</h3>
+        <div class="cf-campos">
+          <label class="larga">2.1. Morada<input v-model="f.morada.address_line1" :disabled="ro"></label>
+          <label class="larga">2.2. Morada (cont.)<input v-model="f.morada.address_line2" :disabled="ro"></label>
+          <label>2.3. Código Postal<input v-model="f.morada.pincode" :disabled="ro"></label>
+          <label>2.4. Localidade<input v-model="f.morada.city" :disabled="ro"></label>
+          <label>2.5. Distrito<input v-model="f.morada.county" :disabled="ro"></label>
+          <label>2.6. País<input v-model="f.morada.country" :disabled="ro"></label></div>
+        <h3>3. Contactos</h3>
+        <div class="cf-campos">
+          <label>3.1. Telefone<input v-model="f.geral.phone_no" :disabled="ro"></label>
+          <label>3.2. Fax<input v-model="f.geral.fax" :disabled="ro"></label>
+          <label>3.3. E-mail<input type="email" v-model="f.geral.email" :disabled="ro"></label>
+          <label>3.4. Website<input v-model="f.geral.website" :disabled="ro"></label></div></div>
+      <div v-else-if="sep==='bancarios'" class="cartao cf-sec"><h3>Informação Bancária</h3><ErpConfigTabela chave="bancarios" :embutida="true" :empresa="d.empresa"/>
+        <p class="sub">O IBAN que aparece em cada documento é o da marca (template de identificação); sem IBAN na marca, usa-se a conta predefinida da empresa.</p></div>
+      <div v-else-if="sep==='at'" class="cartao cf-sec"><h3>1. Comunicação AT</h3>
+        <p>A comunicação dos documentos à Autoridade Tributária, o registo das séries e o regime de IVA de caixa fazem-se no programa certificado — o Orbit emite através dele.</p>
+        <template v-if="d.ligacao"><div class="cf-campos"><label>Programa<input :value="d.ligacao.programa" disabled></label><label>Estado<input :value="d.ligacao.activa ? 'Ativa' : 'Desligada'" disabled></label><label>Modo<input :value="d.ligacao.modo" disabled></label></div>
+          <div class="tm-bts"><a class="btn" :href="d.ligacao.href">Ver a ligação</a><a v-if="d.ligacao.url" class="btn" :href="d.ligacao.url" target="_blank" rel="noopener">Abrir o {{ d.ligacao.programa }} ↗</a><a class="btn" href="#/at/comunicacao">Estado dos documentos</a></div></template>
+        <p v-else class="sub">Esta empresa ainda não tem ligação a um programa certificado. Peça à Stratechna para a ligar.</p></div>
+      <div v-else-if="sep==='faturacao'" class="cartao cf-sec"><h3>1. Geral</h3>
+        <div class="cf-campos">
+          <label class="cf-check"><input type="checkbox" v-model="f.faturacao.orbit_retalhista" :true-value="1" :false-value="0" :disabled="ro"> 1.1. Retalhista ou vendedor ambulante</label>
+          <label>1.2. Zona Fiscal<input :value="f.faturacao.zona_fiscal" disabled title="Definida no programa certificado"></label>
+          <label>1.3. Moeda<input :value="f.faturacao.default_currency" disabled></label></div>
+        <h3>2. Classificação das Atividades Económicas (CAE)</h3>
+        <div class="cf-campos"><label class="larga">Designação<input v-model="f.faturacao.orbit_cae_designacao" :disabled="ro"></label>
+          <label>Código<input v-model="f.faturacao.orbit_cae_codigo" maxlength="5" :disabled="ro" placeholder="00000"></label></div></div>
+      <div v-else-if="sep==='documentos'" class="cartao cf-sec">
+        <template v-for="(ops, sec) in seccoes" :key="sec"><h3>{{ sec }}</h3>
+          <div class="cf-checks"><label v-for="o in ops" :key="o.chave" class="cf-check"><input type="checkbox" v-model="o.valor" :disabled="ro || !d.gestor"> {{ o.rot }}</label>
+            <label v-if="sec.startsWith('2.')" class="cf-linha">Qtd. de casas decimais <select v-model="f.casas" :disabled="ro || !d.gestor"><option v-for="c in d.casas.opcoes" :key="c" :value="c">{{ c || 'Por defeito (3)' }}</option></select></label></div></template>
+        <h3>5. Séries e n.º de cópias</h3>
+        <p class="sub">As séries de cada tipo de documento estão em <a href="#/config/series">Séries de Documentos</a>; o número de cópias escolhe-se na ficha de cada cliente e fornecedor. O aspecto do PDF (modelo, letra, rodapé, papel timbrado) é o de cada marca, em <a href="#/definicoes/empresas">Empresas e marcas</a>.</p>
+        <p v-if="!d.gestor" class="sub">Só um administrador ou gestor de contabilidade altera estas opções.</p></div>
+      <div v-else-if="sep==='emails'" class="cartao cf-sec"><h3>1. Geral</h3>
+        <p class="sub">Os e-mails dos documentos saem pela caixa de cada marca. Os textos estão em <a href="#/config/mensagens">Mensagens de E-mail</a>.</p>
+        <div class="lm-tabela tm-tab"><table><thead><tr><th>Marca</th><th>Remetente nos e-mails</th><th>Aspecto</th><th>Editar</th></tr></thead>
+          <tbody><tr v-for="m in d.marcas" :key="m.name"><td><b>{{ m.name }}</b></td><td>{{ m.remetente || '---' }}</td><td>{{ m.aspecto || '---' }}{{ m.timbre ? ' · papel timbrado' : '' }}</td><td><a :href="m.href">Editar</a></td></tr>
+            <tr v-if="!d.marcas.length"><td colspan="4" class="sub" style="text-align:center;padding:20px">Esta empresa não tem marcas.</td></tr></tbody></table></div></div>
+      <div v-else-if="sep==='preferencias'" class="cartao cf-sec"><h3>4. Configurações por defeito</h3>
+        <div class="cf-campos">
+          <label>4.1. Prazo de Vencimento<select v-model="f.preferencias.orbit_prazo_omissao" :disabled="ro"><option value="">— nenhum —</option><option v-for="p in f.preferencias.prazos" :key="p" :value="p">{{ p }}</option></select></label>
+          <label>4.2. Método de Pagamento<select v-model="f.preferencias.orbit_pagamento_omissao" :disabled="ro"><option value="">— nenhum —</option><option v-for="p in f.preferencias.pagamentos" :key="p" :value="p">{{ p }}</option></select></label>
+          <label>4.3. Método de Expedição<select v-model="f.preferencias.orbit_expedicao_omissao" :disabled="ro"><option value="">— nenhum —</option><option v-for="p in f.preferencias.expedicoes" :key="p" :value="p">{{ p }}</option></select></label></div>
+        <p class="sub">O prazo por defeito entra nos documentos novos com vencimento. As tabelas: <a href="#/config/prazos">Prazos</a> · <a href="#/config/pagamento">Métodos de pagamento</a> · <a href="#/config/expedicao">Métodos de expedição</a>.</p></div>
+      <div v-if="!ro && !['bancarios','at','emails'].includes(sep)" class="tm-bts" style="justify-content:flex-end;margin-top:12px"><button class="btn" @click="carregar">Cancelar</button><button class="btn prim" :disabled="ocupado" @click="guardar">Atualizar</button></div>
+    </template></div><CfLado atual="config/empresa"/></div></div>`,
 };
 
 const ErpListaDocs = {
@@ -9923,6 +10098,7 @@ const APPS = {
       ["consulta/historico-fornecedores", "pessoas", "Histórico de Fornecedores"], ["consulta/listagem-compras", "nota", "Listagem de documentos"],
       // 27-12-2026 (L8): o menu A. Tributária do Moloni
       ["sec", "A. Tributária"], ["at/comunicacao", "nota", "Estado dos documentos"], ["at/exportacoes", "caixa", "Exportações (SAF-T e inventário)"],
+      ["sec", "Configurações"], ["config/empresa", "roda", "Empresa"], ["config/series", "nota", "Séries de documentos"], ["config/impostos", "euro", "Impostos e taxas"], ["config", "roda", "Todas as configurações"],
       ["sec", "Compras"], ["compras", "euro", "Faturas de compra"], navTipo("Receções", "cubo"), ["erp/Material Request", "nota", "Pedidos de material"], ["erp/Supplier Quotation", "nota", "Cotações de fornecedor"],
       ["sec", "Stock"], ["erp-stock", "cubo", "Inventário"], ["erp/Stock Entry", "cubo", "Movimentos de stock"], ["erp/Stock Reconciliation", "cubo", "Acertos de inventário"], ["erp/Item", "cubo", "Artigos"], ["precos-massa", "euro", "Alteração de preços em massa"]],
     modulos: ["Selling", "Buying", "Stock", "Assets", "Manufacturing", "Subcontracting", "Quality"], defs: ["Vendas e faturação"] },
@@ -9958,7 +10134,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, TelemovelEcra, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, PrecosMassa, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, TelemovelEcra, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, PrecosMassa, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, ErpConfigIndice, ErpConfigEmpresa, ErpConfigTabela, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -10122,6 +10298,9 @@ const App = {
         <Funil v-else-if="ecra==='funil'"/>
         <TelemovelEcra v-else-if="ecra==='telemovel'"/>
         <Caixa v-else-if="ecra==='caixa'" :abrir-id="partes[1]"/>
+        <ErpConfigIndice v-else-if="ecra==='config' && !partes[1]"/>
+        <ErpConfigEmpresa v-else-if="ecra==='config' && partes[1]==='empresa'" :key="'cfe'"/>
+        <ErpConfigTabela v-else-if="ecra==='config' && partes[1]" :chave="partes[1]" :key="'cft'+partes[1]"/>
         <Definicoes v-else-if="ecra==='definicoes' && !partes[1]" :grupos-app="APP.defs" :nome-app="APP.nome"/>
         <DefCampos v-else-if="ecra==='definicoes' && partes[1]==='campos'" key="campos"/>
         <DeskTickets v-else-if="ecra==='tickets'" :fila="partes[1]" :key="'tickets'+(partes[1]||'')"/>

@@ -20,8 +20,9 @@ DOCS = ("Sales Invoice", "Delivery Note", "Sales Order",   # 24-12-2026 (L3): + 
         "Purchase Invoice", "Purchase Order", "Purchase Receipt")   # 26-12-2026 (L4): documentos de fornecedor
 COMPRAS = ("Purchase Invoice", "Purchase Order", "Purchase Receipt")
 PRAZOS = {"Pronto pagamento": 0, "08 dias": 8, "15 dias": 15, "30 dias": 30, "60 dias": 60, "90 dias": 90}
-CAMPO_PRAZO = {"fieldname": "orbit_prazo_vencimento", "label": "Prazo de vencimento", "fieldtype": "Select",
-               "options": "\n" + "\n".join(PRAZOS), "insert_after": "due_date", "module": "Orbit"}
+# 27-12-2026 (L9): texto — os prazos seguem a tabela «Prazos de vencimento» (Payment Term), ver configuracoes.py
+CAMPO_PRAZO = {"fieldname": "orbit_prazo_vencimento", "label": "Prazo de vencimento", "fieldtype": "Data",
+               "insert_after": "due_date", "module": "Orbit"}
 
 
 def garantir():

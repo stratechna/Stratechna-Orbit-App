@@ -1706,3 +1706,19 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .pa-passos{font-size:13px;padding-left:20px;margin:0 0 12px}
 @media (max-width:760px){.pa-per{align-self:auto}.pa-datas{justify-content:flex-start}}
 .pa-procura{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.pa-procura input{width:300px;max-width:100%}.pa-procura .pa-chips{margin-left:auto}
+
+/* L9 (27-12-2026): Configurações como no Moloni */
+.cf-grelha{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:12px}
+.cf-cartao{display:flex;flex-direction:column;gap:4px;padding:14px;text-decoration:none;color:inherit}.cf-cartao:hover{border-color:var(--acao)}
+.cf-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--fundo-2,#eef0f2);font-size:12px;font-weight:600;text-align:center;margin-left:4px}
+.cf-ajuda{margin:4px 0 10px}
+.cf-ord{cursor:pointer;user-select:none;white-space:nowrap}
+.cf-inativo td{opacity:.55}
+.cf-sec{padding:16px 18px}.cf-sec h3{font-size:14.5px;margin:14px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}.cf-sec h3:first-child{margin-top:0}
+.cf-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px}
+.cf-campos label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2,#3b434c)}.cf-campos label.larga{grid-column:span 2}
+.cf-campos input,.cf-campos select{font:inherit}
+.cf-check{flex-direction:row!important;align-items:center;gap:8px!important}
+.cf-checks{display:flex;flex-direction:column;gap:8px}.cf-linha{display:flex;align-items:center;gap:8px;font-size:13px}
+.cf-logo{display:flex;align-items:center;gap:10px}.cf-logo img{max-height:44px;max-width:140px;object-fit:contain}
+@media (max-width:700px){.cf-campos label.larga{grid-column:auto}}
