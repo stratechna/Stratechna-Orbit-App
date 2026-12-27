@@ -7669,7 +7669,7 @@ const PaLinhas = {
       const marcas = [0, 0.25, 0.5, 0.75, 1].map((f) => ({ y: y(max * f), v: max * f }));
       return { linhas, marcas, rot: (p.labels || []).map((l, i) => ({ x: x(i), l })) };
     });
-    const curto = (v) => v >= 1000 ? new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 }).format(v / 1000) + " mil" : new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 0 }).format(v);
+    const curto = (v) => v >= 1000 ? new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 }).format(v / 1000) + " mil" : new Intl.NumberFormat("pt-PT", { maximumFractionDigits: v < 10 ? 2 : 0 }).format(v);
     return { g, W, H, E, B, curto, tmMoeda };
   },
   template: `<div class="pa-graf"><svg :viewBox="'0 0 ' + W + ' ' + H" preserveAspectRatio="none" style="width:100%;height:230px;display:block">
