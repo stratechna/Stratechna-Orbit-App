@@ -7661,7 +7661,7 @@ const PaLinhas = {
     const g = computed(() => {
       const n = (p.labels || []).length, s = (p.series || []);
       const max = Math.max(1, ...s.flatMap((x) => x.values.map((v) => Math.abs(v || 0))));
-      const passo = n > 1 ? (W - E - 10) / (n - 1) : 0;
+      const passo = n > 1 ? (W - E - 34) / (n - 1) : 0;
       const x = (i) => E + (n > 1 ? i * passo : (W - E) / 2), y = (v) => H - B - (Math.max(v, 0) / max) * (H - B - 12);
       const linhas = s.map((sr, k) => { const pts = sr.values.map((v, i) => `${x(i)},${y(v)}`);
         return { cor: k === s.length - 1 ? "var(--acao)" : PA_CORES[0], nome: sr.name, d: "M" + pts.join(" L"),
@@ -7785,8 +7785,8 @@ const ErpAtComunicacao = {
     <div class="tm-princ">
       <div class="tm-cab"><div><div class="tm-migalha"><a href="#/painel">Painel Principal</a> › A. Tributária</div><h1>Relatório de comunicação à Autoridade Tributária</h1>
         <div class="sub">Cada documento emitido no Orbit segue para o programa certificado, que o comunica à AT por webservice</div></div></div>
-      <div class="tm-barra"><input v-model="fl.q" placeholder="Pesquisar por n.º, documento ou ATCUD…" style="max-width:300px" @keyup.enter="filtrar">
-        <button class="btn" @click="filtro=!filtro">⛃ Filtrar</button><button class="btn" @click="filtrar">Pesquisar</button>
+      <div class="pa-procura"><input v-model="fl.q" placeholder="Pesquisar por n.º, documento ou ATCUD…" @keyup.enter="filtrar">
+        <button class="btn" @click="filtrar">Pesquisar</button><button class="btn" @click="filtro=!filtro">⛃ Filtrar</button>
         <span class="pa-chips" v-if="r"><button v-for="(n, e) in r.contagens" :key="e" :class="{on: fl.estados.includes(e)}" @click="porEstado(e)">{{ e }} <b>{{ n }}</b></button></span></div>
       <div v-if="filtro && r" class="cartao tm-av cs-filt">
         <div class="cs-datas"><b>Data</b> <span>Início</span> <input type="date" v-model="fl.inicio"> <span>Fim</span> <input type="date" v-model="fl.fim">

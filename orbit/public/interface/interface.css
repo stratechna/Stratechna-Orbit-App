@@ -1705,3 +1705,4 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .pa-aviso{background:#fdf1dc;color:#7a4e0d;border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:12px}
 .pa-passos{font-size:13px;padding-left:20px;margin:0 0 12px}
 @media (max-width:760px){.pa-per{align-self:auto}.pa-datas{justify-content:flex-start}}
+.pa-procura{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.pa-procura input{width:300px;max-width:100%}.pa-procura .pa-chips{margin-left:auto}
