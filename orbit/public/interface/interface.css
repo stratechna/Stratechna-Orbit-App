@@ -1653,3 +1653,26 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .st-seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.st-seg button{background:var(--surface,#fff);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
 .st-seg button.on{border-color:var(--accent,#b20009)}
 @media (max-width:900px){.st-resumo-c{grid-template-columns:1fr}}
+/* 27-12-2026 (L7): Consultas ao estilo do Moloni */
+.cs-filt-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 6px}.cs-filt-t{font-size:15px;color:var(--accent,#b20009)}
+.cs-filt{padding:10px 14px}.cs-linha1{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cs-pilula{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--surface-2,#eef1f4);border-radius:8px;padding:6px 10px;font-size:13px}
+.cs-pilula label{display:flex;gap:4px;align-items:center}.cs-pilula b:not(:first-child){margin-left:8px}
+.cs-datas{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}.cs-datas input,.cs-datas select{width:auto}
+.cs-seg{border-top:1px solid var(--line)}.cs-seg-b{width:100%;text-align:left;background:none;border:0;font:inherit;font-size:13.5px;padding:8px 2px;cursor:pointer;color:var(--ink-1,#1f2328);display:flex;gap:8px;align-items:center}
+.cs-seg-b .sub{margin-left:auto}.cs-n{background:var(--accent,#b20009);color:#fff;border-radius:10px;font-size:11px;padding:0 7px}
+.cs-seg-c{padding:4px 2px 10px}.cs-proc{width:100%;max-width:320px;margin-bottom:8px}.cs-g{font-size:12px;font-weight:600;color:var(--ink-3);margin:6px 0 2px}
+.cs-limpar{margin-top:6px}.cs-limpar .lk{background:none;border:0;color:var(--accent,#b20009);cursor:pointer;font:inherit;font-size:12.5px;padding:0}
+.cs-tab td{vertical-align:top}.cs-met{font-size:12.5px}.cs-tot td{font-weight:700;border-top:2px solid var(--line)}
+.cs-cabgrupo td{background:var(--surface-2,#eef1f4)}.cs-atraso{color:#d9822b;font-weight:600}
+.cs-cartoes,.cs-partes{display:flex;flex-direction:column}
+.cs-cart{display:grid;grid-template-columns:100px minmax(0,1fr) 110px 120px 110px;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
+.cs-cart-d{color:var(--ink-2,#3b434c)}.cs-cart-n{text-align:right;display:flex;flex-direction:column;font-size:15px}.cs-cart-n small{font-size:11px;color:var(--ink-3)}
+.cs-parte{border-bottom:1px solid var(--line)}.cs-parte-l{display:flex;gap:16px;align-items:center;padding:10px 4px;cursor:pointer;font-size:13.5px}
+.cs-parte-l:hover{background:var(--surface-2,#f6f8fa)}.cs-parte-nome{flex:1;min-width:0}.cs-parte-l .cs-cart-n{min-width:92px}.cs-seta{width:14px}
+.cs-docs{margin:0 0 10px 18px}.cs-gt{font-size:14px;margin:6px 0}
+.cs-res{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:12.5px}.cs-res b{text-align:right}
+.tm-lado a.cs-on{font-weight:700;color:var(--accent,#b20009)}.cs-lado-g{font-size:12px;font-weight:600;color:var(--ink-3);margin-top:4px}
+.cs-indice{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;margin-top:14px}.cs-indice-c{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.cs-indice-c h3{margin:0 0 4px;font-size:15px}
+@media (max-width:760px){.cs-cart{grid-template-columns:1fr 1fr 1fr}.cs-cart-d,.cs-cart-t{grid-column:1/-1}.cs-parte-l{flex-wrap:wrap}.cs-parte-nome{flex-basis:100%}}

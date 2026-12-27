@@ -7450,6 +7450,204 @@ const RelacionadosDoc = {
     </div></div></div>`,
 };
 
+// ── Consultas ao estilo do Moloni (L7, 27-12-2026): os 14 relatórios de Vendas, Impostos e Compras com o mesmo esqueleto
+//    — Filtragem (Tipo Listagem, Controlar por, Intervalo de datas, «Segmentar por …», Ordenação), resultados, Resumo e
+//    Exportar PDF/CSV (orbit/interface/consultas.py) ───────────────────────────────────────────────────────────────────
+const apiCs = (m, a = {}) => api("consultas." + m, a);
+const CS_GRUPOS = [
+  ["Vendas", [["extrato-vendas", "Extrato de Vendas"], ["analise-vendas", "Análise de Vendas"], ["mapas-iva-vendas", "Mapas de IVA"],
+    ["pendentes-vendas", "Listagem de pendentes"], ["historico-clientes", "Histórico de Clientes"], ["listagem-vendas", "Listagem de documentos"]]],
+  ["Impostos", [["encontro-iva", "Mapa de encontro do IVA"], ["retencoes", "Mapa de Retenções"]]],
+  ["Compras", [["extrato-compras", "Extrato de Compras"], ["analise-compras", "Análise de Compras"], ["mapas-iva-compras", "Mapas de IVA"],
+    ["pendentes-compras", "Listagem de pendentes"], ["historico-fornecedores", "Histórico de Fornecedores"], ["listagem-compras", "Listagem de documentos"]]],
+];
+const CS_PERIODOS = [["hoje", "Hoje"], ["mes", "Este mês"], ["30", "Últimos 30 dias"], ["mes_ant", "Mês Anterior"], ["trim", "Este Trimestre"],
+  ["trim_ant", "Trimestre Anterior"], ["sem", "Este Semestre"], ["ano", "Este Ano"], ["ano_ant", "Ano Anterior"]];
+const csPeriodo = (v) => {
+  const h = new Date(), Y = h.getFullYear(), M = h.getMonth(), f = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const t = Math.floor(M / 3) * 3, s = M < 6 ? 0 : 6;
+  const p = { hoje: [h, h], mes: [new Date(Y, M, 1), new Date(Y, M + 1, 0)], "30": [new Date(h - 29 * 864e5), h], mes_ant: [new Date(Y, M - 1, 1), new Date(Y, M, 0)],
+    trim: [new Date(Y, t, 1), new Date(Y, t + 3, 0)], trim_ant: [new Date(Y, t - 3, 1), new Date(Y, t, 0)], sem: [new Date(Y, s, 1), new Date(Y, s + 6, 0)],
+    ano: [new Date(Y, 0, 1), new Date(Y, 11, 31)], ano_ant: [new Date(Y - 1, 0, 1), new Date(Y - 1, 11, 31)] }[v];
+  if (v === "hoje_pend") return ["", f(h)];
+  return p ? [f(p[0]), f(p[1])] : null;
+};
+const csNum = (v) => new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 3 }).format(v || 0);
+
+const ErpConsulta = {
+  components: { TmPaginas, EnviarDocEmail },
+  props: ["consulta"],
+  setup(props) {
+    const def = ref(null), r = ref(null), a = ref(false), pagina = ref(1), aberto = ref(""), verExp = ref(false), mail = ref(null), abertas = ref({});
+    const fl = reactive({ inicio: "", fim: "", periodo: "", listagem: "", controlar: "emissao", empresa: "", ordem: "", variante: "global",
+      partes: [], metodos: [], docs: [], artigos: [], categorias: [], zonas: [], vencimento: [], prazo: [] });
+    const procura = reactive({});
+    const filtros = () => {
+      const o = { inicio: fl.inicio, fim: fl.fim, listagem: fl.listagem, controlar: fl.controlar, ordem: fl.ordem, variante: fl.variante, empresa: fl.empresa };
+      for (const k of ["partes", "metodos", "docs", "artigos", "categorias", "zonas", "vencimento", "prazo"]) if (fl[k].length) o[k] = fl[k];
+      return JSON.stringify(o);
+    };
+    const carregar = async () => { a.value = true; abertas.value = {};
+      try { r.value = await apiCs("consultar", { consulta: props.consulta, filtros: filtros(), pagina: pagina.value }); } finally { a.value = false; } };
+    onMounted(async () => {
+      def.value = await apiCs("definicao", { consulta: props.consulta });
+      fl.listagem = def.value.listagem_omissao || ""; fl.controlar = (def.value.controlar[0] || {}).v || "emissao"; fl.empresa = def.value.empresa || "";
+      if (def.value.periodo) { fl.periodo = def.value.periodo === "trimestre" ? "trim" : def.value.periodo; const p = csPeriodo(fl.periodo); if (p) [fl.inicio, fl.fim] = p; }
+      carregar();
+    });
+    const porPeriodo = () => { const p = csPeriodo(fl.periodo); if (p) [fl.inicio, fl.fim] = p; };
+    const filtrar = () => { pagina.value = 1; carregar(); };
+    const limpar = () => { for (const k of ["partes", "metodos", "docs", "artigos", "categorias", "zonas", "vencimento", "prazo"]) fl[k] = []; fl.ordem = ""; filtrar(); };
+    const ir = (p) => { pagina.value = p; carregar(); };
+    const exportar = (formato, variante) => { verExp.value = false;
+      window.open("/api/method/orbit.interface.consultas.exportar?" + new URLSearchParams({ consulta: props.consulta, formato, variante: variante || "", filtros: filtros() }).toString(), "_blank"); };
+    const variante = (v) => { fl.variante = v; carregar(); };
+    const opcoesVis = (s) => { const q = (procura[s.k] || "").toLowerCase(); return q ? s.opcoes.filter((o) => (o.r || "").toLowerCase().includes(q)) : s.opcoes; };
+    const gruposSeg = (s) => { const g = []; for (const o of opcoesVis(s)) { const t = o.g || ""; let x = g.find((y) => y.t === t); if (!x) { x = { t, l: [] }; g.push(x); } x.l.push(o); } return g; };
+    const nSel = (k) => k === "ordem" ? (fl.ordem ? 1 : 0) : (fl[k] || []).length;
+    const fmt = (v, t) => t === "e" || t === "pend" ? tmMoeda(v) : t === "d" ? tmData(v) : t === "p" ? csNum(v) + "%" : t === "dias" ? csNum(v) : t === "n" || t === "num" ? (typeof v === "number" ? csNum(v) : v) : (v ?? "");
+    const fmtRes = (x) => x[2] === "dias" ? csNum(x[1]) + " Dias" : fmt(x[1], x[2]);
+    const pdfDe = (l) => pdfDoc(l.doctype, { name: l.name, docstatus: 1, numero: l.numero !== l.name ? l.numero : "" });
+    const linhasAgr = computed(() => { const out = []; let p = null;
+      for (const l of (r.value?.linhas || [])) { if (r.value.agrupar === "parte" && l.parte_id !== p) { p = l.parte_id; out.push({ _cab: true, parte: l.parte, nif: l.nif, parte_id: l.parte_id }); } out.push(l); }
+      return out; });
+    const irmaos = computed(() => CS_GRUPOS.map(([g, l]) => [g, l]));
+    const abrir = (l) => { location.hash = irErp(l.doctype, l.name); };
+    const alternar = (id) => { abertas.value = { ...abertas.value, [id]: !abertas.value[id] }; };
+    return { def, r, a, pagina, aberto, verExp, mail, abertas, fl, procura, carregar, porPeriodo, filtrar, limpar, ir, exportar, variante, opcoesVis, gruposSeg, nSel,
+      fmt, fmtRes, pdfDe, linhasAgr, irmaos, abrir, alternar, irErp, CS_PERIODOS, tmMoeda, tmData, csNum };
+  },
+  template: `<div class="tm"><div class="tm-corpo">
+    <div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/consultas">Consultas</a> › {{ def?.titulo || '' }}</div><h1>{{ def?.titulo || 'A carregar…' }}</h1>
+        <div class="sub">{{ def?.sub }}</div></div></div>
+      <template v-if="def">
+      <div class="cs-filt-cab"><b class="cs-filt-t">Filtragem</b>
+        <div class="tm-bts"><button class="btn" :disabled="a" @click="filtrar">{{ def.botao }}</button>
+          <span v-if="def.exportar" class="reg-menu"><button class="btn prim" @click.stop="verExp=!verExp">Exportar ⌄</button>
+            <div v-if="verExp" class="cartao reg-menu-lista" style="right:0;left:auto" @click.stop><button @click="exportar('csv', def.csv[0]?.v)">Exportar CSV</button><button @click="exportar('pdf', def.pdf[0]?.v)">Exportar PDF</button></div></span></div></div>
+      <div class="cartao tm-av cs-filt">
+        <div class="cs-linha1">
+          <div v-if="def.listagem.length || def.controlar.length" class="cs-pilula">
+            <template v-if="def.listagem.length"><b>Tipo Listagem</b><label v-for="o in def.listagem" :key="o.v"><input type="radio" :value="o.v" v-model="fl.listagem" @change="filtrar"> {{ o.r }}</label></template>
+            <template v-if="def.controlar.length"><b>Controlar por</b><label v-for="o in def.controlar" :key="o.v"><input type="radio" :value="o.v" v-model="fl.controlar"> {{ o.r }}</label></template></div>
+          <div class="cs-datas"><b>Intervalo de datas</b> <span>Início</span> <input type="date" v-model="fl.inicio" @input="fl.periodo=''"> <span>Fim</span> <input type="date" v-model="fl.fim" @input="fl.periodo=''"> <span>Ou</span>
+            <select v-model="fl.periodo" @change="porPeriodo"><option value="">Escolha uma opção</option><option v-if="def.hoje" value="hoje_pend">À data de hoje</option><option v-for="p in CS_PERIODOS" :key="p[0]" :value="p[0]">{{ p[1] }}</option></select></div>
+          <div v-if="def.empresas.length" class="cs-datas"><b>Empresa</b> <select v-model="fl.empresa"><option v-for="e in def.empresas" :key="e" :value="e">{{ e }}</option></select></div></div>
+        <div v-for="s in def.segmentos" :key="s.k" class="cs-seg">
+          <button class="cs-seg-b" @click="aberto = aberto===s.k ? '' : s.k"><span v-html="s.r"></span> <span v-if="nSel(s.k)" class="cs-n">{{ nSel(s.k) }}</span> <span class="sub">{{ aberto===s.k ? '⌃' : '⌄' }}</span></button>
+          <div v-if="aberto===s.k" class="cs-seg-c">
+            <template v-if="s.k==='ordem'"><label v-for="o in s.opcoes" :key="o.v" class="chk-col"><input type="radio" :value="o.v" v-model="fl.ordem"> {{ o.r }}</label></template>
+            <template v-else>
+              <input v-if="s.opcoes.length > 12" v-model="procura[s.k]" class="cs-proc" placeholder="Procurar…">
+              <div v-for="g in gruposSeg(s)" :key="g.t"><div v-if="g.t" class="cs-g">{{ g.t }}</div>
+                <div class="tm-zonas"><label v-for="o in g.l.slice(0, 300)" :key="o.v" class="chk-col"><input type="checkbox" :value="o.v" v-model="fl[s.k]"> {{ o.r }}</label></div></div>
+              <span v-if="!s.opcoes.length" class="sub">Não há informação para apresentar.</span>
+              <div v-if="fl[s.k].length" class="cs-limpar"><button class="lk" @click="fl[s.k]=[]">Limpar escolha</button></div></template></div></div>
+      </div>
+      <div class="cs-filt-cab"><span></span><div class="tm-bts"><button class="btn" @click="limpar">Limpar</button><button class="btn" :disabled="a" @click="filtrar">{{ def.botao }}</button>
+        <button v-if="def.exportar" class="btn prim" @click="exportar('pdf', def.pdf[0]?.v)">Exportar</button></div></div>
+      </template>
+
+      <div v-if="!r" class="sub" style="padding:24px;text-align:center">A carregar…</div>
+      <template v-else>
+      <!-- tabela de documentos -->
+      <template v-if="r.modo==='tabela'">
+        <div class="tm-barra"><TmPaginas :pagina="pagina" :total="r.total||0" :por="r.por||40" @ir="ir"/><span v-if="a" class="sub">A atualizar…</span></div>
+        <div class="lm-tabela tm-tab cs-tab"><table>
+          <thead><tr><th v-for="c in r.colunas" :key="c.k" :class="{num: ['e','n','num','dias','pend'].includes(c.t)}">{{ c.r }}</th><th v-if="r.acoes" class="lm-acoes">Ações</th></tr></thead>
+          <tbody>
+            <tr v-for="(l, i) in linhasAgr" :key="l._cab ? 'g'+l.parte_id : l.name || i" :class="{'cs-cabgrupo': l._cab}">
+              <td v-if="l._cab" :colspan="r.colunas.length + (r.acoes ? 1 : 0)"><b>{{ l.parte }}</b> <span class="sub">Código: {{ l.parte_id }} · Contribuinte: {{ l.nif || '---' }}</span></td>
+              <template v-else>
+              <td v-for="c in r.colunas" :key="c.k" :class="{num: ['e','n','num','dias','pend'].includes(c.t)}">
+                <a v-if="c.t==='doc'" :href="irErp(l.doctype, l.name)">{{ l.numero }}</a>
+                <template v-else-if="c.t==='parte'"><b>{{ l.parte }}</b><div class="sub">{{ l.pais }}</div></template>
+                <template v-else-if="c.t==='parte_cod'"><b>{{ l.parte }}</b><div class="sub">Código: {{ l.parte_id }}</div><div class="sub">Contribuinte: {{ l.nif || '---' }}</div></template>
+                <template v-else-if="c.k==='metodos'"><b class="cs-met">{{ l.metodos || '---' }}</b></template>
+                <span v-else-if="c.t==='dias'" :class="{'cs-atraso': l[c.k] > 0}">{{ fmt(l[c.k], c.t) }}</span>
+                <template v-else>{{ (l[c.k] === '' || l[c.k] == null) ? '---' : fmt(l[c.k], c.t) }}</template></td>
+              <td v-if="r.acoes" class="lm-acoes">
+                <button class="lm-ic" title="Ver documento" aria-label="Ver documento" @click="abrir(l)">🔍</button>
+                <a class="lm-ic" :href="pdfDe(l)" target="_blank" title="Exportar PDF" aria-label="Exportar PDF">PDF</a>
+                <button v-if="r.mail" class="lm-ic" title="Enviar por e-mail" aria-label="Enviar por e-mail" @click="mail=l">✉</button></td>
+              </template></tr>
+            <tr v-if="!r.linhas.length"><td :colspan="r.colunas.length + (r.acoes ? 1 : 0)" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</td></tr>
+            <tr v-else-if="r.totais" class="cs-tot"><td v-for="(c, i) in r.colunas" :key="c.k" :class="{num: ['e','n','num','dias','pend'].includes(c.t)}">{{ c.k in r.totais ? fmt(r.totais[c.k], 'e') : (i===0 ? 'Total' : '') }}</td><td v-if="r.acoes"></td></tr>
+          </tbody></table></div>
+      </template>
+      <!-- cartões da análise -->
+      <template v-else-if="r.modo==='cartoes'">
+        <div class="tm-barra"><b>Registo(s) disponíveis</b><TmPaginas :pagina="pagina" :total="r.total||0" :por="r.por||40" @ir="ir"/></div>
+        <div class="cs-cartoes">
+          <div v-for="(l, i) in r.linhas" :key="i" class="cs-cart">
+            <div class="cs-cart-d">{{ tmData(l.data) }}</div>
+            <div class="cs-cart-t"><a v-if="l.item" :href="irErp('Item', l.item)"><b>{{ l.titulo }}</b></a><b v-else>{{ l.titulo }}</b><div class="sub">{{ l.sub }}</div></div>
+            <div class="cs-cart-n"><small>Preço médio</small>{{ tmMoeda(l.medio) }}</div>
+            <div class="cs-cart-n"><small>Qtd.</small>{{ csNum(l.qtd) }} {{ l.un }}</div>
+            <div class="cs-cart-n"><small>Total</small>{{ tmMoeda(l.total) }}</div></div>
+          <div v-if="!r.linhas.length" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</div></div>
+      </template>
+      <!-- por cliente / fornecedor -->
+      <template v-else-if="r.modo==='partes'">
+        <div class="tm-barra"><TmPaginas :pagina="pagina" :total="r.total||0" :por="r.por||40" @ir="ir"/><span v-if="a" class="sub">A atualizar…</span></div>
+        <div class="cs-partes">
+          <div v-for="p in r.linhas" :key="p.parte_id" class="cs-parte">
+            <div class="cs-parte-l" @click="alternar(p.parte_id)">
+              <div class="cs-parte-nome"><b>{{ p.parte }}</b><div class="sub">Código de {{ r.parte_rot }}: {{ p.parte_id }}</div><div class="sub">Contribuinte: {{ p.nif || '---' }}</div></div>
+              <div v-for="n in r.numeros" :key="n.k" class="cs-cart-n">
+                <small>{{ n.t==='pend' ? n.r + ' (' + csNum(p.pct) + '%)' : n.r }}</small>
+                <span :class="{'cs-atraso': n.t==='dias' && p[n.k] > 0}">{{ n.t==='t' ? (p[n.k] || '--') : fmt(p[n.k], n.t) }}</span></div>
+              <span class="sub cs-seta">{{ abertas[p.parte_id] ? '⌃' : '⌄' }}</span></div>
+            <div v-if="abertas[p.parte_id]" class="lm-tabela tm-tab cs-docs"><table>
+              <thead><tr><th v-for="c in r.colunas_docs.filter(c => c.t !== 'parte')" :key="c.k" :class="{num: ['e','n','num','dias'].includes(c.t)}">{{ c.r }}</th><th class="lm-acoes">Ações</th></tr></thead>
+              <tbody><tr v-for="l in p.docs" :key="l.name">
+                <td v-for="c in r.colunas_docs.filter(c => c.t !== 'parte')" :key="c.k" :class="{num: ['e','n','num','dias'].includes(c.t)}">
+                  <a v-if="c.t==='doc'" :href="irErp(l.doctype, l.name)">{{ l.numero }}</a>
+                  <span v-else-if="c.t==='dias'" :class="{'cs-atraso': l[c.k] > 0}">{{ fmt(l[c.k], c.t) }}</span>
+                  <template v-else>{{ fmt(l[c.k], c.t) || '---' }}</template></td>
+                <td class="lm-acoes"><button class="lm-ic" title="Ver documento" @click="abrir(l)">🔍</button><a class="lm-ic" :href="pdfDe(l)" target="_blank" title="Exportar PDF">PDF</a></td></tr></tbody></table></div></div>
+          <div v-if="!r.linhas.length" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</div></div>
+      </template>
+      <!-- mapas de IVA -->
+      <template v-else-if="r.modo==='grupos'">
+        <div v-for="(g, gi) in r.grupos" :key="gi" style="margin-top:12px"><h3 v-if="g.titulo" class="cs-gt">{{ g.titulo }}</h3>
+          <div class="lm-tabela tm-tab cs-tab"><table>
+            <thead><tr><th v-for="c in r.colunas" :key="c.k" :class="{num: ['e','num'].includes(c.t)}">{{ c.r }}</th></tr></thead>
+            <tbody><tr v-for="(l, i) in g.linhas" :key="i"><td v-for="c in r.colunas" :key="c.k" :class="{num: ['e','num'].includes(c.t)}">{{ c.t==='e' ? tmMoeda(l[c.k]) : (l[c.k] || '---') }}</td></tr>
+              <tr v-if="!g.linhas.length"><td :colspan="r.colunas.length" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</td></tr>
+              <tr v-else class="cs-tot"><td v-for="c in r.colunas" :key="c.k" class="num">{{ c.k in g.totais ? tmMoeda(g.totais[c.k]) : '' }}</td></tr></tbody></table></div></div>
+        <p v-if="r.nota" class="sub">{{ r.nota }}</p>
+      </template>
+      </template>
+    </div>
+    <aside class="tm-lado" v-if="def">
+      <template v-if="def.variantes.length"><h3>Mapas de IVA</h3><a v-for="v in def.variantes" :key="v.v" href="javascript:void 0" :class="{'cs-on': fl.variante===v.v}" @click="variante(v.v)">- {{ v.r }}</a></template>
+      <template v-if="r?.resumo"><h3>Resumo</h3><div class="cs-res"><template v-for="x in r.resumo" :key="x[0]"><span>{{ x[0] }}</span><b :class="{'cs-atraso': x[2]==='dias' && x[1] > 0}">{{ fmtRes(x) }}</b></template></div></template>
+      <template v-if="!def.exportar || def.pdf.length > 1 || def.csv.length > 1">
+        <h3>Exportar PDF</h3><a v-for="v in def.pdf" :key="'p'+v.v" href="javascript:void 0" @click="exportar('pdf', v.v)">- {{ v.r }}</a>
+        <h3>Exportar CSV</h3><a v-for="v in def.csv" :key="'c'+v.v" href="javascript:void 0" @click="exportar('csv', v.v)">- {{ v.r }}</a></template>
+      <h3>Consultas</h3>
+      <template v-for="g in irmaos" :key="g[0]"><div class="cs-lado-g">{{ g[0] }}</div>
+        <a v-for="c in g[1]" :key="c[0]" :href="'#/consulta/'+c[0]" :class="{'cs-on': c[0]===consulta}">- {{ c[1] }}</a></template>
+    </aside>
+  </div>
+  <EnviarDocEmail v-if="mail" :doctype="mail.doctype" :name="mail.name" :titulo="mail.tipo + ' ' + mail.numero" @fechar="mail=null" @enviado="mail=null"/>
+  </div>`,
+};
+
+// Consultas — índice (o menu «Consultas» do Moloni em colunas)
+const ErpConsultasIndice = {
+  setup() { return { CS_GRUPOS }; },
+  template: `<div class="tm"><div class="tm-princ">
+    <div class="tm-cab"><div><div class="tm-migalha"><a href="#/">Painel Principal</a> › Consultas</div><h1>Consultas</h1>
+      <div class="sub">Extratos, análises, mapas de IVA, pendentes e históricos das suas vendas e compras</div></div></div>
+    <div class="cs-indice"><div v-for="g in CS_GRUPOS" :key="g[0]" class="cs-indice-c"><h3>{{ g[0] }}</h3>
+      <a v-for="c in g[1]" :key="c[0]" :href="'#/consulta/'+c[0]">- {{ c[1] }}</a></div></div>
+    <p class="sub" style="margin-top:14px">Margens de Lucro e as consultas de Vendedores não estão incluídas (não são usadas no Moloni da casa).</p>
+  </div></div>`,
+};
+
 const ErpListaDocs = {
   components: { EnviarDocEmail, ConverterDoc, RelacionadosDoc },
   props: ["doctype"],
@@ -9505,6 +9703,14 @@ const APPS = {
       navTipo("Faturas simplificadas de fornecedor", "euro", "Faturas simplificadas"), navTipo("Notas de crédito de fornecedor", "euro", "Notas de crédito"),
       navTipo("Notas de débito de fornecedor", "euro", "Notas de débito"), navTipo("Notas de devolução a fornecedor", "cubo", "Notas de devolução"),
       ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Pay"]]],
+      // 27-12-2026 (L7): o menu Consultas do Moloni — Vendas · Impostos · Compras
+      ["sec", "Consultas de vendas"], ["consulta/extrato-vendas", "grelha", "Extrato de Vendas"], ["consulta/analise-vendas", "grelha", "Análise de Vendas"],
+      ["consulta/mapas-iva-vendas", "euro", "Mapas de IVA"], ["consulta/pendentes-vendas", "relogio", "Listagem de pendentes"],
+      ["consulta/historico-clientes", "pessoas", "Histórico de Clientes"], ["consulta/listagem-vendas", "nota", "Listagem de documentos"],
+      ["sec", "Impostos"], ["consulta/encontro-iva", "euro", "Mapa de encontro do IVA"], ["consulta/retencoes", "euro", "Mapa de Retenções"],
+      ["sec", "Consultas de compras"], ["consulta/extrato-compras", "grelha", "Extrato de Compras"], ["consulta/analise-compras", "grelha", "Análise de Compras"],
+      ["consulta/mapas-iva-compras", "euro", "Mapas de IVA"], ["consulta/pendentes-compras", "relogio", "Listagem de pendentes"],
+      ["consulta/historico-fornecedores", "pessoas", "Histórico de Fornecedores"], ["consulta/listagem-compras", "nota", "Listagem de documentos"],
       ["sec", "Compras"], ["compras", "euro", "Faturas de compra"], navTipo("Receções", "cubo"), ["erp/Material Request", "nota", "Pedidos de material"], ["erp/Supplier Quotation", "nota", "Cotações de fornecedor"],
       ["sec", "Stock"], ["erp-stock", "cubo", "Inventário"], ["erp/Stock Entry", "cubo", "Movimentos de stock"], ["erp/Stock Reconciliation", "cubo", "Acertos de inventário"], ["erp/Item", "cubo", "Artigos"], ["precos-massa", "euro", "Alteração de preços em massa"]],
     modulos: ["Selling", "Buying", "Stock", "Assets", "Manufacturing", "Subcontracting", "Quality"], defs: ["Vendas e faturação"] },
@@ -9750,6 +9956,8 @@ const App = {
         <ErpDocStock v-else-if="ecra==='stock-doc'" :tipo="partes[1]||'quebra'" :nome="partes[2]" :key="'sdoc'+partes[1]+(partes[2]||'')"/>
         <ErpContagens v-else-if="ecra==='contagens'"/>
         <ErpContagem v-else-if="ecra==='contagem'" :nome="partes[1]" :key="'cont'+(partes[1]||'')"/>
+        <ErpConsultasIndice v-else-if="ecra==='consultas'"/>
+        <ErpConsulta v-else-if="ecra==='consulta'" :consulta="partes[1]" :key="'cs'+partes[1]"/>
         <ErpStock v-else-if="ecra==='erp-stock'" :artigo="partes[1]" :key="'s'+(partes[1]||'')"/>
         <ErpPessoas v-else-if="ecra==='pessoas'"/>
         <RhAprovar v-else-if="ecra==='rh-aprovar'"/>
@@ -9785,7 +9993,7 @@ const App = {
   <div v-else class="arranque">Stratechna Orbit</div>`,
 };
 
-const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
+const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
   .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
 _app.config.globalProperties.DOCS_MOLONI = DOCS_MOLONI;
