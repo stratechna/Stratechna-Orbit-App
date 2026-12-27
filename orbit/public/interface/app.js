@@ -7648,6 +7648,216 @@ const ErpConsultasIndice = {
   </div></div>`,
 };
 
+// ── Painel Principal e A. Tributária ao estilo do Moloni (L8, 27-12-2026) — orbit/interface/painel_at.py ──────────────
+const apiPa = (m, a = {}) => api("painel_at." + m, a);
+const PA_GRAF = [["tesouraria", "Controlo de Tesouraria"], ["diario", "Diário de Faturação"], ["divida", "Montante em Dívida"], ["produtos", "Produtos mais vendidos"]];
+const PA_CORES = ["#e0a526", "var(--acao)", "#5b6f7a", "#8a7340", "#3f8f6b", "#9aa3ab"];
+
+// gráfico de áreas mensal (Controlo de Tesouraria, Diário de Faturação)
+const PaLinhas = {
+  props: ["labels", "series"],
+  setup(p) {
+    const W = 640, H = 220, E = 56, B = 26;
+    const g = computed(() => {
+      const n = (p.labels || []).length, s = (p.series || []);
+      const max = Math.max(1, ...s.flatMap((x) => x.values.map((v) => Math.abs(v || 0))));
+      const passo = n > 1 ? (W - E - 10) / (n - 1) : 0;
+      const x = (i) => E + (n > 1 ? i * passo : (W - E) / 2), y = (v) => H - B - (Math.max(v, 0) / max) * (H - B - 12);
+      const linhas = s.map((sr, k) => { const pts = sr.values.map((v, i) => `${x(i)},${y(v)}`);
+        return { cor: k === s.length - 1 ? "var(--acao)" : PA_CORES[0], nome: sr.name, d: "M" + pts.join(" L"),
+          area: n ? `M${x(0)},${H - B} L` + pts.join(" L") + ` L${x(n - 1)},${H - B} Z` : "", pts: sr.values.map((v, i) => ({ x: x(i), y: y(v), v })) }; });
+      const marcas = [0, 0.25, 0.5, 0.75, 1].map((f) => ({ y: y(max * f), v: max * f }));
+      return { linhas, marcas, rot: (p.labels || []).map((l, i) => ({ x: x(i), l })) };
+    });
+    const curto = (v) => v >= 1000 ? new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 }).format(v / 1000) + " mil" : new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 0 }).format(v);
+    return { g, W, H, E, B, curto, tmMoeda };
+  },
+  template: `<div class="pa-graf"><svg :viewBox="'0 0 ' + W + ' ' + H" preserveAspectRatio="none" style="width:100%;height:230px;display:block">
+      <template v-for="(m, i) in g.marcas" :key="'m'+i"><line :x1="E" :x2="W-6" :y1="m.y" :y2="m.y" stroke="var(--line)" stroke-dasharray="3 3"/>
+        <text :x="E-6" :y="m.y+3" text-anchor="end" font-size="10" fill="var(--ink-3)">{{ curto(m.v) }} €</text></template>
+      <template v-for="(l, k) in g.linhas" :key="'l'+k"><path :d="l.area" :fill="l.cor" fill-opacity="0.12"/><path :d="l.d" fill="none" :stroke="l.cor" stroke-width="2"/>
+        <circle v-for="(pt, i) in l.pts" :key="i" :cx="pt.x" :cy="pt.y" r="3" :fill="l.cor"><title>{{ l.nome }} · {{ tmMoeda(pt.v) }}</title></circle></template>
+      <text v-for="(r, i) in g.rot" :key="'r'+i" :x="r.x" :y="H-8" text-anchor="middle" font-size="10" fill="var(--ink-3)">{{ r.l }}</text></svg>
+    <div class="pa-leg"><span v-for="(l, k) in g.linhas" :key="k"><i :style="{background: l.cor}"></i>{{ l.nome }}</span></div></div>`,
+};
+
+// gráfico circular (Produtos mais vendidos)
+const PaCircular = {
+  props: ["itens", "total"],
+  setup(p) {
+    const fatias = computed(() => { let a = -Math.PI / 2; const t = p.total || 1;
+      return (p.itens || []).map((x, k) => { const ang = (x.valor / t) * Math.PI * 2, a0 = a, a1 = a + ang; a = a1;
+        const P = (q) => [100 + 90 * Math.cos(q), 100 + 90 * Math.sin(q)];
+        const [x0, y0] = P(a0), [x1, y1] = P(a1 - 1e-6);
+        return { ...x, cor: PA_CORES[(k + 1) % PA_CORES.length], pct: x.valor * 100 / t,
+          d: (p.itens || []).length === 1 ? "M100,10 A90,90 0 1 1 99.99,10 Z" : `M100,100 L${x0},${y0} A90,90 0 ${ang > Math.PI ? 1 : 0} 1 ${x1},${y1} Z` }; }); });
+    return { fatias, tmMoeda, csNum, irErp };
+  },
+  template: `<div class="pa-circ"><svg viewBox="0 0 200 200" style="width:220px;height:220px;flex:none">
+      <path v-for="(f, k) in fatias" :key="k" :d="f.d" :fill="f.cor" stroke="var(--surface,#fff)" stroke-width="1.5"><title>{{ f.nome }} · {{ tmMoeda(f.valor) }}</title></path>
+      <circle cx="100" cy="100" r="46" fill="var(--surface,#fff)"/></svg>
+    <div class="pa-circ-leg"><div v-for="(f, k) in fatias" :key="k"><i :style="{background: f.cor}"></i>
+      <a v-if="f.codigo" :href="irErp('Item', f.codigo)">{{ f.nome }}</a><span v-else>{{ f.nome }}</span>
+      <b>{{ tmMoeda(f.valor) }}</b><span class="sub">{{ csNum(f.pct) }}%</span></div></div></div>`,
+};
+
+const ErpPainelOp = {
+  components: { PaLinhas, PaCircular },
+  setup() {
+    let principal = "tesouraria"; try { principal = localStorage.getItem("orbit.painel.principal") || "tesouraria"; } catch (e) {}
+    const sep = ref(principal), d = ref(null), b = ref(null), a = ref(false), datas = ref(false), iva = ref(1), ini = ref(""), fim = ref(""), empresa = ref(""), verFalta = ref(false);
+    const carregar = async () => { a.value = true;
+      try { d.value = await apiPa("painel", { grafico: sep.value, inicio: ini.value, fim: fim.value, com_iva: sep.value === "diario" ? (iva.value ? 1 : 0) : iva.value, empresa: empresa.value });
+        ini.value = d.value.inicio; fim.value = d.value.fim; } finally { a.value = false; } };
+    const carregarBlocos = async () => { b.value = await apiPa("blocos", { empresa: empresa.value }); if (!empresa.value) empresa.value = b.value.empresa; };
+    onMounted(() => { if (sep.value === "diario") iva.value = 0; carregar(); carregarBlocos(); });
+    const ir = (s) => { sep.value = s; iva.value = s === "diario" ? 0 : 1; carregar(); };
+    const definir = () => { try { localStorage.setItem("orbit.painel.principal", sep.value); } catch (e) {} principal = sep.value; toast("«" + PA_GRAF.find((x) => x[0] === sep.value)[1] + "» passa a abrir primeiro."); };
+    const ePrincipal = () => { try { return (localStorage.getItem("orbit.painel.principal") || "tesouraria") === sep.value; } catch (e) { return false; } };
+    const trocaEmpresa = () => { carregar(); carregarBlocos(); };
+    return { sep, d, b, a, datas, iva, ini, fim, empresa, verFalta, carregar, ir, definir, ePrincipal, trocaEmpresa, PA_GRAF, tmMoeda, tmData, csNum, navTipo };
+  },
+  template: `<div class="tm"><div class="tm-corpo">
+    <div class="tm-princ">
+      <div class="tm-cab"><div><h1>Painel Principal</h1><div class="sub">Resumo da faturação, dos recebimentos e da ligação à AT</div></div>
+        <div v-if="b && b.empresas.length > 1"><select v-model="empresa" @change="trocaEmpresa"><option v-for="e in b.empresas" :key="e" :value="e">{{ e }}</option></select></div></div>
+      <div class="pa-seps"><button v-for="g in PA_GRAF" :key="g[0]" :class="{on: sep===g[0]}" @click="ir(g[0])">{{ g[1] }}</button></div>
+      <div class="cartao pa-cartao">
+        <div class="pa-cab"><div><h2>{{ d?.titulo || '…' }}</h2><div class="sub">{{ d?.sub }}</div>
+            <label v-if="d && sep!=='produtos'" class="pa-iva"><input type="checkbox" v-model="iva" :true-value="1" :false-value="0" :disabled="sep==='divida'" @change="carregar"> Valores com IVA</label></div>
+          <div class="pa-per"><span v-if="d">{{ tmData(d.inicio) }} a {{ tmData(d.fim) }}</span>
+            <button class="lk" @click="datas=!datas">Alterar datas</button>
+            <button class="lk" :disabled="ePrincipal()" @click="definir">{{ ePrincipal() ? 'Principal' : 'Definir como principal' }}</button>
+            <div v-if="datas" class="pa-datas"><input type="date" v-model="ini"> <input type="date" v-model="fim"> <button class="btn" @click="datas=false; carregar()">Aplicar</button></div></div></div>
+        <div v-if="!d" class="sub" style="padding:40px;text-align:center">A carregar…</div>
+        <template v-else>
+          <div v-if="d.tipo==='linhas'"><div class="pa-tots"><span v-if="d.recebido != null">Recebido <b>{{ tmMoeda(d.recebido) }}</b></span><span>Faturado <b>{{ tmMoeda(d.total) }}</b></span></div>
+            <PaLinhas :labels="d.labels" :series="d.series"/></div>
+          <div v-else-if="d.tipo==='divida'" class="pa-div"><div class="pa-tots"><span>Total: <b>{{ tmMoeda(d.total) }}</b></span><span class="sub">{{ d.n }} documento(s)</span></div>
+            <div class="pa-barra"><div class="pa-barra-d" :style="{width: (d.dentro + d.fora ? d.dentro*100/(d.dentro + d.fora) : 0) + '%'}"></div><div class="pa-barra-f" :style="{width: (d.dentro + d.fora ? d.fora*100/(d.dentro + d.fora) : 0) + '%'}"></div></div>
+            <div class="pa-leg"><span><i style="background:#5b6f7a"></i>Dentro do prazo <b>{{ tmMoeda(d.dentro) }}</b></span><span><i style="background:var(--acao)"></i>Fora do prazo <b>{{ tmMoeda(d.fora) }}</b></span><span v-if="d.creditos"><i style="background:#9aa3ab"></i>Notas de crédito por conciliar <b>{{ tmMoeda(d.creditos) }}</b></span>
+              <a href="#/consulta/pendentes-vendas" class="lk">Ver os pendentes</a></div></div>
+          <div v-else-if="d.tipo==='circular'"><PaCircular v-if="d.itens.length" :itens="d.itens" :total="d.total"/>
+            <div v-else class="sub" style="padding:40px;text-align:center">Não há vendas neste período.</div></div>
+        </template>
+      </div>
+      <div v-if="b" class="pa-blocos">
+        <div class="cartao pa-bloco"><h3>Configuração</h3><div class="pa-pct" :class="{ok: b.configuracao.pct===100}">{{ b.configuracao.pct }}%</div>
+          <p class="sub">{{ b.configuracao.pct===100 ? 'A sua conta está totalmente preenchida com a informação necessária e obrigatória.' : 'Falta preencher alguma informação necessária para faturar.' }}</p>
+          <button v-if="b.configuracao.falta.length" class="lk" @click="verFalta=!verFalta">Ver informação em falta</button>
+          <ul v-if="verFalta" class="pa-falta"><li v-for="f in b.configuracao.falta" :key="f.r"><a :href="f.url">{{ f.r }}</a></li></ul></div>
+        <div class="cartao pa-bloco"><h3>Uso da Conta</h3>
+          <div class="pa-uso"><a v-for="u in b.uso" :key="u.r" :href="u.url"><b>{{ csNum(u.n) }}</b><span>{{ u.r }}</span></a></div></div>
+        <div class="cartao pa-bloco"><h3>Ligação AT</h3>
+          <template v-if="b.ligacao.existe">
+            <div class="pa-lig"><span>Documentos de venda</span><b :class="b.ligacao.activa && b.ligacao.modo==='Real' ? 'pa-sim' : 'pa-nao'">Ligação ativa: {{ b.ligacao.activa && b.ligacao.modo==='Real' ? 'Sim' : (b.ligacao.activa ? 'Ensaio' : 'Não') }}<template v-if="b.ligacao.desde"> (Desde {{ tmData(b.ligacao.desde) }})</template></b></div>
+            <div class="pa-lig"><span>Documentos de transporte</span><b :class="b.ligacao.activa && (b.ligacao.series_guia || b.ligacao.guias) ? 'pa-sim' : 'pa-nao'">Ligação ativa: {{ b.ligacao.activa && (b.ligacao.series_guia || b.ligacao.guias) ? 'Sim' : 'Não' }}</b></div>
+            <div class="pa-lig"><span>Comunicação à AT</span><b>Pelo programa certificado ({{ b.ligacao.programa }})</b></div>
+            <div class="sub" style="margin-top:6px">{{ b.ligacao.emitidos }} emitidos · {{ b.ligacao.por_enviar }} por enviar · <span :class="{'cs-atraso': b.ligacao.erros}">{{ b.ligacao.erros }} com erro</span></div>
+            <div class="pa-lig-int"><b>Ligações de Interesse</b><a href="#/at/comunicacao">- Estado dos documentos</a><a href="#/at/exportacoes">- Exportações (SAF-T e inventário)</a>
+              <a v-if="b.ligacao.url_programa" :href="b.ligacao.url_programa" target="_blank" rel="noopener">- Abrir o {{ b.ligacao.programa }}</a></div></template>
+          <p v-else class="sub">Esta empresa ainda não tem ligação a um programa de faturação certificado: os documentos ficam só no Orbit e não são comunicados à AT.</p></div>
+      </div>
+    </div>
+    <aside class="tm-lado"><h3>Atalhos</h3>
+      <a href="#/categorias">- Categorias &amp; Artigos</a><a href="#/erp/Customer">- Clientes</a><a :href="'#/' + navTipo('Guias de remessa')[0]">- Guias de Remessa</a>
+      <a :href="'#/' + navTipo('Faturas')[0]">- Faturas</a><a :href="'#/' + navTipo('Faturas simplificadas')[0]">- Faturas Simplificadas</a>
+      <h3>Consultas</h3><a href="#/consulta/extrato-vendas">- Extrato de Vendas</a><a href="#/consulta/pendentes-vendas">- Listagem de pendentes</a><a href="#/consulta/mapas-iva-vendas">- Mapas de IVA</a>
+      <h3>A. Tributária</h3><a href="#/at/comunicacao">- Estado dos documentos</a><a href="#/at/exportacoes">- Exportações</a></aside>
+  </div></div>`,
+};
+
+// A. Tributária › Estado dos documentos (o «Relatório de comunicação à Autoridade Tributária» do Moloni)
+const ErpAtComunicacao = {
+  components: { TmPaginas },
+  setup() {
+    const r = ref(null), a = ref(false), pagina = ref(1), filtro = ref(false);
+    const fl = reactive({ q: "", inicio: "", fim: "", tipos: [], estados: [], empresa: "" });
+    const carregar = async () => { a.value = true; try { r.value = await apiPa("comunicacao", { filtros: JSON.stringify(fl), pagina: pagina.value }); if (!fl.empresa) fl.empresa = r.value.empresa; } finally { a.value = false; } };
+    onMounted(carregar);
+    const filtrar = () => { pagina.value = 1; carregar(); };
+    const ir = (p) => { pagina.value = p; carregar(); };
+    const porEstado = (e) => { fl.estados = fl.estados.length === 1 && fl.estados[0] === e ? [] : [e]; filtrar(); };
+    const tentar = async (l) => { await apiPa("tentar_de_novo", { nome: l.name }); toast("Voltou à fila: segue para o programa certificado dentro de momentos."); carregar(); };
+    return { r, a, pagina, filtro, fl, carregar, filtrar, ir, porEstado, tentar, tmMoeda, tmData, irErp };
+  },
+  template: `<div class="tm"><div class="tm-corpo">
+    <div class="tm-princ">
+      <div class="tm-cab"><div><div class="tm-migalha"><a href="#/painel">Painel Principal</a> › A. Tributária</div><h1>Relatório de comunicação à Autoridade Tributária</h1>
+        <div class="sub">Cada documento emitido no Orbit segue para o programa certificado, que o comunica à AT por webservice</div></div></div>
+      <div class="tm-barra"><input v-model="fl.q" placeholder="Pesquisar por n.º, documento ou ATCUD…" style="max-width:300px" @keyup.enter="filtrar">
+        <button class="btn" @click="filtro=!filtro">⛃ Filtrar</button><button class="btn" @click="filtrar">Pesquisar</button>
+        <span class="pa-chips" v-if="r"><button v-for="(n, e) in r.contagens" :key="e" :class="{on: fl.estados.includes(e)}" @click="porEstado(e)">{{ e }} <b>{{ n }}</b></button></span></div>
+      <div v-if="filtro && r" class="cartao tm-av cs-filt">
+        <div class="cs-datas"><b>Data</b> <span>Início</span> <input type="date" v-model="fl.inicio"> <span>Fim</span> <input type="date" v-model="fl.fim">
+          <template v-if="r.empresas.length > 1"><b style="margin-left:10px">Empresa</b> <select v-model="fl.empresa"><option v-for="e in r.empresas" :key="e" :value="e">{{ e }}</option></select></template></div>
+        <div class="cs-g">Tipo de Documento</div><div class="tm-zonas"><label v-for="t in r.tipos" :key="t.v" class="chk-col"><input type="checkbox" :value="t.v" v-model="fl.tipos"> {{ t.r }}</label></div>
+        <div class="cs-g">Estado de envio</div><div class="tm-zonas"><label v-for="e in r.estados" :key="e" class="chk-col"><input type="checkbox" :value="e" v-model="fl.estados"> {{ e }}</label></div>
+        <div style="margin-top:8px"><button class="btn prim" @click="filtrar">Filtrar</button></div></div>
+      <div v-if="!r" class="sub" style="padding:24px;text-align:center">A carregar…</div>
+      <template v-else>
+        <div class="tm-barra"><TmPaginas :pagina="pagina" :total="r.total" :por="r.por" @ir="ir"/><span v-if="a" class="sub">A atualizar…</span></div>
+        <div class="lm-tabela tm-tab cs-tab"><table>
+          <thead><tr><th>Tipo de Documento</th><th>N.º</th><th>Data</th><th>Cliente</th><th>Estado do documento</th><th>Tipo de comunicação</th><th>Estado de envio</th><th>Mensagem</th><th class="lm-acoes">Ações</th></tr></thead>
+          <tbody><tr v-for="l in r.linhas" :key="l.name">
+              <td>{{ l.tipo }}</td><td><a :href="irErp(l.doctype, l.documento)">{{ l.numero || l.documento }}</a><div v-if="l.numero" class="sub">{{ l.documento }}</div></td>
+              <td>{{ tmData(l.data) }}</td><td>{{ l.parte || '---' }}</td><td>{{ l.estado_doc }}</td><td>{{ l.comunicacao }}</td>
+              <td><span class="lm-estado" :class="'pa-env-' + l.cor">{{ l.envio }}</span></td><td class="pa-msg">{{ l.mensagem || '---' }}</td>
+              <td class="lm-acoes"><a class="lm-ic" :href="irErp(l.doctype, l.documento)" title="Ver documento" aria-label="Ver documento">🔍</a>
+                <button v-if="l.pode_tentar" class="lm-ic" title="Voltar a enviar ao programa certificado" aria-label="Voltar a enviar" @click="tentar(l)">↻</button></td></tr>
+            <tr v-if="!r.linhas.length"><td colspan="9" class="sub" style="text-align:center;padding:24px">Não há documentos comunicados.</td></tr></tbody></table></div>
+      </template>
+    </div>
+    <aside class="tm-lado" v-if="r"><h3>Ligação AT</h3>
+      <template v-if="r.ligacao.existe"><div class="cs-res"><span>Estado da Ligação</span><b :class="r.ligacao.activa ? 'pa-sim' : 'pa-nao'">{{ r.ligacao.activa ? (r.ligacao.modo==='Real' ? 'Ativo' : 'Ensaio') : 'Inativo' }}</b>
+        <span>Programa</span><b>{{ r.ligacao.programa }}</b><span>Desde</span><b>{{ r.ligacao.desde ? tmData(r.ligacao.desde) : '---' }}</b></div>
+        <p v-if="r.ligacao.ultimo_erro" class="sub pa-msg">Último erro: {{ r.ligacao.ultimo_erro }}</p>
+        <a v-if="r.ligacao.url_programa" :href="r.ligacao.url_programa" target="_blank" rel="noopener">- Abrir o {{ r.ligacao.programa }}</a></template>
+      <p v-else class="sub">Sem programa certificado ligado.</p>
+      <h3>Ajuda</h3><p class="sub">Um documento com <b>Erro</b> não chegou ao programa certificado: corrija o que a mensagem indica (cliente, artigo, série) e use ↻ para o voltar a enviar. Os que estão <b>Por enviar</b> são tentados de novo de 15 em 15 minutos.</p>
+      <h3>A. Tributária</h3><a href="#/at/exportacoes">- Exportações (SAF-T e inventário)</a></aside>
+  </div></div>`,
+};
+
+// A. Tributária › Ferramentas – Exportações (SAF-T pelo programa certificado; inventário de existências pelo Orbit)
+const ErpAtExportacoes = {
+  setup() {
+    const d = ref(null), sep = ref("painel"), empresa = ref(""), fim1 = ref(""), fim2 = ref(""), metodo = ref("FIFO");
+    onMounted(async () => { d.value = await apiPa("exportacoes"); empresa.value = d.value.empresa; fim1.value = d.value.fim_ano; fim2.value = d.value.fim_ano; metodo.value = d.value.metodo; });
+    const inv = (formato, valorizado) => { window.open("/api/method/orbit.interface.erp.inventario_at?" + new URLSearchParams({ empresa: empresa.value,
+      data_fim: valorizado ? fim2.value : fim1.value, formato, valorizado: valorizado ? 1 : 0 }).toString(), "_blank"); };
+    return { d, sep, empresa, fim1, fim2, metodo, inv };
+  },
+  template: `<div class="tm"><div class="tm-princ">
+    <div class="tm-cab"><div><div class="tm-migalha"><a href="#/painel">Painel Principal</a> › A. Tributária</div><h1>Ferramentas - Exportações</h1><div class="sub">Nesta secção pode exportar dados da sua conta</div></div>
+      <div v-if="d && d.empresas.length > 1"><select v-model="empresa"><option v-for="e in d.empresas" :key="e.nome" :value="e.nome">{{ e.nome }}</option></select></div></div>
+    <div class="pa-seps"><button :class="{on: sep==='painel'}" @click="sep='painel'">Painel Principal</button><button :class="{on: sep==='saft'}" @click="sep='saft'">Ficheiro SAF-T(PT)</button>
+      <button :class="{on: sep==='inv'}" @click="sep='inv'">Inventário de existências</button></div>
+    <div v-if="!d" class="sub" style="padding:24px">A carregar…</div>
+    <div v-else-if="sep==='painel'" class="pa-blocos">
+      <div class="cartao pa-bloco"><h3>Ficheiro SAF-T(PT)</h3><p class="sub">O ficheiro com todos os documentos de faturação, para a contabilidade e para a AT.</p><button class="btn prim" @click="sep='saft'">Exportar SAF-T(PT)</button></div>
+      <div class="cartao pa-bloco"><h3>Inventário de existências</h3><p class="sub">O inventário a 31 de dezembro para comunicar à AT até 31 de janeiro.</p><button class="btn prim" @click="sep='inv'">Exportar Inventário</button></div></div>
+    <div v-else-if="sep==='saft'" class="cartao pa-cartao">
+      <div class="pa-aviso">O SAF-T(PT) é gerado pelo programa certificado onde os documentos são emitidos{{ d.ligacao.existe ? ' (' + d.ligacao.programa + ')' : '' }}: só ele tem a numeração, as assinaturas e os ATCUD.
+        Uma vez que a comunicação à AT é feita por webservice, o SAF-T(PT) só é necessário para a contabilidade e para arquivo.</div>
+      <template v-if="d.ligacao.existe && d.ligacao.url_programa">
+        <ol class="pa-passos"><li>Abra o {{ d.ligacao.programa }} com a conta da empresa.</li><li>Em <b>A. Tributária › Exportações › Ficheiro SAF-T(PT)</b>, escolha o mês, o ano ou o intervalo de datas.</li><li>Carregue em «Exportar SAF-T(PT)» e envie o ficheiro à contabilidade.</li></ol>
+        <a class="btn prim" :href="d.ligacao.url_programa" target="_blank" rel="noopener">Abrir o {{ d.ligacao.programa }}</a></template>
+      <p v-else class="sub">Esta empresa não tem programa certificado ligado: sem ele não há SAF-T de faturação.</p>
+      <p class="sub" style="margin-top:12px">Nota Importante: os documentos emitidos fora do programa certificado (por exemplo, faturas recebidas de fornecedores) não entram no SAF-T de faturação.</p></div>
+    <div v-else class="cartao pa-cartao">
+      <p v-if="!d.stock" class="sub">Sem acesso ao stock.</p>
+      <template v-else>
+        <h3>Inventário sem valorização <span class="sub">V1_02</span></h3>
+        <div class="cs-datas"><span>Data de fim</span> <input type="date" v-model="fim1"> <button class="btn" @click="inv('csv', 0)">Formato CSV</button> <button class="btn" @click="inv('xml', 0)">Formato XML</button></div>
+        <h3 style="margin-top:18px">Inventário valorizado <span class="sub">V2_01</span></h3>
+        <div class="cs-datas"><span>Método de custeio</span> <label><input type="radio" value="FIFO" :checked="metodo==='FIFO'" disabled> FIFO</label> <label><input type="radio" value="CMP" :checked="metodo==='CMP'" disabled> CMP</label>
+          <span class="sub">(o das Definições de stock)</span></div>
+        <div class="cs-datas" style="margin-top:6px"><span>Data de fim</span> <input type="date" v-model="fim2"> <button class="btn" @click="inv('csv', 1)">Formato CSV</button> <button class="btn" @click="inv('xml', 1)">Formato XML</button></div>
+        <p class="sub" style="margin-top:12px">O ficheiro sai do stock do Orbit a essa data, com o NIF da empresa, e é carregado no Portal das Finanças. Não é enviado a lado nenhum.</p></template></div>
+  </div></div>`,
+};
+
 const ErpListaDocs = {
   components: { EnviarDocEmail, ConverterDoc, RelacionadosDoc },
   props: ["doctype"],
@@ -9684,11 +9894,11 @@ const APPS = {
     modulos: ["Frappe HR", "Recruitment", "Leaves", "Shift & Attendance", "Performance", "Tenure", "Payroll", "Expenses", "Tax & Benefits"], defs: ["Pessoas e tempo"] },
   gestao: { nome: "Gestão", sub: "Dinheiro e obrigações", ic: "euro", inicio: "",
     nav: [], modulos: ["Invoicing", "Payments", "Banking", "Accounting", "Financial Reports", "Subscription"], defs: ["Vendas e faturação", "Marcas e empresa"] },
-  operacoes: { nome: "Operações", sub: "Comprar, produzir, vender", ic: "cubo", inicio: "",
+  operacoes: { nome: "Operações", sub: "Comprar, produzir, vender", ic: "cubo", inicio: "painel",   // 27-12-2026 (L8): abre no Painel Principal, como o Moloni
     // 27-11-2026 (Vítor: «têm que existir todo o tipo de documentos… devoluções, notas de crédito»): cada tipo com a sua
     // lista (o 4.º elemento são os filtros com que abre) e o seu «+ Nova…» a partir do documento original
     // 24-12-2026 (L3, D1): os grupos do Moloni pela mesma ordem — Venda · Transporte · Outros documentos · Liquidações
-    nav: [["sec", "Venda"], navTipo("Faturas", "euro"), navTipo("Faturas simplificadas", "euro"), navTipo("Faturas-recibo", "euro"), navTipo("Notas de débito", "euro"),
+    nav: [["painel", "grelha", "Painel Principal"], ["sec", "Venda"], navTipo("Faturas", "euro"), navTipo("Faturas simplificadas", "euro"), navTipo("Faturas-recibo", "euro"), navTipo("Notas de débito", "euro"),
       ["sec", "Transporte"], navTipo("Guias de remessa", "cubo"), navTipo("Guias de transporte", "cubo"), navTipo("Guias de devolução", "cubo"),
       ["sec", "Outros documentos"], navTipo("Notas de encomenda", "nota"), ["erp/Quotation", "nota", "Orçamentos"], navTipo("Faturas pro forma", "nota"),
       ["sec", "Liquidações"], ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Receive"]]], navTipo("Notas de crédito", "euro"),
@@ -9711,6 +9921,8 @@ const APPS = {
       ["sec", "Consultas de compras"], ["consulta/extrato-compras", "grelha", "Extrato de Compras"], ["consulta/analise-compras", "grelha", "Análise de Compras"],
       ["consulta/mapas-iva-compras", "euro", "Mapas de IVA"], ["consulta/pendentes-compras", "relogio", "Listagem de pendentes"],
       ["consulta/historico-fornecedores", "pessoas", "Histórico de Fornecedores"], ["consulta/listagem-compras", "nota", "Listagem de documentos"],
+      // 27-12-2026 (L8): o menu A. Tributária do Moloni
+      ["sec", "A. Tributária"], ["at/comunicacao", "nota", "Estado dos documentos"], ["at/exportacoes", "caixa", "Exportações (SAF-T e inventário)"],
       ["sec", "Compras"], ["compras", "euro", "Faturas de compra"], navTipo("Receções", "cubo"), ["erp/Material Request", "nota", "Pedidos de material"], ["erp/Supplier Quotation", "nota", "Cotações de fornecedor"],
       ["sec", "Stock"], ["erp-stock", "cubo", "Inventário"], ["erp/Stock Entry", "cubo", "Movimentos de stock"], ["erp/Stock Reconciliation", "cubo", "Acertos de inventário"], ["erp/Item", "cubo", "Artigos"], ["precos-massa", "euro", "Alteração de preços em massa"]],
     modulos: ["Selling", "Buying", "Stock", "Assets", "Manufacturing", "Subcontracting", "Quality"], defs: ["Vendas e faturação"] },
@@ -9958,6 +10170,9 @@ const App = {
         <ErpContagem v-else-if="ecra==='contagem'" :nome="partes[1]" :key="'cont'+(partes[1]||'')"/>
         <ErpConsultasIndice v-else-if="ecra==='consultas'"/>
         <ErpConsulta v-else-if="ecra==='consulta'" :consulta="partes[1]" :key="'cs'+partes[1]"/>
+        <ErpPainelOp v-else-if="ecra==='painel'"/>
+        <ErpAtComunicacao v-else-if="ecra==='at' && partes[1]==='comunicacao'"/>
+        <ErpAtExportacoes v-else-if="ecra==='at' && partes[1]==='exportacoes'"/>
         <ErpStock v-else-if="ecra==='erp-stock'" :artigo="partes[1]" :key="'s'+(partes[1]||'')"/>
         <ErpPessoas v-else-if="ecra==='pessoas'"/>
         <RhAprovar v-else-if="ecra==='rh-aprovar'"/>
@@ -9993,7 +10208,7 @@ const App = {
   <div v-else class="arranque">Stratechna Orbit</div>`,
 };
 
-const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
+const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("ErpPainelOp", ErpPainelOp).component("ErpAtComunicacao", ErpAtComunicacao).component("ErpAtExportacoes", ErpAtExportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
   .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
 _app.config.globalProperties.DOCS_MOLONI = DOCS_MOLONI;

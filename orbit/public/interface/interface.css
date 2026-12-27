@@ -1676,3 +1676,32 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .cs-indice{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;margin-top:14px}.cs-indice-c{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
 .cs-indice-c h3{margin:0 0 4px;font-size:15px}
 @media (max-width:760px){.cs-cart{grid-template-columns:1fr 1fr 1fr}.cs-cart-d,.cs-cart-t{grid-column:1/-1}.cs-parte-l{flex-wrap:wrap}.cs-parte-nome{flex-basis:100%}}
+/* 27-12-2026 (L8): Painel Principal e A. Tributária ao estilo do Moloni */
+.pa-seps{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:10px 0 12px}
+.pa-seps button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink-2,#3b434c)}
+.pa-seps button.on{border-bottom-color:var(--acao);color:var(--ink-1,#1f2328);font-weight:600}
+.pa-cartao{padding:14px 16px}.pa-cab{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.pa-cab h2{margin:0;font-size:16px}
+.pa-iva{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px}
+.pa-per{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;align-self:flex-start}
+.pa-per .lk,.pa-blocos .lk,.pa-leg .lk{background:none;border:0;color:var(--acao);cursor:pointer;font:inherit;font-size:12.5px;padding:0}.pa-per .lk:disabled{color:var(--ink-3);cursor:default}
+.pa-datas{display:flex;gap:6px;align-items:center;flex-basis:100%;justify-content:flex-end}.pa-datas input{width:auto}
+.pa-tots{display:flex;gap:18px;font-size:13px;margin:10px 0 4px;color:var(--ink-2,#3b434c)}
+.pa-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;margin-top:6px;align-items:center}.pa-leg i,.pa-circ-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.pa-barra{display:flex;height:34px;border-radius:6px;overflow:hidden;background:var(--surface-2,#eef1f4);margin:10px 0}
+.pa-barra-d{background:#5b6f7a}.pa-barra-f{background:var(--acao)}
+.pa-circ{display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-top:10px}.pa-circ-leg{display:flex;flex-direction:column;gap:8px;font-size:13px;flex:1;min-width:220px}
+.pa-circ-leg div{display:grid;grid-template-columns:16px 1fr auto 52px;gap:6px;align-items:center}.pa-circ-leg b,.pa-circ-leg .sub{text-align:right}
+.pa-blocos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.pa-bloco{padding:14px 16px}.pa-bloco h3{margin:0 0 8px;font-size:14px}
+.pa-pct{font-size:34px;font-weight:700;color:#d9822b}.pa-pct.ok{color:#2f8a4c}.pa-falta{margin:6px 0 0;padding-left:18px;font-size:12.5px}
+.pa-uso{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pa-uso a{display:flex;flex-direction:column;text-decoration:none;color:inherit;padding:6px 8px;border-radius:6px;background:var(--surface-2,#f4f6f8)}
+.pa-uso b{font-size:18px}.pa-uso span{font-size:12px;color:var(--ink-3)}
+.pa-lig{display:flex;flex-direction:column;font-size:12.5px;margin-bottom:6px}.pa-lig b{font-weight:600}.pa-sim{color:#2f8a4c}.pa-nao{color:#b23a3a}
+.pa-lig-int{display:flex;flex-direction:column;gap:3px;font-size:12.5px;margin-top:10px}
+.pa-chips{display:flex;gap:6px;flex-wrap:wrap}.pa-chips button{border:1px solid var(--line);background:var(--surface,#fff);border-radius:14px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+.pa-chips button.on{border-color:var(--acao);color:var(--acao)}
+.pa-env-ok{background:#e3f2e8;color:#2f6f43}.pa-env-esp{background:#fdf1dc;color:#8a5a12}.pa-env-erro{background:#fbe3e3;color:#9b2c2c}.pa-env-neutro{background:var(--surface-2,#eef1f4);color:var(--ink-2,#3b434c)}
+.pa-msg{max-width:320px;font-size:12.5px;word-break:break-word}
+.pa-aviso{background:#fdf1dc;color:#7a4e0d;border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.pa-passos{font-size:13px;padding-left:20px;margin:0 0 12px}
+@media (max-width:760px){.pa-per{align-self:auto}.pa-datas{justify-content:flex-start}}
