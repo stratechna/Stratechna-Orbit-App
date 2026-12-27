@@ -206,6 +206,22 @@ def _taxas_item_tax():
     return taxa, omissao
 
 
+TIPO_PAG = {"Cash": "Numerário", "Bank": "Banco", "General": "Geral", "Phone": "Telefone"}
+
+
+def _t(dt, nome):
+    """O nome em português: a tradução do Orbit (configuracao_pt), senão a do Frappe."""
+    m = getattr(frappe.local, "orbit_cfg_mapa", None)   # por pedido: os sufixos das contas são de cada tenant
+    if m is None:
+        try:
+            from orbit.configuracao_pt import mapa
+            m = mapa()
+        except Exception:
+            m = {}
+        frappe.local.orbit_cfg_mapa = m
+    return (m.get(dt) or {}).get(nome) or _(nome or "")
+
+
 def _num(v):
     return ("%g" % flt(v)).replace(".", ",")
 
@@ -250,7 +266,7 @@ def _linhas(chave, empresa):
         cols = [("designacao", "Designação"), ("numerario", "Numerário"), ("tipo", "Tipo"), ("programa", "No programa"), ("ativo", "Ativo")]
         f = ["name", "type", "enabled"] + (["orbit_metodo_programa"] if frappe.get_meta(dt).has_field("orbit_metodo_programa") else [])
         r = frappe.get_all(dt, fields=f, order_by="name asc")
-        return cols, [{"name": x.name, "designacao": _(x.name), "numerario": "Sim" if x.type == "Cash" else "Não", "tipo": _(x.type or ""),
+        return cols, [{"name": x.name, "designacao": _t(dt, x.name), "numerario": "Sim" if x.type == "Cash" else "Não", "tipo": TIPO_PAG.get(x.type) or _(x.type or ""),
                        "programa": x.get("orbit_metodo_programa") or "", "ativo": "Sim" if cint(x.enabled) else "Não"} for x in r]
     if chave == "prazos":
         cols = [("designacao", "Designação"), ("dias", "Dias"), ("desconto", "Desconto")]
@@ -260,13 +276,13 @@ def _linhas(chave, empresa):
     if chave == "unidades":
         cols = [("designacao", "Designação"), ("abreviatura", "Abreviatura"), ("codigo", "Código UNECERec20"), ("ativo", "Ativa")]
         r = frappe.get_all(dt, fields=["name", "uom_name", "symbol", "common_code", "enabled"], order_by="uom_name asc")
-        return cols, [{"name": x.name, "designacao": _(x.uom_name or x.name), "abreviatura": x.symbol or "", "codigo": x.common_code or "",
+        return cols, [{"name": x.name, "designacao": _t(dt, x.name), "abreviatura": x.symbol or "", "codigo": x.common_code or "",
                        "ativo": "Sim" if cint(x.enabled) else "Não", "inativo": not cint(x.enabled)} for x in r]
     if chave == "zonas":
         cols = [("designacao", "Designação"), ("abreviatura", "Abreviatura"), ("grupo", "Pertence a")]
         f = ["name", "parent_territory"] + (["orbit_abreviatura"] if frappe.get_meta(dt).has_field("orbit_abreviatura") else [])
         r = frappe.get_all(dt, filters={"is_group": 0}, fields=f, order_by="name asc")
-        return cols, [{"name": x.name, "designacao": _(x.name), "abreviatura": x.get("orbit_abreviatura") or "", "grupo": _(x.parent_territory or "")} for x in r]
+        return cols, [{"name": x.name, "designacao": _t(dt, x.name), "abreviatura": x.get("orbit_abreviatura") or "", "grupo": _t(dt, x.parent_territory or "")} for x in r]
     if chave == "bancarios":
         cols = [("nome", "Nome"), ("valor", "Valor"), ("predefinido", "Predefinido")]
         r = frappe.get_all(dt, filters={"is_company_account": 1, "company": empresa}, fields=["name", "account_name", "bank", "iban", "bank_account_no", "is_default"], order_by="is_default desc, name asc")
@@ -288,7 +304,7 @@ def _linhas(chave, empresa):
             t = frappe.utils.strip_html(x.response_html if cint(x.use_html) else (x.response or "")) or ""
             t = " ".join(t.split())
             return t[:180] + ("…" if len(t) > 180 else "")
-        return cols, [{"name": x.name, "titulo": x.name, "assunto": x.subject or "", "mensagem": curto(x)} for x in r]
+        return cols, [{"name": x.name, "titulo": _t(dt, x.name), "assunto": x.subject or "", "mensagem": curto(x)} for x in r]
     return [], []
 
 
@@ -302,6 +318,9 @@ def listar(chave, empresa=None):
     if dt and not _pode(dt):
         frappe.throw(_("Sem permissão para ver esta tabela."), frappe.PermissionError)
     cols, linhas = _linhas(chave, e)
+    if chave in ("pagamento", "unidades", "zonas", "mensagens") and cols:   # pela ordem do nome em português
+        k = cols[0][0]
+        linhas.sort(key=lambda l: frappe.utils.cstr(l.get(k)).casefold())
     titulo, texto, botao = nomes[chave]
     pode_criar = (chave in INLINE and _pode("Company", "write")) or (bool(dt) and _pode(dt, "create"))
     pode_eliminar = (chave in INLINE and _pode("Company", "write")) or (bool(dt) and _pode(dt, "delete"))
@@ -455,7 +474,7 @@ def empresa_ler(empresa=None):
         "preferencias": {"orbit_prazo_omissao": g("orbit_prazo_omissao") or "", "orbit_pagamento_omissao": g("orbit_pagamento_omissao") or "",
                          "orbit_expedicao_omissao": g("orbit_expedicao_omissao") or "",
                          "prazos": [p[0] for p in prazos_lista()],
-                         "pagamentos": frappe.get_all("Mode of Payment", filters={"enabled": 1}, pluck="name", order_by="name asc"),
+                         "pagamentos": [{"v": n, "r": _t("Mode of Payment", n)} for n in frappe.get_all("Mode of Payment", filters={"enabled": 1}, pluck="name", order_by="name asc")],
                          "expedicoes": _linhas_texto(e, "orbit_metodos_expedicao")},
     }
 

@@ -8026,7 +8026,7 @@ const ErpConfigEmpresa = {
       <div v-else-if="sep==='preferencias'" class="cartao cf-sec"><h3>4. Configurações por defeito</h3>
         <div class="cf-campos">
           <label>4.1. Prazo de Vencimento<select v-model="f.preferencias.orbit_prazo_omissao" :disabled="ro"><option value="">— nenhum —</option><option v-for="p in f.preferencias.prazos" :key="p" :value="p">{{ p }}</option></select></label>
-          <label>4.2. Método de Pagamento<select v-model="f.preferencias.orbit_pagamento_omissao" :disabled="ro"><option value="">— nenhum —</option><option v-for="p in f.preferencias.pagamentos" :key="p" :value="p">{{ p }}</option></select></label>
+          <label>4.2. Método de Pagamento<select v-model="f.preferencias.orbit_pagamento_omissao" :disabled="ro"><option value="">— nenhum —</option><option v-for="p in f.preferencias.pagamentos" :key="p.v" :value="p.v">{{ p.r }}</option></select></label>
           <label>4.3. Método de Expedição<select v-model="f.preferencias.orbit_expedicao_omissao" :disabled="ro"><option value="">— nenhum —</option><option v-for="p in f.preferencias.expedicoes" :key="p" :value="p">{{ p }}</option></select></label></div>
         <p class="sub">O prazo por defeito entra nos documentos novos com vencimento. As tabelas: <a href="#/config/prazos">Prazos</a> · <a href="#/config/pagamento">Métodos de pagamento</a> · <a href="#/config/expedicao">Métodos de expedição</a>.</p></div>
       <div v-if="!ro && !['bancarios','at','emails'].includes(sep)" class="tm-bts" style="justify-content:flex-end;margin-top:12px"><button class="btn" @click="carregar">Cancelar</button><button class="btn prim" :disabled="ocupado" @click="guardar">Atualizar</button></div>
