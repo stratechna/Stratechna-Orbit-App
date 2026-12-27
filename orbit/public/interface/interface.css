@@ -1600,7 +1600,7 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .tm-nome{color:inherit}.tm-mor{display:flex;flex-direction:column;font-size:12px;color:var(--ink-2,#5b6470);margin-top:2px}
 .tm-cont{font-size:12px}.tm-cont div{white-space:nowrap}.tm-elim{text-align:center;width:80px}
 .tm-lado{background:var(--surface-2,#f1f4f8);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:13px;position:sticky;top:12px}
-.tm-lado h3{font-size:14px;margin:8px 0 2px}.tm-lado h3:first-child{margin-top:0}.tm-lado a{color:var(--ink-1,#1f2328)}
+.tm-lado h3{font-size:14px;margin:8px 0 2px}.tm-lado h3:first-child{margin-top:0}.tm-lado a{color:var(--ink)}
 .tm-lado select{width:100%}.tm-lado .btn.bloco{width:100%;justify-content:center}
 .tm-div{display:flex;justify-content:space-between;font-size:13px}
 .tm-seps{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:12px 0 10px}
@@ -1631,7 +1631,7 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 @media (max-width:900px){.tm{padding:12px}.tm-corpo{grid-template-columns:1fr}.tm-lado{position:static}
   .tm-f{grid-template-columns:1fr;gap:4px}.tm-r{text-align:left;padding-top:0}}
 /* L6 (26-12-2026): Stocks ao estilo do Moloni */
-.st-resumo{padding:10px 14px;margin:12px 0}.st-resumo-t{background:none;border:0;font:inherit;font-weight:600;cursor:pointer;padding:0;color:var(--ink-1,#1f2328)}
+.st-resumo{padding:10px 14px;margin:12px 0}.st-resumo-t{background:none;border:0;font:inherit;font-weight:600;cursor:pointer;padding:0;color:var(--ink)}
 .st-resumo-c{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;margin-top:8px}
 .st-cartoes{display:flex;gap:10px;flex-wrap:wrap}.st-c{background:var(--surface-2,#eef3f8);border-radius:6px;padding:6px 12px;display:flex;flex-direction:column;min-width:130px}
 .st-c b{font-size:17px}.st-azul{color:var(--accent,#b20009)}.st-atualizar{font-size:13px;white-space:nowrap}.st-quando{grid-column:1/-1;font-size:11px}
@@ -1659,7 +1659,7 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .cs-pilula{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--surface-2,#eef1f4);border-radius:8px;padding:6px 10px;font-size:13px}
 .cs-pilula label{display:flex;gap:4px;align-items:center}.cs-pilula b:not(:first-child){margin-left:8px}
 .cs-datas{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}.cs-datas input,.cs-datas select{width:auto}
-.cs-seg{border-top:1px solid var(--line)}.cs-seg-b{width:100%;text-align:left;background:none;border:0;font:inherit;font-size:13.5px;padding:8px 2px;cursor:pointer;color:var(--ink-1,#1f2328);display:flex;gap:8px;align-items:center}
+.cs-seg{border-top:1px solid var(--line)}.cs-seg-b{width:100%;text-align:left;background:none;border:0;font:inherit;font-size:13.5px;padding:8px 2px;cursor:pointer;color:var(--ink);display:flex;gap:8px;align-items:center}
 .cs-seg-b .sub{margin-left:auto}.cs-n{background:var(--accent,#b20009);color:#fff;border-radius:10px;font-size:11px;padding:0 7px}
 .cs-seg-c{padding:4px 2px 10px}.cs-proc{width:100%;max-width:320px;margin-bottom:8px}.cs-g{font-size:12px;font-weight:600;color:var(--ink-3);margin:6px 0 2px}
 .cs-limpar{margin-top:6px}.cs-limpar .lk{background:none;border:0;color:var(--accent,#b20009);cursor:pointer;font:inherit;font-size:12.5px;padding:0}
@@ -1667,7 +1667,7 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .cs-cabgrupo td{background:var(--surface-2,#eef1f4)}.cs-atraso{color:#d9822b;font-weight:600}
 .cs-cartoes,.cs-partes{display:flex;flex-direction:column}
 .cs-cart{display:grid;grid-template-columns:100px minmax(0,1fr) 110px 120px 110px;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
-.cs-cart-d{color:var(--ink-2,#3b434c)}.cs-cart-n{text-align:right;display:flex;flex-direction:column;font-size:15px}.cs-cart-n small{font-size:11px;color:var(--ink-3)}
+.cs-cart-d{color:var(--ink-2)}.cs-cart-n{text-align:right;display:flex;flex-direction:column;font-size:15px}.cs-cart-n small{font-size:11px;color:var(--ink-3)}
 .cs-parte{border-bottom:1px solid var(--line)}.cs-parte-l{display:flex;gap:16px;align-items:center;padding:10px 4px;cursor:pointer;font-size:13.5px}
 .cs-parte-l:hover{background:var(--surface-2,#f6f8fa)}.cs-parte-nome{flex:1;min-width:0}.cs-parte-l .cs-cart-n{min-width:92px}.cs-seta{width:14px}
 .cs-docs{margin:0 0 10px 18px}.cs-gt{font-size:14px;margin:6px 0}
@@ -1678,14 +1678,14 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 @media (max-width:760px){.cs-cart{grid-template-columns:1fr 1fr 1fr}.cs-cart-d,.cs-cart-t{grid-column:1/-1}.cs-parte-l{flex-wrap:wrap}.cs-parte-nome{flex-basis:100%}}
 /* 27-12-2026 (L8): Painel Principal e A. Tributária ao estilo do Moloni */
 .pa-seps{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:10px 0 12px}
-.pa-seps button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink-2,#3b434c)}
-.pa-seps button.on{border-bottom-color:var(--acao);color:var(--ink-1,#1f2328);font-weight:600}
+.pa-seps button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink-2)}
+.pa-seps button.on{border-bottom-color:var(--acao);color:var(--ink);font-weight:600}
 .pa-cartao{padding:14px 16px}.pa-cab{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.pa-cab h2{margin:0;font-size:16px}
 .pa-iva{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px}
 .pa-per{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;align-self:flex-start}
 .pa-per .lk,.pa-blocos .lk,.pa-leg .lk{background:none;border:0;color:var(--acao);cursor:pointer;font:inherit;font-size:12.5px;padding:0}.pa-per .lk:disabled{color:var(--ink-3);cursor:default}
 .pa-datas{display:flex;gap:6px;align-items:center;flex-basis:100%;justify-content:flex-end}.pa-datas input{width:auto}
-.pa-tots{display:flex;gap:18px;font-size:13px;margin:10px 0 4px;color:var(--ink-2,#3b434c)}
+.pa-tots{display:flex;gap:18px;font-size:13px;margin:10px 0 4px;color:var(--ink-2)}
 .pa-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;margin-top:6px;align-items:center}.pa-leg i,.pa-circ-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .pa-barra{display:flex;height:34px;border-radius:6px;overflow:hidden;background:var(--surface-2,#eef1f4);margin:10px 0}
 .pa-barra-d{background:#5b6f7a}.pa-barra-f{background:var(--acao)}
@@ -1700,7 +1700,7 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .pa-lig-int{display:flex;flex-direction:column;gap:3px;font-size:12.5px;margin-top:10px}
 .pa-chips{display:flex;gap:6px;flex-wrap:wrap}.pa-chips button{border:1px solid var(--line);background:var(--surface,#fff);border-radius:14px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer}
 .pa-chips button.on{border-color:var(--acao);color:var(--acao)}
-.pa-env-ok{background:#e3f2e8;color:#2f6f43}.pa-env-esp{background:#fdf1dc;color:#8a5a12}.pa-env-erro{background:#fbe3e3;color:#9b2c2c}.pa-env-neutro{background:var(--surface-2,#eef1f4);color:var(--ink-2,#3b434c)}
+.pa-env-ok{background:#e3f2e8;color:#2f6f43}.pa-env-esp{background:#fdf1dc;color:#8a5a12}.pa-env-erro{background:#fbe3e3;color:#9b2c2c}.pa-env-neutro{background:var(--surface-2,#eef1f4);color:var(--ink-2)}
 .pa-msg{max-width:320px;font-size:12.5px;word-break:break-word}
 .pa-aviso{background:#fdf1dc;color:#7a4e0d;border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:12px}
 .pa-passos{font-size:13px;padding-left:20px;margin:0 0 12px}
@@ -1710,13 +1710,13 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 /* L9 (27-12-2026): Configurações como no Moloni */
 .cf-grelha{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:12px}
 .cf-cartao{display:flex;flex-direction:column;gap:4px;padding:14px;text-decoration:none;color:inherit}.cf-cartao:hover{border-color:var(--acao)}
-.cf-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--fundo-2,#eef0f2);font-size:12px;font-weight:600;text-align:center;margin-left:4px}
+.cf-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--cinza-bg);font-size:12px;font-weight:600;text-align:center;margin-left:4px}
 .cf-ajuda{margin:4px 0 10px}
 .cf-ord{cursor:pointer;user-select:none;white-space:nowrap}
 .cf-inativo td{opacity:.55}
 .cf-sec{padding:16px 18px}.cf-sec h3{font-size:14.5px;margin:14px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}.cf-sec h3:first-child{margin-top:0}
 .cf-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px}
-.cf-campos label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2,#3b434c)}.cf-campos label.larga{grid-column:span 2}
+.cf-campos label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2)}.cf-campos label.larga{grid-column:span 2}
 .cf-campos input,.cf-campos select{font:inherit}
 .cf-check{flex-direction:row!important;align-items:center;gap:8px!important}
 .cf-checks{display:flex;flex-direction:column;gap:8px}.cf-linha{display:flex;align-items:center;gap:8px;font-size:13px}
