@@ -272,8 +272,9 @@ class Moloni(Adaptador):
             out.append({"tax_id": self._ecotaxa_id(nome), "value": round(v, 4), "order": len(out), "cumulative": 0})
         if l.taxa_iva > 0:
             iva = {"tax_id": self._taxa_id(l.taxa_iva), "order": len(out), "cumulative": 1 if out else 0}
-            if out or artigo:
-                iva["value"] = round(l.taxa_iva, 4) if out else round(l.preco_unitario * l.taxa_iva / 100, 4)
+            # nas linhas de documento o valor vai sempre: com ecovalor numa linha, o Moloni exige-o em todas («2 value 0 0»,
+            # 28-12-2026 — uma fatura com artigos com e sem ecovalor era recusada)
+            iva["value"] = round(l.preco_unitario * l.taxa_iva / 100, 4) if artigo and not out else round(l.taxa_iva, 4)
             out.append(iva)
         return out
 
@@ -376,13 +377,42 @@ class Moloni(Adaptador):
                 linha["taxes"] = impostos
             if l.taxa_iva <= 0:
                 linha["exemption_reason"] = l.motivo_isencao
-            if relacionados and str(pid) in relacionados:
-                linha["related_id"] = relacionados[str(pid)]
+            origem = self._linha_origem(relacionados, str(pid), l, p.tipo == "nota_credito")
+            if origem:
+                linha["related_id"] = origem
             elif p.tipo == "nota_debito":
                 raise ErroFaturacao(f"«{l.nome}» não está na fatura associada: na nota de débito só entram artigos dela",
                                     permanente=True)
             out.append(linha)
         return out
+
+    @staticmethod
+    def _linhas_origem(doc) -> dict:
+        """As linhas da fatura de origem por artigo. O mesmo artigo pode estar em várias linhas (28-12-2026: só se
+        guardava a última e o Moloni recusava a nota de crédito — «2 qty», «5 related_id»)."""
+        out: dict = {}
+        for x in (doc or {}).get("products", []):
+            if x.get("document_product_id"):
+                iva = sum(float(t.get("value") or 0) for t in x.get("taxes") or []
+                          if int((t.get("tax") or {}).get("type") or t.get("type") or 1) == 1)
+                out.setdefault(str(x.get("product_id")), []).append(
+                    {"id": x["document_product_id"], "qtd": float(x.get("qty") or 0),
+                     "preco": float(x.get("price") or 0), "iva": iva})
+        return out
+
+    @staticmethod
+    def _linha_origem(relacionados: Optional[dict], pid: str, l: Linha, gasta: bool):
+        """A linha de origem que corresponde a esta: com quantidade por creditar, a mesma taxa e o preço mais perto."""
+        linhas = (relacionados or {}).get(pid) or []
+        if not linhas:
+            return None
+        def ordem(x):
+            return (gasta and x["qtd"] + 1e-6 < l.quantidade, abs(x["iva"] - l.taxa_iva) > 0.001,
+                    abs(x["preco"] - l.preco_unitario), abs(x["qtd"] - l.quantidade))
+        x = min(linhas, key=ordem)
+        if gasta:
+            x["qtd"] -= l.quantidade
+        return x["id"]
 
     @staticmethod
     def _total(p: Pedido) -> float:
@@ -446,8 +476,7 @@ class Moloni(Adaptador):
         if p.tipo == "nota_credito":
             origem = self._post("documents/getOne", {"document_id": int(p.origem_id_externo)})
             origem = origem[0] if isinstance(origem, list) and origem else origem
-            relacionados = {str(x.get("product_id")): x.get("document_product_id")
-                            for x in (origem or {}).get("products", []) if x.get("document_product_id")}
+            relacionados = self._linhas_origem(origem)
             # 21-12-2026: o valor ligado nunca passa o que a fatura tem em aberto no Moloni — numa fatura já paga
             # é 0 (a nota de crédito fica como crédito do cliente); com mais, o Moloni recusa («10 associated_id»)
             aberto = max(0.0, float((origem or {}).get("net_value") or (origem or {}).get("gross_value") or 0)
@@ -460,8 +489,7 @@ class Moloni(Adaptador):
             origem = self._post("documents/getOne", {"document_id": int(p.origem_id_externo)})
             origem = origem[0] if isinstance(origem, list) and origem else origem
             # como na nota de crédito, cada linha aponta para a linha do mesmo artigo na fatura («related_id»)
-            relacionados = {str(x.get("product_id")): x.get("document_product_id")
-                            for x in (origem or {}).get("products", []) if x.get("document_product_id")}
+            relacionados = self._linhas_origem(origem)
             corpo["associated_documents"] = [{"associated_id": int(p.origem_id_externo),
                                               "value": round(p.origem_valor or self._total(p), 2)}]
             if p.motivo:

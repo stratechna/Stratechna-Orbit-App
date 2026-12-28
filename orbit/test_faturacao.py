@@ -84,6 +84,18 @@ class TestBase(unittest.TestCase):
         with self.assertRaises(ErroFaturacao):
             id_pais("ZZ")
 
+    def test_mesmo_artigo_em_duas_linhas_da_origem(self):
+        from orbit.faturacao.adaptadores.moloni import Moloni
+        iva = lambda v: [{"value": v, "tax": {"type": 1}}]
+        o = Moloni._linhas_origem({"products": [
+            {"product_id": 7, "document_product_id": 1, "qty": 2, "price": 100, "taxes": iva(23)},
+            {"product_id": 7, "document_product_id": 2, "qty": 1, "price": 50, "taxes": iva(13)},
+            {"product_id": 7, "document_product_id": 3, "qty": 1, "price": 50, "taxes": iva(13)}]})
+        L = lambda q, p, t: Linha(codigo="A", nome="A", quantidade=q, preco_unitario=p, taxa_iva=t)
+        ids = [Moloni._linha_origem(o, "7", l, True) for l in (L(1, 50, 13), L(2, 100, 23), L(1, 50, 13))]
+        self.assertEqual(ids, [2, 1, 3])
+        self.assertIsNone(Moloni._linha_origem(o, "8", L(1, 1, 23), True))
+
     def test_linha_isenta_sem_motivo_e_recusada(self):
         p = pedido(cliente=Cliente(nome="X", nif="123456789"),
                    linhas=[Linha(codigo="J", nome="Juros", quantidade=1, preco_unitario=5, taxa_iva=0)])
