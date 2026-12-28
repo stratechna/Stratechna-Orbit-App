@@ -93,8 +93,56 @@ def motivo_do_modelo(doc, method=None):
                 doc.orbit_motivo_isencao = opcao_motivo(deste)
             elif not deste and actual and actual in dos_modelos:
                 doc.orbit_motivo_isencao = ""
+        if tem_motivo:
+            _linhas_seguem_o_modelo(doc, modelo if deste else "")
     if doc.get("orbit_motivo_isencao"):
         doc.orbit_motivo_isencao = opcao_motivo(doc.orbit_motivo_isencao) or doc.orbit_motivo_isencao
+
+
+def _linhas_seguem_o_modelo(doc, isento: str):
+    """28-12-2026: com um modelo isento no documento (M05, M16…), as linhas passam a «IVA venda isento». Desde 23-12
+    cada linha traz o «IVA venda 23 %» do grupo de artigos, que ganha ao modelo do documento: uma venda M16 de 1 500 €
+    saía a 1 845 €. O modelo que isentou fica em `orbit_iva_isento_por`; ao trocar para um modelo com IVA, as linhas
+    voltam à taxa do artigo, excepto as isentas por escolha própria (motivo na linha ou no artigo)."""
+    if not doc.meta.has_field("orbit_iva_isento_por") or doc.get("orbit_do_programa") or doc.flags.get("orbit_do_programa") \
+            or (doc.get("is_return") and doc.get("return_against")):
+        return
+    from orbit.faturacao.iva_linha import garantir_modelo
+    if isento:
+        zero = garantir_modelo(doc.company, 0)
+        if not zero:
+            return
+        for it in doc.get("items") or []:
+            if it.get("item_code") and not _modelo_a_zero(it.get("item_tax_template")):
+                it.item_tax_template, it.item_tax_rate = zero, None
+        doc.orbit_iva_isento_por = isento
+    elif doc.get("orbit_iva_isento_por"):
+        from erpnext.stock.get_item_details import ItemDetailsCtx, get_item_tax_template
+        for it in doc.get("items") or []:
+            if it.get("item_code") and _modelo_a_zero(it.get("item_tax_template")) and not motivo_da_linha(it):
+                it.item_tax_template = get_item_tax_template(ItemDetailsCtx({
+                    "item_code": it.item_code, "company": doc.company, "tax_category": doc.get("tax_category"),
+                    "posting_date": doc.get("posting_date"), "transaction_date": doc.get("transaction_date")}),
+                    frappe.get_cached_doc("Item", it.item_code))
+                it.item_tax_rate = None
+        doc.orbit_iva_isento_por = ""
+
+
+def _modelo_a_zero(modelo) -> bool:
+    if not modelo or not frappe.db.exists("Item Tax Template", modelo):
+        return False
+    t = frappe.get_cached_doc("Item Tax Template", modelo)
+    return not t.disabled and bool(t.taxes) and all(flt(x.tax_rate) == 0 for x in t.taxes)
+
+
+def _preco(it) -> float:
+    """O preço unitário que, vezes a quantidade, dá o líquido da linha. Com desconto global o ERPNext arredonda o
+    `net_rate` a 2 casas (94,99 € ÷ 3 = 31,66) e o programa somava 1 cêntimo a menos (28-12-2026)."""
+    preco, qtd = abs(flt(it.net_rate or it.rate)), abs(flt(it.qty))
+    liquido = abs(flt(it.get("net_amount")))
+    if qtd and liquido and abs(round(preco * qtd, 2) - round(liquido, 2)) >= 0.005:
+        return round(liquido / qtd, 6)
+    return preco
 
 
 def validar_fatura(doc, method=None):
@@ -454,7 +502,7 @@ def pedido_da_fatura(si, lig, rascunho: bool) -> Pedido:
     for it in si.items:
         taxa = _taxa(si, it)
         linhas.append(Linha(codigo=it.item_code, nome=it.item_name, quantidade=abs(flt(it.qty)),
-                            preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=taxa,
+                            preco_unitario=_preco(it), taxa_iva=taxa,
                             motivo_isencao=(motivo_da_linha(it) or motivo) if taxa == 0 else "", resumo=_resumo(it),
                             servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                             id_externo=_id_de("Item", it.item_code, lig.programa), **_eco(si, it)))
@@ -519,7 +567,7 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
                       morada=dest.get("morada", ""), cidade=dest.get("cidade", ""), codigo_postal=dest.get("cp", ""),
                       id_externo=_id_de("Customer", dn.customer, lig.programa))
     linhas = [Linha(codigo=it.item_code, nome=it.item_name, quantidade=abs(flt(it.qty)),
-                    preco_unitario=abs(flt(it.net_rate or it.rate)), taxa_iva=_taxa(dn, it),
+                    preco_unitario=_preco(it), taxa_iva=_taxa(dn, it),
                     motivo_isencao=motivo_da_linha(it) or codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
                     resumo=_resumo(it, so_series=True), servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                     id_externo=_id_de("Item", it.item_code, lig.programa), **_eco(dn, it)) for it in dn.items]

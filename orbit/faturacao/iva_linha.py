@@ -34,6 +34,12 @@ def garantir():
                                      "options": "\n" + "\n".join(OPCOES_MOTIVO),
                                      "description": "Só nas linhas sem IVA; vai para o programa certificado."})
             frappe.clear_cache(doctype=dt)
+        pai = dt[:-5]   # 28-12-2026: o modelo isento que pôs as linhas a 0 % (emissao._linhas_seguem_o_modelo)
+        if not frappe.db.get_value("Custom Field", {"dt": pai, "fieldname": "orbit_iva_isento_por"}):
+            create_custom_field(pai, {"fieldname": "orbit_iva_isento_por", "fieldtype": "Data", "module": "Orbit",
+                                      "label": "IVA isento pelo modelo", "insert_after": "taxes_and_charges",
+                                      "hidden": 1, "print_hide": 1, "read_only": 1})
+            frappe.clear_cache(doctype=pai)
     for empresa in frappe.get_all("Company", pluck="name"):
         for t in TAXAS:
             garantir_modelo(empresa, t)

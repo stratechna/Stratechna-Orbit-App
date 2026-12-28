@@ -73,6 +73,17 @@ class TestBase(unittest.TestCase):
         self.assertFalse(nif_pt_valido("123456788"))
         self.assertFalse(nif_pt_valido("PT123456789"))
 
+    def test_nif_de_fora(self):
+        self.assertEqual(limpar_nif("CHE-123.456.788", "CH"), "CHE123456788")
+        self.assertEqual(limpar_nif("FR40303265045", "FR"), "40303265045")
+        self.assertEqual(limpar_nif("EL123456789", "GR"), "123456789")
+
+    def test_paises_do_moloni(self):
+        from orbit.faturacao.adaptadores.moloni import id_pais
+        self.assertEqual([id_pais(p) for p in ("PT", "es", "FR", "IT", "CH", None)], [1, 70, 79, 111, 203, 1])
+        with self.assertRaises(ErroFaturacao):
+            id_pais("ZZ")
+
     def test_linha_isenta_sem_motivo_e_recusada(self):
         p = pedido(cliente=Cliente(nome="X", nif="123456789"),
                    linhas=[Linha(codigo="J", nome="Juros", quantidade=1, preco_unitario=5, taxa_iva=0)])

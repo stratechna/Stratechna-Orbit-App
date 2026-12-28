@@ -34,7 +34,37 @@ MODULO = {"fatura": "invoices", "fatura_recibo": "invoiceReceipts", "nota_credit
           "fatura_simplificada": "simplifiedInvoices", "nota_debito": "debitNotes"}
 SERIE_BASE = {"fatura_recibo": "fatura", "fatura_simplificada": "fatura", "nota_debito": "fatura", "guia_remessa": "guia"}
 GUIAS = ("guia", "guia_remessa")
-PAISES = {"PT": 1, "ES": 70, "FR": 75, "DE": 56, "IT": 109, "GB": 230, "BR": 31}   # country_id do Moloni
+# country_id do Moloni por código ISO, lidos de countries/getAll a 28-12-2026. Os que cá estavam eram de outra lista
+# (França dava Fiji, Itália dava Islândia…) e os que faltavam seguiam como Portugal.
+PAISES = {
+    "AC": 17, "AD": 7, "AE": 65, "AF": 2, "AG": 10, "AI": 9, "AL": 5, "AM": 15, "AN": 11, "AO": 8, "AR": 14, "AS": 189,
+    "AT": 19, "AU": 18, "AW": 16, "AX": 254, "AZ": 20, "BA": 31, "BB": 24, "BD": 23, "BE": 25, "BF": 36, "BG": 35, "BH": 22,
+    "BI": 37, "BJ": 27, "BL": 237, "BM": 28, "BN": 34, "BO": 30, "BQ": 235, "BR": 33, "BS": 21, "BT": 38, "BW": 32, "BY": 29,
+    "BZ": 26, "CA": 42, "CD": 177, "CF": 175, "CG": 52, "CH": 203, "CI": 56, "CK": 53, "CL": 47, "CM": 40, "CN": 48, "CO": 50,
+    "CR": 57, "CU": 59, "CV": 39, "CW": 239, "CY": 49, "CZ": 176, "DE": 6, "DJ": 60, "DK": 61, "DM": 62, "DO": 178, "DZ": 13,
+    "EC": 66, "EE": 72, "EG": 64, "ER": 67, "ES": 70, "ET": 73, "FI": 77, "FJ": 75, "FK": 133, "FM": 141, "FO": 74, "FR": 79,
+    "GA": 80, "GB": 174, "GD": 85, "GE": 83, "GF": 92, "GG": 240, "GH": 82, "GI": 84, "GL": 87, "GM": 81, "GN": 94, "GP": 88,
+    "GQ": 95, "GR": 86, "GT": 90, "GU": 89, "GW": 93, "GY": 91, "HK": 100, "HN": 99, "HR": 58, "HT": 96, "HU": 101, "ID": 104,
+    "IE": 107, "IL": 110, "IM": 238, "IN": 103, "IQ": 106, "IR": 105, "IS": 109, "IT": 111, "JE": 236, "JM": 112, "JO": 114, "JP": 113,
+    "KE": 171, "KG": 172, "KH": 41, "KI": 173, "KM": 51, "KN": 252, "KP": 54, "KR": 55, "KW": 115, "KY": 44, "KZ": 45, "LA": 116,
+    "LB": 119, "LC": 251, "LI": 122, "LK": 199, "LR": 120, "LS": 117, "LT": 123, "LU": 124, "LV": 118, "LY": 121, "MA": 134, "MC": 144,
+    "MD": 143, "ME": 194, "MF": 259, "MG": 127, "MH": 135, "MK": 126, "ML": 131, "MM": 147, "MN": 145, "MO": 125, "MQ": 136, "MR": 137,
+    "MS": 146, "MT": 132, "MU": 138, "MV": 130, "MW": 129, "MX": 140, "MY": 128, "MZ": 142, "NA": 148, "NC": 157, "NE": 152, "NF": 155,
+    "NG": 153, "NI": 151, "NL": 98, "NO": 156, "NP": 150, "NR": 149, "NU": 154, "NZ": 158, "OM": 159, "PA": 161, "PE": 165, "PF": 167,
+    "PG": 162, "PH": 76, "PK": 163, "PL": 168, "PN": 166, "PR": 169, "PS": 234, "PT": 1, "PW": 160, "PY": 164, "QA": 170, "RE": 179,
+    "RO": 180, "RS": 195, "RU": 182, "RW": 181, "SA": 12, "SB": 188, "SC": 191, "SD": 201, "SE": 202, "SG": 196, "SH": 183, "SI": 69,
+    "SK": 68, "SL": 193, "SM": 184, "SN": 192, "SO": 198, "SR": 204, "ST": 185, "SV": 63, "SX": 261, "SY": 197, "SZ": 200, "TC": 215,
+    "TD": 46, "TG": 210, "TH": 205, "TJ": 206, "TK": 211, "TL": 208, "TM": 216, "TN": 214, "TO": 212, "TR": 217, "TT": 209, "TV": 218,
+    "TW": 78, "TZ": 207, "UA": 219, "UG": 220, "US": 71, "UY": 221, "UZ": 222, "VA": 224, "VC": 186, "VE": 225, "VG": 232, "VI": 227,
+    "VN": 226, "VU": 223, "WF": 229, "WS": 190, "XK": 233, "YE": 102, "YT": 139, "ZA": 3, "ZM": 230, "ZW": 231,
+}
+
+
+def id_pais(codigo) -> int:
+    c = (codigo or "PT").strip().upper()
+    if c not in PAISES:
+        raise ErroFaturacao(f"o Moloni não tem o país «{c}»: corrija o país na morada", permanente=True)
+    return PAISES[c]
 
 
 def achatar(obj, prefixo: str = "") -> dict:
@@ -279,7 +309,7 @@ class Moloni(Adaptador):
         res = self._post("customers/insert", {
             "vat": nif, "number": self._proximo_numero_cliente(), "name": c.nome[:100], "email": c.email,
             "address": c.morada or "—", "zip_code": c.codigo_postal or "0000-000", "city": c.cidade or "—",
-            "country_id": PAISES.get(c.pais.upper(), 1), "language_id": 1, "phone": c.telefone,
+            "country_id": id_pais(c.pais), "language_id": 1, "phone": c.telefone,
             "maturity_date_id": int(self.cfg["prazo_id"]), "payment_method_id": int(self.cfg["metodo_pagamento_id"]),
             "delivery_method_id": int(self.cfg["metodo_envio_id"]),
             "payment_day": 0, "discount": 0, "credit_limit": 0, "salesman_id": 0,
@@ -444,10 +474,10 @@ class Moloni(Adaptador):
             corpo.update({k: v for k, v in {
                 "delivery_datetime": t.get("inicio"),
                 "delivery_departure_address": t.get("carga_morada"), "delivery_departure_city": t.get("carga_cidade"),
-                "delivery_departure_zip_code": t.get("carga_cp"), "delivery_departure_country": PAISES.get(t.get("carga_pais") or "PT", 1),
+                "delivery_departure_zip_code": t.get("carga_cp"), "delivery_departure_country": id_pais(t.get("carga_pais")),
                 "delivery_destination_address": t.get("descarga_morada"), "delivery_destination_city": t.get("descarga_cidade"),
                 "delivery_destination_zip_code": t.get("descarga_cp"),
-                "delivery_destination_country": PAISES.get(t.get("descarga_pais") or "PT", 1),
+                "delivery_destination_country": id_pais(t.get("descarga_pais")),
             }.items() if v})
             metodo = self._metodo_envio(t.get("expedicao"))
             if metodo:
@@ -622,7 +652,7 @@ class Moloni(Adaptador):
         if id_externo:
             self._post("suppliers/update", {"supplier_id": int(id_externo), "name": nome[:100], "email": email,
                                             "address": morada or "—", "zip_code": cp or "0000-000", "city": cidade or "—",
-                                            "phone": telefone, "vat": nif, "country_id": PAISES.get((pais or "PT").upper(), 1),
+                                            "phone": telefone, "vat": nif, "country_id": id_pais(pais),
                                             "language_id": 1})
             return str(id_externo)
         if nif:
@@ -635,7 +665,7 @@ class Moloni(Adaptador):
         res = self._valido(self._post("suppliers/insert", {
             "vat": nif or CONSUMIDOR_FINAL, "number": self._proximo_numero_fornecedor() or (nif or "F")[:20], "name": nome[:100],
             "email": email, "address": morada or "—", "zip_code": cp or "0000-000", "city": cidade or "—",
-            "country_id": PAISES.get((pais or "PT").upper(), 1), "language_id": 1, "phone": telefone,
+            "country_id": id_pais(pais), "language_id": 1, "phone": telefone,
             "maturity_date_id": int(self.cfg["prazo_id"]), "payment_method_id": int(self.cfg["metodo_pagamento_id"]),
             "delivery_method_id": int(self.cfg["metodo_envio_id"]), "discount": 0, "credit_limit": 0, "payment_day": 0,
             "qty_copies_document": 1,

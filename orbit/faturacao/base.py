@@ -149,8 +149,11 @@ def limpar_nif(nif: str, pais: str = "PT") -> str:
     """O NIF guarda-se só com os dígitos. O prefixo do país sai ANTES de validar (regra da casa: «PT123…» chegava
     a passar a validação com 11 caracteres)."""
     n = re.sub(r"[\s.\-]", "", (nif or "").upper())
-    if pais and n.startswith(pais.upper()):
-        n = n[len(pais):]
+    pais = (pais or "").upper()
+    # 28-12-2026: na Suíça «CHE» faz parte do número (CHE-123.456.789) — só sai o prefixo de país; a Grécia usa «EL»
+    for prefixo in {"CH": (), "LI": (), "GR": ("EL", "GR")}.get(pais, (pais,) if pais else ()):
+        if n.startswith(prefixo):
+            return n[len(prefixo):]
     return n
 
 
