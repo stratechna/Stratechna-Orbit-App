@@ -8,7 +8,7 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "creation": "2026-11-21 10:00:00.000000",
- "modified": "2026-12-02 10:00:00.000000",
+ "modified": "2026-12-29 17:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "fields": [
@@ -172,6 +172,34 @@
    "fieldname": "encomendas_estado_leitura",
    "fieldtype": "Small Text",
    "label": "Resultado da última leitura",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_catalogo",
+   "fieldtype": "Section Break",
+   "label": "Site em modo catálogo"
+  },
+  {
+   "fieldname": "catalogo_ligado",
+   "fieldtype": "Check",
+   "label": "Enviar os produtos em modo catálogo",
+   "default": "0",
+   "description": "Os artigos da marca com a ficha «Por rever» entram em rascunho e os «Aprovada» ficam publicados. Nunca leva preços, custos nem fornecedores. Funciona com o canal inactivo, enquanto o site está em testes."
+  },
+  {
+   "fieldname": "col_catalogo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "catalogo_ultimo_envio",
+   "fieldtype": "Datetime",
+   "label": "Último envio do catálogo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "catalogo_resumo",
+   "fieldtype": "Small Text",
+   "label": "Resultado do último envio",
    "read_only": 1
   }
  ],

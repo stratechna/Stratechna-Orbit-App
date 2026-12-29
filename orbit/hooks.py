@@ -123,7 +123,9 @@ scheduler_events = {
                # 04-12-2026: imagens dos artigos guardadas no Orbit, não no site do fornecedor
                "orbit.inventario.imagens.periodico",
                # 07-12-2026: campos mudados no Orbit que ainda não chegaram ao importador
-               "orbit.inventario.correcoes_importador.periodico"],
+               "orbit.inventario.correcoes_importador.periodico",
+               # 29-12-2026: sites em modo catálogo (Arnox) — só o que mudou, sem preços (orbit/inventario/catalogo.py)
+               "orbit.inventario.catalogo.periodico"],
 }
 
 

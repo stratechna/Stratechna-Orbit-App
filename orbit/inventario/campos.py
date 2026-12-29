@@ -102,6 +102,17 @@ ITEM_LOJA = [
     _c("orbit_pendente_ia", "Small Text", "Por rever pela IA", "orbit_categoria_confirmada_ia"),
 ]
 
+# 29-12-2026: sites em modo catálogo (orbit/inventario/catalogo.py). A ficha só fica publicada depois de aprovada.
+ITEM_CATALOGO = [
+    {"fieldname": "orbit_sec_catalogo", "fieldtype": "Section Break", "label": "Site em modo catálogo", "insert_after": "orbit_pendente_ia", "collapsible": 1},
+    {"fieldname": "orbit_ficha_estado", "fieldtype": "Select", "options": "\nPor rever\nAprovada", "label": "Ficha para o site", "insert_after": "orbit_sec_catalogo", "no_copy": 1,
+     "description": "Vazio: não vai para o site. «Por rever»: entra em rascunho. «Aprovada»: fica publicada."},
+    {"fieldname": "orbit_ficha_origem", "fieldtype": "Link", "options": "Item", "label": "Dados do fabricante em", "insert_after": "orbit_ficha_estado", "no_copy": 1,
+     "description": "O artigo do catálogo importado de onde vêm as medidas, as características e a imagem."},
+    {"fieldname": "orbit_col_catalogo", "fieldtype": "Column Break", "insert_after": "orbit_ficha_origem"},
+    {"fieldname": "orbit_ficha_rever", "fieldtype": "Small Text", "label": "A rever nesta ficha", "insert_after": "orbit_col_catalogo", "read_only": 1, "no_copy": 1},
+]
+
 WAREHOUSE = [
     {"fieldname": "orbit_virtual", "fieldtype": "Check", "label": "Armazém virtual do fornecedor (não contabilizado)",
      "insert_after": "is_group", "read_only": 1,
@@ -131,7 +142,7 @@ def garantir():
         return   # tenant sem ERPNext
     try:
         from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-        create_custom_fields({"Item": [{**c, "module": "Inventario"} for c in ITEM + ITEM_LOJA],
+        create_custom_fields({"Item": [{**c, "module": "Inventario"} for c in ITEM + ITEM_LOJA + ITEM_CATALOGO],
                               "Supplier": [{**c, "module": "Inventario"} for c in SUPPLIER],
                               "Warehouse": [{**c, "module": "Inventario"} for c in WAREHOUSE]}, update=True)
         frappe.db.commit()
