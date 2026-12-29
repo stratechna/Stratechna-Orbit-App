@@ -449,6 +449,21 @@ def instalar():
         # 10-12-2026 (Centro de ajuda, C0): a área do Centro de ajuda dos sites a que o tipo pertence
         {"fieldname": "orbit_area", "label": "Área do Centro de ajuda", "fieldtype": "Link", "options": "Area de Suporte", "insert_after": "orbit_equipa"},
     ]}, update=True)
+    campo_do_tempo()
+
+
+def campo_do_tempo():
+    """29-12-2026: a ligação da folha de horas ao ticket. Só existia onde alguém a tinha criado (Stratechna, à mão; VELA, pela
+    app Tempo): na JF o quadro do tempo do ticket e o ecrã Tempo davam erro. Onde já existe não se toca (mesmo nome e
+    forma que em orbit_tempo/instalar.py). A actividade é a que orbit/interface/tempo.py usa nas horas de um ticket."""
+    if not frappe.db.exists("DocType", "Timesheet"):
+        return
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+    if not frappe.db.exists("Custom Field", "Timesheet-custom_hd_ticket"):
+        create_custom_fields({"Timesheet": [{"fieldname": "custom_hd_ticket", "label": "Ticket", "fieldtype": "Link",
+                                             "options": "HD Ticket", "insert_after": "customer"}]}, ignore_validate=True)
+    if not frappe.db.exists("Activity Type", "Apoio ao cliente"):
+        frappe.get_doc({"doctype": "Activity Type", "activity_type": "Apoio ao cliente"}).insert(ignore_permissions=True)
 
 
 def _avisar(user: str, assunto: str, nome: str, texto: str = ""):
