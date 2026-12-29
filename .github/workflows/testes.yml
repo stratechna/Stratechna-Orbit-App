@@ -65,6 +65,10 @@ jobs:
           bench --site teste.local run-tests --app orbit --module orbit.test_faturacao
           bench --site teste.local execute frappe.db.exists --args '["DocType", "Ligacao Faturacao"]'
           bench --site teste.local execute frappe.db.exists --args '["DocType", "Documento Certificado"]'
+      - name: Endereços (nada abre o ecrã antigo)
+        # 29-12-2026: orbit/enderecos.py — antigo → novo, o que fica, e nenhum endereço antigo escrito à mão
+        working-directory: bench
+        run: bench --site teste.local run-tests --app orbit --module orbit.test_enderecos
       - name: Testes
         working-directory: bench
         run: bench --site teste.local run-tests --app orbit --module orbit.marketing.test_marketing
