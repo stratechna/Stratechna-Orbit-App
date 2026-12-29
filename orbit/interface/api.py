@@ -754,7 +754,6 @@ def ficha(doctype: str, name: str):
             "imagem": doc.get("image") or doc.get("organization_logo"), "props": props, "assoc": assoc, "tickets": tickets,
             "morada": morada,
             "emails": sorted(emails), "pode_editar": pode_editar, "estados": estados,
-            "classico": _url_classico(doctype, name),
             "email_principal": (doc.get("email_id") or doc.get("email") or (sorted(emails)[0] if emails else "")),
             "telefone": doc.get("mobile_no") or doc.get("phone") or doc.get("telefone") or ""}
 
@@ -809,11 +808,6 @@ def _prop_campo(doc, meta, f, pode_editar: bool) -> dict:
             "editavel": bool(pode_editar and not f.read_only and f.fieldtype not in ("Read Only", "Text Editor")
                              and f.fieldname not in _NUNCA),
             "opcoes": opcoes, "rotulos": rotulos}
-
-
-def _url_classico(dt, dn):
-    return {"Contact": f"/crm/contacts/{dn}", "CRM Deal": f"/crm/deals/{dn}", "CRM Lead": f"/crm/leads/{dn}",
-            "CRM Organization": f"/crm/organizations/{dn}"}.get(dt, "/crm")
 
 
 _EDITAVEIS = {dt: {c for c, _r, _t, e in campos if e} for dt, campos in _PROPS.items()}

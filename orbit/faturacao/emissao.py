@@ -18,6 +18,7 @@ import re
 import frappe
 from frappe.utils import cstr, add_to_date, flt, now_datetime
 
+from orbit.enderecos import para
 from orbit.faturacao.base import Cliente, ErroFaturacao, Linha, Pedido, codigo_motivo, opcao_motivo
 from orbit.faturacao import ecovalor
 from orbit.faturacao.isencao_artigo import motivo_da_linha
@@ -313,7 +314,7 @@ def emitir(documento: str):
             from orbit.avisos_erros import avisar
             avisar(f"emissao:{dc.name}", f"Faturação: {dc.documento} não foi emitido no programa certificado",
                    f"{dc.documento_tipo} {dc.documento} ({dc.tentativas} tentativas): {e}",
-                   f"/app/{frappe.scrub(dc.documento_tipo).replace('_', '-')}/{dc.documento}", "faturacao")
+                   para(dc.documento_tipo, dc.documento), "faturacao")
     frappe.db.commit()
 
 
@@ -334,7 +335,7 @@ def _cancelado_antes(dc, ad, lig):
         dc.save(ignore_permissions=True)
         from orbit.avisos_erros import avisar
         avisar(f"cancelado:{dc.name}", f"Faturação: {dc.documento} foi cancelado no Orbit mas está emitido no programa",
-               dc.erro, f"/app/{frappe.scrub(dc.documento_tipo).replace('_', '-')}/{dc.documento}", "faturacao")
+               dc.erro, para(dc.documento_tipo, dc.documento), "faturacao")
     else:
         dc.estado, dc.erro = "Anulado", "Cancelado no Orbit antes de ser emitido — nada foi enviado ao programa."
         dc.save(ignore_permissions=True)
@@ -398,7 +399,7 @@ def periodico():
             lig.db_set("ultimo_erro", f"leitura de volta: {e}"[:1000], update_modified=False)
             from orbit.avisos_erros import avisar
             avisar(f"leitura:{lig_nome}", f"Faturação: não foi possível ler as anulações do programa ({lig_nome})",
-                   str(e), f"/app/ligacao-faturacao/{lig_nome}", "faturacao")
+                   str(e), para("Ligacao Faturacao", lig_nome), "faturacao")
             continue
         for r in mudados:
             nome = frappe.db.get_value(DC, {"programa": lig.programa, "id_externo": r.id_externo,

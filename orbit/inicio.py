@@ -17,6 +17,8 @@ import json
 import frappe
 from frappe.utils import add_days, add_months, cint, flt, get_first_day, getdate, now_datetime, nowdate
 
+from orbit.enderecos import para
+
 _DINHEIRO = {"System Manager", "Accounts Manager", "Accounts User", "Sales Manager"}
 _PERIODOS = ("hoje", "semana", "mes", "ano")
 _ABERTOS_DESK = ("Open", "Replied", "Paused")
@@ -258,21 +260,21 @@ def _atividade(dinheiro: bool, tipo_deal: dict):
 				itens.append({"quando": str(d.modified), "app": "CRM", "selo": "Ganho",
 					"texto": (f"{_nome(d.deal_owner)} ganhou «{d.organization}»" if d.deal_owner and d.organization
 						else f"Negócio ganho — {d.organization or d.name}"),
-					"valor": flt(d.deal_value) if dinheiro and d.deal_value else None, "ligacao": f"/crm/deals/{d.name}"})
+					"valor": flt(d.deal_value) if dinheiro and d.deal_value else None, "ligacao": para("CRM Deal", d.name)})
 		for l in frappe.get_all("CRM Lead", fields=["name", "lead_name", "organization", "creation"],
 				order_by="creation desc", limit=3) if _existe("CRM Lead") else []:
 			itens.append({"quando": str(l.creation), "app": "CRM", "selo": "Lead",
-				"texto": f"Novo lead — {l.organization or l.lead_name or l.name}", "ligacao": f"/crm/leads/{l.name}"})
+				"texto": f"Novo lead — {l.organization or l.lead_name or l.name}", "ligacao": para("CRM Lead", l.name)})
 	if _existe("HD Ticket"):
 		for t in frappe.get_all("HD Ticket", filters={"status": ["in", ["Resolved", "Closed"]]},
 				fields=["name", "subject", "modified"], order_by="modified desc", limit=3):
 			itens.append({"quando": str(t.modified), "app": "Desk", "selo": "Resolvido",
-				"texto": f"#{t.name} {t.subject or ''}".strip(), "ligacao": f"/helpdesk/tickets/{t.name}"})
+				"texto": f"#{t.name} {t.subject or ''}".strip(), "ligacao": para("HD Ticket", t.name)})
 	if dinheiro and _existe("Sales Invoice"):
 		for s in frappe.get_all("Sales Invoice", filters={"docstatus": 1}, fields=["name", "customer_name", "modified", "base_grand_total"],
 				order_by="modified desc", limit=3):
 			itens.append({"quando": str(s.modified), "app": "Gestão", "selo": None,
-				"texto": f"Fatura {s.name} — {s.customer_name}", "valor": flt(s.base_grand_total), "ligacao": f"/app/sales-invoice/{s.name}"})
+				"texto": f"Fatura {s.name} — {s.customer_name}", "valor": flt(s.base_grand_total), "ligacao": para("Sales Invoice", s.name)})
 	itens.sort(key=lambda x: x["quando"], reverse=True)
 	return itens[:6]
 
@@ -302,15 +304,15 @@ def resumo(periodo: str = "mes"):
 	if crm:
 		for p in crm.get("parados", [])[:2]:
 			atencao.append({"titulo": p["organizacao"], "nota": f"Negócio parado há {p['dias']} dias", "selo": "Parado",
-				"tom": "ambar", "ligacao": f"/crm/deals/{p['nome']}"})
+				"tom": "ambar", "ligacao": para("CRM Deal", p["nome"])})
 	for s in _bloco(_stock) or []:
 		atencao.append({"titulo": s.item_name or s.item_code, "nota": f"{flt(s.projected_qty):g} previstos · mínimo {flt(s.warehouse_reorder_level):g}",
-			"selo": "Comprar", "tom": "azul", "ligacao": f"/app/item/{s.item_code}"})
+			"selo": "Comprar", "tom": "azul", "ligacao": para("Item", s.item_code)})
 	desk = _bloco(_desk)
 	if desk:
 		for t in desk.get("fora_lista", [])[:2]:
 			atencao.append({"titulo": f"#{t['nome']} {t['assunto'] or ''}".strip(), "nota": f"{t['cliente'] or ''} · fora do prazo".strip(" ·"),
-				"selo": "Desk", "tom": "ambar", "ligacao": f"/helpdesk/tickets/{t['nome']}"})
+				"selo": "Desk", "tom": "ambar", "ligacao": para("HD Ticket", t["nome"])})
 	return {
 		"periodo": periodo, "dinheiro": dinheiro,
 		"faturacao": fat, "despesas": _bloco(_despesas) if dinheiro else None,

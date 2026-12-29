@@ -17,6 +17,8 @@ import frappe
 import requests
 from frappe.utils import flt
 
+from orbit.enderecos import para
+
 ROT_Q = {"Draft": "Rascunho", "Open": "Enviada", "Replied": "Respondida", "Partially Ordered": "Encomendada em parte",
          "Ordered": "Encomendada", "Lost": "Perdida", "Cancelled": "Anulada", "Expired": "Expirada"}
 ROT_SI = {"Draft": "Rascunho", "Unpaid": "Por pagar", "Overdue": "Em atraso", "Paid": "Paga", "Partly Paid": "Paga em parte",
@@ -72,7 +74,7 @@ def do_registo(doctype: str, name: str):
                                  fields=["name", "status", "grand_total", "currency", "transaction_date", "valid_till", "orbit_marca"],
                                  order_by="transaction_date desc", limit=20):
             propostas.append({"ref": q.name, "estado": ROT_Q.get(q.status, q.status), "valor": flt(q.grand_total),
-                              "data": str(q.transaction_date), "url": f"/app/quotation/{q.name}", "origem": "orbit",
+                              "data": str(q.transaction_date), "url": para("Quotation", q.name), "origem": "orbit",
                               "doctype": "Quotation", "name": q.name})
     if clientes and frappe.has_permission("Sales Invoice", "read"):
         for si in frappe.get_list("Sales Invoice", filters={"customer": ["in", list(clientes)], "docstatus": ["<", 2]},
@@ -80,7 +82,7 @@ def do_registo(doctype: str, name: str):
                                           "orbit_numero_certificado"], order_by="posting_date desc", limit=30):
             faturas.append({"ref": si.orbit_numero_certificado or si.name, "estado": ROT_SI.get(si.status, si.status),
                             "valor": flt(si.grand_total), "data": str(si.posting_date), "vence": str(si.due_date or ""),
-                            "url": f"/app/sales-invoice/{si.name}", "origem": "orbit", "doctype": "Sales Invoice", "name": si.name,
+                            "url": para("Sales Invoice", si.name), "origem": "orbit", "doctype": "Sales Invoice", "name": si.name,
                             "aberto": si.status in ("Unpaid", "Overdue", "Partly Paid")})
             if si.docstatus == 1:
                 em_divida += flt(si.outstanding_amount)

@@ -168,21 +168,6 @@ def avisos_por_email():
     frappe.db.commit()
 
 
-ROTAS = {"CRM Lead": "lead", "Contact": "contacto", "CRM Organization": "empresa", "CRM Deal": "negocio",
-         "HD Ticket": "ticket"}
-
-
 def ligacao_do_aviso(doctype: str, nome: str) -> str:
-    base = frappe.utils.get_url().rstrip("/").replace("http://", "https://")
-    if doctype == "HD Ticket":
-        return f"{base}/orbit?app=desk#/ticket/{nome}"
-    if doctype == "Communication":
-        ref = frappe.db.get_value("Communication", nome, ["reference_doctype", "reference_name"], as_dict=True) or {}
-        if ref.get("reference_doctype") in ROTAS:
-            return f"{base}/orbit#/{ROTAS[ref['reference_doctype']]}/{frappe.utils.quote(ref['reference_name'])}"
-        return f"{base}/orbit#/caixa"
-    if doctype in ROTAS:
-        return f"{base}/orbit#/{ROTAS[doctype]}/{frappe.utils.quote(nome)}"
-    if doctype and nome and frappe.db.exists("DocType", doctype):   # ficha genérica (11-12-2026)
-        return f"{base}/orbit#/erp/{frappe.utils.quote(doctype)}/{frappe.utils.quote(nome)}"
-    return f"{base}/orbit"
+    from orbit.enderecos import para
+    return para(doctype, nome, absoluto=True)

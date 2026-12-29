@@ -18,6 +18,7 @@ import json
 import frappe
 from frappe.utils import add_days, flt, getdate, now_datetime, nowdate
 
+from orbit.enderecos import para
 from orbit.faturacao.base import ErroFaturacao, Linha
 from orbit.faturacao.ligacao import DT, adaptador_de
 
@@ -93,7 +94,7 @@ def _erro(lig, texto):
     _estado(lig, texto)
     from orbit.avisos_erros import avisar
     avisar(f"sinc:{lig.name}", f"Sincronização com o programa de faturação ({lig.name}) com erros", texto,
-           f"/app/ligacao-faturacao/{lig.name}", "sincronizacao")
+           para("Ligacao Faturacao", lig.name), "sincronizacao")
 
 
 def _linha_artigo(item_code, preco=0.0):

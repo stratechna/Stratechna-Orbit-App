@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 
 import frappe
 
+from orbit.enderecos import para
 from orbit.inventario.manuais import CAMPO, CAMPOS as CAMPOS_MANUAIS, _norm, lista
 
 # campo da ficha → campo do produto no importador
@@ -146,7 +147,7 @@ def _trabalho(item: str, chave: str, campos: dict, devolver: list, quem: str, ca
         frappe.log_error(title=f"Orbit → importador: {item}", message=frappe.get_traceback())
         from orbit.avisos_erros import avisar   # 09-12-2026 (F3)
         avisar("importador:envio", "Correcções do Orbit para o importador: o envio falhou",
-               f"Artigo {item}: {frappe.get_traceback()[-600:]}", f"/app/item/{item}", "importador")
+               f"Artigo {item}: {frappe.get_traceback()[-600:]}", para("Item", item), "importador")
         return   # o periódico volta a tentar os campos; o «devolver» tenta-se outra vez ao gravar
     if r.get("ok") is False:
         frappe.logger("orbit").info(f"orbit→importador {item}: {r.get('motivo')}")
@@ -179,12 +180,12 @@ def periodico():
                 continue   # 10-12-2026: um artigo recusado não pára os outros
             from orbit.avisos_erros import avisar   # 09-12-2026 (F3)
             avisar("importador:envio", "Correcções do Orbit para o importador: o envio falhou",
-                   f"Artigo {it.name}: {frappe.get_traceback()[-600:]}", f"/app/item/{it.name}", "importador")
+                   f"Artigo {it.name}: {frappe.get_traceback()[-600:]}", para("Item", it.name), "importador")
             break   # portal em baixo: tenta-se na hora seguinte
     if recusados:
         from orbit.avisos_erros import avisar
         avisar("importador:recusados", f"Correcções do Orbit para o importador: {len(recusados)} artigo(s) recusado(s)",
-               "\n".join(recusados[:20]), "/app/item", "importador")
+               "\n".join(recusados[:20]), para("Item"), "importador")
 
 
 @frappe.whitelist()

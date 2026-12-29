@@ -112,18 +112,19 @@ def _ambito(doctype, name):
 
 def _origens(doctype, name, amb):
     """(doctype, nome) → texto curto e ligação, para dizer de onde vem cada linha."""
+    from orbit.enderecos import para
     o = {}
     nomes_contacto = {c.name: c.full_name or c.name for c in frappe.get_all(
         "Contact", fields=["name", "full_name"], filters={"name": ["in", amb["contactos"] or [""]]})}
     for c, n in nomes_contacto.items():
         o[("Contact", c)] = ("" if (doctype == "Contact" and c == name) else f"Contacto · {n}",
-                             f"/crm/contacts/{c}")
+                             para("Contact", c))
     if doctype == "CRM Organization":
-        o[("CRM Organization", name)] = ("", f"/crm/organizations/{name}")
+        o[("CRM Organization", name)] = ("", para("CRM Organization", name))
     for n, d in amb["negocios"].items():
-        o[("CRM Deal", n)] = (f"Negócio · {d.organization or d.lead_name or n}", f"/crm/deals/{n}")
+        o[("CRM Deal", n)] = (f"Negócio · {d.organization or d.lead_name or n}", para("CRM Deal", n))
     for n, l in amb["leads"].items():
-        o[("CRM Lead", n)] = (f"Lead · {l.lead_name or l.organization or n}", f"/crm/leads/{n}")
+        o[("CRM Lead", n)] = (f"Lead · {l.lead_name or l.organization or n}", para("CRM Lead", n))
     return o
 
 
@@ -278,6 +279,7 @@ def listar(doctype, name):
         })
 
     # Tickets do Desk
+    from orbit.enderecos import para
     tickets = {}
     campos_t = ["name", "subject", "status", "priority", "opening_date", "creation", "raised_by", "contact"]
     if amb["contactos"]:
@@ -290,7 +292,7 @@ def listar(doctype, name):
             "tipo": "ticket", "data": _quando(t.creation), "titulo": f"Ticket #{t.name} · {t.subject or ''}",
             "detalhe": " · ".join(x for x in [_(t.status) if t.status else "", t.raised_by or "",
                                               f"{mensagens} mensage{'m' if mensagens == 1 else 'ns'}"] if x),
-            "texto": "", "origem": "", "ligacao": f"/helpdesk/tickets/{t.name}", "fora": 1,
+            "texto": "", "origem": "", "ligacao": para("HD Ticket", t.name), "fora": 1,
         })
 
     # Reuniões (agenda do Orbit e marcações do Booking)

@@ -3,6 +3,16 @@
 // nada (prompt=none), se a pessoa já tem sessão: se tem, entra directo; se não, o portal devolve-a aqui com
 // ?nativo=1 e mostra-se o formulário do Orbit. Quem entra pelo formulário fica também com sessão no portal
 // (ponte: entrada_unica.ligar_portal). Só com `orbit_entrada_stratechna_auto` ligado no tenant.
+// 29-12-2026: quem abre uma ligação para uma ficha (/orbit?app=desk#/ticket/205) sem sessão chega aqui com o ecrã no
+// fragmento, que o servidor não vê: passa para o redirect-to, para a pessoa cair na ficha depois de entrar.
+(function () {
+  if (location.pathname !== "/login" || location.hash.indexOf("#/") !== 0) return;
+  var q = new URLSearchParams(location.search), r = q.get("redirect-to") || "";
+  if (r.indexOf("/orbit") !== 0 || r.indexOf("#") >= 0) return;
+  q.set("redirect-to", r + location.hash);
+  location.replace("/login?" + q.toString());
+})();
+
 (function () {
   var q = new URLSearchParams(location.search);
   if (q.has("nativo")) return;                       // já se perguntou: mostra o formulário do Orbit

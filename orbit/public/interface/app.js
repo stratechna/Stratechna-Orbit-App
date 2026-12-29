@@ -44,7 +44,20 @@ const PAISES_PT = { Portugal: "Portugal", Spain: "Espanha", France: "França", I
   Netherlands: "Países Baixos", Luxembourg: "Luxemburgo", "United Kingdom": "Reino Unido", Switzerland: "Suíça", Brazil: "Brasil",
   Angola: "Angola", Mozambique: "Moçambique", "Cape Verde": "Cabo Verde" };
 // ── Utilitários ──────────────────────────────────────────────────────────────────────────────────────
-const estado = reactive({ toast: "", erroEcra: "", filasDesk: {}, cron: null });
+const estado = reactive({ toast: "", erroEcra: "", filasDesk: {}, cron: null, preencher: null });
+// 29-12-2026: `#/tickets/novo?subject=…&raised_by=…` e `#/tarefas/novo?titulo=…&description=…` (vindos do Orbit Mail) abrem o
+// formulário já preenchido. O texto vem do endereço, por isso nunca entra como HTML: só o texto e as ligações http(s).
+const textoSeguro = (h) => { const e = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const no = (n) => n.nodeType === 3 ? e(n.nodeValue) : n.nodeType !== 1 || /^(script|style)$/i.test(n.tagName) ? "" :
+    n.tagName === "A" && /^https?:\/\//i.test(n.getAttribute("href") || "") ? `<a href="${e(n.getAttribute("href"))}">${e(n.textContent)}</a>` :
+    n.tagName === "BR" ? "<br>" : n.tagName === "P" ? "<p>" + [...n.childNodes].map(no).join("") + "</p>" : [...n.childNodes].map(no).join("");
+  return [...new DOMParser().parseFromString(String(h || ""), "text/html").body.childNodes].map(no).join(""); };
+const lerPreencher = () => {
+  const m = /^#\/(tickets|tarefas)\/novo(?:\?(.*))?$/.exec(location.hash); if (!m) return;
+  estado.preencher = { ecra: m[1], ...Object.fromEntries(new URLSearchParams(m[2] || "")) };
+  history.replaceState(null, "", location.pathname + location.search + "#/" + m[1]);   // recarregar não volta a abrir o formulário
+};
+lerPreencher();
 // ── Cronómetro único (07-12-2026, Z3): o registo «Orbit Cronometro» no servidor; o mesmo no Desk, na barra de topo e no
 // Stratechna Timer. `estado.cron` = {cronometros:[…], base: Date.now() quando foi lido}.
 async function lerCron() { try { const r = await api("cronometro.estado"); estado.cron = { ...r, base: Date.now() }; } catch (e) {} return estado.cron; }
@@ -376,6 +389,8 @@ const Tarefas = {
     };
     // lote 2 (25-11): a tarefa abre — do CRM numa janela com todos os campos, do projeto na ficha completa
     const aberta = ref(null);
+    watch(() => estado.preencher, (p) => { if (!p || p.ecra !== "tarefas") return; estado.preencher = null;
+      aberta.value = { inicial: { titulo: p.titulo || "", descricao: textoSeguro(p.description) } }; }, { immediate: true });
     const abrir = (t) => { if (t.tipo === "crm") aberta.value = { id: t.id }; else if (t.tipo === "calendario") window.open(t.abrir, "_blank"); else location.hash = irErp("Task", t.id); };
     return { vista, itens, q, grupos, feita, nova, criar, projs, link, data, aberta, abrir, carregar };
   },
@@ -407,7 +422,7 @@ const Tarefas = {
         <span class="sub" v-if="t.data">{{ data(t.data,false) }}</span>
       </div>
     </div>
-    <TarefaForm v-if="aberta" :id="aberta.id" @fechar="aberta=null" @gravado="carregar()"/>
+    <TarefaForm v-if="aberta" :id="aberta.id" :inicial="aberta.inicial" @fechar="aberta=null" @gravado="carregar()"/>
   </div>`,
 };
 
@@ -1554,6 +1569,8 @@ const DeskTickets = {
     onMounted(() => window.addEventListener("keydown", tecPre)); onUnmounted(() => window.removeEventListener("keydown", tecPre));
     const fmtH = (h) => { if (!h) return "—"; const m = Math.round(h * 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
     const tipoNome = (v) => ((meta.value?.tipos || []).find((x) => x.v === v) || {}).r || v || "—";
+    watch(() => estado.preencher, (p) => { if (!p || p.ecra !== "tickets") return; estado.preencher = null;
+      novoT.value = { email: p.raised_by || "", assunto: p.subject || "", descricao: "", prioridade: "", tipo: "", equipa: "", responsavel: "", cron: false }; }, { immediate: true });
     const escolherTipo = (t) => { const n = novoT.value; n.tipo = t.v; if (t.equipa) n.equipa = t.equipa; if (t.prioridade) n.prioridade = t.prioridade; };
     let esc0 = []; try { esc0 = JSON.parse(localStorage.getItem("orbit.desk.cols.escondidas") || "[]"); } catch (e) {}
     const escondidas = ref(esc0); const ver = (c) => !escondidas.value.includes(c);
@@ -2018,7 +2035,10 @@ const DeskTicket = {
     const carregar = async () => { t.value = await api("desk.ticket", { nome: props.nome }); if (!r3.value.para && t.value && t.value.email) r3.value.para = t.value.email; };
     const carregarCk = async () => { ck.value = await api("desk.checklist", { nome: props.nome }); };
     const carregarTm = async () => { tm.value = await api("desk.tempo", { nome: props.nome }); };
-    onMounted(async () => { meta.value = await api("desk.metadados"); carregar(); carregarCk(); carregarTm(); rel = setInterval(() => (agora.value = Date.now()), 1000); });
+    onMounted(async () => { meta.value = await api("desk.metadados");
+      // sem acesso (ou apagado): di-lo, em vez de ficar em «A carregar…» — agora também se chega aqui pelas ligações antigas
+      try { await carregar(); } catch (e) { estado.erroEcra = (e && e.message) || "Não foi possível abrir este ticket."; return; }
+      carregarCk(); carregarTm(); rel = setInterval(() => (agora.value = Date.now()), 1000); });
     onUnmounted(() => clearInterval(rel));
     const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const html = () => texto.value.trim().split(/\n{2,}/).map((p) => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
@@ -4778,7 +4798,8 @@ const caractPares = (t) => (t || "").split("\n").map((l) => l.trim()).filter((l)
 // em linha), que o PDF da proposta imprime tal como está. O que vinha do editor do Frappe (Quill, `div.ql-editor`)
 // abre sem o invólucro e com o alinhamento das classes `ql-align-*` passado a estilo.
 const RICO_TAGS = new Set(["P", "BR", "B", "STRONG", "I", "EM", "U", "UL", "OL", "LI", "DIV", "SPAN"]);
-function ricoLimpo(html) {
+// `ligacoes` (29-12-2026, só na tarefa): conserva <a href="http(s)…"> — é a volta ao email de onde a tarefa nasceu.
+function ricoLimpo(html, ligacoes) {
   const caixa = document.createElement("div");
   caixa.innerHTML = String(html || "");
   const qe = caixa.querySelector(":scope > .ql-editor"); if (qe) caixa.innerHTML = qe.innerHTML;
@@ -4787,6 +4808,8 @@ function ricoLimpo(html) {
       if (f.nodeType === 3) return;
       if (f.nodeType !== 1 || ["SCRIPT", "STYLE", "TITLE", "HEAD", "META", "LINK"].includes(f.tagName)) { f.remove(); return; }
       passar(f);
+      if (ligacoes && f.tagName === "A" && /^https?:\/\//i.test(f.getAttribute("href") || "")) {
+        [...f.attributes].forEach((a) => { if (a.name !== "href") f.removeAttribute(a.name); }); return; }
       if (!RICO_TAGS.has(f.tagName)) { f.replaceWith(...f.childNodes); return; }
       const al = (f.style && f.style.textAlign) || ([...(f.classList || [])].find((c) => c.startsWith("ql-align-")) || "").replace("ql-align-", "");
       [...f.attributes].forEach((a) => f.removeAttribute(a.name));
@@ -4798,7 +4821,7 @@ function ricoLimpo(html) {
   return caixa.innerHTML.replace(/<p><br><\/p>$/, "").trim();
 }
 const EditorRico = {
-  props: ["modelValue", "ro", "placeholder"], emits: ["update:modelValue"],
+  props: ["modelValue", "ro", "placeholder", "ligacoes"], emits: ["update:modelValue"],
   template: `<div class="rico" :class="{ro}">
     <div class="rico-barra" v-if="!ro" @mousedown.prevent>
       <button type="button" title="Negrito" @click="cmd('bold')"><b>N</b></button>
@@ -4814,13 +4837,14 @@ const EditorRico = {
       <span class="rico-sep"></span>
       <button type="button" title="Tirar a formatação" @click="cmd('removeFormat')">⌫</button>
     </div>
-    <div ref="caixa" class="rico-texto" :contenteditable="!ro" :data-vazio="placeholder" @input="mudou" @blur="mudou" @paste="colar"></div>
+    <div ref="caixa" class="rico-texto" :contenteditable="!ro" :data-vazio="placeholder" @input="mudou" @blur="mudou" @paste="colar" @click="seguir"></div>
   </div>`,
-  mounted() { this.$refs.caixa.innerHTML = ricoLimpo(this.modelValue); this.vazio(); },
-  watch: { modelValue(v) { if (document.activeElement !== this.$refs.caixa && ricoLimpo(v) !== this.$refs.caixa.innerHTML) { this.$refs.caixa.innerHTML = ricoLimpo(v); this.vazio(); } } },
+  mounted() { this.$refs.caixa.innerHTML = ricoLimpo(this.modelValue, this.ligacoes); this.vazio(); },
+  watch: { modelValue(v) { if (document.activeElement !== this.$refs.caixa && ricoLimpo(v, this.ligacoes) !== this.$refs.caixa.innerHTML) { this.$refs.caixa.innerHTML = ricoLimpo(v, this.ligacoes); this.vazio(); } } },
   methods: {
     cmd(c) { this.$refs.caixa.focus(); try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) {} document.execCommand(c, false, null); this.mudou(); },
-    mudou() { this.vazio(); const h = ricoLimpo(this.$refs.caixa.innerHTML); if (h !== ricoLimpo(this.modelValue)) this.$emit("update:modelValue", h); },
+    mudou() { this.vazio(); const h = ricoLimpo(this.$refs.caixa.innerHTML, this.ligacoes); if (h !== ricoLimpo(this.modelValue, this.ligacoes)) this.$emit("update:modelValue", h); },
+    seguir(e) { const a = this.ligacoes && e.target.closest && e.target.closest("a[href]"); if (a) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); } },
     vazio() { const c = this.$refs.caixa; c.classList.toggle("rico-vazio", !c.textContent.trim()); },
     colar(e) {
       e.preventDefault();
@@ -8343,7 +8367,7 @@ const TarefaForm = {
     onMounted(async () => {
       pessoas.value = await apiConv("pessoas").catch(() => []);
       if (props.id) { const r = await apiA("tarefa_obter", { id: props.id }); r.data = dtLocal(r.data); t.value = r; verDesc.value = !!r.descricao; }
-      else t.value = { titulo: (props.inicial || {}).titulo || "", descricao: "", estado: "Todo", prioridade: "Medium", data: dtLocal((props.inicial || {}).data), responsavel: window.__ctx?.utilizador || "", pode_escrever: true };
+      else { verDesc.value = !!(props.inicial || {}).descricao; t.value = { titulo: (props.inicial || {}).titulo || "", descricao: (props.inicial || {}).descricao || "", estado: "Todo", prioridade: "Medium", data: dtLocal((props.inicial || {}).data), responsavel: window.__ctx?.utilizador || "", pode_escrever: true }; }
     });
     const gravar = async () => { a.value = true;
       try { await apiA("tarefa_gravar", { dados: JSON.stringify({ ...t.value, doctype: props.doctype, name: props.name, data: t.value.data ? t.value.data.replace("T", " ") + ":00" : null }) }, true);
@@ -8362,7 +8386,7 @@ const TarefaForm = {
       </div>
       <label class="erp-campo"><span>Prazo (dia e hora)</span><input type="datetime-local" v-model="t.data" :disabled="!t.pode_escrever"></label>
       <a v-if="!verDesc" href="javascript:void 0" class="sub" style="font-size:12px" @click="verDesc=true">+ Descrição</a>
-      <div v-else class="erp-campo"><span>Descrição</span><EditorRico v-model="t.descricao" :ro="!t.pode_escrever"/></div>
+      <div v-else class="erp-campo"><span>Descrição</span><EditorRico v-model="t.descricao" :ro="!t.pode_escrever" :ligacoes="true"/></div>
       <div class="reg-botoes"><button v-if="id && t.pode_apagar" type="button" class="btn" style="margin-right:auto" @click="apagar">Apagar</button>
         <button type="button" class="btn" @click="$emit('fechar')">Cancelar</button><button v-if="t.pode_escrever" class="btn prim" :disabled="a">{{ id ? 'Gravar' : 'Criar' }}</button></div>
     </form></div></div>`,
@@ -9581,9 +9605,12 @@ const ErpRelatorio = {
   </div><div v-else class="vazio">A carregar…</div>`,
 };
 
+// O ecrã original dentro de uma moldura, para o que só lá corre. `classico=1` impede o reencaminhamento para o /orbit nos
+// browsers que não dizem que é uma moldura (orbit/enderecos.py); só endereços deste Orbit.
 const ErpDesk = {
   props: ["url"],
-  template: `<div class="embutida"><iframe :src="url" title="ERPNext"></iframe></div>`,
+  setup(props) { return { src: computed(() => /^\/(?!\/)/.test(props.url || "") ? props.url + (props.url.includes("?") ? "&" : "?") + "classico=1" : "about:blank") }; },
+  template: `<div class="embutida"><iframe :src="src" title="ERPNext"></iframe></div>`,
 };
 
 // ── Faturas de compra (F3, 24-11-2026; docs/PLANO-DOCS-FATURA-COMPRA-ERP.md) ─────────────────────────────
@@ -10139,7 +10166,7 @@ const App = {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
     const gaveta = ref(false);   // 25-11-2026: menu ☰ abaixo de 1100 px (no telemóvel só se navegava no CRM)
-    window.addEventListener("hashchange", () => { gaveta.value = false; rota.value = location.hash || "#/inicio"; estado.erroEcra = ""; document.querySelector(".ecra")?.scrollTo(0, 0); });
+    window.addEventListener("hashchange", () => { lerPreencher(); gaveta.value = false; rota.value = location.hash || "#/inicio"; estado.erroEcra = ""; document.querySelector(".ecra")?.scrollTo(0, 0); });
     const quotaDocs = ref(null);   // 06-12-2026: faixa do Docs a partir dos 80 % (orbit.interface.licencas.quotas, 10 min em cache)
     const avisoDocs = computed(() => {
       const x = quotaDocs.value && quotaDocs.value.quotas; if (!x) return "";
@@ -10252,7 +10279,7 @@ const App = {
         <button @click="tema"><Icone n="lua"/>Claro / escuro</button></div>
       <div class="cartao menu-conta" v-if="menuConta" role="menu">
         <div class="menu-conta-quem"><b>{{ ctx.nome }}</b><small>{{ ctx.utilizador }}</small></div>
-        <a role="menuitem" :href="'/desk/user/' + encodeURIComponent(ctx.utilizador)" target="_blank"><Icone n="pessoas"/>A minha conta</a>
+        <a role="menuitem" :href="'#/erp/User/' + encodeURIComponent(ctx.utilizador)" @click="menuConta=false"><Icone n="pessoas"/>A minha conta</a>
         <a role="menuitem" href="#/definicoes" @click="menuConta=false"><Icone n="roda"/>Definições — {{ APP.nome }}</a>
         <a role="menuitem" href="javascript:void 0" @click="tema(); menuConta=false"><Icone n="lua"/>Claro / escuro</a>
         <a role="menuitem" href="/"><Icone n="grelha"/>Início do Orbit</a>

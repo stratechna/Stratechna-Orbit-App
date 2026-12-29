@@ -921,7 +921,8 @@ def _projeto_por_id(p):
 
 
 def _url(doctype_rota: str, nome: str) -> str:
-    return f"{frappe.utils.get_url()}/app/{doctype_rota}/{nome}"
+    from orbit.enderecos import para   # 29-12-2026: todos os endereços num só sítio
+    return para({"project": "Project", "task": "Task"}.get(doctype_rota, doctype_rota), nome, absoluto=True)
 
 
 @frappe.whitelist()
@@ -1205,8 +1206,8 @@ def estados_fechados():
 
 
 def _url_crm(tipo: str, nome: str) -> str:
-    from urllib.parse import quote
-    return f"{frappe.utils.get_url()}/crm/{tipo}/{quote(nome)}"
+    from orbit.enderecos import _CRM, para
+    return para(_CRM[tipo], nome, absoluto=True)
 
 
 @frappe.whitelist()
@@ -1433,8 +1434,8 @@ def _casos_desk(out: dict, email: str, crm_account_id: str = None) -> None:
     depois os fechados mais recentes. `bilhetes` fica só com os abertos, como antes (webmail anterior a 05-11)."""
     if not frappe.db.exists("DocType", "HD Ticket"):
         return
-    base = frappe.utils.get_url()
-    out["novo_caso_url"] = f"{base}/desk/hd-ticket/new"
+    from orbit import enderecos
+    out["novo_caso_url"] = enderecos.novo_ticket(absoluto=True)
     meta = frappe.get_meta("HD Ticket")
     campos = ["name", "subject", "status", "agent_group", "creation", "_assign"] + \
         [c for c in ("priority", "resolution_date", "resolution_time") if meta.has_field(c)]
@@ -1457,7 +1458,7 @@ def _casos_desk(out: dict, email: str, crm_account_id: str = None) -> None:
                 casos.append({"id": t.name, "assunto": t.subject, "estado": t.status, "aberto": aberto,
                               "equipa": t.agent_group, "prioridade": t.get("priority"), "responsaveis": resp,
                               "criado": str(t.creation), "resolvido_em_s": int(dur) if dur and not aberto else None,
-                              "url": f"{base}/helpdesk/tickets/{t.name}"})
+                              "url": enderecos.para("HD Ticket", t.name, absoluto=True)})
     out["abertos"] = sum(1 for c in casos if c["aberto"])
     out["casos"] = [c for c in casos if c["aberto"]] + [c for c in casos if not c["aberto"]][:10]
     out["bilhetes"] = [{"id": c["id"], "assunto": c["assunto"], "estado": c["estado"], "equipa": c["equipa"], "url": c["url"]}

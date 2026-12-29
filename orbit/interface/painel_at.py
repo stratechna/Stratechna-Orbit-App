@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, cint, flt, get_first_day, getdate, nowdate
 
+from orbit.enderecos import para
 from orbit.interface.api import _guarda
 
 DC = "Documento Certificado"
@@ -129,9 +130,9 @@ def _configuracao(empresa):
         ("Dados bancários (IBAN)", tem("Bank Account", {"company": empresa, "is_company_account": 1, "iban": ["is", "set"]})
          or any((m.get("orbit_iban") or "").strip() for m in marcas), "/orbit#/definicoes/empresas"),
         ("Logótipo", bool(c.get("company_logo")) or any(m.get("image") for m in marcas), "/orbit#/definicoes/empresas"),
-        ("Ligação ao programa certificado ativa", bool(lig and lig.activa), "/app/ligacao-faturacao"),
-        ("Ligação em modo Real", bool(lig and lig.activa and lig.modo == "Real"), "/app/ligacao-faturacao"),
-        ("Séries do programa certificado", bool(lig and (lig.serie_fatura or (lig.get("series_marca") or []))), "/app/ligacao-faturacao"),
+        ("Ligação ao programa certificado ativa", bool(lig and lig.activa), para("Ligacao Faturacao")),
+        ("Ligação em modo Real", bool(lig and lig.activa and lig.modo == "Real"), para("Ligacao Faturacao")),
+        ("Séries do programa certificado", bool(lig and (lig.serie_fatura or (lig.get("series_marca") or []))), para("Ligacao Faturacao")),
     ]
     ok = sum(1 for x in itens if x[1])
     return {"pct": round(ok * 100 / len(itens)), "falta": [{"r": r, "url": u} for r, v, u in itens if not v]}

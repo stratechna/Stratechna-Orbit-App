@@ -149,7 +149,7 @@ def _so_estados_desconhecidos(d) -> bool:
 
 # ── W3 (D4–D6): a mensagem na ficha certa, lead para números novos, aviso no Chat ─────────────────────────────
 ORIGEM = "WhatsApp"
-FICHA_URL = {"CRM Lead": "/crm/leads/{}", "CRM Deal": "/crm/deals/{}", "Contact": "/crm/contacts/{}"}
+FICHAS = ("CRM Lead", "CRM Deal", "Contact")
 
 
 def _digitos(doc) -> str:
@@ -243,13 +243,17 @@ def avisar_chat(nome: str):
 NOTA = "//"
 CHAVE_ULTIMO = "orbit_whatsapp_chat_ultimo"
 JANELA_HORAS = 24
-_RE_FICHA = re.compile(r"/crm/(leads|deals|contacts)/([A-Za-z0-9._@%+-]+)")
-_DT_URL = {"leads": "CRM Lead", "deals": "CRM Deal", "contacts": "Contact"}
+# As duas formas: a do CRM de origem (mensagens até 29-12-2026) e a do /orbit (orbit/enderecos.py)
+_RE_FICHA = re.compile(r"(?:/crm/|/orbit(?:\?app=[a-z]+)?#/)(leads|deals|contacts|lead|negocio|contacto)/([A-Za-z0-9._@%+-]+)")
+_DT_URL = {"leads": "CRM Lead", "deals": "CRM Deal", "contacts": "Contact",
+           "lead": "CRM Lead", "negocio": "CRM Deal", "contacto": "Contact"}
 
 
 def _url_ficha(doc) -> str:
-    return frappe.utils.get_url(FICHA_URL.get(doc.reference_doctype, "/app/whatsapp-message/{}").format(
-        doc.reference_name if doc.reference_doctype in FICHA_URL else doc.name)).replace("http://", "https://", 1)
+    from orbit.enderecos import para
+    if doc.reference_doctype in FICHAS:
+        return para(doc.reference_doctype, doc.reference_name, absoluto=True)
+    return para("WhatsApp Message", doc.name, absoluto=True)
 
 
 def _citacao(doc) -> str:

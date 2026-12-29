@@ -239,7 +239,7 @@ try { if (window.self !== window.top && window.top.location.pathname.indexOf("/o
 		if (destino && /^https:\/\//.test(destino) && (apps.activas || []).includes("booking")) {
 			return { href: destino.replace(/\/+$/, "") + "/?nova=1", fora: true };
 		}
-		return { href: "/app/event/new", fora: false };
+		return { href: novaLigada() ? "/orbit#/calendario/nova" : "/app/event/new", fora: false };
 	}
 
 	function quadroDia() {
@@ -787,6 +787,8 @@ try { if (window.self !== window.top && window.top.location.pathname.indexOf("/o
 	function urlNova(u) {
 		let m = /^\/crm\/(deals|leads|contacts|organizations)(?:\/([^?#]+))?/.exec(u || "");
 		if (m) return "/orbit#/" + (m[2] ? NOVO_CRM[m[1]][1] + "/" + m[2] : NOVO_CRM[m[1]][0]);
+		m = /^\/helpdesk\/tickets(?:\/([^?#]+))?/.exec(u || "");   // 29-12-2026: o Desk também (o servidor já manda os endereços novos)
+		if (m) return "/orbit?app=desk#/" + (m[1] ? "ticket/" + m[1] : u === "/helpdesk/tickets" ? "tickets/meus" : "tickets");
 		if (/^\/app\/todo/.test(u)) return "/orbit#/tarefas";
 		if (/^\/app\/timesheet/.test(u)) return "/orbit?app=projetos#/tempo";
 		m = /^\/app\/([a-z-]+)(?:\/([^?#]+))?/.exec(u || "");

@@ -17,9 +17,11 @@ const PAGINAS = [
   { nome: "inicio", url: "/desk", espera: "#orbit-pagina", tempo: 30000, soAviso: true },
   { nome: "orbit", url: "/orbit", espera: "#app > :not(.arranque)", tempo: 45000 },
   { nome: "orbit-crm", url: "/orbit?app=crm", espera: "#app > :not(.arranque)", tempo: 45000 },
-  { nome: "erp-orcamento", url: "/app/quotation/new", espera: ".form-layout", tempo: 45000 },
-  { nome: "crm", url: "/crm", espera: "#app *", tempo: 45000 },
-  { nome: "helpdesk", url: "/helpdesk", espera: "#app *", tempo: 45000 },
+  { nome: "erp-orcamento", url: "/app/quotation/new?classico=1", espera: ".form-layout", tempo: 45000 },
+  // 29-12-2026: o ecrã original só com ?classico=1; sem ele, os endereços antigos abrem no /orbit (orbit/enderecos.py)
+  { nome: "crm", url: "/crm?classico=1", espera: "#app *", tempo: 45000 },
+  { nome: "helpdesk", url: "/helpdesk?classico=1", espera: "#app *", tempo: 45000 },
+  { nome: "helpdesk-novo", url: "/helpdesk/tickets", espera: ".nav .marca", tempo: 45000 },
 ];
 
 // O nosso JavaScript que corre dentro do desk do Frappe, e as funções que ele só usa se existirem (guardadas).

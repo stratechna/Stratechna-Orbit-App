@@ -16,7 +16,7 @@ app_license = "agpl-3.0"
 #
 # SUBIR ESTE NÚMERO sempre que se mexer no CSS ou no JS.
 # 20-11-2026: «Rever texto» (orbit-corrector.js; corrector.py) — também carregado por www/crm.html e www/helpdesk
-app_include_js = ["/assets/orbit/js/orbit.js?v=42", "/assets/orbit/js/orbit-corrector.js?v=3", "/api/method/orbit.barra.barra_js?app=inicio"]
+app_include_js = ["/assets/orbit/js/orbit.js?v=43", "/assets/orbit/js/orbit-corrector.js?v=3", "/api/method/orbit.barra.barra_js?app=inicio"]
 app_include_css = "/assets/orbit/css/orbit.css?v=45"
 # As cores tambem nas paginas publicas — a entrada e a primeira coisa que
 # alguem ve, e e servida pelo lado do site e nao pela secretaria.
@@ -25,7 +25,7 @@ web_include_css = "/assets/orbit/css/orbit.css?v=45"
 # 10-12-2026 (auditoria #19b): o Wiki segue o claro/escuro do Orbit e tem o cabeçalho da app (orbit-wiki-tema.js)
 # 09-12-2026 (auditoria #19): textos fixos dos modelos da Wiki em português (orbit/public/js/orbit-wiki-pt.js)
 # 10-12-2026: leitura confortável do Wiki (orbit-wiki-leitura.js) e editor visual que grava o mesmo Markdown (orbit-wiki-editor.js)
-web_include_js = ["/assets/orbit/js/entrada.js?v=10", "/api/method/orbit.barra.barra_js?app=wiki", "/assets/orbit/js/orbit-wiki-pt.js?v=2", "/assets/orbit/js/orbit-wiki-tema.js?v=1", "/assets/orbit/js/orbit-wiki-leitura.js?v=1", "/assets/orbit/js/orbit-wiki-editor.js?v=2"]
+web_include_js = ["/assets/orbit/js/entrada.js?v=11", "/api/method/orbit.barra.barra_js?app=wiki", "/assets/orbit/js/orbit-wiki-pt.js?v=2", "/assets/orbit/js/orbit-wiki-tema.js?v=1", "/assets/orbit/js/orbit-wiki-leitura.js?v=1", "/assets/orbit/js/orbit-wiki-editor.js?v=2"]
 
 # Sair do Orbit sai também do portal e do webmail (entrada_unica.ao_sair)
 on_logout = "orbit.entrada_unica.ao_sair"
@@ -162,7 +162,7 @@ doc_events = {
                   # 09-12-2026 (F6): confirmação de pedido recebido na língua do cliente (orbit/desk_avisos.py)
                   "after_insert": ["orbit.desk_avisos.ao_criar_ticket", "orbit.desk_suporte.atribuir"]},
     # 23-11-2026: a @menção também vai para o telemóvel (Orbit instalado como app; orbit/interface/push.py)
-    "Notification Log": {"after_insert": "orbit.interface.push.aviso_criado"},
+    "Notification Log": {"before_insert": "orbit.enderecos.aviso_antes", "after_insert": "orbit.interface.push.aviso_criado"},
     "Communication": {"after_insert": ["orbit.organizacao.ticket_por_destinatario", "orbit.emails_crm.filtrar",
                                        # 07-12-2026: pedido de orçamento por email (orbit/orcamento_email.py)
                                        "orbit.orcamento_email.ao_receber",
@@ -292,7 +292,8 @@ has_permission = {
 
 # 23-11-2026: os emails enviados pelas caixas ligadas ao CRM entram como «Enviado» (o Frappe deitava-os fora) —
 # remendo aplicado em cada pedido e em cada trabalho de fundo (a recolha do correio corre no agendador).
-before_request = ["orbit.telemovel.assetlinks", "orbit.faturacao.ecovalor.instalar_calculo", "orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar", "orbit.remendo_lidos.aplicar"]
+# 29-12-2026: endereços antigos (/crm, /helpdesk, /desk/<documento>) → ecrã novo (orbit/enderecos.py)
+before_request = ["orbit.telemovel.assetlinks", "orbit.enderecos.reencaminhar", "orbit.faturacao.ecovalor.instalar_calculo", "orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar", "orbit.remendo_lidos.aplicar"]
 before_job = ["orbit.faturacao.ecovalor.instalar_calculo", "orbit.remendo_enviados.aplicar", "orbit.propostas.timbre.aplicar", "orbit.remendo_lidos.aplicar"]
 
 # 23-11-2026: o service worker do Orbit (avisos no telemóvel) pode cuidar de /orbit (orbit/interface/push.py)
