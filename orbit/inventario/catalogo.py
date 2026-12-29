@@ -23,9 +23,11 @@ from frappe.utils import flt, now_datetime
 
 ESTADOS = ("Por rever", "Aprovada")
 LOTE = 8
+MAX_IMAGENS = 9                                       # além da principal
 LIMITE_S = 200                                        # o trabalho de hora a hora pára aqui; o que faltar segue na passagem seguinte
 PREPARADA = ("orbit_ficha_titulo", "orbit_ficha_curta", "orbit_ficha_descricao", "orbit_ficha_caracteristicas",
-             "orbit_ficha_medidas", "orbit_ficha_familia", "orbit_ficha_marca", "orbit_ficha_imagem")
+             "orbit_ficha_medidas", "orbit_ficha_familia", "orbit_ficha_marca", "orbit_ficha_imagem",
+             "orbit_ficha_modelo", "orbit_ficha_imagens", "orbit_ficha_pesquisa")   # orbit_ficha_fornecedor fica de propósito de fora
 REPETIDO_MIN, REPETIDO_PARTE = 20, 0.5
 NOMES = {"pa_peso": "Peso", "pa_potencia": "Potência", "pa_kcal_h": "Potência térmica (kcal/h)"}
 MEDIDAS_IGUAIS = 8                                    # as mesmas três medidas em tantas fichas, e diferentes das do artigo → não se usam
@@ -133,7 +135,9 @@ def preparada(a: dict, em_armazem: bool, base: str) -> dict:
     ats = atributos(a.get("orbit_ficha_caracteristicas"))
     peso = re.match(r"([\d.,]+)\s*kg$", ats.pop("Peso", "") or "")
     img = a.get("orbit_ficha_imagem") or ""
-    return {"ref": a["name"], "titulo": (a.get("orbit_ficha_titulo") or a.get("item_name") or "").strip(), "marca": a.get("orbit_ficha_marca") or "",
+    outras = [x.strip() for x in (a.get("orbit_ficha_imagens") or "").splitlines() if x.strip().startswith("/files/")]
+    return {"ref": a["name"], "modelo": a.get("orbit_ficha_modelo") or "", "pesquisa": a.get("orbit_ficha_pesquisa") or "",
+            "imagens": [base + x for x in dict.fromkeys(outras) if x != img][:MAX_IMAGENS], "titulo": (a.get("orbit_ficha_titulo") or a.get("item_name") or "").strip(), "marca": a.get("orbit_ficha_marca") or "",
             "categoria": "", "familia": fam, "curta": linhas(a.get("orbit_ficha_curta"))[:2], "descricao": linhas(a.get("orbit_ficha_descricao"))[:20],
             "largura": med[0], "profundidade": med[1], "altura": med[2], "peso": flt(peso.group(1).replace(",", ".")) if peso else 0,
             "atributos": ats, "imagem": base + img if img.startswith("/files/") else "", "em_armazem": bool(em_armazem),

@@ -52,3 +52,11 @@ class TestCatalogo(unittest.TestCase):
         self.assertEqual((p["familia"], p["largura"], p["peso"], p["atributos"]), (["Confeção", "Fogões"], 400, 38.5, {"Potência": "2 kW"}))
         self.assertEqual(p["descricao"], ["Duas placas.", "Base aberta."])
         self.assertFalse({"preco", "custo", "fornecedor", "stock"} & set(p))
+
+    def test_modelo_e_imagens_em_campos_proprios_e_fornecedor_nunca_sai(self):
+        a = _artigo(orbit_ficha_descricao="## Para o balcão\n\nDuas placas.", orbit_ficha_modelo="CE2F750", orbit_ficha_imagem="/files/a.jpg",
+                    orbit_ficha_imagens="/files/a.jpg\n/files/b.jpg\nhttps://fora/x.jpg", orbit_ficha_fornecedor="Fornecedor X")
+        p = C.preparada(a, False, "https://x")
+        self.assertEqual((p["modelo"], p["imagens"]), ("CE2F750", ["https://x/files/b.jpg"]))
+        self.assertEqual(p["descricao"][0], "## Para o balcão")
+        self.assertNotIn("Fornecedor X", json.dumps(p))

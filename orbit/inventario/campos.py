@@ -122,8 +122,13 @@ ITEM_CATALOGO = [
      "insert_after": "orbit_ficha_caracteristicas"},
     {"fieldname": "orbit_ficha_familia", "fieldtype": "Small Text", "label": "Família no site (família > subfamília)",
      "insert_after": "orbit_ficha_medidas"},
-    {"fieldname": "orbit_ficha_marca", "fieldtype": "Small Text", "label": "Fabricante no site", "insert_after": "orbit_ficha_familia"},
-    {"fieldname": "orbit_ficha_imagem", "fieldtype": "Small Text", "label": "Imagem no site", "insert_after": "orbit_ficha_marca"},
+    {"fieldname": "orbit_ficha_marca", "fieldtype": "Small Text", "label": "Marca no site", "insert_after": "orbit_ficha_familia"},
+    {"fieldname": "orbit_ficha_imagem", "fieldtype": "Small Text", "label": "Imagem principal no site", "insert_after": "orbit_ficha_marca"},
+    # 29-12-2026 (Vítor): marca, modelo e fornecedor nunca no nome; cada um tem o seu campo. O fornecedor não sai do Orbit.
+    {"fieldname": "orbit_ficha_modelo", "fieldtype": "Small Text", "label": "Modelo no site", "insert_after": "orbit_ficha_imagem"},
+    {"fieldname": "orbit_ficha_fornecedor", "fieldtype": "Small Text", "label": "Fornecedor (interno, nunca vai para o site)", "insert_after": "orbit_ficha_modelo"},
+    {"fieldname": "orbit_ficha_imagens", "fieldtype": "Long Text", "label": "Outras imagens no site (uma por linha)", "insert_after": "orbit_ficha_fornecedor"},
+    {"fieldname": "orbit_ficha_pesquisa", "fieldtype": "Small Text", "label": "Expressão de pesquisa (SEO)", "insert_after": "orbit_ficha_imagens"},
 ]
 
 WAREHOUSE = [
