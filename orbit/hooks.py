@@ -133,6 +133,11 @@ add_to_apps_screen = []
 
 
 # Contas só de leitura (demonstrações): inerte sem `orbit_funcao_so_leitura` no site_config — ver so_leitura.py
+# 29-12-2026: atribuições e menções nunca mandam o email imediato do Frappe (ficam no sino e no telemóvel). O Frappe 16
+# passou a escolha para a tabela «email_notification_types» e o AVISOS_SEM_EMAIL (interface/conversa.py) deixou de ter
+# efeito. As menções por ver há mais de 3 h continuam a seguir por avisos_por_email.
+notification_skip_email_types = ["Assignment", "Mention"]
+
 doc_events = {
     # 27-11-2026 (docs/PLANO-WHATSAPP-ORBIT.md W3): a mensagem na ficha certa pelo número nacional, lead para números
     # novos e aviso no canal «WhatsApp» do Chat. Só existe nos tenants com o frappe_whatsapp.
