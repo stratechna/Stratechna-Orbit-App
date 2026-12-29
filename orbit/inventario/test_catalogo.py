@@ -44,3 +44,11 @@ class TestCatalogo(unittest.TestCase):
         o = _origem(orbit_largura=80, orbit_comprimento=23, orbit_altura=47)
         p, _ = C.ficha(_artigo(), o, False, C.repetidos([o] * 9), "")
         self.assertEqual((p["largura"], p["profundidade"], p["altura"]), (400, 750, 880))
+
+    def test_ficha_preparada_usa_so_os_campos_do_site(self):
+        a = _artigo(orbit_ficha_descricao="Duas placas.\n\nBase aberta.", orbit_ficha_titulo="Fogão CE2", orbit_ficha_medidas="400 x 750 x 865",
+                    orbit_ficha_familia="Confeção > Fogões", orbit_ficha_caracteristicas="Potência: 2 kW\nPeso: 38,5 kg", orbit_ficha_imagem="/files/a.jpg")
+        p = C.preparada(a, True, "https://x")
+        self.assertEqual((p["familia"], p["largura"], p["peso"], p["atributos"]), (["Confeção", "Fogões"], 400, 38.5, {"Potência": "2 kW"}))
+        self.assertEqual(p["descricao"], ["Duas placas.", "Base aberta."])
+        self.assertFalse({"preco", "custo", "fornecedor", "stock"} & set(p))

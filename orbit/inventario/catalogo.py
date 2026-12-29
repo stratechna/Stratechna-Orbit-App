@@ -8,11 +8,14 @@ Regras:
 - só artigos da marca do canal (comparação exacta: um artigo sem marca NÃO entra);
 - nunca leva preços, custos, quantidades, fornecedores nem o artigo de origem;
 - «Por rever» → rascunho; «Aprovada» → publicado; sem estado → não vai;
+- com «Descrição no site» preenchida, a ficha sai só dos campos «no site» do artigo; sem ela, monta-se com o texto do
+  artigo e os dados do artigo do fabricante;
 - um valor igual em mais de metade das fichas do mesmo fabricante é tratado como valor por omissão e não segue.
 """
 import hashlib
 import json
 import re
+import time
 from collections import Counter
 
 import frappe
@@ -20,6 +23,9 @@ from frappe.utils import flt, now_datetime
 
 ESTADOS = ("Por rever", "Aprovada")
 LOTE = 8
+LIMITE_S = 200                                        # o trabalho de hora a hora pára aqui; o que faltar segue na passagem seguinte
+PREPARADA = ("orbit_ficha_titulo", "orbit_ficha_curta", "orbit_ficha_descricao", "orbit_ficha_caracteristicas",
+             "orbit_ficha_medidas", "orbit_ficha_familia", "orbit_ficha_marca", "orbit_ficha_imagem")
 REPETIDO_MIN, REPETIDO_PARTE = 20, 0.5
 NOMES = {"pa_peso": "Peso", "pa_potencia": "Potência", "pa_kcal_h": "Potência térmica (kcal/h)"}
 MEDIDAS_IGUAIS = 8                                    # as mesmas três medidas em tantas fichas, e diferentes das do artigo → não se usam
@@ -119,6 +125,21 @@ def ficha(a: dict, o: dict, em_armazem: bool, suspeitos: set, base: str) -> tupl
              "aprovada": a.get("orbit_ficha_estado") == "Aprovada"}, rever)
 
 
+def preparada(a: dict, em_armazem: bool, base: str) -> dict:
+    """O produto a partir dos campos «no site», já revistos no artigo."""
+    m = [int(x) for x in re.findall(r"\d+", a.get("orbit_ficha_medidas") or "")][:3]
+    med = m if len(m) == 3 else [0, 0, 0]
+    fam = [x.strip() for x in (a.get("orbit_ficha_familia") or "").split(">") if x.strip()][:2]
+    ats = atributos(a.get("orbit_ficha_caracteristicas"))
+    peso = re.match(r"([\d.,]+)\s*kg$", ats.pop("Peso", "") or "")
+    img = a.get("orbit_ficha_imagem") or ""
+    return {"ref": a["name"], "titulo": (a.get("orbit_ficha_titulo") or a.get("item_name") or "").strip(), "marca": a.get("orbit_ficha_marca") or "",
+            "categoria": "", "familia": fam, "curta": linhas(a.get("orbit_ficha_curta"))[:2], "descricao": linhas(a.get("orbit_ficha_descricao"))[:20],
+            "largura": med[0], "profundidade": med[1], "altura": med[2], "peso": flt(peso.group(1).replace(",", ".")) if peso else 0,
+            "atributos": ats, "imagem": base + img if img.startswith("/files/") else "", "em_armazem": bool(em_armazem),
+            "aprovada": a.get("orbit_ficha_estado") == "Aprovada"}
+
+
 def assinatura(p: dict) -> str:
     return hashlib.sha256(json.dumps(p, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:32]
 
@@ -129,7 +150,7 @@ def montar(canal) -> tuple:
         frappe.throw("O canal em modo catálogo precisa de uma marca.")
     artigos = frappe.get_all("Item", filters={"brand": canal.marca, "disabled": 0, "orbit_ficha_estado": ["in", ESTADOS]},
                              fields=["name", "brand", "item_name", "description", "orbit_descricao_curta",
-                                     "orbit_ficha_estado", "orbit_ficha_origem"], order_by="name")
+                                     "orbit_ficha_estado", "orbit_ficha_origem", *PREPARADA], order_by="name")
     artigos = [a for a in artigos if a.brand == canal.marca]
     campos = ["name", "item_group", "image", "orbit_fabricante", "weight_per_unit", "orbit_largura", "orbit_comprimento",
               "orbit_altura", "orbit_atributos", "orbit_atributos_locais"]
@@ -141,6 +162,9 @@ def montar(canal) -> tuple:
                                           having sum(actual_qty - reserved_qty) > 0""", (tuple(armazens),))) if armazens else set()
     base, produtos, rever = f"https://{frappe.local.site}", [], {}
     for a in artigos:
+        if a.orbit_ficha_descricao:      # as dúvidas foram escritas ao preparar a ficha: não se tocam
+            produtos.append(preparada(a, a.name in com_stock, base))
+            continue
         p, r = ficha(a, origem.get(a.orbit_ficha_origem) or {}, a.name in com_stock, suspeitos, base)
         if not a.orbit_ficha_origem:
             r.insert(0, "sem artigo do fabricante associado")
@@ -157,8 +181,9 @@ def enviar(nome: str) -> dict:
     return enviar_canal(canal)
 
 
-def enviar_canal(canal) -> dict:
+def enviar_canal(canal, limite: int = LIMITE_S) -> dict:
     from orbit.inventario.encomendas_loja import pedir
+    inicio = time.monotonic()
     produtos, rever = montar(canal)
     actuais = dict(frappe.get_all("Item", filters={"name": ["in", list(rever) or [""]]}, fields=["name", "orbit_ficha_rever"], as_list=True))
     for n, t in rever.items():
@@ -174,6 +199,9 @@ def enviar_canal(canal) -> dict:
         no_site = {}
     mudaram = [{**p, "assinatura": s} for p in produtos if no_site.get(p["ref"]) != (s := assinatura(p))]
     for i in range(0, len(mudaram), LOTE):
+        if time.monotonic() - inicio > limite:
+            r["por_enviar"] = len(mudaram) - i
+            break
         cod, j = pedir(canal, "POST", "/orbit/catalogo", {"produtos": mudaram[i:i + LOTE]}, timeout=120)
         if cod != 200:
             r["erros"].append(f"lote {i // LOTE + 1}: HTTP {cod} {str(j.get('message'))[:160]}")

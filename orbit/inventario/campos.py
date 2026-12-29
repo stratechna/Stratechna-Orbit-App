@@ -111,6 +111,19 @@ ITEM_CATALOGO = [
      "description": "O artigo do catálogo importado de onde vêm as medidas, as características e a imagem."},
     {"fieldname": "orbit_col_catalogo", "fieldtype": "Column Break", "insert_after": "orbit_ficha_origem"},
     {"fieldname": "orbit_ficha_rever", "fieldtype": "Small Text", "label": "A rever nesta ficha", "insert_after": "orbit_col_catalogo", "read_only": 1, "no_copy": 1},
+    # 29-12-2026 (W4): o texto do site fica à parte da descrição do artigo, que serve os orçamentos e as faturas.
+    {"fieldname": "orbit_ficha_lote", "fieldtype": "Data", "label": "Lote da ficha", "length": 60, "insert_after": "orbit_ficha_rever"},
+    {"fieldname": "orbit_ficha_titulo", "fieldtype": "Small Text", "label": "Nome no site", "insert_after": "orbit_ficha_lote"},
+    {"fieldname": "orbit_ficha_curta", "fieldtype": "Small Text", "label": "Resumo no site", "insert_after": "orbit_ficha_titulo"},
+    {"fieldname": "orbit_ficha_descricao", "fieldtype": "Long Text", "label": "Descrição no site", "insert_after": "orbit_ficha_curta"},
+    {"fieldname": "orbit_ficha_caracteristicas", "fieldtype": "Long Text", "label": "Características no site (uma por linha: nome: valor)",
+     "insert_after": "orbit_ficha_descricao"},
+    {"fieldname": "orbit_ficha_medidas", "fieldtype": "Small Text", "label": "Medidas no site (largura x profundidade x altura, mm)",
+     "insert_after": "orbit_ficha_caracteristicas"},
+    {"fieldname": "orbit_ficha_familia", "fieldtype": "Small Text", "label": "Família no site (família > subfamília)",
+     "insert_after": "orbit_ficha_medidas"},
+    {"fieldname": "orbit_ficha_marca", "fieldtype": "Small Text", "label": "Fabricante no site", "insert_after": "orbit_ficha_familia"},
+    {"fieldname": "orbit_ficha_imagem", "fieldtype": "Small Text", "label": "Imagem no site", "insert_after": "orbit_ficha_marca"},
 ]
 
 WAREHOUSE = [
