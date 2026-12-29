@@ -14,7 +14,7 @@ def _origem(**k):
 
 def _artigo(**k):
     return {"name": "N000464", "item_name": "Fogão CE2", "description": "<p>Duas placas.</p>", "orbit_ficha_estado": "Por rever",
-            "orbit_descricao_curta": "<p><strong>43.000464</strong></p><p>Fogão elétrico</p><p>Dim: 400x750x880mm</p>", **k}
+            "orbit_descricao_curta": "<p><strong>43.000464</strong></p><p>43.CE2P750E</p><p>Fogão elétrico</p><p>Potência: 2 kW</p><p>Dim: 400x750x880mm</p>", **k}
 
 
 class TestCatalogo(unittest.TestCase):
@@ -22,9 +22,9 @@ class TestCatalogo(unittest.TestCase):
         p, rever = C.ficha(_artigo(), _origem(), True, SUSPEITO, "https://x")
         self.assertEqual(p["curta"], ["Fogão elétrico"])
         self.assertEqual((p["largura"], p["profundidade"], p["altura"], p["peso"]), (400, 750, 865, 0))
-        self.assertEqual(p["atributos"], {"Gas": "Natural"})
+        self.assertEqual(p["atributos"], {"Gas": "Natural", "Potência": "2 kW"})
         self.assertFalse({"preco", "custo", "fornecedor", "stock"} & set(p))
-        self.assertNotIn("43.000464", json.dumps(p))
+        self.assertNotIn("43.", json.dumps(p))
         self.assertTrue(any("medidas do artigo" in r for r in rever))
         self.assertFalse(p["aprovada"])
 
@@ -34,8 +34,13 @@ class TestCatalogo(unittest.TestCase):
     def test_repetidos(self):
         iguais = [_origem() for _ in range(25)]
         self.assertIn(("HR", "weight_per_unit", 30.0), C.repetidos(iguais))
-        self.assertEqual(C.repetidos(iguais[:10]), set())
+        self.assertEqual(C.repetidos(iguais[:5]), set())
 
     def test_medidas_trocadas_nao_sao_diferentes(self):
         a = _artigo(orbit_descricao_curta="<p>Dim: 750x400x865mm</p>")
         self.assertFalse(any("medidas do artigo" in r for r in C.ficha(a, _origem(), False, set(), "")[1]))
+
+    def test_medidas_de_origem_repetidas_usam_as_do_artigo(self):
+        o = _origem(orbit_largura=80, orbit_comprimento=23, orbit_altura=47)
+        p, _ = C.ficha(_artigo(), o, False, C.repetidos([o] * 9), "")
+        self.assertEqual((p["largura"], p["profundidade"], p["altura"]), (400, 750, 880))

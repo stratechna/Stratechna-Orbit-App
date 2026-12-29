@@ -22,7 +22,9 @@ ESTADOS = ("Por rever", "Aprovada")
 LOTE = 8
 REPETIDO_MIN, REPETIDO_PARTE = 20, 0.5
 NOMES = {"pa_peso": "Peso", "pa_potencia": "Potência", "pa_kcal_h": "Potência térmica (kcal/h)"}
-CODIGO = re.compile(r"\b\d{1,3}\.\d{5,8}\b")          # «43.000464»: prefixo do fornecedor + número interno
+MEDIDAS_IGUAIS = 8                                    # as mesmas três medidas em tantas fichas, e diferentes das do artigo → não se usam
+CODIGO = re.compile(r"\b\d{1,3}\.(?:\d{5,8}|[A-Z][A-Z0-9/-]{3,})\b")   # «43.000464», «43.FT7506E»: prefixo do fornecedor
+CARACTERISTICA = re.compile(r"^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ ]{2,28}):\s*(\S.{0,90})$")
 DIMENSAO = re.compile(r"(\d{2,5})\s*[x×*]\s*(\d{2,5})\s*[x×*]\s*(\d{2,5})\s*mm", re.I)
 
 
@@ -62,37 +64,57 @@ def repetidos(fichas: list) -> set:
             conta[(fab, k, v)] += 1
         if flt(f.get("weight_per_unit")):
             conta[(fab, "weight_per_unit", flt(f.get("weight_per_unit")))] += 1
-    return {c for c, n in conta.items() if n >= REPETIDO_MIN and n > REPETIDO_PARTE * total[c[0]]}
+    iguais = Counter((f.get("orbit_fabricante"), "medidas", medidas(f)) for f in fichas if all(medidas(f)))
+    return {c for c, n in conta.items() if n >= REPETIDO_MIN and n > REPETIDO_PARTE * total[c[0]]} \
+        | {c for c, n in iguais.items() if n >= MEDIDAS_IGUAIS}
+
+
+def medidas(f: dict) -> tuple:
+    """(largura, profundidade, altura) em mm."""
+    return tuple(int(round(flt(f.get(c)) * 10)) for c in ("orbit_largura", "orbit_comprimento", "orbit_altura"))
 
 
 def ficha(a: dict, o: dict, em_armazem: bool, suspeitos: set, base: str) -> tuple:
     """(produto para o site, o que falta rever)."""
-    rever, fab = [], o.get("orbit_fabricante") or ""
-    med = [int(round(flt(o.get(c)) * 10)) for c in ("orbit_largura", "orbit_comprimento", "orbit_altura")]
-    if not all(med):
-        rever.append("faltam medidas do fabricante")
+    rever, fab, med = [], o.get("orbit_fabricante") or "", medidas(o)
     m = DIMENSAO.search(" ".join(linhas(a.get("orbit_descricao_curta"))))
-    if m and all(med) and sorted(map(int, m.groups())) != sorted(med):
-        rever.append(f"medidas do artigo ({'×'.join(m.groups())}) diferentes das do fabricante ({'×'.join(map(str, med))})")
-    ats = {}
+    do_artigo = tuple(map(int, m.groups())) if m else ()
+    if do_artigo and sorted(do_artigo) != sorted(med):
+        if not all(med) or (fab, "medidas", med) in suspeitos:   # a ficha do fabricante está por preencher ou com o valor de origem
+            rever.append(f"medidas do artigo ({'×'.join(map(str, do_artigo))}): as do fabricante faltam ou repetem-se noutras fichas")
+            med = do_artigo
+        else:
+            rever.append(f"medidas do artigo ({'×'.join(map(str, do_artigo))}) diferentes das do fabricante ({'×'.join(map(str, med))})")
+    elif not all(med):
+        rever.append("faltam as medidas")
+    ats, fora = {}, []
     for k, v in {**atributos(o.get("orbit_atributos")), **atributos(o.get("orbit_atributos_locais"))}.items():
+        nome = NOMES.get(k, k.replace("pa_", "").replace("_", " ").capitalize() if k.startswith("pa_") else k)
         if (fab, k, v) in suspeitos:
-            rever.append(f"{NOMES.get(k, k)} «{v}» repetido em quase todas as fichas do fabricante: não enviado")
-        elif not k.lower().startswith("dimens") and k != "pa_peso":
-            ats[NOMES.get(k, k.replace("pa_", "").replace("_", " ").capitalize() if k.startswith("pa_") else k)] = v
+            fora.append(f"{nome} {v}")
+        elif not re.match(r"(?i)(dimens|largura|altura|profundidade|comprimento|peso)", nome):
+            ats[nome] = v
     peso = flt(o.get("weight_per_unit"))
     if (fab, "weight_per_unit", peso) in suspeitos:
         peso = 0
+    if fora:
+        rever.append("valores iguais em quase todas as fichas do fabricante, não enviados: " + "; ".join(fora))
     titulo = re.sub(r"\s+", " ", CODIGO.sub("", a.get("item_name") or "")).strip(" -–")
-    curta, longa = limpar(a.get("orbit_descricao_curta")), limpar(a.get("description"))
-    if not longa or longa == [titulo]:
+    texto = []
+    for x in dict.fromkeys(limpar(a.get("orbit_descricao_curta")) + limpar(a.get("description"))):
+        c = CARACTERISTICA.match(x)
+        if c:
+            ats[c.group(1).strip()] = c.group(2).strip()   # «Potência: 9 kW» do artigo vale mais do que o atributo do feed
+        elif x.casefold() != titulo.casefold():
+            texto.append(x)
+    if not texto:
         rever.append("falta a descrição")
     img = o.get("image") or ""
     if not img.startswith("/files/"):
         img = ""
         rever.append("falta a imagem do fabricante")
     return ({"ref": a["name"], "titulo": titulo, "marca": fab, "categoria": o.get("item_group") or "",
-             "curta": curta[:8], "descricao": longa[:20], "largura": med[0], "profundidade": med[1], "altura": med[2],
+             "curta": texto[:1], "descricao": texto[1:20], "largura": med[0], "profundidade": med[1], "altura": med[2],
              "peso": peso, "atributos": ats, "imagem": base + img if img else "", "em_armazem": bool(em_armazem),
              "aprovada": a.get("orbit_ficha_estado") == "Aprovada"}, rever)
 
