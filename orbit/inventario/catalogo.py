@@ -151,10 +151,14 @@ def montar(canal) -> tuple:
 
 def enviar(nome: str) -> dict:
     """Leva ao site só o que mudou; o que deixou de ir passa a rascunho. Travão: não retira mais de 10 % de uma vez."""
-    from orbit.inventario.encomendas_loja import pedir
     canal = frappe.get_doc("Canal de Venda", nome)
-    if not canal.catalogo_ligado:
+    if not canal.get("catalogo_ligado"):
         return {"ok": False, "erro": "o canal não está em modo catálogo"}
+    return enviar_canal(canal)
+
+
+def enviar_canal(canal) -> dict:
+    from orbit.inventario.encomendas_loja import pedir
     produtos, rever = montar(canal)
     actuais = dict(frappe.get_all("Item", filters={"name": ["in", list(rever) or [""]]}, fields=["name", "orbit_ficha_rever"], as_list=True))
     for n, t in rever.items():
@@ -191,7 +195,8 @@ def enviar(nome: str) -> dict:
 
 def _fechar(canal, r: dict) -> dict:
     texto = "; ".join(f"{k}: {v}" for k, v in r.items() if k not in ("ok", "erros")) + ("; erros: " + " | ".join(r["erros"][:5]) if r["erros"] else "")
-    frappe.db.set_value("Canal de Venda", canal.name, {"catalogo_ultimo_envio": now_datetime(), "catalogo_resumo": texto[:900]}, update_modified=False)
+    if frappe.db.has_column("Canal de Venda", "catalogo_resumo"):
+        frappe.db.set_value("Canal de Venda", canal.name, {"catalogo_ultimo_envio": now_datetime(), "catalogo_resumo": texto[:900]}, update_modified=False)
     frappe.db.commit()
     return r
 
