@@ -12,6 +12,7 @@
 Os movimentos são os do ERPNext: nada se duplica. O valor é sempre o do método de custeio do Orbit (FIFO na JF);
 o valor realizável é a quantidade ao preço de venda (sem IVA).
 """
+import unicodedata
 import json
 
 import frappe
@@ -306,13 +307,14 @@ CONTROLO_CAMPOS = {
 
 @frappe.whitelist()
 def controlo_exportar(formato: str = "csv", q: str = None, filtro: str = "todos", grupo: str = None, armazem: str = None,
-                      marca: str = None, colunas: str = None, resumo: int = 1, ordem: str = "item_name"):
+                      marca: str = None, colunas: str = None, resumo: int = 1, ordem: str = "referencia"):
+    """`ordem`: qualquer campo de CONTROLO_CAMPOS, com «-» à frente para decrescente. Por defeito, a referência."""
     from orbit.interface import listagens as LI
     _ler("Item")
     pedidas = [k for k in (colunas or "").split(",") if k]
     campos = [k for k in CONTROLO_CAMPOS if k in pedidas] or list(CONTROLO_CAMPOS)
     sql, vals = _controlo_sql(q, filtro, grupo, armazem, marca)
-    linhas = frappe.db.sql(f"{sql} order by {ORDENS.get(ordem, 'i.item_name')} limit 20000", vals, as_dict=True)
+    linhas = frappe.db.sql(f"{sql} order by i.name limit 20000", vals, as_dict=True)
     if formato == "pdf" and len(linhas) > LI.MAX_PDF:
         frappe.throw(_("A listagem tem {0} artigos e o PDF vai até {1}. Use o Excel ou aperte os filtros.").format(len(linhas), LI.MAX_PDF))
     precos, eans = {}, {}
@@ -327,6 +329,14 @@ def controlo_exportar(formato: str = "csv", q: str = None, filtro: str = "todos"
                      "stock": qty, "unidade": "Un" if (l.stock_uom or "").lower() in ("nos", "unit", "unidade", "un") else l.stock_uom,
                      "custo": flt(valor / qty, 4) if qty else flt(l.vr, 4), "valor": valor,
                      "preco": p, "realizavel": flt(qty * p, 2) if qty > 0 else 0.0})
+    chave, desce = (ordem or "").lstrip("-"), (ordem or "").startswith("-")
+    chave = chave if chave in CONTROLO_CAMPOS else "referencia"
+    if CONTROLO_CAMPOS[chave][1] == "t":
+        # sem distinguir maiúsculas nem acentos; os vazios ficam sempre no fim
+        limpo = lambda r: "".join(c for c in unicodedata.normalize("NFD", str(r[chave] or "")) if unicodedata.category(c) != "Mn").casefold().strip()
+        regs = sorted((r for r in regs if limpo(r)), key=limpo, reverse=desce) + [r for r in regs if not limpo(r)]
+    else:
+        regs.sort(key=lambda r: flt(r[chave]), reverse=desce)
     if formato not in ("pdf", "xlsx"):
         return _csv([CONTROLO_CAMPOS[k][0] for k in campos], [[r[k] for k in campos] for r in regs], "controlo-stocks")
     soma = {k: sum(flt(r[k]) for r in regs) for k in ("stock", "valor", "realizavel")}
@@ -341,7 +351,8 @@ def controlo_exportar(formato: str = "csv", q: str = None, filtro: str = "todos"
     sub = " · ".join(x for x in (f"Marca: {marca}" if marca else "",
                                  "Armazém: " + (frappe.db.get_value("Warehouse", armazem, "warehouse_name") or armazem) if armazem else "Todos os armazéns",
                                  f"Categoria: {grupo}" if grupo else "", FILTROS.get(filtro, "") if filtro != "todos" else "",
-                                 f"Pesquisa: «{q}»" if q else "") if x)
+                                 f"Pesquisa: «{q}»" if q else "",
+                                 f"Ordenado por: {CONTROLO_CAMPOS[chave][0].lower()}{' (decrescente)' if desce else ''}") if x)
     c = {"campos": campos, "logo": marca or frappe.defaults.get_global_default("company") or "", "titulo": "Controlo de stocks", "orientacao": "auto"}
     rodape = {k: soma[k] for k in soma if k in campos}
     frappe.local.response.filename = f"controlo-stocks-{now_datetime().strftime('%Y%m%d-%H%M')}.{formato}"

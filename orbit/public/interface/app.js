@@ -5607,11 +5607,11 @@ const ErpControloStocks = {
       ["custo", "Preço de custo"], ["valor", "Valor existências (ao custo)"], ["preco", "Preço de venda"], ["realizavel", "Valor realizável (à venda)"]];
     const ID = ["referencia", "designacao", "stock"];
     const MODELOS = [["Só custo", ID.concat(["custo", "valor"])], ["Só venda", ID.concat(["preco", "realizavel"])], ["Sem preços", ID.concat(["categoria", "unidade"])], ["Todas", COLS.map((c) => c[0])]];
-    const exp = ref({ cols: MODELOS[0][1].slice(), resumo: true });
-    try { const g = JSON.parse(localStorage.getItem("orbit.stocks.exportar") || "null"); if (g && Array.isArray(g.cols)) exp.value = { cols: g.cols.filter((k) => COLS.some((c) => c[0] === k)), resumo: g.resumo !== false }; } catch (e) {}
+    const exp = ref({ cols: MODELOS[0][1].slice(), resumo: true, ordem: "referencia", desce: false });
+    try { const g = JSON.parse(localStorage.getItem("orbit.stocks.exportar") || "null"); if (g && Array.isArray(g.cols)) exp.value = { cols: g.cols.filter((k) => COLS.some((c) => c[0] === k)), resumo: g.resumo !== false, ordem: COLS.some((c) => c[0] === g.ordem) ? g.ordem : "referencia", desce: !!g.desce }; } catch (e) {}
     const eModelo = (m) => m[1].length === exp.value.cols.length && m[1].every((k) => exp.value.cols.includes(k));
     const exportar = (f) => { try { localStorage.setItem("orbit.stocks.exportar", JSON.stringify(exp.value)); } catch (e) {}
-      verExp.value = false; window.open(urlSt("controlo_exportar", { formato: f, q: qA.value, filtro: filtro.value, armazem: armazem.value, marca: marca.value, ordem: ordem.value,
+      verExp.value = false; window.open(urlSt("controlo_exportar", { formato: f, q: qA.value, filtro: filtro.value, armazem: armazem.value, marca: marca.value, ordem: (exp.value.desce ? "-" : "") + exp.value.ordem,
         colunas: exp.value.cols.join(","), resumo: exp.value.resumo ? 1 : 0 }), "_blank"); };
     const quando = computed(() => { const t = r.value?.quando; if (!t) return ""; const hoje = new Date().toISOString().slice(0, 10);
       return (t.slice(0, 10) === hoje ? "Hoje" : tmData(t)) + " às " + t.slice(11, 16); });
@@ -5644,7 +5644,10 @@ const ErpControloStocks = {
           <div class="sub">{{ d?.total || 0 }} artigos, com a marca, o armazém e os filtros escolhidos no ecrã.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap"><button v-for="m in MODELOS" :key="m[0]" class="btn sm" :class="{prim: eModelo(m)}" @click="exp.cols = m[1].slice()">{{ m[0] }}</button></div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px"><label v-for="c in COLS" :key="c[0]" style="display:flex;gap:8px;align-items:center"><input type="checkbox" :value="c[0]" v-model="exp.cols"> {{ c[1] }}</label></div>
-          <label style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--linha, #e3e6e9);padding-top:10px"><input type="checkbox" v-model="exp.resumo"> Com resumo no início (artigos, unidades e valor)</label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--linha, #e3e6e9);padding-top:10px"><span>Ordenar por</span>
+            <select class="ed-campo" v-model="exp.ordem" aria-label="Ordenar por" style="flex:1;min-width:150px;width:auto"><option v-for="c in COLS" :key="c[0]" :value="c[0]">{{ c[1] }}</option></select>
+            <select class="ed-campo" v-model="exp.desce" aria-label="Sentido da ordenação" style="width:auto"><option :value="false">Crescente</option><option :value="true">Decrescente</option></select></div>
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" v-model="exp.resumo"> Com resumo no início (artigos, unidades e valor)</label>
           <div v-if="(d?.total||0) > 5000" class="sub">O PDF vai até 5 000 artigos: use o Excel ou escolha uma marca, um armazém ou «Com stock».</div>
           <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" :disabled="!exp.cols.length" @click="exportar('csv')">CSV</button><button class="btn" :disabled="!exp.cols.length" @click="exportar('xlsx')">Excel</button><button class="btn prim" :disabled="!exp.cols.length || (d?.total||0) > 5000" @click="exportar('pdf')">PDF</button></div>
         </div></div></div>
