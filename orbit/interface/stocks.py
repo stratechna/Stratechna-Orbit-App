@@ -20,6 +20,7 @@ from frappe.utils import cint, flt, getdate, now_datetime, nowdate
 
 from orbit.interface.api import _guarda
 from orbit.interface.tabelas import _csv, _esc, _pdf, _precos
+from orbit.interface.listagens import _marcas_do_negocio
 
 SE = "Stock Entry"
 SR = "Stock Reconciliation"
@@ -120,7 +121,7 @@ ORDENS = {"item_name": "i.item_name", "-item_name": "i.item_name desc", "stock":
           "valor": "valor", "-valor": "valor desc", "referencia": "i.name"}
 
 
-def _controlo_sql(q, filtro, grupo, armazem):
+def _controlo_sql(q, filtro, grupo, armazem, marca=None):
     cond, vals = ["i.is_stock_item = 1", "i.disabled = 0", "i.has_variants = 0"], {}
     junta_bin = "left join tabBin b on b.item_code = i.name"
     if armazem:
@@ -135,7 +136,11 @@ def _controlo_sql(q, filtro, grupo, armazem):
         if lr:
             cond.append("i.item_group in (select name from `tabItem Group` where lft >= %(lft)s and rgt <= %(rgt)s)")
             vals.update(lft=lr[0], rgt=lr[1])
-    having = {"com_stock": "qty > 0", "sem_stock": "qty = 0", "negativo": "qty < 0", "com_mov": "nb > 0"}.get(filtro)
+    if marca:
+        cond.append("i.brand = %(marca)s")
+        vals["marca"] = marca
+    # 30-12-2026: com um armazém escolhido só entram os artigos que lá passaram (antes vinham todos, com stock 0)
+    having = {"todos": "nb > 0" if armazem else None, "com_stock": "qty > 0", "sem_stock": "qty = 0", "negativo": "qty < 0", "com_mov": "nb > 0"}.get(filtro)
     sql = f"""select i.name, i.item_name, i.item_group, i.stock_uom, i.image, coalesce(sum(b.actual_qty), 0) qty,
         coalesce(sum(b.stock_value), 0) valor, max(b.valuation_rate) vr, count(b.name) nb
         from tabItem i {junta_bin} where {' and '.join(cond)} group by i.name"""
@@ -146,9 +151,9 @@ def _controlo_sql(q, filtro, grupo, armazem):
 
 @frappe.whitelist()
 def controlo(q: str = None, filtro: str = "todos", grupo: str = None, armazem: str = None, pagina: int = 1,
-             por_pagina: int = 30, ordem: str = "item_name"):
+             por_pagina: int = 30, ordem: str = "item_name", marca: str = None):
     _ler("Item")
-    sql, vals = _controlo_sql(q, filtro, grupo, armazem)
+    sql, vals = _controlo_sql(q, filtro, grupo, armazem, marca)
     total = frappe.db.sql(f"select count(*) from ({sql}) t", vals)[0][0]
     por = max(10, min(cint(por_pagina) or 30, 200))
     pag = max(1, cint(pagina))
@@ -165,25 +170,35 @@ def controlo(q: str = None, filtro: str = "todos", grupo: str = None, armazem: s
                     "custo": flt(valor / qty, 4) if qty else flt(l.vr, 4), "preco": preco, "valor": valor,
                     "realizavel": flt(qty * preco, 2) if qty > 0 else 0.0, "stock": qty})
     return {"linhas": out, "total": total, "pagina": pag, "por_pagina": por, "filtros": FILTROS,
+            "marcas": [m for m in _marcas_do_negocio() if m],
             "armazens": [{"v": w.name, "r": w.warehouse_name} for w in _armazens()]}
 
 
-def _resumo_calcular():
-    valor = flt(frappe.db.sql("select sum(stock_value) from tabBin")[0][0], 2)
-    linhas = frappe.db.sql("select item_code, sum(actual_qty) q from tabBin group by item_code having q > 0")
+def _resumo_calcular(marca=None, armazem=None):
+    cond, v = "1=1", {"m": marca, "a": armazem}
+    if marca:
+        cond += " and item_code in (select name from tabItem where brand = %(m)s)"
+    if armazem:
+        cond += " and warehouse = %(a)s"
+    valor = flt(frappe.db.sql(f"select sum(stock_value) from tabBin where {cond}", v)[0][0], 2)
+    linhas = frappe.db.sql(f"select item_code, sum(actual_qty) q from tabBin where {cond} group by item_code having q > 0", v)
     realizavel = 0.0
     for i in range(0, len(linhas), 500):
         bloco = linhas[i:i + 500]
         precos = _precos([x[0] for x in bloco])
         realizavel += sum(flt(x[1]) * (precos.get(x[0]) or (0.0, ""))[0] for x in bloco)
     r = {"valor": valor, "realizavel": flt(realizavel, 2), "quando": str(now_datetime())[:19]}
-    frappe.cache().set_value("orbit:stocks:resumo", r, expires_in_sec=86400)
+    if not (marca or armazem):
+        frappe.cache().set_value("orbit:stocks:resumo", r, expires_in_sec=86400)
     return r
 
 
 @frappe.whitelist()
-def resumo(atualizar: int = 0):
+def resumo(atualizar: int = 0, marca: str = None, armazem: str = None):
+    """O valor das existências, do todo ou só da marca e do armazém escolhidos."""
     _ler("Bin")
+    if marca or armazem:
+        return _resumo_calcular(marca, armazem)
     r = None if cint(atualizar) else frappe.cache().get_value("orbit:stocks:resumo")
     return r or _resumo_calcular()
 
@@ -282,9 +297,10 @@ def movimentos_exportar(item: str, formato: str = "csv"):
 
 
 @frappe.whitelist()
-def controlo_exportar(formato: str = "csv", q: str = None, filtro: str = "todos", grupo: str = None, armazem: str = None):
+def controlo_exportar(formato: str = "csv", q: str = None, filtro: str = "todos", grupo: str = None, armazem: str = None,
+                      marca: str = None):
     _ler("Item")
-    sql, vals = _controlo_sql(q, filtro, grupo, armazem)
+    sql, vals = _controlo_sql(q, filtro, grupo, armazem, marca)
     linhas = frappe.db.sql(f"{sql} order by i.item_name limit 20000", vals, as_dict=True)
     precos, eans = {}, {}
     for i in range(0, len(linhas), 500):

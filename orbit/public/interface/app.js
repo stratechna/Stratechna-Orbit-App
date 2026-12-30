@@ -5538,19 +5538,20 @@ const StMovimentos = {
 const ErpControloStocks = {
   components: { TmPaginas, StMovimentos },
   setup() {
-    const d = ref(null), r = ref(null), verResumo = ref(true), q = ref(""), qA = ref(""), filtro = ref("todos"), armazem = ref(""), pagina = ref(1), ordem = ref("item_name");
+    const d = ref(null), r = ref(null), verResumo = ref(true), q = ref(""), qA = ref(""), filtro = ref("todos"), armazem = ref(""), marca = ref(""), pagina = ref(1), ordem = ref("item_name");
     const aberto = ref(""), verExp = ref(false), verInv = ref(false), verMassa = ref(false), aR = ref(false);
-    const carregar = async () => { d.value = await apiSt("controlo", { q: qA.value, filtro: filtro.value, armazem: armazem.value, pagina: pagina.value, ordem: ordem.value }); };
-    const lerResumo = async (atualizar) => { aR.value = true; try { r.value = await apiSt("resumo", { atualizar: atualizar ? 1 : 0 }); } finally { aR.value = false; } };
+    const carregar = async () => { d.value = await apiSt("controlo", { q: qA.value, filtro: filtro.value, armazem: armazem.value, marca: marca.value, pagina: pagina.value, ordem: ordem.value }); };
+    const lerResumo = async (atualizar) => { aR.value = true; try { r.value = await apiSt("resumo", { atualizar: atualizar ? 1 : 0, marca: marca.value, armazem: armazem.value }); } finally { aR.value = false; } };
     onMounted(() => { carregar(); lerResumo(false); });
     const pesquisar = () => { qA.value = q.value; pagina.value = 1; carregar(); };
+    const filtrar = () => { pagina.value = 1; aberto.value = ""; carregar(); lerResumo(false); };
     const ir = (p) => { pagina.value = p; aberto.value = ""; carregar(); };
     const ordenar = (k) => { ordem.value = ordem.value === k ? "-" + k : k; carregar(); };
-    const exportar = (f) => { verExp.value = false; window.open(urlSt("controlo_exportar", { formato: f, q: qA.value, filtro: filtro.value, armazem: armazem.value }), "_blank"); };
+    const exportar = (f) => { verExp.value = false; window.open(urlSt("controlo_exportar", { formato: f, q: qA.value, filtro: filtro.value, armazem: armazem.value, marca: marca.value }), "_blank"); };
     const quando = computed(() => { const t = r.value?.quando; if (!t) return ""; const hoje = new Date().toISOString().slice(0, 10);
       return (t.slice(0, 10) === hoje ? "Hoje" : tmData(t)) + " às " + t.slice(11, 16); });
     const mudou = () => { carregar(); lerResumo(true); };
-    return { d, r, verResumo, q, filtro, armazem, pagina, ordem, aberto, verExp, verInv, verMassa, aR, carregar, lerResumo, pesquisar, ir, ordenar, exportar, quando, mudou, irErp, tmMoeda, stQtd };
+    return { d, r, verResumo, q, filtro, armazem, marca, filtrar, pagina, ordem, aberto, verExp, verInv, verMassa, aR, carregar, lerResumo, pesquisar, ir, ordenar, exportar, quando, mudou, irErp, tmMoeda, stQtd };
   },
   template: `<div class="tm"><div class="tm-corpo">
     <div class="tm-princ">
@@ -5565,24 +5566,24 @@ const ErpControloStocks = {
           <div class="st-cartoes"><div class="st-c"><span class="sub">Valor existências</span><b>{{ r ? tmMoeda(r.valor) : '…' }}</b></div>
             <div class="st-c"><span class="sub">Valor realizável</span><b class="st-azul">{{ r ? tmMoeda(r.realizavel) : '…' }}</b></div></div>
           <a href="" class="st-atualizar" @click.prevent="lerResumo(true)">{{ aR ? 'A atualizar…' : 'Atualizar valores ↻' }}</a>
-          <div class="sub st-quando">Última Atualização: {{ quando }} · valor existências ao custo (método de custeio do Orbit); valor realizável = stock × preço de venda sem IVA</div></div></div>
+          <div class="sub st-quando">{{ [marca, (d?.armazens||[]).find((w)=>w.v===armazem)?.r].filter(Boolean).join(" · ") || "Todas as marcas e armazéns" }} · Última Atualização: {{ quando }} · valor existências ao custo (método de custeio do Orbit); valor realizável = stock × preço de venda sem IVA</div></div></div>
       <div class="tm-pesq"><span class="tm-pesq-t">Pesquisa simples</span>
-        <div class="tm-pesq-l"><select v-model="filtro" @change="pagina=1; carregar()"><option v-for="(t,k) in (d?.filtros||{todos:'Todos os artigos'})" :key="k" :value="k">{{ t }}</option></select>
-          <select v-model="armazem" @change="pagina=1; carregar()"><option value="">Todos os armazéns</option><option v-for="w in (d?.armazens||[])" :key="w.v" :value="w.v">{{ w.r }}</option></select>
+        <div class="tm-pesq-l"><select v-if="(d?.marcas||[]).length" v-model="marca" @change="filtrar" aria-label="Marca"><option value="">Todas as marcas</option><option v-for="m in d.marcas" :key="m" :value="m">{{ m }}</option></select><select v-model="filtro" @change="filtrar" aria-label="Stock"><option v-for="(t,k) in (d?.filtros||{todos:'Todos os artigos'})" :key="k" :value="k">{{ t }}</option></select>
+          <select v-model="armazem" @change="filtrar" aria-label="Armazém"><option value="">Todos os armazéns</option><option v-for="w in (d?.armazens||[])" :key="w.v" :value="w.v">{{ w.r }}</option></select>
           <input v-model="q" placeholder="Referência, designação ou EAN" @keyup.enter="pesquisar"><button class="btn prim" @click="pesquisar">Pesquisar</button></div></div>
       <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||30" @ir="ir"/>
         <span class="reg-menu"><button class="btn escuro" @click="verExp=!verExp">Exportar ⌄</button>
           <div v-if="verExp" class="cartao reg-menu-lista" style="right:0;left:auto" @click.stop><button @click="exportar('csv')">Exportar CSV</button><button @click="exportar('pdf')">Exportar PDF</button></div></span></div>
       <div class="lm-tabela tm-tab"><table class="st-tab">
-        <thead><tr><th class="ord" @click="ordenar('item_name')">Artigo</th><th class="num">Custo valorizado</th><th class="num">Preço venda unit.</th>
-          <th class="num ord" @click="ordenar('valor')" title="Stock ao custo">Valor existências ⓘ</th><th class="num" title="Stock × preço de venda sem IVA">Valor realizável ⓘ</th><th class="num ord" @click="ordenar('stock')">Stock</th></tr></thead>
+        <thead><tr><th class="ord" @click="ordenar('item_name')">Artigo</th><th class="num ord" @click="ordenar('stock')">Stock</th><th class="num">Custo valorizado</th><th class="num">Preço venda unit.</th>
+          <th class="num ord" @click="ordenar('valor')" title="Stock ao custo">Valor existências ⓘ</th><th class="num" title="Stock × preço de venda sem IVA">Valor realizável ⓘ</th></tr></thead>
         <tbody><template v-for="l in (d?.linhas||[])" :key="l.name">
           <tr class="st-art" :class="{aberto: aberto===l.name}" @click="aberto = aberto===l.name ? '' : l.name">
             <td><div class="st-art-c"><span class="st-seta">{{ aberto===l.name ? '⌃' : '⌄' }}</span><img v-if="l.imagem" :src="l.imagem" alt="" loading="lazy"><span v-else class="st-sem-img"></span>
               <div><a :href="irErp('Item', l.name)" @click.stop>{{ l.designacao }}</a><div class="sub">Referência: {{ l.referencia }}</div>
                 <div class="sub">Categoria: <a :href="'#/artigos-categoria/'+encodeURIComponent(l.categoria)" @click.stop>{{ l.categoria }}</a></div><div v-if="l.ean" class="sub">Código EAN: {{ l.ean }}</div></div></div></td>
-            <td class="num">{{ tmMoeda(l.custo) }}</td><td class="num">{{ tmMoeda(l.preco) }}</td><td class="num">{{ tmMoeda(l.valor) }}</td><td class="num">{{ tmMoeda(l.realizavel) }}</td>
-            <td class="num"><b :class="l.stock > 0 ? 'st-pos' : l.stock < 0 ? 'st-neg' : 'sub'">{{ stQtd(l.stock, l.unidade) }}</b></td></tr>
+            <td class="num"><b :class="l.stock > 0 ? 'st-pos' : l.stock < 0 ? 'st-neg' : 'sub'">{{ stQtd(l.stock, l.unidade) }}</b></td>
+            <td class="num">{{ tmMoeda(l.custo) }}</td><td class="num">{{ tmMoeda(l.preco) }}</td><td class="num">{{ tmMoeda(l.valor) }}</td><td class="num">{{ tmMoeda(l.realizavel) }}</td></tr>
           <tr v-if="aberto===l.name" class="st-aberta"><td colspan="6"><StMovimentos :item="l.name" :designacao="l.designacao" @mudou="mudou"/></td></tr>
         </template>
         <tr v-if="d && !d.linhas.length"><td colspan="6" class="sub" style="text-align:center;padding:24px">Não há informação para apresentar.</td></tr>
