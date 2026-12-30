@@ -2061,6 +2061,9 @@ const DeskTicket = {
     const atribuir = async (agente) => { await api("desk.atribuir", { nome: props.nome, agente }, true); toast(agente ? "Atribuído" : "Sem responsável"); carregar(); };
     const modelo = async (r) => { if (!r) return; const x = await api("desk_mais.resposta_modelo", { nome: r, ticket: props.nome });
       r3.value.html = (r3.value.html || "") + ((x && x.message) || ""); r3.value.acoes = (x && x.actions) || []; if (r3.value.acoes.length) toast(r3.value.acoes.length + " ação(ões) do modelo correm ao enviar"); };
+    // 30-12-2026: página do Wiki dos clientes na resposta, com a ligação do centro de ajuda da marca
+    const verWiki = ref(false);
+    const juntarWiki = (l) => { const p = document.createElement("p"), a = document.createElement("a"); a.href = l.url; a.textContent = l.titulo; p.appendChild(a); r3.value.html = (r3.value.html || "") + p.outerHTML; verWiki.value = false; toast("Artigo junto à resposta"); };
     // checklist
     const gravarCk = async () => { ck.value.itens = (await api("desk.gravar_checklist", { nome: props.nome, itens: JSON.stringify(ck.value.itens) }, true)).itens; };
     const marcarPonto = (i) => { i.feito = !i.feito; i.por = i.feito ? (window.__ctx?.utilizador || "") : ""; i.em = i.feito ? new Date().toISOString() : ""; gravarCk(); };
@@ -2087,7 +2090,7 @@ const DeskTicket = {
     const ordemEstado = (v) => (meta.value?.estados || []).findIndex((e) => e.v === v);
     const corEstado = (e) => ({ Open: "azul", Replied: "roxo", Paused: "ambar", Resolved: "verde", Closed: "" })[e] || "";
     const estrelas = (r) => r == null ? "" : r >= 0.9 ? "Bom" : r >= 0.5 ? "Razoável" : "Mau";
-    return { r3, contas, contaManual, ext3, extR, separ, edAssunto, fundir, anexoIn3, enviar3, juntarAnexos3, responderA, dividir, fazerFundir, apagarTicket, gravarAssunto, mudar3, linhaVis, menu3, copiar3, carregarExt3,
+    return { verWiki, juntarWiki, r3, contas, contaManual, ext3, extR, separ, edAssunto, fundir, anexoIn3, enviar3, juntarAnexos3, responderA, dividir, fazerFundir, apagarTicket, gravarAssunto, mudar3, linhaVis, menu3, copiar3, carregarExt3,
       t, meta, modo, texto, cc, aEnviar, enviar, mudar, mudarEstado, resolver, confirmarResolver, atribuir, modelo, data, link,
       ck, novoPonto, marcarPonto, juntarPonto, tirarPonto, aplicarModelo, feitos, inicio, decorrido, iniciar, pararCron, parar, registar, tm, fmtH, corEstado, estrelas, catDe,
       cronDeste, cronCab, ordemEstado, segCron, fmtSeg, agora, carregarTm };
@@ -2163,9 +2166,11 @@ const DeskTicket = {
               <template v-else><label>Cc<input v-model="cc"></label><label>Bcc<input v-model="r3.bcc"></label></template>
             </div>
             <div v-if="r3.citar" class="aviso" style="margin:6px 0;display:flex;justify-content:space-between">Com a mensagem citada <a href="javascript:void 0" @click="r3.citar=null">tirar</a></div>
-            <EditorRico v-model="r3.html" placeholder="Escreva a resposta ao cliente…"/>
+            <EditorRico v-model="r3.html" :ligacoes="true" placeholder="Escreva a resposta ao cliente…"/>
+            <div v-if="verWiki" class="modal-fundo" @click.self="verWiki=false"><div class="modal" style="max-width:720px"><header><b>Juntar um artigo do Wiki</b><button class="btn sm" @click="verWiki=false">Fechar</button></header><div style="padding:0 16px 16px"><WikiClientes :ticket="nome" @escolher="juntarWiki"/></div></div></div>
             <div class="fl-linha" style="flex-wrap:wrap;gap:6px">
               <button type="button" class="btn sm" @click="anexoIn3.click()">📎 Anexar</button><input ref="anexoIn3" type="file" multiple style="display:none" @change="juntarAnexos3">
+              <button type="button" class="btn sm" title="Juntar à resposta a ligação de uma página do Wiki que o cliente pode ver" @click="verWiki=true">Artigo do Wiki…</button>
               <span v-for="(x,k) in r3.anexos" :key="x.id" class="reg-chip">{{ x.nome }}<button type="button" @click="r3.anexos.splice(k,1)">×</button></span>
               <span v-if="r3.acoes.length" class="etq" :title="r3.acoes.map(a=>a.action_type+': '+a.label).join('\\n')">{{ r3.acoes.length }} ação(ões) do modelo</span>
               <span class="sub" style="font-size:12px;margin-left:auto">Rascunho guardado neste aparelho</span>
@@ -4168,39 +4173,60 @@ const DeskKb = {
     const nomeCat = (c) => ((d.value?.categorias || []).find((x) => x.name === c) || {}).nome || c || "Sem categoria";
     const abrir = async (x) => { art.value = x ? await apiP7("kb_artigo", { name: x.name }) : { titulo: "", html: "", estado: "Draft", categoria: cat.value || "", pode: { escrever: true } }; };
     const gravar = async (estado) => { a.value = true; try { art.value = await apiP7("kb_gravar", { name: art.value.name || null, titulo: art.value.titulo, html: art.value.html, categoria: art.value.categoria || null, estado: estado || art.value.estado }, true);
-      toast(estado === "Published" ? "Publicado" : "Gravado"); carregar(); } finally { a.value = false; } };
-    const apagar = async () => { if (!confirm("Apagar o artigo?")) return; await apiP7("kb_apagar", { name: art.value.name }, true); art.value = null; carregar(); };
+      toast(estado === "Archived" ? "Arquivada" : "Gravada"); carregar(); } finally { a.value = false; } };
+    const apagar = async () => { if (!confirm("Apagar a nota?")) return; await apiP7("kb_apagar", { name: art.value.name }, true); art.value = null; carregar(); };
     const novaCat = async () => { const n = prompt("Nome da categoria"); if (!n) return; await apiP7("kb_categoria", { nome: n }, true); carregar(); };
     const renomearCat = async (c) => { const n = prompt("Nome da categoria", c.nome); if (!n) return; await apiP7("kb_categoria", { nome: n, name: c.name }, true); carregar(); };
     const apagarCat = async (c) => { if (!confirm(`Apagar a categoria «${c.nome}»?`)) return; await apiP7("kb_categoria", { nome: "", name: c.name, apagar: 1 }, true); if (cat.value === c.name) cat.value = ""; carregar(); };
     const mover = async (campo, valor) => { await apiP7("kb_mover", { nomes: JSON.stringify(sel.value), [campo]: valor }, true); toast("Feito"); carregar(); };
-    const EST = { Draft: "Rascunho", Published: "Publicado", Archived: "Arquivado" };
+    const EST = { Draft: "Ativa", Archived: "Arquivada" };
     return { d, cat, est, q, art, sel, a, nomeCat, abrir, gravar, apagar, novaCat, renomearCat, apagarCat, mover, EST, data };
   },
-  template: `<div><div class="pad" style="padding-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h1>Base de conhecimento</h1><div class="sub">Artigos de ajuda para a equipa e para os clientes.</div></div>
-      <div class="acoes-lista"><button class="btn prim" @click="abrir(null)">+ Novo artigo</button><button class="btn" @click="novaCat">+ Categoria</button></div></div>
+  template: `<div><div class="pad" style="padding-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h1>Notas do Desk</h1><div class="sub">Notas técnicas só para a equipa. Os clientes nunca as veem; o que é para eles está no <a href="#/desk-wiki">Wiki dos clientes</a>.</div></div>
+      <div class="acoes-lista"><button class="btn prim" @click="abrir(null)">+ Nova nota</button><button class="btn" @click="novaCat">+ Categoria</button></div></div>
     <div v-if="!d" class="carregar">A carregar…</div>
     <div v-else class="kb-grelha"><aside class="cartao kb-cats"><button :class="{ativo:!cat}" @click="cat=''">Todas</button>
         <div v-for="c in d.categorias" :key="c.name" class="kb-cat" :class="{ativo:cat===c.name}"><button @click="cat=c.name">{{ c.nome }} <span class="sub">{{ c.n }}</span></button>
           <span class="kb-cat-acoes"><button title="Mudar o nome" @click="renomearCat(c)">✎</button><button title="Apagar" @click="apagarCat(c)">×</button></span></div></aside>
-      <div><div class="vistas" style="padding:0"><button v-for="e in [['','Todos'],['Published','Publicados'],['Draft','Rascunhos'],['Archived','Arquivados']]" :key="e[0]" :class="{ativo:est===e[0]}" @click="est=e[0]">{{ e[1] }}</button></div>
+      <div><div class="vistas" style="padding:0"><button v-for="e in [['','Todas'],['Draft','Ativas'],['Archived','Arquivadas']]" :key="e[0]" :class="{ativo:est===e[0]}" @click="est=e[0]">{{ e[1] }}</button></div>
         <div class="filtros" style="padding-left:0;padding-right:0"><input class="filtro" style="border-style:solid;min-width:220px" v-model="q" placeholder="Procurar no título e no texto…"></div>
-        <div v-if="sel.length" class="selec" style="margin:0 0 0;border-radius:10px 10px 0 0;flex-wrap:wrap">{{ sel.length }} selecionado(s) ·
+        <div v-if="sel.length" class="selec" style="margin:0 0 0;border-radius:10px 10px 0 0;flex-wrap:wrap">{{ sel.length }} selecionada(s) ·
           <select class="btn sm" @change="$event.target.value && mover('categoria',$event.target.value); $event.target.value=''"><option value="">Mover para…</option><option v-for="c in d.categorias" :key="c.name" :value="c.name">{{ c.nome }}</option></select>
-          <button class="btn sm" @click="mover('estado','Published')">Publicar</button><button class="btn sm" @click="mover('estado','Archived')">Arquivar</button><button class="btn sm" @click="mover('estado','Draft')">Passar a rascunho</button></div>
-        <div class="tabela-wrap cartoes-movel" style="margin:0"><table><thead><tr><th style="width:34px"></th><th>Artigo</th><th>Categoria</th><th>Estado</th><th>Alterado</th></tr></thead><tbody>
+          <button class="btn sm" @click="mover('estado','Archived')">Arquivar</button><button class="btn sm" @click="mover('estado','Draft')">Repor</button></div>
+        <div class="tabela-wrap cartoes-movel" style="margin:0"><table><thead><tr><th style="width:34px"></th><th>Nota</th><th>Categoria</th><th>Estado</th><th>Alterado</th></tr></thead><tbody>
           <tr v-for="x in d.artigos" :key="x.name" @click="abrir(x)"><td @click.stop class="cel-sel"><input type="checkbox" :value="x.name" v-model="sel"></td><td class="cel-tit"><b>{{ x.titulo }}</b><div v-if="x.autor" class="sub" style="font-size:12px">{{ x.autor }}</div></td>
-            <td>{{ nomeCat(x.categoria) }}</td><td><span class="etq" :class="{Published:'verde',Draft:'ambar'}[x.estado]">{{ EST[x.estado] || x.estado }}</span></td><td class="sub">{{ data(x.quando,false) }}</td></tr></tbody></table>
-          <div v-if="!d.artigos.length" class="vazio">Sem artigos.</div></div></div></div>
-    <div v-if="art" class="modal-fundo" @click.self="art=null"><div class="modal" style="max-width:860px"><header><b>{{ art.name ? 'Artigo' : 'Novo artigo' }}</b><span style="display:flex;gap:6px"><a v-if="art.name && art.estado==='Published'" class="btn sm" :href="art.publico" target="_blank">Ver como o cliente</a><button class="btn sm" @click="art=null">Fechar</button></span></header>
+            <td>{{ nomeCat(x.categoria) }}</td><td><span class="etq" :class="{Draft:'verde'}[x.estado]">{{ EST[x.estado] || x.estado }}</span></td><td class="sub">{{ data(x.quando,false) }}</td></tr></tbody></table>
+          <div v-if="!d.artigos.length" class="vazio">Sem notas.</div></div></div></div>
+    <div v-if="art" class="modal-fundo" @click.self="art=null"><div class="modal" style="max-width:860px"><header><b>{{ art.name ? 'Nota' : 'Nova nota' }}</b><span style="display:flex;gap:6px"><button class="btn sm" @click="art=null">Fechar</button></span></header>
       <div class="reg-form"><div class="reg-linha3" style="grid-template-columns:2fr 1fr"><label class="erp-campo"><span>Título</span><input v-model="art.titulo" :disabled="!art.pode.escrever"></label>
           <label class="erp-campo"><span>Categoria</span><select v-model="art.categoria" :disabled="!art.pode.escrever"><option value="">—</option><option v-for="c in d.categorias" :key="c.name" :value="c.name">{{ c.nome }}</option></select></label></div>
-        <div class="erp-campo"><span>Texto</span><EditorRico v-model="art.html" :ro="!art.pode.escrever"/></div>
+        <div class="erp-campo"><span>Texto</span><EditorRico v-model="art.html" :ligacoes="true" :ro="!art.pode.escrever"/></div>
         <div class="reg-botoes"><button v-if="art.name && art.pode.apagar" class="btn" style="margin-right:auto" @click="apagar">Apagar</button><span class="etq" style="margin-right:auto" v-if="art.name">{{ EST[art.estado] }}</span>
-          <template v-if="art.pode.escrever"><button class="btn" :disabled="a" @click="gravar(art.estado==='Published' ? 'Published' : 'Draft')">Gravar</button>
-            <button v-if="art.estado!=='Published'" class="btn prim" :disabled="a" @click="gravar('Published')">Publicar</button><button v-else class="btn" :disabled="a" @click="gravar('Archived')">Arquivar</button></template></div></div></div></div>
+          <template v-if="art.pode.escrever"><button v-if="art.name" class="btn" :disabled="a" @click="gravar(art.estado==='Archived' ? 'Draft' : 'Archived')">{{ art.estado==='Archived' ? 'Repor' : 'Arquivar' }}</button>
+            <button class="btn prim" :disabled="a" @click="gravar(art.estado==='Archived' ? 'Archived' : 'Draft')">Gravar</button></template></div></div></div></div>
   </div>`,
 };
+// 30-12-2026 (Vítor): o Wiki é o que o cliente vê. Lista das páginas públicas, no menu do Desk e dentro do ticket (escolher → resposta)
+const WikiClientes = { props: ["ticket"], emits: ["escolher"],
+  setup(p, { emit }) { const d = ref(null), q = ref(""), a = ref(""); let tq, n = 0;
+    const carregar = async () => { const eu = ++n; const r = await api("conhecimento.wiki", { q: q.value.trim(), ticket: p.ticket || "" }); if (eu === n) d.value = r; }; onMounted(carregar);
+    watch(q, () => { clearTimeout(tq); tq = setTimeout(carregar, 300); });
+    const grupos = computed(() => { const out = []; for (const x of (d.value?.artigos || [])) { let g = out.find((y) => y.nome === x.espaco); if (!g) out.push(g = { nome: x.espaco, itens: [] }); g.itens.push(x); } return out; });
+    const usar = async (x, copiar) => { a.value = x.name; try { const l = await api("conhecimento.wiki_ligacao", { name: x.name });
+      if (!copiar) { emit("escolher", l); return; }
+      try { await navigator.clipboard.writeText(l.url); toast("Ligação copiada"); } catch (e) { prompt("Ligação para o cliente", l.url); } } finally { a.value = ""; } };
+    return { d, q, a, grupos, usar, data }; },
+  template: `<div><div class="filtros" style="padding-left:0;padding-right:0"><input class="filtro" style="border-style:solid;min-width:220px;flex:1" v-model="q" placeholder="Procurar no título e no texto…"></div>
+    <div v-if="!d" class="carregar">A carregar…</div>
+    <div v-else-if="!grupos.length" class="vazio">{{ q ? 'Nada encontrado.' : 'O Wiki ainda não tem páginas abertas aos clientes.' }}</div>
+    <template v-else><div v-for="g in grupos" :key="g.nome" style="margin-bottom:16px"><h3 style="margin:6px 0 8px;font-size:14px">{{ g.nome }} <span class="sub">{{ g.itens.length }}</span></h3>
+      <div class="tabela-wrap cartoes-movel" style="margin:0"><table><tbody><tr v-for="x in g.itens" :key="x.name"><td class="cel-tit"><a :href="x.rota" target="_blank" rel="noopener"><b>{{ x.titulo }}</b></a><div v-if="x.grupo" class="sub" style="font-size:12px">{{ x.grupo }}</div></td>
+        <td v-if="!ticket" class="sub">{{ data(x.quando,false) }}</td>
+        <td style="text-align:right;white-space:nowrap"><button v-if="ticket" class="btn sm prim" :disabled="!!a" @click="usar(x)">{{ a===x.name ? 'A juntar…' : 'Juntar à resposta' }}</button><button v-else class="btn sm" :disabled="!!a" @click="usar(x,true)">{{ a===x.name ? 'A copiar…' : 'Copiar ligação' }}</button></td></tr></tbody></table></div></div></template></div>` };
+const DeskWiki = { components: { WikiClientes }, setup() { const espacos = ref([]); onMounted(async () => { espacos.value = (await api("conhecimento.wiki", {})).espacos; }); return { espacos }; },
+  template: `<div><div class="pad" style="padding-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h1>Wiki dos clientes</h1><div class="sub">As páginas que os clientes podem ver. Num ticket, use «Artigo do Wiki…» para juntar uma à resposta.</div></div>
+      <div class="acoes-lista"><a v-for="e in espacos" :key="e.rota" class="btn" :href="e.rota" target="_blank" rel="noopener">Abrir {{ e.nome }} ↗</a></div></div>
+    <div style="padding:0 24px 24px"><WikiClientes/></div></div>` };
 // Árvore: as tabelas hierárquicas (plano de contas, grupos de artigos, armazéns…) como a «Tree View» do desk
 const ErpArvoreNo = { name: "ErpArvoreNo", props: ["doctype", "no", "nivel"],
   setup(p) { const aberto = ref(p.nivel === 0), filhos = ref(null);
@@ -10218,7 +10244,7 @@ const APPS = {
       ["tickets/resolvidos7", "tarefa", "Resolvidos (7 dias)"], ["tickets/todos", "ticket", "Todos os tickets"],
       ["sec", "Atendimento"], ["desk-painel", "grelha", "Painel"], ["caixa", "caixa", "Caixa de entrada"],
       ["sec", "Clientes"], ["contactos", "pessoa", "Contactos"], ["erp/HD%20Customer", "empresa", "Clientes do Desk"],
-      ["sec", "Conhecimento"], ["desk-kb", "livro", "Base de conhecimento"], ["erp/HD%20Saved%20Reply", "template", "Respostas-modelo"],
+      ["sec", "Conhecimento"], ["desk-kb", "nota", "Notas do Desk"], ["desk-wiki", "livro", "Wiki dos clientes"], ["erp/HD%20Saved%20Reply", "template", "Respostas-modelo"],
       ["desk-checklists", "tarefa", "Modelos de checklist"], ["desk-tipos", "template", "Tipos de pedido"],
       ["sec", "Configuração"], ["erp/HD%20Team", "pessoas", "Equipas"], ["erp/HD%20Service%20Level%20Agreement", "relogio", "Prazos (SLA)"],
       ["erp/HD%20Service%20Holiday%20List", "cal", "Feriados"], ["erp/Assignment%20Rule", "tarefa", "Regras de atribuição"], ["erp/HD%20Settings", "roda", "Definições do Desk"]],
@@ -10297,7 +10323,7 @@ const abrirApp = (chave, url) => {
 
 // ── Aplicação ────────────────────────────────────────────────────────────────────────────────────────
 const App = {
-  components: { Icone, Inicio, Lista, Ficha, Funil, TelemovelEcra, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, PrecosMassa, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, ErpConfigIndice, ErpConfigEmpresa, ErpConfigTabela, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
+  components: { Icone, Inicio, Lista, Ficha, Funil, TelemovelEcra, Caixa, Definicoes, DefEmailsLeads, AppEmbutida, ErpModulo, ErpPainel, ErpContas, ErpImportar, RhAprovar, RhAusencias, CrmPainel, DeskPainel, DeskKb, DeskWiki, MktSegmentos, MktMarcadores, MktModelos, MktPainel, ErpLista, ErpFicha, ErpProduto, ErpProposta, ErpEmitir, ErpRecibo, ErpDesk, ErpStock, PrecosMassa, ErpPessoas, ErpRelatorio, Compras, Encomendas, LojasEstatisticas, Calendario, DefLista, DefCampos, DefFluxos, DefFunis, DefFormularios, DeskTickets, DeskTicket, DeskModelos, DeskTipos, CronTopo, DefConsulta, DefUtilizadores, DefEmpresas, ErpConfigIndice, ErpConfigEmpresa, ErpConfigTabela, Tarefas, Projetos, Projeto, Documentos, Assinaturas, Tempo, Chat, Duplicados, Fila, Sino },
   setup() {
     const ctx = ref(null); const rota = ref(location.hash || "#/inicio");
     const q = ref(""); const res = ref([]); const selRes = ref(0); let tq;
@@ -10390,7 +10416,7 @@ const App = {
     const rotaCal = computed(() => partes.value.join("/"));
     // 25-11-2026: a barra de baixo do telemóvel é a de cada app (era a do CRM em todas): 4 destinos + «Menu»
     const MOVEL = computed(() => {
-      const curto = { "Caixa de entrada": "Caixa", "Calendário": "Agenda", "Base de conhecimento": "Artigos", "Faturas de compra": "A rever", "Encomendas das lojas": "Lojas", "Estatísticas das lojas": "Números", "Definições do Orbit": "Definições", "Registo de horas": "Horas" };
+      const curto = { "Caixa de entrada": "Caixa", "Calendário": "Agenda", "Notas do Desk": "Notas", "Wiki dos clientes": "Wiki", "Faturas de compra": "A rever", "Encomendas das lojas": "Lojas", "Estatísticas das lojas": "Números", "Definições do Orbit": "Definições", "Registo de horas": "Horas" };
       let l = NAV.filter((n) => n[0] !== "sec").map((n) => ({ n, rota: n[0], ic: n[1], r: curto[n[2]] || n[2] }));
       if (l.length < 4) l = l.concat(modulosApp.value.filter((m) => m.barra).map((m) => ({ n: ["erp-m/" + encodeURIComponent(m.barra)], rota: "erp-m/" + encodeURIComponent(m.barra), ic: "grelha", r: m.nome })));
       return l.slice(0, 4);
@@ -10523,6 +10549,7 @@ const App = {
         <CrmPainel v-else-if="ecra==='crm-painel'"/>
         <DeskPainel v-else-if="ecra==='desk-painel'"/>
         <DeskKb v-else-if="ecra==='desk-kb'"/>
+        <DeskWiki v-else-if="ecra==='desk-wiki'"/>
         <MktPainel v-else-if="ecra==='mkt-painel'"/>
         <MktSegmentos v-else-if="ecra==='mkt-segmentos'"/>
         <MktMarcadores v-else-if="ecra==='mkt-marcadores'"/>
@@ -10552,7 +10579,7 @@ const App = {
   <div v-else class="arranque">Stratechna Orbit</div>`,
 };
 
-const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpListagens", ErpListagens).component("ErpListagensGuardadas", ErpListagensGuardadas).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("ErpPainelOp", ErpPainelOp).component("ErpAtComunicacao", ErpAtComunicacao).component("ErpAtExportacoes", ErpAtExportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
+const _app = createApp(App).component("WikiClientes", WikiClientes).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpListagens", ErpListagens).component("ErpListagensGuardadas", ErpListagensGuardadas).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("ErpPainelOp", ErpPainelOp).component("ErpAtComunicacao", ErpAtComunicacao).component("ErpAtExportacoes", ErpAtExportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
   .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
 _app.config.globalProperties.DOCS_MOLONI = DOCS_MOLONI;

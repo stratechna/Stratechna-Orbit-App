@@ -163,6 +163,8 @@ doc_events = {
                   "on_update": "orbit.interface.desk.ticket_gravado",
                   # 09-12-2026 (F6): confirmação de pedido recebido na língua do cliente (orbit/desk_avisos.py)
                   "after_insert": ["orbit.desk_avisos.ao_criar_ticket", "orbit.desk_suporte.atribuir"]},
+    # 30-12-2026: «Notas do Desk» — só para a equipa, nunca publicadas (orbit/interface/conhecimento.py)
+    "HD Article": {"validate": "orbit.interface.conhecimento.nunca_publicar"},
     # 23-11-2026: a @menção também vai para o telemóvel (Orbit instalado como app; orbit/interface/push.py)
     "Notification Log": {"before_insert": "orbit.enderecos.aviso_antes", "after_insert": "orbit.interface.push.aviso_criado"},
     "Communication": {"after_insert": ["orbit.organizacao.ticket_por_destinatario", "orbit.emails_crm.filtrar",
@@ -285,11 +287,13 @@ permission_query_conditions = {
     "FCRM Note": "orbit.emails_crm.condicao_nota",
     # 03-12-2026 (F1c do editor de newsletters): as propostas «Em preparação» só a Stratechna as vê
     "Campanha de Marketing": "orbit.marketing.preparacao.condicao",
+    "HD Article": "orbit.interface.conhecimento.condicao_nota",
 }
 has_permission = {
     "Communication": "orbit.emails_crm.pode",
     "FCRM Note": "orbit.emails_crm.pode",
     "Campanha de Marketing": "orbit.marketing.preparacao.pode",
+    "HD Article": "orbit.interface.conhecimento.pode_nota",
 }
 
 # 23-11-2026: os emails enviados pelas caixas ligadas ao CRM entram como «Enviado» (o Frappe deitava-os fora) —

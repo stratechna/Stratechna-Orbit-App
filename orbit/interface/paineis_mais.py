@@ -134,7 +134,7 @@ def desk(periodo: str = "30", equipa: str = ""):
             "equipas": frappe.get_all("HD Team", pluck="name") if frappe.db.exists("DocType", "HD Team") else []}
 
 
-# ── base de conhecimento ─────────────────────────────────────────────────────────────────────────────
+# ── Notas do Desk (a antiga base de conhecimento; só para a equipa — conhecimento.py) ─────────────────────────────────────────────────────────────────────────────
 @frappe.whitelist()
 def kb(categoria: str = "", estado: str = "", q: str = ""):
     _guarda()
@@ -164,14 +164,13 @@ def kb_artigo(name: str):
     a = frappe.get_doc("HD Article", name)
     a.check_permission("read")
     return {"name": a.name, "titulo": a.title, "html": a.content or "", "estado": a.status, "categoria": a.category,
-            "pode": {"escrever": frappe.has_permission("HD Article", "write", name), "apagar": frappe.has_permission("HD Article", "delete", name)},
-            "publico": frappe.utils.get_url(f"/helpdesk/kb-public/articles/{a.name}")}
+            "pode": {"escrever": frappe.has_permission("HD Article", "write", name), "apagar": frappe.has_permission("HD Article", "delete", name)}}
 
 
 @frappe.whitelist(methods=["POST"])
 def kb_gravar(titulo: str, html: str = "", categoria: str = None, estado: str = "Draft", name: str = None):
     _guarda()
-    if estado not in ("Draft", "Published", "Archived"):
+    if estado not in ("Draft", "Archived"):
         frappe.throw(_("Estado inválido."))
     a = frappe.get_doc("HD Article", name) if name else frappe.new_doc("HD Article")
     a.title = (titulo or "").strip()[:140] or _("Sem título")
@@ -205,7 +204,7 @@ def kb_categoria(nome: str, name: str = None, apagar: int = 0):
 
 @frappe.whitelist(methods=["POST"])
 def kb_mover(nomes: str, categoria: str = None, estado: str = None):
-    """Mover vários artigos de categoria, ou publicar/arquivar em massa."""
+    """Mover várias notas de categoria, ou arquivá-las/repô-las em massa."""
     _guarda()
     import json
     n = 0
@@ -214,7 +213,7 @@ def kb_mover(nomes: str, categoria: str = None, estado: str = None):
         a.check_permission("write")
         if categoria:
             a.category = categoria
-        if estado in ("Draft", "Published", "Archived"):
+        if estado in ("Draft", "Archived"):
             a.status = estado
         a.save()
         n += 1

@@ -69,6 +69,9 @@ jobs:
         # 29-12-2026: orbit/enderecos.py — antigo → novo, o que fica, e nenhum endereço antigo escrito à mão
         working-directory: bench
         run: bench --site teste.local run-tests --app orbit --module orbit.test_enderecos
+      - name: Notas do Desk e Wiki dos clientes
+        working-directory: bench
+        run: bench --site teste.local run-tests --app orbit --module orbit.test_conhecimento
       - name: Testes
         working-directory: bench
         run: bench --site teste.local run-tests --app orbit --module orbit.marketing.test_marketing
