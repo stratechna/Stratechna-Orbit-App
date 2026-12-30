@@ -377,6 +377,7 @@ def _pdf(tipo, c, regs):
     table.l thead{{display:table-header-group}} table.l tr{{page-break-inside:avoid}}
     table.l th{{text-align:left;font-size:{letra - 0.4}px;background:#f1f3f6;border-bottom:1.5px solid {_esc(cor)};padding:5px 4px;vertical-align:bottom}}
     table.l td{{border-bottom:1px solid #e3e7ec;padding:{folga};vertical-align:top;word-wrap:break-word;overflow-wrap:break-word}}
+    table.l tbody tr:nth-child(even) td{{background:#f3f5f7}}
     table.l td.n,table.l th.n{{text-align:right}} table.l td.n{{white-space:nowrap}}
     </style></head><body>
     <div id="header-html"><table style="width:100%;border-collapse:collapse;{base}"><tr>
@@ -395,6 +396,7 @@ def _pdf(tipo, c, regs):
 def _xlsx(tipo, c, regs):
     from openpyxl import Workbook
     from openpyxl.drawing.image import Image
+    from openpyxl.formatting.rule import FormulaRule
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
     cs = [CAMPOS[tipo][k] for k in c["campos"]]
@@ -432,6 +434,8 @@ def _xlsx(tipo, c, regs):
             else:
                 cel.value, cel.number_format = val, fmt[t]
     fim = get_column_letter(len(cs))
+    if regs:   # linha sim, linha não a cinza; por formatação condicional, para não se baralhar ao ordenar
+        ws.conditional_formatting.add(f"A6:{fim}{len(regs) + 5}", FormulaRule(formula=["MOD(ROW(),2)=1"], fill=PatternFill("solid", bgColor="F3F5F7")))
     ws.freeze_panes, ws.auto_filter.ref = "A6", f"A5:{fim}{max(5, len(regs) + 5)}"
     ws.print_title_rows = "1:5"
     ws.page_setup.orientation = "landscape" if sum(x[2] for x in cs) > 95 else "portrait"
