@@ -59,7 +59,10 @@ def dar_numeros(doc, method=None):
         if l.item_code not in com:
             continue
         for n in lista(l):
-            if provisorio(n) or frappe.db.exists("Serial No", n):
+            ja = frappe.db.get_value("Serial No", n, ["item_code", "status", "warehouse"], as_dict=True)
+            # um número que só ficou de uma entrada anulada (Inactive, sem armazém) volta a poder ser dado
+            livre = bool(ja and ja.item_code == l.item_code and ja.status == "Inactive" and not ja.warehouse)
+            if provisorio(n) or (ja and not livre):
                 continue
             livres = [s for s in frappe.get_all("Serial No", filters={"item_code": l.item_code, "warehouse": l.warehouse, "status": "Active",
                                                                       "name": ["like", PREFIXO + "%"]}, pluck="name", order_by="creation asc, name asc")
@@ -67,5 +70,9 @@ def dar_numeros(doc, method=None):
             if not livres:
                 frappe.throw(f"O número de série {n} não está em stock de {l.item_name or l.item_code} no armazém {l.warehouse}, "
                              "nem há unidades sem número a que o dar.")
+            if livre:
+                antigo = f"{n}-ANULADO"
+                frappe.rename_doc("Serial No", n, antigo, force=True, show_alert=False)
+                frappe.db.set_value("Serial No", antigo, "serial_no", antigo, update_modified=False)
             frappe.rename_doc("Serial No", livres[0], n, force=True, show_alert=False)
             frappe.db.set_value("Serial No", n, "serial_no", n, update_modified=False)
