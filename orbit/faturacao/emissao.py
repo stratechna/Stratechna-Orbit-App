@@ -43,15 +43,26 @@ def series_da_linha(it) -> list[str]:
     return [n for n in nums if n]
 
 
-def _resumo(it, so_series=False) -> str:
-    """O resumo da linha no programa certificado: os números de série primeiro (22-12-2026), depois a descrição."""
-    series = series_da_linha(it)
-    partes = [("N.º de série: " + ", ".join(series))] if series else []
+def _resumo(it) -> str:
+    """O resumo da linha no programa certificado. Regra do Vítor (30-12-2026): nos documentos do Moloni um produto só
+    leva título, referência, marca e medidas — nem descrição nem números de série (esses ficam no documento do Orbit).
+    A marca é a do fabricante; o fornecedor nunca sai. As linhas de serviço mantêm a descrição, que as identifica."""
+    a = frappe.db.get_value("Item", it.item_code, "*", as_dict=True) if it.get("item_code") else None
+    if a and a.get("is_stock_item"):
+        return resumo_do_produto(a)
     desc = re.sub(r"<[^>]+>", " ", it.get("description") or "")
     desc = re.sub(r"\s+", " ", desc).strip()
-    if desc and not so_series and desc != (it.get("item_name") or "").strip():
-        partes.append(desc)
-    return " · ".join(partes)[:200]
+    return desc[:200] if desc != (it.get("item_name") or "").strip() else ""
+
+
+def resumo_do_produto(a) -> str:
+    marca = (a.get("orbit_ficha_marca") or a.get("orbit_fabricante") or "").strip()
+    medidas = (a.get("orbit_ficha_medidas") or "").strip()
+    if not medidas:   # os artigos do importador têm largura, comprimento (profundidade) e altura em cm
+        cm = [flt(a.get(c)) for c in ("orbit_largura", "orbit_comprimento", "orbit_altura")]
+        medidas = " x ".join(f"{round(v * 10):d}" for v in cm) if all(v > 0 for v in cm) else ""
+    return " · ".join(x for x in (f"Marca: {marca}" if marca else "", f"Medidas: {medidas} mm" if medidas else "") if x)[:200]
+
 
 def motivo_do_modelo(doc, method=None):
     """Orçamento, encomenda, fatura e guia (before_validate e recálculo do /orbit; 02-12-2026, auditoria #3/#4).
@@ -595,7 +606,7 @@ def pedido_da_guia(dn, lig, rascunho: bool) -> Pedido:
     linhas = [Linha(codigo=it.item_code, nome=it.item_name, quantidade=abs(flt(it.qty)),
                     preco_unitario=_preco(it), taxa_iva=_taxa(dn, it),
                     motivo_isencao=motivo_da_linha(it) or codigo_motivo(dn.get("orbit_motivo_isencao") or lig.motivo_isencao),
-                    resumo=_resumo(it, so_series=True), servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
+                    resumo=_resumo(it), servico=not frappe.db.get_value("Item", it.item_code, "is_stock_item"),
                     id_externo=_id_de("Item", it.item_code, lig.programa), **_eco(dn, it)) for it in dn.items]
     from orbit.faturacao.tipos import tipo_guia
     return Pedido(tipo=tipo_guia(dn), referencia=dn.name, data=str(dn.posting_date), vencimento=str(dn.posting_date),
