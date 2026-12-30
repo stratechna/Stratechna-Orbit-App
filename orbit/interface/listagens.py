@@ -431,7 +431,8 @@ def opcoes(tipo: str):
     _tipo(tipo)
     ms = _marcas()
     r = {"campos": [{"k": k, "r": v[0]} for k, v in _campos(tipo).items()], "omissao": OMISSAO[tipo],
-         "marcas": [m.name for m in ms], "logos": [m.name for m in ms if m.image], "zonas": ZONAS, "modelos": modelos(tipo), "max_pdf": MAX_PDF}
+         "marcas": [m.name for m in ms], "logos": [m.name for m in ms if m.image], "zonas": ZONAS, "modelos": modelos(tipo), "max_pdf": MAX_PDF,
+         "ultima": _ultima(tipo)}
     if tipo == "artigos":
         r["armazens"] = [{"v": w.name, "r": w.warehouse_name} for w in frappe.get_all("Warehouse", filters={"disabled": 0, "is_group": 0, "name": ["in", frappe.get_all("Bin", pluck="warehouse", distinct=True) or [""]]},
                                                                                      fields=["name", "warehouse_name"], order_by="warehouse_name")]
@@ -475,6 +476,34 @@ def _guardar(tipo, equipa, lst):
 
 def modelos(tipo):
     return [{**m, "equipa": eq} for eq in (False, True) for m in _ler_v(_chave(tipo, eq), eq)]
+
+
+def _ultima(tipo):
+    """As últimas escolhas desta pessoa neste tipo de listagem, para o ecrã abrir como o deixou."""
+    v = _ler_v(f"orbit_listagens_ultima_{tipo}")
+    return configurar(tipo, v) if isinstance(v, dict) else None
+
+
+@frappe.whitelist(methods=["POST"])
+def lembrar(tipo: str, config: str):
+    _guarda()
+    _tipo(tipo)
+    frappe.defaults.set_user_default(f"orbit_listagens_ultima_{tipo}", json.dumps(configurar(tipo, config)))
+
+
+@frappe.whitelist()
+def guardadas():
+    """Todas as listagens guardadas que a pessoa pode ver, dos três tipos."""
+    _guarda()
+    out = []
+    for tipo, dt in DT.items():
+        if not frappe.has_permission(dt, "read"):
+            continue
+        for m in modelos(tipo):
+            c = configurar(tipo, m.get("config"))
+            out.append({"tipo": tipo, "nome": m["nome"], "equipa": m["equipa"], "config": c, "filtros": resumo_filtros(tipo, c),
+                        "campos": ", ".join(CAMPOS[tipo][k][0] for k in c["campos"])})
+    return sorted(out, key=lambda x: x["nome"].casefold())
 
 
 @frappe.whitelist(methods=["POST"])

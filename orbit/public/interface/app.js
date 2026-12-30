@@ -5336,24 +5336,53 @@ const ErpArtigosCategoria = {
 // Listagens parametrizáveis (30-12-2026): artigos, clientes e fornecedores com os campos, os filtros e o logótipo à
 // escolha, em PDF ou Excel. Servidor: orbit/interface/listagens.py.
 const LS_TIPOS = [["artigos", "Artigos"], ["clientes", "Clientes"], ["fornecedores", "Fornecedores"]];
+const lsGerar = (tipo, formato, config) => window.open("/api/method/orbit.interface.listagens.gerar?" + new URLSearchParams({ tipo, formato, config }).toString(), "_blank");
+const lsAbrir = (m) => "#/listagens/" + m.tipo + "/" + (m.equipa ? "equipa" : "minha") + "/" + encodeURIComponent(m.nome);
+// As listagens guardadas: tirar outra vez com um clique, com os dados do momento
+const ErpListagensGuardadas = {
+  setup() {
+    const l = ref(null), tira = (m, f) => lsGerar(m.tipo, f, JSON.stringify(m.config));
+    const carregar = async () => { l.value = await api("listagens.guardadas"); }; onMounted(carregar);
+    const apagar = async (m) => { if (!confirm(`Apagar a listagem «${m.nome}»?`)) return;
+      try { await api("listagens.modelo_apagar", { tipo: m.tipo, nome: m.nome, equipa: m.equipa ? 1 : 0 }, true); toast("Listagem apagada"); carregar(); } catch (e) { toast(e.message); } };
+    return { l, tira, apagar, lsAbrir, LS_TIPOS, rot: (t) => (LS_TIPOS.find((x) => x[0] === t) || [])[1] };
+  },
+  template: `<div class="tm"><div class="tm-princ">
+    <div class="tm-cab"><div><h1>Listagens</h1><div class="sub">As listagens guardadas, sempre com os dados do momento em que as tira</div></div><a class="btn prim" href="#/listagens/artigos">Nova listagem</a></div>
+    <div class="tm-seps"><div class="tm-sep-l"><a class="ls-sep on" href="#/listagens/guardadas">Guardadas</a><a v-for="t in LS_TIPOS" :key="t[0]" class="ls-sep" :href="'#/listagens/'+t[0]">{{ t[1] }}</a></div></div>
+    <div class="lm-tabela tm-tab"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Campos e filtros</th><th>Visível para</th><th>Tirar</th><th></th></tr></thead>
+      <tbody><tr v-for="m in (l||[])" :key="m.tipo+m.equipa+m.nome"><td><a :href="lsAbrir(m)"><b>{{ m.nome }}</b></a></td><td>{{ rot(m.tipo) }}</td>
+        <td class="ls-det">{{ m.campos }}<div class="sub">{{ m.filtros || 'Sem filtros' }}</div></td><td>{{ m.equipa ? 'Equipa' : 'Só eu' }}</td>
+        <td><div class="tm-bts ls-bts"><button class="btn sm prim" @click="tira(m,'pdf')">PDF</button><button class="btn sm" @click="tira(m,'xlsx')">Excel</button></div></td>
+        <td><div class="tm-bts ls-bts"><a class="btn sm" :href="lsAbrir(m)">Abrir</a><button class="btn sm" @click="apagar(m)">Apagar</button></div></td></tr>
+        <tr v-if="!l"><td colspan="6" class="sub" style="text-align:center;padding:24px">A carregar…</td></tr>
+        <tr v-else-if="!l.length"><td colspan="6" class="sub" style="text-align:center;padding:24px">Ainda não há listagens guardadas. Escolha os campos em «Nova listagem» e carregue em «Guardar listagem».</td></tr></tbody></table></div>
+  </div></div>`,
+};
 const ErpListagens = {
   components: { ErpLigacao },
-  props: ["tipo"],
+  props: ["tipo", "dono", "guardada"],
   setup(props) {
     const tipo = LS_TIPOS.some((x) => x[0] === props.tipo) ? props.tipo : "artigos";
     const apiL = (m, a = {}, post = false) => api("listagens." + m, { tipo, ...a }, post);
     const base = () => ({ campos: [], titulo: "", logo: "", q: "", marcas: [], categoria: "", armazem: "", zonas: [], inativos: 0, stock: "todos", preco: "todos",
       divida: "todos", de: "", ate: "", ordem: "", desc: 0, orientacao: "auto" });
     const o = ref(null), c = ref(base()), pr = ref(null), a = ref(false), erro = ref(""), nome = ref(""), equipa = ref(false), escolhido = ref("");
-    let pedido = 0, tp;
+    let pedido = 0, tp, tl;
     const cfg = () => JSON.stringify(c.value);
     const ver = async () => { const n = ++pedido; a.value = true; erro.value = "";
       try { const r = await apiL("previa", { config: cfg() }); if (n === pedido) pr.value = r; }
       catch (e) { if (n === pedido) { erro.value = e.message || "Não foi possível obter a listagem."; pr.value = null; } }
       finally { if (n === pedido) a.value = false; } };
-    onMounted(async () => { o.value = await apiL("opcoes"); c.value = { ...base(), campos: o.value.omissao.slice(), logo: o.value.logos[0] || "" };
-      watch(c, () => { clearTimeout(tp); tp = setTimeout(ver, 350); }, { deep: true }); ver(); });
-    onUnmounted(() => clearTimeout(tp));
+    onMounted(async () => { o.value = await apiL("opcoes"); const i = props.guardada ? o.value.modelos.findIndex((m) => m.nome === props.guardada && m.equipa === (props.dono === "equipa")) : -1;
+      if (i >= 0) { escolhido.value = i; aplicar(); } else { if (props.guardada) toast("Essa listagem já não existe");
+        c.value = o.value.ultima ? { ...base(), ...o.value.ultima } : deOrigem(); }
+      // o ecrã volta a abrir com as últimas escolhas
+      watch(c, () => { clearTimeout(tp); tp = setTimeout(ver, 350); clearTimeout(tl); tl = setTimeout(lembrar, 1200); }, { deep: true }); ver(); });
+    onUnmounted(() => { clearTimeout(tp); if (tl) { clearTimeout(tl); lembrar(); } });
+    const lembrar = () => { tl = 0; apiL("lembrar", { config: cfg() }, true).catch(() => {}); };
+    const deOrigem = () => ({ ...base(), campos: o.value.omissao.slice(), logo: o.value.logos[0] || "" });
+    const recomecar = () => { c.value = deOrigem(); escolhido.value = ""; nome.value = ""; equipa.value = false; };
     const rot = (k) => (o.value.campos.find((x) => x.k === k) || {}).r || k;
     const livres = computed(() => (o.value?.campos || []).filter((x) => !c.value.campos.includes(x.k)));
     const juntar = (k) => c.value.campos.push(k);
@@ -5363,18 +5392,18 @@ const ErpListagens = {
     const marca = (m) => { const l = c.value.marcas.includes(m) ? c.value.marcas.filter((x) => x !== m) : c.value.marcas.concat(m); c.value.marcas = l;
       if (l.length === 1 && o.value.logos.includes(l[0])) c.value.logo = l[0]; };
     const gerar = (formato) => { if (formato === "pdf" && pr.value && pr.value.total > o.value.max_pdf) { toast(`O PDF vai até ${o.value.max_pdf} registos: use o Excel ou aperte os filtros`); return; }
-      window.open("/api/method/orbit.interface.listagens.gerar?" + new URLSearchParams({ tipo, formato, config: cfg() }).toString(), "_blank"); };
+      lsGerar(tipo, formato, cfg()); };
     const aplicar = () => { const m = o.value.modelos[escolhido.value]; if (!m) return; c.value = { ...base(), ...JSON.parse(JSON.stringify(m.config)) }; nome.value = m.nome; equipa.value = m.equipa; };
-    const gravar = async () => { if (!nome.value.trim()) { toast("Dê um nome ao modelo"); return; }
+    const gravar = async () => { if (!nome.value.trim()) { toast("Dê um nome à listagem"); return; }
       try { o.value.modelos = await apiL("modelo_gravar", { nome: nome.value, config: cfg(), equipa: equipa.value ? 1 : 0 }, true);
-        escolhido.value = o.value.modelos.findIndex((m) => m.nome === nome.value.trim() && m.equipa === equipa.value); toast("Modelo guardado"); } catch (e) { toast(e.message); } };
-    const apagar = async () => { const m = o.value.modelos[escolhido.value]; if (!m || !confirm(`Apagar o modelo «${m.nome}»?`)) return;
+        escolhido.value = o.value.modelos.findIndex((m) => m.nome === nome.value.trim() && m.equipa === equipa.value); toast("Listagem guardada"); } catch (e) { toast(e.message); } };
+    const apagar = async () => { const m = o.value.modelos[escolhido.value]; if (!m || !confirm(`Apagar a listagem «${m.nome}»?`)) return;
       try { o.value.modelos = await apiL("modelo_apagar", { nome: m.nome, equipa: m.equipa ? 1 : 0 }, true); escolhido.value = ""; nome.value = ""; } catch (e) { toast(e.message); } };
-    return { tipo, LS_TIPOS, o, c, pr, a, erro, nome, equipa, escolhido, rot, livres, juntar, tirar, mover, marca, gerar, aplicar, gravar, apagar, tmData };
+    return { tipo, LS_TIPOS, o, c, pr, a, erro, nome, equipa, escolhido, rot, livres, juntar, tirar, mover, marca, gerar, aplicar, gravar, apagar, recomecar, tmData };
   },
   template: `<div class="tm" v-if="o"><div class="tm-corpo"><div class="tm-princ">
-      <div class="tm-cab"><div><h1>Listagens</h1><div class="sub">Escolha os campos e os filtros; o PDF leva o logótipo e o cabeçalho em todas as páginas</div></div></div>
-      <div class="tm-seps"><div class="tm-sep-l"><a v-for="t in LS_TIPOS" :key="t[0]" class="ls-sep" :class="{on: tipo===t[0]}" :href="'#/listagens/'+t[0]">{{ t[1] }}</a></div></div>
+      <div class="tm-cab"><div><h1>Listagens</h1><div class="sub">Escolha os campos e os filtros; o PDF leva o logótipo e o cabeçalho em todas as páginas</div></div><button class="btn" @click="recomecar">Repor as opções de origem</button></div>
+      <div class="tm-seps"><div class="tm-sep-l"><a class="ls-sep" href="#/listagens/guardadas">Guardadas</a><a v-for="t in LS_TIPOS" :key="t[0]" class="ls-sep" :class="{on: tipo===t[0]}" :href="'#/listagens/'+t[0]">{{ t[1] }}</a></div></div>
       <h3 class="ls-h">Campos a sair, por ordem</h3>
       <div class="ls-campos"><span v-for="(k, i) in c.campos" :key="k" class="ls-campo"><button :disabled="!i" @click="mover(i,-1)" :aria-label="'Mover '+rot(k)+' para trás'">‹</button>{{ rot(k) }}<button :disabled="i===c.campos.length-1" @click="mover(i,1)" :aria-label="'Mover '+rot(k)+' para a frente'">›</button><button @click="tirar(k)" :aria-label="'Tirar '+rot(k)">✕</button></span></div>
       <div class="ls-campos ls-livres"><button v-for="x in livres" :key="x.k" @click="juntar(x.k)">+ {{ x.r }}</button></div>
@@ -5408,10 +5437,10 @@ const ErpListagens = {
       <label>Logótipo<select v-model="c.logo"><option v-for="m in o.logos" :key="m" :value="m">{{ m }}</option><option value="">Sem logótipo</option></select></label>
       <label>Página do PDF<select v-model="c.orientacao"><option value="auto">Automática</option><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
       <button class="btn prim bloco" @click="gerar('pdf')">PDF</button><button class="btn escuro bloco" @click="gerar('xlsx')">Excel</button>
-      <h3>Modelos</h3>
-      <select v-model="escolhido" @change="aplicar" aria-label="Modelo guardado"><option value="">Escolher um modelo…</option><option v-for="(m, i) in o.modelos" :key="i" :value="i">{{ m.nome }}{{ m.equipa ? ' (equipa)' : '' }}</option></select>
-      <input v-model="nome" placeholder="Nome do modelo" aria-label="Nome do modelo"><label class="ls-eq"><input type="checkbox" v-model="equipa"> Partilhar com a equipa</label>
-      <button class="btn bloco" @click="gravar">Guardar modelo</button><button v-if="escolhido!==''" class="btn bloco" @click="apagar">Apagar modelo</button></aside>
+      <h3>Listagens guardadas</h3>
+      <select v-model="escolhido" @change="aplicar" aria-label="Listagem guardada"><option value="">Escolher…</option><option v-for="(m, i) in o.modelos" :key="i" :value="i">{{ m.nome }}{{ m.equipa ? ' (equipa)' : '' }}</option></select>
+      <input v-model="nome" placeholder="Nome da listagem" aria-label="Nome da listagem"><label class="ls-eq"><input type="checkbox" v-model="equipa"> Partilhar com a equipa</label>
+      <button class="btn bloco" @click="gravar">Guardar listagem</button><button v-if="escolhido!==''" class="btn bloco" @click="apagar">Apagar listagem</button><a href="#/listagens/guardadas">Ver todas as guardadas</a></aside>
   </div></div><div v-else class="pad sub">A carregar…</div>`,
 };
 
@@ -10453,7 +10482,8 @@ const App = {
         <ErpCategorias v-else-if="ecra==='categorias'" :pai="partes[1]" :key="'cat'+(partes[1]||'')"/>
         <ErpArtigosCategoria v-else-if="ecra==='artigos-categoria'" :grupo="partes[1]" :key="'ac'+partes[1]"/>
         <ErpImportacoes v-else-if="ecra==='importacoes'"/>
-        <ErpListagens v-else-if="ecra==='listagens'" :tipo="partes[1]||'artigos'" :key="'ls'+(partes[1]||'')"/>
+        <ErpListagensGuardadas v-else-if="ecra==='listagens' && partes[1]==='guardadas'"/>
+        <ErpListagens v-else-if="ecra==='listagens'" :tipo="partes[1]||'artigos'" :dono="partes[2]" :guardada="partes[3]" :key="'ls'+partes.slice(1,4).join('/')"/>
         <ErpControloStocks v-else-if="ecra==='controlo-stocks'"/>
         <ErpDocsStock v-else-if="ecra==='stock-docs'" :tipo="partes[1]||'quebra'" :key="'sd'+partes[1]"/>
         <ErpDocStock v-else-if="ecra==='stock-doc'" :tipo="partes[1]||'quebra'" :nome="partes[2]" :key="'sdoc'+partes[1]+(partes[2]||'')"/>
@@ -10499,7 +10529,7 @@ const App = {
   <div v-else class="arranque">Stratechna Orbit</div>`,
 };
 
-const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpListagens", ErpListagens).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("ErpPainelOp", ErpPainelOp).component("ErpAtComunicacao", ErpAtComunicacao).component("ErpAtExportacoes", ErpAtExportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
+const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpListagens", ErpListagens).component("ErpListagensGuardadas", ErpListagensGuardadas).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("ErpPainelOp", ErpPainelOp).component("ErpAtComunicacao", ErpAtComunicacao).component("ErpAtExportacoes", ErpAtExportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
   .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
 _app.config.globalProperties.DOCS_MOLONI = DOCS_MOLONI;

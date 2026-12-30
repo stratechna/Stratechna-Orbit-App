@@ -1736,3 +1736,4 @@ body.pm-a-redim{cursor:col-resize!important;user-select:none}
 .ls-zonas{margin-top:10px;font-size:13px}.ls-zonas summary{cursor:pointer;font-weight:600;margin-bottom:6px}
 .tm-lado label:not(.ls-eq){display:flex;flex-direction:column;gap:4px}.tm-lado input:not([type=checkbox]){width:100%;box-sizing:border-box}
 .ls-eq{display:flex;gap:6px;align-items:center;font-size:12.5px}
+.ls-bts{flex-wrap:nowrap}.ls-det{font-size:12.5px;white-space:normal;max-width:420px}
