@@ -119,7 +119,7 @@ def _nomes_utilizadores(us):
 FILTROS = {"todos": "Todos os artigos", "com_stock": "Com stock", "sem_stock": "Sem stock",
            "negativo": "Stock negativo", "com_mov": "Com movimentos"}
 ORDENS = {"item_name": "i.item_name", "-item_name": "i.item_name desc", "stock": "qty", "-stock": "qty desc",
-          "valor": "valor", "-valor": "valor desc", "referencia": "i.name"}
+          "valor": "valor", "-valor": "valor desc", "referencia": "i.name", "-referencia": "i.name desc"}
 
 
 def _controlo_sql(q, filtro, grupo, armazem, marca=None):
@@ -152,13 +152,13 @@ def _controlo_sql(q, filtro, grupo, armazem, marca=None):
 
 @frappe.whitelist()
 def controlo(q: str = None, filtro: str = "todos", grupo: str = None, armazem: str = None, pagina: int = 1,
-             por_pagina: int = 30, ordem: str = "item_name", marca: str = None):
+             por_pagina: int = 30, ordem: str = "referencia", marca: str = None):
     _ler("Item")
     sql, vals = _controlo_sql(q, filtro, grupo, armazem, marca)
     total = frappe.db.sql(f"select count(*) from ({sql}) t", vals)[0][0]
     por = max(10, min(cint(por_pagina) or 30, 200))
     pag = max(1, cint(pagina))
-    linhas = frappe.db.sql(f"{sql} order by {ORDENS.get(ordem, 'i.item_name')} limit {por} offset {(pag - 1) * por}",
+    linhas = frappe.db.sql(f"{sql} order by {ORDENS.get(ordem, 'i.name')}, i.name limit {por} offset {(pag - 1) * por}",
                            vals, as_dict=True)
     nomes = [l.name for l in linhas]
     precos, eans = _precos(nomes), _eans(nomes)

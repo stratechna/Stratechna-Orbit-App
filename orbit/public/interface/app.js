@@ -5593,7 +5593,7 @@ const StMovimentos = {
 const ErpControloStocks = {
   components: { TmPaginas, StMovimentos },
   setup() {
-    const d = ref(null), r = ref(null), verResumo = ref(true), q = ref(""), qA = ref(""), filtro = ref("todos"), armazem = ref(""), marca = ref(""), pagina = ref(1), ordem = ref("item_name");
+    const d = ref(null), r = ref(null), verResumo = ref(true), q = ref(""), qA = ref(""), filtro = ref("todos"), armazem = ref(""), marca = ref(""), pagina = ref(1), ordem = ref("referencia");
     const aberto = ref(""), verExp = ref(false), verInv = ref(false), verMassa = ref(false), aR = ref(false);
     const carregar = async () => { d.value = await apiSt("controlo", { q: qA.value, filtro: filtro.value, armazem: armazem.value, marca: marca.value, pagina: pagina.value, ordem: ordem.value }); };
     const lerResumo = async (atualizar) => { aR.value = true; try { r.value = await apiSt("resumo", { atualizar: atualizar ? 1 : 0, marca: marca.value, armazem: armazem.value }); } finally { aR.value = false; } };
@@ -5652,7 +5652,7 @@ const ErpControloStocks = {
           <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" :disabled="!exp.cols.length" @click="exportar('csv')">CSV</button><button class="btn" :disabled="!exp.cols.length" @click="exportar('xlsx')">Excel</button><button class="btn prim" :disabled="!exp.cols.length || (d?.total||0) > 5000" @click="exportar('pdf')">PDF</button></div>
         </div></div></div>
       <div class="lm-tabela tm-tab"><table class="st-tab">
-        <thead><tr><th class="ord" @click="ordenar('item_name')">Artigo</th><th class="num ord" @click="ordenar('stock')">Stock</th><th class="num">Custo valorizado</th><th class="num">Preço venda unit.</th>
+        <thead><tr><th><span class="ord" style="cursor:pointer" title="Ordenar pela referência" @click="ordenar('referencia')">Referência{{ ordem==='referencia' ? ' ↑' : ordem==='-referencia' ? ' ↓' : '' }}</span> · <span class="ord" style="cursor:pointer" title="Ordenar pela designação" @click="ordenar('item_name')">Artigo{{ ordem==='item_name' ? ' ↑' : ordem==='-item_name' ? ' ↓' : '' }}</span></th><th class="num ord" @click="ordenar('stock')">Stock</th><th class="num">Custo valorizado</th><th class="num">Preço venda unit.</th>
           <th class="num ord" @click="ordenar('valor')" title="Stock ao custo">Valor existências ⓘ</th><th class="num" title="Stock × preço de venda sem IVA">Valor realizável ⓘ</th></tr></thead>
         <tbody><template v-for="l in (d?.linhas||[])" :key="l.name">
           <tr class="st-art" :class="{aberto: aberto===l.name}" @click="aberto = aberto===l.name ? '' : l.name">
