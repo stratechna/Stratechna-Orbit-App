@@ -45,11 +45,12 @@ def series_da_linha(it) -> list[str]:
 
 def _resumo(it) -> str:
     """O resumo da linha no programa certificado. Regra do Vítor (30-12-2026): nos documentos do Moloni um produto só
-    leva título, referência, marca e medidas — nem descrição nem números de série (esses ficam no documento do Orbit).
+    leva título, referência, marca, medidas e, se o tiver, o número de série — nunca a descrição.
     A marca é a do fabricante; o fornecedor nunca sai. As linhas de serviço mantêm a descrição, que as identifica."""
     a = frappe.db.get_value("Item", it.item_code, "*", as_dict=True) if it.get("item_code") else None
     if a and a.get("is_stock_item"):
-        return resumo_do_produto(a)
+        series = series_da_linha(it)
+        return " · ".join(x for x in (resumo_do_produto(a), "N.º de série: " + ", ".join(series) if series else "") if x)[:200]
     desc = re.sub(r"<[^>]+>", " ", it.get("description") or "")
     desc = re.sub(r"\s+", " ", desc).strip()
     return desc[:200] if desc != (it.get("item_name") or "").strip() else ""
