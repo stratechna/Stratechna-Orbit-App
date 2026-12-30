@@ -210,7 +210,7 @@ doc_events = {
     # 05-11-2026 (DP8): o documento fiscal só nasce no programa certificado (Moloni, …) — inerte sem Ligacao activa
     # 25-11-2026: várias empresas — a marca fica escrita na venda e escolhe a série do programa certificado
     # 24-12-2026 (L3): tipo de documento do Moloni (fatura-recibo, simplificada, nota de débito) — orbit/faturacao/tipos.py
-    "Sales Invoice": {"before_validate": ["orbit.faturacao.tipos.antes_de_validar", "orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
+    "Sales Invoice": {"before_validate": ["orbit.inventario.series_falta.dar_numeros", "orbit.faturacao.tipos.antes_de_validar", "orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
                       "validate": "orbit.faturacao.emissao.validar_fatura",
                       "before_submit": "orbit.faturacao.tipos.antes_de_submeter",
                       "on_submit": ["orbit.faturacao.emissao.ao_submeter_fatura", "orbit.faturacao.tipos.ao_submeter", "orbit.marketing.base_legal.fatura_submetida"],
@@ -254,7 +254,7 @@ doc_events = {
                   "on_change": "orbit.propostas.negocio.ao_mudar",
                   "on_cancel": "orbit.propostas.negocio.ao_mudar"},
     # 25-11-2026: a guia de transporte segue para o programa certificado (código AT)
-    "Delivery Note": {"before_validate": ["orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
+    "Delivery Note": {"before_validate": ["orbit.inventario.series_falta.dar_numeros", "orbit.empresas.antes_de_validar_venda", "orbit.faturacao.emissao.motivo_do_modelo"],
                       "validate": "orbit.faturacao.emissao.validar_guia",
                       "on_submit": "orbit.faturacao.emissao.ao_submeter_guia",
                       "before_cancel": "orbit.faturacao.emissao.antes_de_cancelar_guia",

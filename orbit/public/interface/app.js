@@ -6074,7 +6074,7 @@ const ErpEmitir = {
         if (Math.abs(faltaPag.value) > 0.004) { toast(faltaPag.value > 0 ? "Falta inserir " + moeda(faltaPag.value) + " nos pagamentos" : "Os pagamentos passam o total em " + moeda(-faltaPag.value)); return; } }
       if (notaDebito.value && !doc.value.return_against) { toast("Escolha a fatura associada (Documentos relacionados)"); return; }
       const fm = (doc.value.items || []).find((l) => pedeMotivo(l) && !motivoCodigo(l)); if (fm) { toast("Indique o motivo de isenção de IVA em «" + (fm.item_name || fm.item_code) + "»"); return; }
-      const fs = forn ? null : faltaSerie(); if (fs && !encomenda && (!fatura || doc.value.update_stock)) { toast("Faltam números de série em «" + (fs.item_name || fs.item_code) + "»"); abrirSeries(fs); return; }
+      const fs = forn ? null : faltaSerie(); if (fs && !encomenda) { toast("Faltam números de série em «" + (fs.item_name || fs.item_code) + "»"); abrirSeries(fs); return; }
       if (!confirm(txt)) return;
       if (sujo.value || novo.value) { const g = await gravar(); if (!g || novo.value) return; }
       a.value = true; try { const r = await api("erp.submeter", { doctype: props.dt, name: doc.value.name }, true); doc.value = r.doc; await nextTick(); limpo(); toast((tdoc.value ? tdoc.value[3] : "Documento") + (encomenda || forn ? " finalizada" : " emitida")); await carregar(); } finally { a.value = false; }
@@ -6171,7 +6171,10 @@ const ErpEmitir = {
       if (escolhidos.length && escolhidos.length !== q && confirm(`Escolheu ${escolhidos.length} número(s) de série e a linha tem ${q}. Acertar a quantidade para ${escolhidos.length}?`))
         l.qty = (Number(l.qty) < 0 ? -1 : 1) * escolhidos.length;
       l.serial_no = escolhidos.join("\n"); l.use_serial_batch_fields = 1; ns.value = null; };
-    const faltaSerie = () => (doc.value?.items || []).find((l) => sl.value[l.item_code]?.serie && nSeries(l) !== Math.abs(Number(l.qty) || 0));
+    // 30-12-2026: pedidos também na fatura que não tira stock; a fatura de uma guia não os repete
+    const semNum = (x) => /^SEM-NS-/.test(x), rotSerie = (x) => semNum(x) ? "sem número" : x;
+    const porSemNumero = () => { const e = ns.value.escolhidos; const x = ((sl.value[ns.value.l.item_code] || {}).sem_numero || []).find((y) => !e.includes(y) && !(doc.value?.items || []).some((l) => l !== ns.value.l && seriesDe(l).includes(y))); if (x) e.push(x); else toast("Não há mais unidades sem número neste armazém"); };
+    const faltaSerie = () => (doc.value?.items || []).find((l) => sl.value[l.item_code]?.serie && !doc.value.is_return && !(fatura && (l.dn_detail || l.delivery_note)) && nSeries(l) !== Math.abs(Number(l.qty) || 0));
     const linhaMais = ref({});
     // 23-12-2026 (Vítor): «Entrega e transporte» como no Moloni — a guia tem-no sempre; a fatura quando acompanha a mercadoria
     const temTransp = computed(() => !forn && (!fatura || !!doc.value?.orbit_transporte));
@@ -6309,7 +6312,7 @@ const ErpEmitir = {
     const fazerRecuperar = () => { const x = recuperar.value; if (!x) return; doc.value = x.doc; recuperar.value = null; try { localStorage.removeItem(chaveRasc()); } catch (e) {} toast("Alterações recuperadas"); };
     return { recalcular, PRAZOS, porPrazo, cancelar, mod, abrirDescGlobal, abrirCambio, abrirPreco, calcPreco, abrirDescLinha, aplicarMod, descComercial, sepArt, multi, aMulti, importarMulti, arv, arvIr, abrirArvore, arvMarcar, arvAdicionar,
       novoArt, abrirCriarArtigo, criarArtigo, selL, opcArt, opc, linhasSel, selTodasL, aplicarOpc, agrupar, largar, setArrasta: (l) => { arrasta = l; }, recuperar, esquecerRasc, fazerRecuperar,
-      temTransp, transpDados, transpPreencher, matOutra, usarMoradaDescarga, moradaDescargaSel, matriculasOpcoes, matAtual, matPor, matEscolher, abrirTransp, transpAgora, transpLimpar, CAMPOS_TRANSP, seriesDe, livres, porSerie, tirarSerie, armCurto, iva, ivaDoc, taxaLinha, mudarIva, pedeMotivo, motivoCodigo, porMotivo, ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
+      temTransp, transpDados, transpPreencher, matOutra, usarMoradaDescarga, moradaDescargaSel, matriculasOpcoes, matAtual, matPor, matEscolher, abrirTransp, transpAgora, transpLimpar, CAMPOS_TRANSP, seriesDe, livres, porSerie, tirarSerie, armCurto, iva, ivaDoc, taxaLinha, mudarIva, pedeMotivo, motivoCodigo, porMotivo, ns, nsDisp, nsAlternar, nsLer, nsAplicar, abrirSeries, rotSerie, porSemNumero, devol, linhaMais, sl, nSeries, fatura, doc, novo, sujo, a, aviso, ro, docstatus, marcas, marcaSel, assoc, imp, novaLinha, moeda, remover, gravar, emitir, proforma, converter, receber,
       abrirImportar, tiposImp, listaImp, escolherImp, importar, origens, titulo, pdf, irErp, link, ESTADO_DOC, statusPt, ROT_DT,
       encomenda, campoData, tdoc, voltarLista, forn, faturaF, encF, pc, comDesc, dadosForn, anexoPend, raKey, escolherAnexo, comPag, simplificada, notaDebito, modosPag, np, somaPag, faltaPag, euroPag, inserirPag, rotModoPag };
   },
@@ -6425,11 +6428,11 @@ const ErpEmitir = {
                       <select v-model="l.batch_no" :disabled="ro" @change="l.use_serial_batch_fields=1"><option value="">— escolher —</option><option v-for="b in sl[l.item_code].lotes" :key="b.lote" :value="b.lote">{{ b.lote }}{{ b.validade ? ' · val. ' + b.validade : '' }}</option></select></label></div>
                     <div v-if="sl[l.item_code] && sl[l.item_code].serie" class="sl-campo"><div class="sub" style="font-size:12px">N.º de série <b>{{ nSeries(l) }} de {{ Math.abs(l.qty || 0) }}</b><span class="obrig">*</span></div>
                       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px">
-                        <span v-for="x in seriesDe(l)" :key="x" class="etq">{{ x }}<button v-if="!ro" type="button" class="link" style="margin-left:4px" @click="tirarSerie(l, x)" :aria-label="'Retirar ' + x">×</button></span>
+                        <span v-for="x in seriesDe(l)" :key="x" class="etq">{{ rotSerie(x) }}<button v-if="!ro" type="button" class="link" style="margin-left:4px" @click="tirarSerie(l, x)" :aria-label="'Retirar ' + x">×</button></span>
                         <select v-if="!ro" :aria-label="'Escolher número de série de ' + (l.item_name || l.item_code)" @change="porSerie(l, $event.target.value); $event.target.value=''" style="max-width:260px">
-                          <option value="">{{ livres(l).length ? '+ escolher dos disponíveis (' + livres(l).length + ')' : 'sem números disponíveis' }}</option>
+                          <option value="">{{ livres(l).length ? '+ escolher dos disponíveis (' + livres(l).length + ')' : ((sl[l.item_code].sem_numero || []).length ? 'por registar: escreva o número' : 'sem números disponíveis') }}</option>
                           <option v-for="x in livres(l)" :key="x" :value="x">{{ x }}{{ (sl[l.item_code].armazens||{})[x] ? ' · ' + armCurto(sl[l.item_code].armazens[x]) : '' }}</option></select>
-                        <button v-if="!ro" type="button" class="link" @click.prevent="abrirSeries(l)">ler com o leitor…</button></div></div>
+                        <button v-if="!ro" type="button" class="link" @click.prevent="abrirSeries(l)">escrever ou ler com o leitor…</button></div></div>
                     <div v-if="pedeMotivo(l)" class="sl-campo"><label>Motivo de isenção de IVA<span class="obrig">*</span>
                       <select :value="motivoCodigo(l)" :disabled="ro" @change="porMotivo(l, $event.target.value)" style="max-width:100%"><option value="">— escolher —</option><option v-for="m in iva.motivos" :key="m.codigo" :value="m.codigo">{{ m.codigo }} — {{ m.texto }}</option></select></label></div></td>
                   <td style="text-align:right;vertical-align:top"><input type="number" min="0" step="any" v-model.number="l.qty" :disabled="ro" style="width:80px;text-align:right"><div class="sub" style="font-size:11px">{{ l.uom === 'Nos' ? 'Un' : (l.uom || '') }}</div></td>
@@ -6545,13 +6548,14 @@ const ErpEmitir = {
       <div style="display:flex;flex-direction:column;gap:10px;padding-top:6px">
         <div class="sub">A linha tem <b>{{ Math.abs(ns.l.qty || 0) }}</b> unidade(s); escolhidos <b>{{ ns.escolhidos.length }}</b>. Escolha dos disponíveis ou leia o código com o leitor.</div>
         <label class="erp-campo"><span>Ler ou escrever um número</span><input v-model="ns.ler" autofocus placeholder="Leia com o leitor ou escreva e carregue em Enter" @keydown.enter.prevent="nsLer"></label>
-        <div v-if="ns.escolhidos.length" style="display:flex;flex-wrap:wrap;gap:6px"><span v-for="x in ns.escolhidos" :key="x" class="etq">{{ x }} <button type="button" class="link" @click="nsAlternar(x)" :aria-label="'Retirar ' + x">×</button></span></div>
+        <div v-if="ns.escolhidos.length" style="display:flex;flex-wrap:wrap;gap:6px"><span v-for="x in ns.escolhidos" :key="x" class="etq">{{ rotSerie(x) }} <button type="button" class="link" @click="nsAlternar(x)" :aria-label="'Retirar ' + x">×</button></span></div>
         <template v-if="(sl[ns.l.item_code] || {}).series && sl[ns.l.item_code].series.length">
           <input v-model="ns.filtro" placeholder="Filtrar os disponíveis no armazém…">
           <div style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px">
             <label v-for="x in nsDisp" :key="x" style="display:flex;gap:8px;align-items:center;padding:3px 0;font-size:13px"><input type="checkbox" :checked="ns.escolhidos.includes(x)" @change="nsAlternar(x)">{{ x }}</label>
             <div v-if="!nsDisp.length" class="sub" style="font-size:13px">Nenhum disponível com esse filtro.</div></div></template>
-        <div v-else class="sub" style="font-size:13px">Não há números de série deste artigo disponíveis no armazém; escreva-os ou leia-os.</div>
+        <div v-else-if="!((sl[ns.l.item_code] || {}).sem_numero || []).length" class="sub" style="font-size:13px">Não há números de série deste artigo disponíveis no armazém; escreva-os ou leia-os.</div>
+        <div v-if="((sl[ns.l.item_code] || {}).sem_numero || []).length" class="sub" style="font-size:13px"><b>{{ sl[ns.l.item_code].sem_numero.length }}</b> unidade(s) em armazém ainda sem número registado: escreva o que está na chapa do aparelho. <button type="button" class="link" @click="porSemNumero">O aparelho não tem número</button></div>
         <div class="reg-botoes"><button type="button" class="btn prim" @click="nsAplicar">Aplicar</button></div>
       </div></div></div>
     <div v-if="imp" class="modal-fundo" @click.self="imp=null"><div class="modal" style="max-width:860px">

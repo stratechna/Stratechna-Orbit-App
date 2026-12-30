@@ -49,7 +49,8 @@ def _resumo(it) -> str:
     A marca é a do fabricante; o fornecedor nunca sai. As linhas de serviço mantêm a descrição, que as identifica."""
     a = frappe.db.get_value("Item", it.item_code, "*", as_dict=True) if it.get("item_code") else None
     if a and a.get("is_stock_item"):
-        series = series_da_linha(it)
+        from orbit.inventario.series_falta import provisorio
+        series = [n for n in series_da_linha(it) if not provisorio(n)]
         return " · ".join(x for x in (resumo_do_produto(a), "N.º de série: " + ", ".join(series) if series else "") if x)[:200]
     desc = re.sub(r"<[^>]+>", " ", it.get("description") or "")
     desc = re.sub(r"\s+", " ", desc).strip()

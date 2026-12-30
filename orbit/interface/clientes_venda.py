@@ -250,6 +250,7 @@ def serie_lote(codigos: str, armazem: str = None):
     lista = [c for c in frappe.parse_json(codigos or "[]") if c][:200]
     if not lista:
         return {}
+    from orbit.inventario.series_falta import provisorio
     out = {}
     for it in frappe.get_all("Item", filters={"name": ["in", lista]}, fields=["name", "has_serial_no", "has_batch_no"]):
         if not (it.has_serial_no or it.has_batch_no):
@@ -263,7 +264,8 @@ def serie_lote(codigos: str, armazem: str = None):
             if armazem:
                 f["warehouse"] = armazem
             sn = frappe.get_all("Serial No", filters=f, fields=["name", "warehouse"], order_by="creation asc", limit=200)
-            x["series"] = [s.name for s in sn]
+            x["series"] = [s.name for s in sn if not provisorio(s.name)]
+            x["sem_numero"] = [s.name for s in sn if provisorio(s.name)]   # 30-12-2026: unidades cujo número se pede ao emitir
             x["armazens"] = {s.name: s.warehouse or "" for s in sn}   # 23-12-2026: a linha segue o armazém do número
         out[it.name] = x
     return out

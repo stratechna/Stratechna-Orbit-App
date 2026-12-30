@@ -326,6 +326,8 @@ def submeter(doctype: str, name: str):
     _guarda()
     d = frappe.get_doc(doctype, name)
     d.check_permission("submit")
+    from orbit.inventario.series_falta import exigir
+    exigir(d)   # 30-12-2026: os números de série em falta pedem-se antes de emitir
     d.submit()
     return {"doc": d.as_dict()}
 
