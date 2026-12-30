@@ -53,7 +53,7 @@ OMISSAO = {"artigos": ["referencia", "designacao", "pvp"], "clientes": ["nome", 
            "fornecedores": ["nome", "nif", "localidade", "telefone", "email"]}
 RESERVADOS = ("custo", "valor_stock")   # só a quem vê as compras
 ESCOLHAS = {"stock": ("todos", "com", "sem"), "preco": ("todos", "com", "sem"), "divida": ("todos", "com", "sem"),
-            "orientacao": ("auto", "vertical", "horizontal")}
+            "orientacao": ("auto", "vertical", "compacta", "horizontal")}
 # entradas a sério: recepções, compras com stock, entradas de inventário e acertos positivos
 ENTRADAS = """from `tabStock Ledger Entry` s left join `tabStock Entry` e on s.voucher_type='Stock Entry' and e.name=s.voucher_no
     where s.is_cancelled=0 and s.actual_qty>0 and (s.voucher_type in ('Purchase Receipt','Purchase Invoice','Stock Reconciliation')
@@ -340,24 +340,43 @@ def _logo(marca):
     return (dados.encode() if isinstance(dados, str) else dados), (mimetypes.guess_type(url)[0] or "image/png")
 
 
+def _larguras(cs, regs):
+    """A largura de cada coluna pelo que lá está escrito, em caracteres: os números cabem numa linha, os textos podem
+    partir-se entre palavras, e uma coluna com poucos dados não rouba espaço às outras."""
+    out = {}
+    for k, x in cs.items():
+        vs = [texto(r[k], x[1]) for r in regs]
+        cab = max(len(p) for p in x[0].split()) + 1
+        if x[1] in "nmpd":
+            out[k] = max([cab] + [len(v) for v in vs])
+            continue
+        ls = sorted(len(v) for v in vs if v)
+        palavra = sorted(max(len(p) for p in v.split()) for v in vs if v.strip())
+        tipico = ls[int(len(ls) * 0.9)] if ls else 0
+        out[k] = max(cab, palavra[int(len(palavra) * 0.98)] if palavra else 0, min(tipico, 46))
+    return {k: v + 2 for k, v in out.items()}
+
+
 def _pdf(tipo, c, regs):
     from frappe.utils.pdf import get_pdf
     cs = {k: CAMPOS[tipo][k] for k in c["campos"]}
-    peso = sum(x[2] for x in cs.values())
-    deitado = c["orientacao"] == "horizontal" or (c["orientacao"] == "auto" and peso > 95)
+    larg = _larguras(cs, regs)
+    peso = sum(larg.values())
+    deitado = c["orientacao"] == "horizontal" or (c["orientacao"] == "auto" and peso > 150)
+    letra, folga = (7.4, "2px 3px") if c["orientacao"] == "compacta" else (9, "4px")
     cor = (frappe.db.get_value("Brand", c["logo"], "orbit_cor") if c["logo"] else "") or "#1f2328"
     lg = _logo(c["logo"])
     logo = f'<img src="data:{lg[1]};base64,{base64.b64encode(lg[0]).decode()}" style="max-height:44px;max-width:190px">' if lg else \
         f'<b style="font-size:17px">{_esc(c["logo"])}</b>'
     alinha = lambda t: ' class="n"' if t in "nmp" else ""   # noqa: E731
-    cab = "".join(f'<th style="width:{x[2] * 100 / peso:.1f}%"{alinha(x[1])}>{_esc(x[0])}</th>' for x in cs.values())
+    cab = "".join(f'<th style="width:{larg[k] * 100 / peso:.1f}%"{alinha(x[1])}>{_esc(x[0])}</th>' for k, x in cs.items())
     corpo = "".join("<tr>" + "".join(f"<td{alinha(x[1])}>{_esc(texto(r[k], x[1]))}</td>" for k, x in cs.items()) + "</tr>" for r in regs)
     base = "font-family:'DejaVu Sans',sans-serif;color:#1f2328;"
     html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    body{{{base}font-size:9px;margin:0}} table.l{{width:100%;border-collapse:collapse;table-layout:fixed}}
+    body{{{base}font-size:{letra}px;margin:0}} table.l{{width:100%;border-collapse:collapse;table-layout:fixed}}
     table.l thead{{display:table-header-group}} table.l tr{{page-break-inside:avoid}}
-    table.l th{{text-align:left;font-size:8.5px;background:#f1f3f6;border-bottom:1.5px solid {_esc(cor)};padding:5px 4px;vertical-align:bottom}}
-    table.l td{{border-bottom:1px solid #e3e7ec;padding:4px;vertical-align:top;word-wrap:break-word;overflow-wrap:break-word}}
+    table.l th{{text-align:left;font-size:{letra - 0.4}px;background:#f1f3f6;border-bottom:1.5px solid {_esc(cor)};padding:5px 4px;vertical-align:bottom}}
+    table.l td{{border-bottom:1px solid #e3e7ec;padding:{folga};vertical-align:top;word-wrap:break-word;overflow-wrap:break-word}}
     table.l td.n,table.l th.n{{text-align:right}} table.l td.n{{white-space:nowrap}}
     </style></head><body>
     <div id="header-html"><table style="width:100%;border-collapse:collapse;{base}"><tr>

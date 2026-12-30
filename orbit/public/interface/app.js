@@ -5435,7 +5435,7 @@ const ErpListagens = {
     <aside class="tm-lado"><h3>Tirar a listagem</h3>
       <label>Título<input v-model="c.titulo" :placeholder="'Listagem de '+tipo"></label>
       <label>Logótipo<select v-model="c.logo"><option v-for="m in o.logos" :key="m" :value="m">{{ m }}</option><option value="">Sem logótipo</option></select></label>
-      <label>Página do PDF<select v-model="c.orientacao"><option value="auto">Automática</option><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
+      <label>Página do PDF<select v-model="c.orientacao"><option value="auto">Automática</option><option value="vertical">Vertical</option><option value="compacta">Vertical compacta (letra mais pequena)</option><option value="horizontal">Horizontal</option></select></label>
       <button class="btn prim bloco" @click="gerar('pdf')">PDF</button><button class="btn escuro bloco" @click="gerar('xlsx')">Excel</button>
       <h3>Listagens guardadas</h3>
       <select v-model="escolhido" @change="aplicar" aria-label="Listagem guardada"><option value="">Escolher…</option><option v-for="(m, i) in o.modelos" :key="i" :value="i">{{ m.nome }}{{ m.equipa ? ' (equipa)' : '' }}</option></select>
