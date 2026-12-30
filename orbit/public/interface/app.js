@@ -7995,12 +7995,12 @@ const ErpAtExportacoes = {
       <p v-if="!d.stock" class="sub">Sem acesso ao stock.</p>
       <template v-else>
         <h3>Inventário sem valorização <span class="sub">V1_02</span></h3>
-        <div class="cs-datas"><span>Data de fim</span> <input type="date" v-model="fim1"> <button class="btn" @click="inv('csv', 0)">Formato CSV</button> <button class="btn" @click="inv('xml', 0)">Formato XML</button></div>
+        <div class="cs-datas"><span>Data de fim</span> <input type="date" v-model="fim1"> <button class="btn prim" @click="inv('pdf', 0)">PDF</button> <button class="btn" @click="inv('xlsx', 0)">Excel</button> <span class="sub" style="margin-left:10px">Para a AT:</span> <button class="btn" @click="inv('csv', 0)">Formato CSV</button> <button class="btn" @click="inv('xml', 0)">Formato XML</button></div>
         <h3 style="margin-top:18px">Inventário valorizado <span class="sub">V2_01</span></h3>
         <div class="cs-datas"><span>Método de custeio</span> <label><input type="radio" value="FIFO" :checked="metodo==='FIFO'" disabled> FIFO</label> <label><input type="radio" value="CMP" :checked="metodo==='CMP'" disabled> CMP</label>
           <span class="sub">(o das Definições de stock)</span></div>
-        <div class="cs-datas" style="margin-top:6px"><span>Data de fim</span> <input type="date" v-model="fim2"> <button class="btn" @click="inv('csv', 1)">Formato CSV</button> <button class="btn" @click="inv('xml', 1)">Formato XML</button></div>
-        <p class="sub" style="margin-top:12px">O ficheiro sai do stock do Orbit a essa data, com o NIF da empresa, e é carregado no Portal das Finanças. Não é enviado a lado nenhum.</p></template></div>
+        <div class="cs-datas" style="margin-top:6px"><span>Data de fim</span> <input type="date" v-model="fim2"> <button class="btn prim" @click="inv('pdf', 1)">PDF</button> <button class="btn" @click="inv('xlsx', 1)">Excel</button> <span class="sub" style="margin-left:10px">Para a AT:</span> <button class="btn" @click="inv('csv', 1)">Formato CSV</button> <button class="btn" @click="inv('xml', 1)">Formato XML</button></div>
+        <p class="sub" style="margin-top:12px">O PDF e o Excel são para ler, imprimir e arquivar. O CSV e o XML são os ficheiros que se carregam no Portal das Finanças. Saem todos do stock do Orbit a essa data, com o NIF da empresa; nada é enviado.</p></template></div>
   </div></div>`,
 };
 

@@ -682,6 +682,7 @@ def _folha_dados(warehouse: str = "", com_zeros: int = 0, marca: str = "") -> di
     armazém — Código, Designação, Quantidade, Armazém — e a coluna Contagem fica em branco para quem conta.
     Por marca do negócio (Item.brand; a JF conta a Arnox à parte). Sem armazém: todos os que a pessoa vê.
     Só artigos com stock, salvo com_zeros (os que já tiveram movimento)."""
+    from orbit.inventario.series_falta import provisorio
     _guarda()
     if not frappe.has_permission("Bin", "read"):
         frappe.throw(_("Sem acesso ao stock."), frappe.PermissionError)
@@ -724,7 +725,8 @@ def _folha_dados(warehouse: str = "", com_zeros: int = 0, marca: str = "") -> di
         resto = b.actual_qty
         if it.has_serial_no:
             for sn in sorted(series.get((b.item_code, b.warehouse), [])):
-                linhas.append({**base, "serie": sn, "qtd": 1})
+                # 30-12-2026: «SEM-NS-…» é uma marca interna (series_falta.py) — nas folhas fica em branco, para escrever o número
+                linhas.append({**base, "qtd": 1, **({"sem_numero": 1} if provisorio(sn) else {"serie": sn})})
                 resto -= 1
             if resto > 0:   # stock sem número de série registado: conta-se por quantidade
                 linhas.append({**base, "qtd": resto, "sem_serie": 1})
@@ -760,10 +762,11 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
     f = _folha_dados(warehouse, com_zeros, marca)
     num = lambda v: f"{(v or 0):,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")  # noqa: E731
     qtd = lambda x: f'{num(x["qtd"])}{(" " + esc(x["unidade"])) if x["unidade"] else ""}'  # noqa: E731
-    com_sn = [x for x in f["linhas"] if x["serie"]]
-    por_qtd = [x for x in f["linhas"] if not x["serie"]]
+    com_sn = [x for x in f["linhas"] if x["serie"] or x.get("sem_numero")]
+    por_qtd = [x for x in f["linhas"] if not (x["serie"] or x.get("sem_numero"))]
+    VAZIO = '<div style="border-bottom:1px solid #161a1d;height:11pt">&nbsp;</div>'   # por escrever à mão
     corpo_sn = "".join(
-        f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}</td><td class="sn">{esc(x["serie"])}</td>'
+        f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}</td><td class="sn">{esc(x["serie"]) or VAZIO}</td>'
         f'<td class="a">{esc(x["armazem_nome"])}</td><td class="caixa">&#9744;</td><td class="obs">&nbsp;</td></tr>' for x in com_sn)
     corpo_qtd = "".join(
         f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}'
@@ -771,7 +774,7 @@ def folha_contagem_pdf(warehouse: str = "", com_zeros: int = 0, marca: str = "")
         f'<td class="n">{qtd(x)}</td><td class="a">{esc(x["armazem_nome"])}</td><td class="cont">&nbsp;</td></tr>' for x in por_qtd)
     blocos = ""
     if com_sn:
-        blocos += (f'<h2>Artigos com número de série <span>({len(com_sn)} — confirme cada número; se não for o mesmo, '
+        blocos += (f'<h2>Artigos com número de série <span>({len(com_sn)} — confirme cada número; se faltar ou não for o mesmo, '
                    f'escreva o que encontrou)</span></h2><table class="fixa"><colgroup><col style="width:17mm"><col>'
                    f'<col style="width:44mm"><col style="width:27mm"><col style="width:10mm"><col style="width:25mm"></colgroup><thead><tr><th>Código</th><th>Designação</th>'
                    f'<th>N.º de série</th><th>Armazém</th><th class="caixa">OK</th><th>Observações</th></tr></thead>'
@@ -826,10 +829,11 @@ def inventario_pdf(warehouse: str = "", marca: str = "", com_valores: int = 1, c
     # juntar os números de série na linha do artigo × armazém
     grupos: dict = {}
     for x in f["linhas"]:
-        g = grupos.setdefault((x["codigo"], x["armazem"]), {**x, "qtd": 0, "series": []})
+        g = grupos.setdefault((x["codigo"], x["armazem"]), {**x, "qtd": 0, "series": [], "falta": 0})
         g["qtd"] += x["qtd"] or 0
         if x["serie"]:
             g["series"].append(x["serie"])
+        g["falta"] += 1 if x.get("sem_numero") else 0
     linhas = sorted(grupos.values(), key=lambda x: (x["codigo"], x["armazem"]))
     taxa = {}
     if valores and linhas:
@@ -854,7 +858,10 @@ def inventario_pdf(warehouse: str = "", marca: str = "", com_valores: int = 1, c
         if x["qtd"] and valor:
             unit = valor / x["qtd"]
         total_qtd += x["qtd"]; total_valor += valor
-        series = f'<div class="sn">{esc(", ".join(x["series"]))}</div>' if x["series"] else ""
+        nota = [", ".join(x["series"])] if x["series"] else []
+        if x["falta"]:
+            nota.append("sem n.º de série" if x["falta"] == 1 and not x["series"] else f'{x["falta"]} sem n.º de série')
+        series = f'<div class="sn">{esc(" · ".join(nota))}</div>' if nota else ""
         corpo += (f'<tr><td class="c">{esc(x["codigo"])}</td><td>{esc(x["designacao"])}{series}</td>'
                   f'<td class="n">{num(x["qtd"])}{(" " + esc(x["unidade"])) if x["unidade"] else ""}</td>'
                   f'<td class="a">{esc(x["armazem_nome"])}</td>'
@@ -957,6 +964,12 @@ def inventario_at(empresa: str, data_fim: str = "", formato: str = "xml", valori
         frappe.throw(_("A empresa não tem NIF na ficha (Definições › Empresas)."))
     data_fim = str(frappe.utils.getdate(data_fim or f"{frappe.utils.getdate().year - (1 if frappe.utils.getdate().month == 1 else 0)}-12-31"))
     v = "2_01" if int(valorizado or 0) else "1_02"
+    if (formato or "").lower() in ("pdf", "xlsx"):   # 30-12-2026: o mesmo inventário para ler e imprimir
+        from orbit.interface import inventario_mapa as IM
+        frappe.local.response.filecontent = (IM.pdf if formato.lower() == "pdf" else IM.excel)(empresa, nif, data_fim, v == "2_01")
+        frappe.local.response.filename = f"inventario-{nif}-{data_fim}{'-valorizado' if v == '2_01' else ''}.{formato.lower()}"
+        frappe.local.response.type = "download"
+        return
     linhas = _inv_at_linhas(empresa, data_fim)
     dec = lambda n, sep: (f"{n:.3f}".rstrip("0").rstrip(".") if n != int(n) else str(int(n))).replace(".", sep)  # noqa: E731
     val = lambda n, sep: f"{n:.2f}".replace(".", sep)  # noqa: E731
