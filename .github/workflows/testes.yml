@@ -72,6 +72,9 @@ jobs:
       - name: Notas do Desk e Wiki dos clientes
         working-directory: bench
         run: bench --site teste.local run-tests --app orbit --module orbit.test_conhecimento
+      - name: Fecho das tarefas e avisos ao apagar
+        working-directory: bench
+        run: bench --site teste.local run-tests --app orbit --module orbit.test_fecho_e_avisos
       - name: Testes
         working-directory: bench
         run: bench --site teste.local run-tests --app orbit --module orbit.marketing.test_marketing

@@ -50,3 +50,28 @@ def fechar(doctype: str, nome: str) -> int:
         td.save(ignore_permissions=True)   # ToDo.on_update tira a pessoa do _assign do registo
         n += 1
     return n
+
+
+# ── Regras de atribuição do Desk ─────────────────────────────────────────────────────────────────────
+# 30-12-2026: as regras que o Helpdesk cria por equipa nascem sem condição de fecho. Sem ela, o Frappe corre depois
+# deste módulo (`assignment_rule.apply`) e reabre o ToDo que se acabou de fechar. Com ela, o ToDo fica fechado
+# enquanto o ticket estiver resolvido, e volta a abrir se o ticket for reaberto.
+FECHO_TICKET = 'status_category == "Resolved"'
+
+
+def regra_antes(doc, method=None):
+    """Assignment Rule validate: uma equipa nova já nasce com a condição de fecho (uma escrita à mão fica)."""
+    if doc.document_type == "HD Ticket" and not (doc.close_condition or "").strip():
+        doc.close_condition = FECHO_TICKET
+
+
+def garantir():
+    """after_migrate: as regras do Desk que já existiam."""
+    if not frappe.db.exists("DocType", "HD Ticket"):
+        return
+    for n in frappe.get_all("Assignment Rule", filters={"document_type": "HD Ticket"}, pluck="name"):
+        r = frappe.get_doc("Assignment Rule", n)
+        if not (r.close_condition or "").strip():
+            r.db_set("close_condition", FECHO_TICKET, update_modified=False)
+            r.clear_cache()
+            frappe.clear_document_cache("Assignment Rule", n)

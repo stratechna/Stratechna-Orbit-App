@@ -91,7 +91,7 @@ _FATURACAO = ["orbit.faturacao.instalar.garantir", "orbit.faturacao.ecovalor.gar
 _BOOKING = ["orbit.booking.garantir"]   # O1/I1, 06-11-2026: negócio do CRM ligado à marcação do Booking
 # 10-11-2026: propostas comerciais por cima do Orçamento (orbit/propostas; docs/PLANO-PROPOSTAS-ORBIT.md)
 _PROPOSTAS = ["orbit.propostas.instalar.garantir", "orbit.propostas.versoes.garantir_indices", "orbit.marcas_artigos.garantir", "orbit.inventario.campos.garantir", "orbit.propostas.servicos.garantir", "orbit.propostas.subscricao.garantir", "orbit.inventario.encomendas.garantir", "orbit.inventario.encomendas_loja.garantir", "orbit.inventario.armazens.instalar"]
-after_migrate = _FATURACAO + _BOOKING + _PROPOSTAS + _POR_DE_PE + _MARKETING + _MARCACAO + _CAIXAS + _ORGANIZACAO + _MIGRACAO + _ENTRADA + _LINGUA + _EMAILS_CRM + _INTERFACE + _NOTAS + ["orbit.generos.acertar", "orbit.notificacoes_pt.acertar", "orbit.territorios.acertar", "orbit.listas_pt.acertar", "orbit.configuracao_pt.acertar", "orbit.sem_avisos_versao.acertar", "orbit.compras.preparar.tudo", "orbit.compras.rascunho.garantir_campos", "orbit.snc.arrumar_novas", "orbit.empresas.garantir", "orbit.desk_suporte.garantir", "orbit.empresas.contabilidade_inicial", "orbit.interface.emitir.garantir", "orbit.interface.emitir.garantir_proforma", "orbit.faturacao.sincronizacao.garantir", "orbit.interface.tabelas.garantir", "orbit.interface.stocks.garantir", "orbit.interface.configuracoes.garantir", "orbit.mensagens_pt.acertar"]
+after_migrate = _FATURACAO + _BOOKING + _PROPOSTAS + _POR_DE_PE + _MARKETING + _MARCACAO + _CAIXAS + _ORGANIZACAO + _MIGRACAO + _ENTRADA + _LINGUA + _EMAILS_CRM + _INTERFACE + _NOTAS + ["orbit.generos.acertar", "orbit.notificacoes_pt.acertar", "orbit.territorios.acertar", "orbit.listas_pt.acertar", "orbit.configuracao_pt.acertar", "orbit.sem_avisos_versao.acertar", "orbit.compras.preparar.tudo", "orbit.compras.rascunho.garantir_campos", "orbit.snc.arrumar_novas", "orbit.empresas.garantir", "orbit.desk_suporte.garantir", "orbit.todos_fecho.garantir", "orbit.empresas.contabilidade_inicial", "orbit.interface.emitir.garantir", "orbit.interface.emitir.garantir_proforma", "orbit.faturacao.sincronizacao.garantir", "orbit.interface.tabelas.garantir", "orbit.interface.stocks.garantir", "orbit.interface.configuracoes.garantir", "orbit.mensagens_pt.acertar"]
 after_install = _POR_DE_PE + _MARKETING + _MARCACAO + _ORGANIZACAO + ["orbit.remetentes.garantir"] + _LINGUA + _NOTAS + ["orbit.generos.acertar", "orbit.notificacoes_pt.acertar", "orbit.territorios.acertar", "orbit.listas_pt.acertar", "orbit.configuracao_pt.acertar", "orbit.sem_avisos_versao.acertar"]
 
 # Email marketing: a saída das campanhas corre ao minuto (o ritmo por hora
@@ -163,6 +163,8 @@ doc_events = {
                   "on_update": "orbit.interface.desk.ticket_gravado",
                   # 09-12-2026 (F6): confirmação de pedido recebido na língua do cliente (orbit/desk_avisos.py)
                   "after_insert": ["orbit.desk_avisos.ao_criar_ticket", "orbit.desk_suporte.atribuir"]},
+    # 30-12-2026: regra de equipa do Desk sem condição de fecho reabria o ToDo do ticket fechado (orbit/todos_fecho.py)
+    "Assignment Rule": {"validate": "orbit.todos_fecho.regra_antes"},
     # 30-12-2026: «Notas do Desk» — só para a equipa, nunca publicadas (orbit/interface/conhecimento.py)
     "HD Article": {"validate": "orbit.interface.conhecimento.nunca_publicar"},
     # 23-11-2026: a @menção também vai para o telemóvel (Orbit instalado como app; orbit/interface/push.py)
@@ -316,6 +318,12 @@ for _dt in ("CRM Deal", "CRM Lead", "CRM Task", "Task", "HD Ticket"):
     _ev = doc_events.setdefault(_dt, {})
     _on = _ev.get("on_update") or []
     _ev["on_update"] = ([_on] if isinstance(_on, str) else list(_on)) + ["orbit.todos_fecho.ao_gravar"]
+
+# 30-12-2026: os avisos de um registo saem com ele; o «CRM Notification» impedia de o apagar (orbit/avisos_apagar.py)
+for _dt in ("CRM Lead", "CRM Deal", "CRM Organization", "CRM Task", "FCRM Note", "Contact", "HD Ticket"):
+    _ev = doc_events.setdefault(_dt, {})
+    _ot = _ev.get("on_trash") or []
+    _ev["on_trash"] = ([_ot] if isinstance(_ot, str) else list(_ot)) + ["orbit.avisos_apagar.ao_apagar"]
 
 # 16-12-2026: nomes, empresas e moradas com maiúscula só no início de cada palavra, também o que se escreve
 # directamente no Orbit (orbit/capitalizar.py; o portal usa a mesma regra em app/capitalizar.py)
