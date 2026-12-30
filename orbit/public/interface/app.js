@@ -5057,6 +5057,7 @@ const ErpEntidades = {
       <aside class="tm-lado"><h3>Atalhos</h3>
         <a v-if="!inativos" href="" @click.prevent="verInativos(true)">Ver Inativos</a><a v-else href="" @click.prevent="verInativos(false)">Ver Ativos</a>
         <a :href="'#/erp-l/'+(cli ? 'Customer' : 'Supplier')">Lista do ERP (todos os campos e filtros)</a>
+        <a :href="'#/listagens/'+(cli ? 'clientes' : 'fornecedores')">Listagem com campos à escolha</a>
         <a href="#/importacoes">Importar {{ cli ? 'clientes' : 'fornecedores' }}</a></aside>
     </div></div>`,
 };
@@ -5266,7 +5267,7 @@ const ErpCategorias = {
       <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d.total" :por="d.por_pagina" @ir="ir"/></div>
     </div>
     <aside class="tm-lado"><h3>Importar Artigos</h3><a href="#/importacoes">- Formato CSV</a><a href="#/importacoes">- Formato SAFT</a>
-      <h3>Exportar Listagem</h3><select v-model="expo" aria-label="O que exportar"><option value="artigos">Listagem de artigos</option><option value="categorias">Listagem de categorias</option></select>
+      <h3>Exportar Listagem</h3><a href="#/listagens/artigos">Listagem com campos à escolha</a><select v-model="expo" aria-label="O que exportar"><option value="artigos">Listagem de artigos</option><option value="categorias">Listagem de categorias</option></select>
       <div class="sub tm-dica">Escolha as informações que deseja exportar</div>
       <button class="btn escuro bloco" @click="exportar('pdf')">Exportar PDF</button><button class="btn escuro bloco" @click="exportar('csv')">Exportar CSV</button>
       <h3>Exportar Fichas de Artigos</h3><div class="sub tm-dica">Todas as fichas dos artigos ativos, com preço e resumo</div><button class="btn escuro bloco" @click="fichas">Exportar PDF</button></aside>
@@ -5324,12 +5325,94 @@ const ErpArtigosCategoria = {
       <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d.total" :por="d.por_pagina" @ir="ir"/>
         <div class="tm-bts"><button class="btn escuro" @click="alternar">{{ inativos ? 'Ver Ativos' : 'Ver Inativos' }}</button><button v-if="d.pode.criar" class="btn prim" @click="novo">Adicionar Artigo</button><button class="btn" :disabled="!sel.length" @click="eliminar">Eliminar</button></div></div>
     </div>
-    <aside class="tm-lado"><h3>Exportar Listagem</h3><select v-model="expo" aria-label="O que exportar"><option value="artigos">Artigos desta categoria</option><option value="categorias">Listagem de categorias</option></select>
+    <aside class="tm-lado"><h3>Exportar Listagem</h3><a href="#/listagens/artigos">Listagem com campos à escolha</a><select v-model="expo" aria-label="O que exportar"><option value="artigos">Artigos desta categoria</option><option value="categorias">Listagem de categorias</option></select>
       <div class="sub tm-dica">Escolha as informações que deseja exportar</div>
       <button class="btn escuro bloco" @click="exportar('pdf')">Exportar PDF</button><button class="btn escuro bloco" @click="exportar('csv')">Exportar CSV</button>
       <h3>Exportar Fichas de Artigos</h3><div class="sub tm-dica">As fichas dos artigos ativos desta categoria</div><button class="btn escuro bloco" @click="fichas">Exportar PDF</button>
       <h3>Atalhos</h3><a href="#/importacoes">Importar artigos</a><a :href="'#/categorias'">Categorias de artigos</a></aside>
     </div></div><div v-else class="pad sub">A carregar…</div>`,
+};
+
+// Listagens parametrizáveis (30-12-2026): artigos, clientes e fornecedores com os campos, os filtros e o logótipo à
+// escolha, em PDF ou Excel. Servidor: orbit/interface/listagens.py.
+const LS_TIPOS = [["artigos", "Artigos"], ["clientes", "Clientes"], ["fornecedores", "Fornecedores"]];
+const ErpListagens = {
+  components: { ErpLigacao },
+  props: ["tipo"],
+  setup(props) {
+    const tipo = LS_TIPOS.some((x) => x[0] === props.tipo) ? props.tipo : "artigos";
+    const apiL = (m, a = {}, post = false) => api("listagens." + m, { tipo, ...a }, post);
+    const base = () => ({ campos: [], titulo: "", logo: "", q: "", marcas: [], categoria: "", armazem: "", zonas: [], inativos: 0, stock: "todos", preco: "todos",
+      divida: "todos", de: "", ate: "", ordem: "", desc: 0, orientacao: "auto" });
+    const o = ref(null), c = ref(base()), pr = ref(null), a = ref(false), erro = ref(""), nome = ref(""), equipa = ref(false), escolhido = ref("");
+    let pedido = 0, tp;
+    const cfg = () => JSON.stringify(c.value);
+    const ver = async () => { const n = ++pedido; a.value = true; erro.value = "";
+      try { const r = await apiL("previa", { config: cfg() }); if (n === pedido) pr.value = r; }
+      catch (e) { if (n === pedido) { erro.value = e.message || "Não foi possível obter a listagem."; pr.value = null; } }
+      finally { if (n === pedido) a.value = false; } };
+    onMounted(async () => { o.value = await apiL("opcoes"); c.value = { ...base(), campos: o.value.omissao.slice(), logo: o.value.logos[0] || "" };
+      watch(c, () => { clearTimeout(tp); tp = setTimeout(ver, 350); }, { deep: true }); ver(); });
+    onUnmounted(() => clearTimeout(tp));
+    const rot = (k) => (o.value.campos.find((x) => x.k === k) || {}).r || k;
+    const livres = computed(() => (o.value?.campos || []).filter((x) => !c.value.campos.includes(x.k)));
+    const juntar = (k) => c.value.campos.push(k);
+    const tirar = (k) => { if (c.value.campos.length > 1) c.value.campos = c.value.campos.filter((x) => x !== k); else toast("A listagem precisa de pelo menos um campo"); };
+    const mover = (i, d) => { const l = c.value.campos.slice(), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; c.value.campos = l; };
+    // uma só marca escolhida leva o logótipo dela
+    const marca = (m) => { const l = c.value.marcas.includes(m) ? c.value.marcas.filter((x) => x !== m) : c.value.marcas.concat(m); c.value.marcas = l;
+      if (l.length === 1 && o.value.logos.includes(l[0])) c.value.logo = l[0]; };
+    const gerar = (formato) => { if (formato === "pdf" && pr.value && pr.value.total > o.value.max_pdf) { toast(`O PDF vai até ${o.value.max_pdf} registos: use o Excel ou aperte os filtros`); return; }
+      window.open("/api/method/orbit.interface.listagens.gerar?" + new URLSearchParams({ tipo, formato, config: cfg() }).toString(), "_blank"); };
+    const aplicar = () => { const m = o.value.modelos[escolhido.value]; if (!m) return; c.value = { ...base(), ...JSON.parse(JSON.stringify(m.config)) }; nome.value = m.nome; equipa.value = m.equipa; };
+    const gravar = async () => { if (!nome.value.trim()) { toast("Dê um nome ao modelo"); return; }
+      try { o.value.modelos = await apiL("modelo_gravar", { nome: nome.value, config: cfg(), equipa: equipa.value ? 1 : 0 }, true);
+        escolhido.value = o.value.modelos.findIndex((m) => m.nome === nome.value.trim() && m.equipa === equipa.value); toast("Modelo guardado"); } catch (e) { toast(e.message); } };
+    const apagar = async () => { const m = o.value.modelos[escolhido.value]; if (!m || !confirm(`Apagar o modelo «${m.nome}»?`)) return;
+      try { o.value.modelos = await apiL("modelo_apagar", { nome: m.nome, equipa: m.equipa ? 1 : 0 }, true); escolhido.value = ""; nome.value = ""; } catch (e) { toast(e.message); } };
+    return { tipo, LS_TIPOS, o, c, pr, a, erro, nome, equipa, escolhido, rot, livres, juntar, tirar, mover, marca, gerar, aplicar, gravar, apagar, tmData };
+  },
+  template: `<div class="tm" v-if="o"><div class="tm-corpo"><div class="tm-princ">
+      <div class="tm-cab"><div><h1>Listagens</h1><div class="sub">Escolha os campos e os filtros; o PDF leva o logótipo e o cabeçalho em todas as páginas</div></div></div>
+      <div class="tm-seps"><div class="tm-sep-l"><a v-for="t in LS_TIPOS" :key="t[0]" class="ls-sep" :class="{on: tipo===t[0]}" :href="'#/listagens/'+t[0]">{{ t[1] }}</a></div></div>
+      <h3 class="ls-h">Campos a sair, por ordem</h3>
+      <div class="ls-campos"><span v-for="(k, i) in c.campos" :key="k" class="ls-campo"><button :disabled="!i" @click="mover(i,-1)" :aria-label="'Mover '+rot(k)+' para trás'">‹</button>{{ rot(k) }}<button :disabled="i===c.campos.length-1" @click="mover(i,1)" :aria-label="'Mover '+rot(k)+' para a frente'">›</button><button @click="tirar(k)" :aria-label="'Tirar '+rot(k)">✕</button></span></div>
+      <div class="ls-campos ls-livres"><button v-for="x in livres" :key="x.k" @click="juntar(x.k)">+ {{ x.r }}</button></div>
+      <h3 class="ls-h">Filtros</h3>
+      <div class="ls-filtros">
+        <div v-if="tipo==='artigos' && o.marcas.length" class="ls-larga"><b>Marca</b><div class="tm-radios"><label v-for="m in o.marcas" :key="m"><input type="checkbox" :checked="c.marcas.includes(m)" @change="marca(m)"> {{ m }}</label><span class="sub" v-if="!c.marcas.length">todas</span></div></div>
+        <template v-if="tipo==='artigos'">
+          <label>Stock próprio<select v-model="c.stock"><option value="todos">Com e sem stock</option><option value="com">Só com stock</option><option value="sem">Só sem stock</option></select></label>
+          <label>Preço<select v-model="c.preco"><option value="todos">Com e sem preço</option><option value="com">Só com preço</option><option value="sem">Só sem preço</option></select></label>
+          <label>Armazém<select v-model="c.armazem"><option value="">Todos</option><option v-for="w in o.armazens" :key="w.v" :value="w.v">{{ w.r }}</option></select></label>
+          <div><b>Categoria</b><ErpLigacao v-model="c.categoria" alvo="Item Group"/></div>
+        </template>
+        <label v-else>Dívida<select v-model="c.divida"><option value="todos">Com e sem dívida</option><option value="com">Só com dívida</option><option value="sem">Só sem dívida</option></select></label>
+        <label>{{ tipo==='artigos' ? 'Entrados em stock de' : 'Criados de' }}<input type="date" v-model="c.de"></label>
+        <label>até<input type="date" v-model="c.ate"></label>
+        <label>Pesquisa<input v-model="c.q" :placeholder="tipo==='artigos' ? 'Referência ou designação' : 'Código, nome ou contribuinte'"></label>
+        <label>Estado<select v-model.number="c.inativos"><option :value="0">Ativos</option><option :value="1">Inativos</option></select></label>
+        <label>Ordenar por<select v-model="c.ordem"><option value="">Primeiro campo</option><option v-for="x in o.campos" :key="x.k" :value="x.k">{{ x.r }}</option></select></label>
+        <label>Sentido<select v-model.number="c.desc"><option :value="0">Crescente</option><option :value="1">Decrescente</option></select></label>
+      </div>
+      <details v-if="tipo!=='artigos'" class="ls-zonas"><summary>Zonas geográficas<span v-if="c.zonas.length"> · {{ c.zonas.length }}</span></summary><div class="tm-zonas"><label v-for="z in o.zonas" :key="z" class="chk-col"><input type="checkbox" :value="z" v-model="c.zonas"> {{ z }}</label></div></details>
+      <div class="sub tm-dica" v-if="tipo==='artigos' && o.entradas && o.entradas[0]">Entradas registadas no Orbit: de {{ tmData(o.entradas[0]) }} a {{ tmData(o.entradas[1]) }}. As transferências entre armazéns não contam.</div>
+      <h3 class="ls-h">Pré-visualização <span class="sub" v-if="pr">· {{ pr.total }} registo(s){{ pr.total>30 ? ', os primeiros 30' : '' }}{{ a ? ' · a atualizar…' : '' }}</span></h3>
+      <div v-if="erro" class="tm-erro">{{ erro }}</div>
+      <div v-if="pr" class="lm-tabela tm-tab"><table><thead><tr><th v-for="x in pr.colunas" :key="x.k" :class="{num: x.num}">{{ x.r }}</th></tr></thead>
+        <tbody><tr v-for="(l, i) in pr.linhas" :key="i"><td v-for="(v, j) in l" :key="j" :class="{num: pr.colunas[j].num}">{{ v || '—' }}</td></tr>
+          <tr v-if="!pr.linhas.length"><td :colspan="pr.colunas.length" class="sub" style="text-align:center;padding:24px">Sem registos para estes filtros.</td></tr></tbody></table></div>
+    </div>
+    <aside class="tm-lado"><h3>Tirar a listagem</h3>
+      <label>Título<input v-model="c.titulo" :placeholder="'Listagem de '+tipo"></label>
+      <label>Logótipo<select v-model="c.logo"><option v-for="m in o.logos" :key="m" :value="m">{{ m }}</option><option value="">Sem logótipo</option></select></label>
+      <label>Página do PDF<select v-model="c.orientacao"><option value="auto">Automática</option><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
+      <button class="btn prim bloco" @click="gerar('pdf')">PDF</button><button class="btn escuro bloco" @click="gerar('xlsx')">Excel</button>
+      <h3>Modelos</h3>
+      <select v-model="escolhido" @change="aplicar" aria-label="Modelo guardado"><option value="">Escolher um modelo…</option><option v-for="(m, i) in o.modelos" :key="i" :value="i">{{ m.nome }}{{ m.equipa ? ' (equipa)' : '' }}</option></select>
+      <input v-model="nome" placeholder="Nome do modelo" aria-label="Nome do modelo"><label class="ls-eq"><input type="checkbox" v-model="equipa"> Partilhar com a equipa</label>
+      <button class="btn bloco" @click="gravar">Guardar modelo</button><button v-if="escolhido!==''" class="btn bloco" @click="apagar">Apagar modelo</button></aside>
+  </div></div><div v-else class="pad sub">A carregar…</div>`,
 };
 
 // Ferramentas - Importações
@@ -10105,7 +10188,7 @@ const APPS = {
       ["sec", "Outros documentos"], navTipo("Notas de encomenda", "nota"), ["erp/Quotation", "nota", "Orçamentos"], navTipo("Faturas pro forma", "nota"),
       ["sec", "Liquidações"], ["erp/Payment Entry", "euro", "Recibos", [["payment_type", "=", "Receive"]]], navTipo("Notas de crédito", "euro"),
       // 26-12-2026 (L5): o menu Tabelas do Moloni
-      ["sec", "Tabelas"], ["erp/Customer", "pessoas", "Clientes"], ["erp/Supplier", "pessoas", "Fornecedores"], ["categorias", "cubo", "Categorias & Artigos"], ["controlo-stocks", "cubo", "Controlo de stocks"], ["contagens", "tarefa", "Contagens de existências"], ["importacoes", "nota", "Importações"],
+      ["sec", "Tabelas"], ["erp/Customer", "pessoas", "Clientes"], ["erp/Supplier", "pessoas", "Fornecedores"], ["categorias", "cubo", "Categorias & Artigos"], ["controlo-stocks", "cubo", "Controlo de stocks"], ["contagens", "tarefa", "Contagens de existências"], ["listagens", "nota", "Listagens"], ["importacoes", "nota", "Importações"],
       // 26-12-2026 (L6): Documentos › Stocks do Moloni
       ["sec", "Documentos de stock"], ["stock-docs/quebra", "nota", "Notas de quebra"], ["stock-docs/entrada", "cubo", "Entradas de inventário"], ["stock-docs/saida", "cubo", "Saídas de inventário"],
       // 02-12-2026: as encomendas das lojas WooCommerce geridas aqui (docs/PLANO-ENCOMENDAS-LOJAS-ORBIT.md)
@@ -10369,6 +10452,7 @@ const App = {
         <ErpCategorias v-else-if="ecra==='categorias'" :pai="partes[1]" :key="'cat'+(partes[1]||'')"/>
         <ErpArtigosCategoria v-else-if="ecra==='artigos-categoria'" :grupo="partes[1]" :key="'ac'+partes[1]"/>
         <ErpImportacoes v-else-if="ecra==='importacoes'"/>
+        <ErpListagens v-else-if="ecra==='listagens'" :tipo="partes[1]||'artigos'" :key="'ls'+(partes[1]||'')"/>
         <ErpControloStocks v-else-if="ecra==='controlo-stocks'"/>
         <ErpDocsStock v-else-if="ecra==='stock-docs'" :tipo="partes[1]||'quebra'" :key="'sd'+partes[1]"/>
         <ErpDocStock v-else-if="ecra==='stock-doc'" :tipo="partes[1]||'quebra'" :nome="partes[2]" :key="'sdoc'+partes[1]+(partes[2]||'')"/>
@@ -10414,7 +10498,7 @@ const App = {
   <div v-else class="arranque">Stratechna Orbit</div>`,
 };
 
-const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("ErpPainelOp", ErpPainelOp).component("ErpAtComunicacao", ErpAtComunicacao).component("ErpAtExportacoes", ErpAtExportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
+const _app = createApp(App).component("AvFoto", AvFoto).component("ErpListaDocs", ErpListaDocs).component("ErpEntidades", ErpEntidades).component("ErpEntidade", ErpEntidade).component("ErpCategorias", ErpCategorias).component("ErpArtigosCategoria", ErpArtigosCategoria).component("ErpImportacoes", ErpImportacoes).component("ErpListagens", ErpListagens).component("ErpControloStocks", ErpControloStocks).component("ErpDocsStock", ErpDocsStock).component("ErpDocStock", ErpDocStock).component("ErpContagens", ErpContagens).component("ErpContagem", ErpContagem).component("ErpConsulta", ErpConsulta).component("ErpConsultasIndice", ErpConsultasIndice).component("ErpPainelOp", ErpPainelOp).component("ErpAtComunicacao", ErpAtComunicacao).component("ErpAtExportacoes", ErpAtExportacoes).component("RegistoMenu", RegistoMenu).component("RegistoLateral", RegistoLateral)
   .component("RegistoHistorico", RegistoHistorico).component("RegistoLigacoes", RegistoLigacoes).component("RegistoArea", RegistoArea).component("TarefaForm", TarefaForm).component("NotaForm", NotaForm).component("ChamadaForm", ChamadaForm).component("ErpArvore", ErpArvore).component("ErpArvoreNo", ErpArvoreNo).component("ErpKanban", ErpKanban).component("ErpCalendario", ErpCalendario).component("MktCiclo", MktCiclo).component("MktComoFica", MktComoFica).component("MktBaseLegal", MktBaseLegal).component("MktResultados", MktResultados).component("EditorRico", EditorRico).component("ConversaRegisto", ConversaRegisto);
 _app.config.globalProperties.emailDoSite = emailDoSite;
 _app.config.globalProperties.DOCS_MOLONI = DOCS_MOLONI;
