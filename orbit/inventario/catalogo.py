@@ -121,7 +121,7 @@ def ficha(a: dict, o: dict, em_armazem: bool, suspeitos: set, base: str) -> tupl
     if not img.startswith("/files/"):
         img = ""
         rever.append("falta a imagem do fabricante")
-    return ({"ref": a["name"], "titulo": titulo, "marca": fab, "categoria": o.get("item_group") or "",
+    return ({"ref": ref_site(a), "titulo": titulo, "marca": fab, "categoria": o.get("item_group") or "",
              "curta": texto[:1], "descricao": texto[1:20], "largura": med[0], "profundidade": med[1], "altura": med[2],
              "peso": peso, "atributos": ats, "imagem": base + img if img else "", "em_armazem": bool(em_armazem),
              "aprovada": a.get("orbit_ficha_estado") == "Aprovada"}, rever)
@@ -136,12 +136,17 @@ def preparada(a: dict, em_armazem: bool, base: str) -> dict:
     peso = re.match(r"([\d.,]+)\s*kg$", ats.pop("Peso", "") or "")
     img = a.get("orbit_ficha_imagem") or ""
     outras = [x.strip() for x in (a.get("orbit_ficha_imagens") or "").splitlines() if x.strip().startswith("/files/")]
-    return {"ref": a["name"], "modelo": a.get("orbit_ficha_modelo") or "", "pesquisa": a.get("orbit_ficha_pesquisa") or "",
+    return {"ref": ref_site(a), "modelo": a.get("orbit_ficha_modelo") or "", "pesquisa": a.get("orbit_ficha_pesquisa") or "",
             "imagens": [base + x for x in dict.fromkeys(outras) if x != img][:MAX_IMAGENS], "titulo": (a.get("orbit_ficha_titulo") or a.get("item_name") or "").strip(), "marca": a.get("orbit_ficha_marca") or "",
             "categoria": "", "familia": fam, "curta": linhas(a.get("orbit_ficha_curta"))[:2], "descricao": linhas(a.get("orbit_ficha_descricao"))[:20],
             "largura": med[0], "profundidade": med[1], "altura": med[2], "peso": flt(peso.group(1).replace(",", ".")) if peso else 0,
             "atributos": ats, "imagem": base + img if img.startswith("/files/") else "", "em_armazem": bool(em_armazem),
             "aprovada": a.get("orbit_ficha_estado") == "Aprovada"}
+
+
+def ref_site(a: dict) -> str:
+    """O código com que o artigo vai para o site: o «Código no site» (37.000340) ou, sem ele, o do artigo."""
+    return (a.get("orbit_codigo_site") or "").strip() or a["name"]
 
 
 def assinatura(p: dict) -> str:
@@ -154,7 +159,8 @@ def montar(canal) -> tuple:
         frappe.throw("O canal em modo catálogo precisa de uma marca.")
     artigos = frappe.get_all("Item", filters={"brand": canal.marca, "disabled": 0, "orbit_ficha_estado": ["in", ESTADOS]},
                              fields=["name", "brand", "item_name", "description", "orbit_descricao_curta",
-                                     "orbit_ficha_estado", "orbit_ficha_origem", *PREPARADA], order_by="name")
+                                     "orbit_ficha_estado", "orbit_ficha_origem", *PREPARADA,
+                                     *(["orbit_codigo_site"] if frappe.db.has_column("Item", "orbit_codigo_site") else [])], order_by="name")
     artigos = [a for a in artigos if a.brand == canal.marca]
     campos = ["name", "item_group", "image", "orbit_fabricante", "weight_per_unit", "orbit_largura", "orbit_comprimento",
               "orbit_altura", "orbit_atributos", "orbit_atributos_locais"]

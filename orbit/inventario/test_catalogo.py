@@ -18,6 +18,13 @@ def _artigo(**k):
 
 
 class TestCatalogo(unittest.TestCase):
+    def test_codigo_no_site(self):
+        """30-12: o N é só do Orbit; o site recebe fornecedor + número quando o artigo o tem."""
+        p = C.ficha(_artigo(name="N000340", orbit_codigo_site="37.000340"), _origem(), False, set(), "")[0]
+        self.assertEqual(p["ref"], "37.000340")
+        self.assertEqual(C.preparada(_artigo(name="N000340", orbit_codigo_site="37.000340"), False, "")["ref"], "37.000340")
+        self.assertEqual(C.ficha(_artigo(name="43.C4F900E"), _origem(), False, set(), "")[0]["ref"], "43.C4F900E")
+
     def test_sem_codigos_precos_nem_valores_repetidos(self):
         p, rever = C.ficha(_artigo(), _origem(), True, SUSPEITO, "https://x")
         self.assertEqual(p["curta"], ["Fogão elétrico"])
