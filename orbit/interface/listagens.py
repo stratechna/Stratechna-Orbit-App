@@ -357,10 +357,12 @@ def _larguras(cs, regs):
     return {k: v + 2 for k, v in out.items()}
 
 
-def _pdf(tipo, c, regs):
+def _pdf(tipo, c, regs, colunas=None, sub=None, totais=None, rodape=None):
+    """`colunas`, `sub`, `totais` e `rodape` servem outras listagens com o mesmo aspecto (o Controlo de stocks): os campos
+    delas, a linha dos filtros, os cartões do resumo [(rótulo, valor)] e a linha do total {campo: valor}."""
     from frappe.utils.pdf import get_pdf
-    cs = {k: CAMPOS[tipo][k] for k in c["campos"]}
-    larg = _larguras(cs, regs)
+    cs = {k: (colunas or CAMPOS[tipo])[k] for k in c["campos"]}
+    larg = _larguras(cs, regs + ([{**{k: None for k in cs}, **rodape}] if rodape else []))
     peso = sum(larg.values())
     deitado = c["orientacao"] == "horizontal" or (c["orientacao"] == "auto" and peso > 150)
     letra, folga = (7.4, "2px 3px") if c["orientacao"] == "compacta" else (9, "4px")
@@ -371,6 +373,10 @@ def _pdf(tipo, c, regs):
     alinha = lambda t: ' class="n"' if t in "nmp" else ""   # noqa: E731
     cab = "".join(f'<th style="width:{larg[k] * 100 / peso:.1f}%"{alinha(x[1])}>{_esc(x[0])}</th>' for k, x in cs.items())
     corpo = "".join("<tr>" + "".join(f"<td{alinha(x[1])}>{_esc(texto(r[k], x[1]))}</td>" for k, x in cs.items()) + "</tr>" for r in regs)
+    if rodape:
+        pri = next(iter(cs))
+        corpo += '<tr class="tot">' + "".join(f"<td{alinha(x[1])}>{_esc(texto(rodape[k], x[1]) if k in rodape else ('Total' if k == pri else ''))}</td>" for k, x in cs.items()) + "</tr>"
+    cartoes = ('<table class="r"><tr>' + "".join(f"<td><span>{_esc(a)}</span><br><b>{_esc(b)}</b></td>" for a, b in totais) + "</tr></table>") if totais else ""
     base = "font-family:'DejaVu Sans',sans-serif;color:#1f2328;"
     html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
     body{{{base}font-size:{letra}px;margin:0}} table.l{{width:100%;border-collapse:collapse;table-layout:fixed}}
@@ -379,27 +385,30 @@ def _pdf(tipo, c, regs):
     table.l td{{border-bottom:1px solid #e3e7ec;padding:{folga};vertical-align:top;word-wrap:break-word;overflow-wrap:break-word}}
     table.l tbody tr:nth-child(even) td{{background:#f3f5f7}}
     table.l td.n,table.l th.n{{text-align:right}} table.l td.n{{white-space:nowrap}}
+    table.l tr.tot td{{font-weight:bold;border-top:1.5px solid {_esc(cor)};background:#fff!important}}
+    table.r{{width:100%;border-collapse:separate;border-spacing:6px 0;margin:0 -6px 10px;table-layout:fixed}}
+    table.r td{{border:1px solid #dfe3e8;border-radius:4px;padding:7px 9px;font-size:8.5px;color:#5b6470}} table.r b{{font-size:13px;color:#1f2328}}
     </style></head><body>
     <div id="header-html"><table style="width:100%;border-collapse:collapse;{base}"><tr>
       <td style="vertical-align:middle;width:36%">{logo}</td>
       <td style="vertical-align:middle;text-align:right"><div style="font-size:14px;font-weight:bold">{_esc(c['titulo'] or TITULO[tipo])}</div>
-      <div style="font-size:8.5px;color:#5b6470;margin-top:3px">{_esc(resumo_filtros(tipo, c))}</div>
+      <div style="font-size:8.5px;color:#5b6470;margin-top:3px">{_esc(resumo_filtros(tipo, c) if sub is None else sub)}</div>
       <div style="font-size:8.5px;color:#5b6470;margin-top:2px">{len(regs)} registo(s) · {now_datetime().strftime('%d-%m-%Y %H:%M')}</div></td></tr></table>
       <div style="border-bottom:2px solid {_esc(cor)};margin-top:6px"></div></div>
-    <table class="l"><thead><tr>{cab}</tr></thead><tbody>{corpo or f'<tr><td colspan="{len(cs)}">Sem registos para estes filtros.</td></tr>'}</tbody></table>
+    {cartoes}<table class="l"><thead><tr>{cab}</tr></thead><tbody>{corpo or f'<tr><td colspan="{len(cs)}">Sem registos para estes filtros.</td></tr>'}</tbody></table>
     </body></html>"""
     return get_pdf(html, {"page-size": "A4", "orientation": "Landscape" if deitado else "Portrait", "margin-top": "32mm", "header-spacing": "4",
                           "margin-bottom": "14mm", "margin-left": "11mm", "margin-right": "11mm", "footer-right": "[page] / [topage]",
                           "footer-font-size": "8", "footer-font-name": "DejaVu Sans"})
 
 
-def _xlsx(tipo, c, regs):
+def _xlsx(tipo, c, regs, colunas=None, sub=None, totais=None, rodape=None):
     from openpyxl import Workbook
     from openpyxl.drawing.image import Image
     from openpyxl.formatting.rule import FormulaRule
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
-    cs = [CAMPOS[tipo][k] for k in c["campos"]]
+    cs = [(colunas or CAMPOS[tipo])[k] for k in c["campos"]]
     wb = Workbook()
     ws = wb.active
     ws.title = tipo.capitalize()
@@ -415,7 +424,7 @@ def _xlsx(tipo, c, regs):
     if not lg:
         ws["A1"] = c["logo"]
     ws.row_dimensions[1].height = 38
-    ws["A2"], ws["A3"] = c["titulo"] or TITULO[tipo], " · ".join(x for x in (resumo_filtros(tipo, c), f"{len(regs)} registo(s)", now_datetime().strftime("%d-%m-%Y %H:%M")) if x)
+    ws["A2"], ws["A3"] = c["titulo"] or TITULO[tipo], " · ".join(x for x in (resumo_filtros(tipo, c) if sub is None else sub, f"{len(regs)} registo(s)", now_datetime().strftime("%d-%m-%Y %H:%M")) if x)
     ws["A2"].font, ws["A3"].font = Font(name="Arial", size=13, bold=True), Font(name="Arial", size=9, color="5B6470")
     fmt = {"m": '#,##0.00 "€"', "n": "#,##0.##", "p": '0.## "%"', "d": "dd-mm-yyyy"}
     for j, x in enumerate(cs, 1):
@@ -434,6 +443,16 @@ def _xlsx(tipo, c, regs):
             else:
                 cel.value, cel.number_format = val, fmt[t]
     fim = get_column_letter(len(cs))
+    if totais:
+        ws["A4"] = " · ".join(f"{a}: {b}" for a, b in totais)
+        ws["A4"].font = Font(name="Arial", size=10, bold=True)
+    if rodape and regs:
+        n = len(regs) + 6
+        for j, k in enumerate(c["campos"], 1):
+            cel = ws.cell(n, j, f"=SUM({get_column_letter(j)}6:{get_column_letter(j)}{n - 1})" if k in rodape else ("Total" if j == 1 else None))
+            cel.font = Font(name="Arial", size=10, bold=True)
+            if k in rodape:
+                cel.number_format = fmt[cs[j - 1][1]]
     if regs:   # linha sim, linha não a cinza; por formatação condicional, para não se baralhar ao ordenar
         ws.conditional_formatting.add(f"A6:{fim}{len(regs) + 5}", FormulaRule(formula=["MOD(ROW(),2)=1"], fill=PatternFill("solid", bgColor="F3F5F7")))
     ws.freeze_panes, ws.auto_filter.ref = "A6", f"A5:{fim}{max(5, len(regs) + 5)}"

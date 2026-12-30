@@ -296,30 +296,57 @@ def movimentos_exportar(item: str, formato: str = "csv"):
     return _csv(cab, [fila(l) for l in linhas], f"movimentos-{item}")
 
 
+# 30-12-2026 (Vítor): colunas à escolha e resumo no PDF. chave: (rótulo, tipo, peso) — o molde das Listagens
+CONTROLO_CAMPOS = {
+    "referencia": ("Referência", "t", 11), "designacao": ("Designação", "t", 36), "categoria": ("Categoria", "t", 16),
+    "ean": ("Código EAN", "t", 13), "stock": ("Stock", "n", 8), "unidade": ("Unidade", "t", 8),
+    "custo": ("Preço de custo", "m", 11), "valor": ("Valor existências", "m", 12),
+    "preco": ("Preço de venda", "m", 11), "realizavel": ("Valor realizável", "m", 12)}
+
+
 @frappe.whitelist()
 def controlo_exportar(formato: str = "csv", q: str = None, filtro: str = "todos", grupo: str = None, armazem: str = None,
-                      marca: str = None):
+                      marca: str = None, colunas: str = None, resumo: int = 1, ordem: str = "item_name"):
+    from orbit.interface import listagens as LI
     _ler("Item")
+    pedidas = [k for k in (colunas or "").split(",") if k]
+    campos = [k for k in CONTROLO_CAMPOS if k in pedidas] or list(CONTROLO_CAMPOS)
     sql, vals = _controlo_sql(q, filtro, grupo, armazem, marca)
-    linhas = frappe.db.sql(f"{sql} order by i.item_name limit 20000", vals, as_dict=True)
+    linhas = frappe.db.sql(f"{sql} order by {ORDENS.get(ordem, 'i.item_name')} limit 20000", vals, as_dict=True)
+    if formato == "pdf" and len(linhas) > LI.MAX_PDF:
+        frappe.throw(_("A listagem tem {0} artigos e o PDF vai até {1}. Use o Excel ou aperte os filtros.").format(len(linhas), LI.MAX_PDF))
     precos, eans = {}, {}
     for i in range(0, len(linhas), 500):
         nomes = [l.name for l in linhas[i:i + 500]]
         precos.update(_precos(nomes)); eans.update(_eans(nomes))
-    cab = ["Referência", "Designação", "Categoria", "EAN", "Custo valorizado", "Preço venda unit.", "Valor existências",
-           "Valor realizável", "Stock", "Unidade"]
-    filas = []
+    regs = []
     for l in linhas:
         qty, valor = flt(l.qty), flt(l.valor, 2)
         p = (precos.get(l.name) or (0.0, ""))[0]
-        filas.append([l.name, l.item_name, l.item_group, eans.get(l.name, ""), flt(valor / qty, 4) if qty else flt(l.vr, 4),
-                      p, valor, flt(qty * p, 2) if qty > 0 else 0, qty, l.stock_uom])
-    if formato == "pdf":
-        corpo = "<table><tr>" + "".join(f"<th{' class=n' if i > 3 else ''}>{_esc(c)}</th>" for i, c in enumerate(cab[:9])) + "</tr>"
-        for f in filas:
-            corpo += "<tr>" + "".join(f"<td{' class=n' if i > 3 else ''}>{_esc(v)}</td>" for i, v in enumerate(f[:9])) + "</tr>"
-        return _pdf("Controlo de stocks", corpo + "</table>", "controlo-stocks")
-    return _csv(cab, filas, "controlo-stocks")
+        regs.append({"referencia": l.name, "designacao": l.item_name, "categoria": l.item_group, "ean": eans.get(l.name, ""),
+                     "stock": qty, "unidade": "Un" if (l.stock_uom or "").lower() in ("nos", "unit", "unidade", "un") else l.stock_uom,
+                     "custo": flt(valor / qty, 4) if qty else flt(l.vr, 4), "valor": valor,
+                     "preco": p, "realizavel": flt(qty * p, 2) if qty > 0 else 0.0})
+    if formato not in ("pdf", "xlsx"):
+        return _csv([CONTROLO_CAMPOS[k][0] for k in campos], [[r[k] for k in campos] for r in regs], "controlo-stocks")
+    soma = {k: sum(flt(r[k]) for r in regs) for k in ("stock", "valor", "realizavel")}
+    totais = None
+    if cint(resumo):
+        # só o que diz respeito às colunas escolhidas: uma listagem ao custo não mostra valores de venda, nem o contrário
+        totais = [("Artigos", LI.texto(len(regs), "n")), ("Unidades em stock", LI.texto(soma["stock"], "n"))]
+        if {"custo", "valor"} & set(campos):
+            totais.append(("Valor das existências (ao custo)", LI.texto(soma["valor"], "m")))
+        if {"preco", "realizavel"} & set(campos):
+            totais.append(("Valor realizável (à venda, sem IVA)", LI.texto(soma["realizavel"], "m")))
+    sub = " · ".join(x for x in (f"Marca: {marca}" if marca else "",
+                                 "Armazém: " + (frappe.db.get_value("Warehouse", armazem, "warehouse_name") or armazem) if armazem else "Todos os armazéns",
+                                 f"Categoria: {grupo}" if grupo else "", FILTROS.get(filtro, "") if filtro != "todos" else "",
+                                 f"Pesquisa: «{q}»" if q else "") if x)
+    c = {"campos": campos, "logo": marca or frappe.defaults.get_global_default("company") or "", "titulo": "Controlo de stocks", "orientacao": "auto"}
+    rodape = {k: soma[k] for k in soma if k in campos}
+    frappe.local.response.filename = f"controlo-stocks-{now_datetime().strftime('%Y%m%d-%H%M')}.{formato}"
+    frappe.local.response.filecontent = (LI._pdf if formato == "pdf" else LI._xlsx)("artigos", c, regs, CONTROLO_CAMPOS, sub, totais, rodape)
+    frappe.local.response.type = "download"
 
 
 @frappe.whitelist()

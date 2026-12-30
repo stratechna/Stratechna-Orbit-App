@@ -5576,11 +5576,21 @@ const ErpControloStocks = {
     const filtrar = () => { pagina.value = 1; aberto.value = ""; carregar(); lerResumo(false); };
     const ir = (p) => { pagina.value = p; aberto.value = ""; carregar(); };
     const ordenar = (k) => { ordem.value = ordem.value === k ? "-" + k : k; carregar(); };
-    const exportar = (f) => { verExp.value = false; window.open(urlSt("controlo_exportar", { formato: f, q: qA.value, filtro: filtro.value, armazem: armazem.value, marca: marca.value }), "_blank"); };
+    // 30-12-2026 (Vítor): colunas à escolha e resumo; fica lembrado o que se escolheu da última vez
+    const COLS = [["referencia", "Referência"], ["designacao", "Designação"], ["categoria", "Categoria"], ["ean", "Código EAN"], ["stock", "Stock"], ["unidade", "Unidade"],
+      ["custo", "Preço de custo"], ["valor", "Valor existências (ao custo)"], ["preco", "Preço de venda"], ["realizavel", "Valor realizável (à venda)"]];
+    const ID = ["referencia", "designacao", "stock"];
+    const MODELOS = [["Só custo", ID.concat(["custo", "valor"])], ["Só venda", ID.concat(["preco", "realizavel"])], ["Sem preços", ID.concat(["categoria", "unidade"])], ["Todas", COLS.map((c) => c[0])]];
+    const exp = ref({ cols: MODELOS[0][1].slice(), resumo: true });
+    try { const g = JSON.parse(localStorage.getItem("orbit.stocks.exportar") || "null"); if (g && Array.isArray(g.cols)) exp.value = { cols: g.cols.filter((k) => COLS.some((c) => c[0] === k)), resumo: g.resumo !== false }; } catch (e) {}
+    const eModelo = (m) => m[1].length === exp.value.cols.length && m[1].every((k) => exp.value.cols.includes(k));
+    const exportar = (f) => { try { localStorage.setItem("orbit.stocks.exportar", JSON.stringify(exp.value)); } catch (e) {}
+      verExp.value = false; window.open(urlSt("controlo_exportar", { formato: f, q: qA.value, filtro: filtro.value, armazem: armazem.value, marca: marca.value, ordem: ordem.value,
+        colunas: exp.value.cols.join(","), resumo: exp.value.resumo ? 1 : 0 }), "_blank"); };
     const quando = computed(() => { const t = r.value?.quando; if (!t) return ""; const hoje = new Date().toISOString().slice(0, 10);
       return (t.slice(0, 10) === hoje ? "Hoje" : tmData(t)) + " às " + t.slice(11, 16); });
     const mudou = () => { carregar(); lerResumo(true); };
-    return { d, r, verResumo, q, filtro, armazem, marca, filtrar, pagina, ordem, aberto, verExp, verInv, verMassa, aR, carregar, lerResumo, pesquisar, ir, ordenar, exportar, quando, mudou, irErp, tmMoeda, stQtd };
+    return { d, r, verResumo, q, filtro, armazem, marca, filtrar, pagina, ordem, aberto, verExp, verInv, verMassa, aR, carregar, lerResumo, pesquisar, ir, ordenar, exportar, exp, COLS, MODELOS, eModelo, quando, mudou, irErp, tmMoeda, stQtd };
   },
   template: `<div class="tm"><div class="tm-corpo">
     <div class="tm-princ">
@@ -5601,8 +5611,17 @@ const ErpControloStocks = {
           <select v-model="armazem" @change="filtrar" aria-label="Armazém"><option value="">Todos os armazéns</option><option v-for="w in (d?.armazens||[])" :key="w.v" :value="w.v">{{ w.r }}</option></select>
           <input v-model="q" placeholder="Referência, designação ou EAN" @keyup.enter="pesquisar"><button class="btn prim" @click="pesquisar">Pesquisar</button></div></div>
       <div class="tm-barra"><TmPaginas :pagina="pagina" :total="d?.total||0" :por="d?.por_pagina||30" @ir="ir"/>
-        <span class="reg-menu"><button class="btn escuro" @click="verExp=!verExp">Exportar ⌄</button>
-          <div v-if="verExp" class="cartao reg-menu-lista" style="right:0;left:auto" @click.stop><button @click="exportar('csv')">Exportar CSV</button><button @click="exportar('pdf')">Exportar PDF</button></div></span></div>
+        <button class="btn escuro" @click="verExp=true">Exportar…</button></div>
+      <div v-if="verExp" class="modal-fundo" @click.self="verExp=false"><div class="modal" style="max-width:480px">
+        <header><b>Exportar controlo de stocks</b><button class="btn sm" @click="verExp=false">Fechar</button></header>
+        <div style="padding:14px 16px;display:grid;gap:12px">
+          <div class="sub">{{ d?.total || 0 }} artigos, com a marca, o armazém e os filtros escolhidos no ecrã.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button v-for="m in MODELOS" :key="m[0]" class="btn sm" :class="{prim: eModelo(m)}" @click="exp.cols = m[1].slice()">{{ m[0] }}</button></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px"><label v-for="c in COLS" :key="c[0]" style="display:flex;gap:8px;align-items:center"><input type="checkbox" :value="c[0]" v-model="exp.cols"> {{ c[1] }}</label></div>
+          <label style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--linha, #e3e6e9);padding-top:10px"><input type="checkbox" v-model="exp.resumo"> Com resumo no início (artigos, unidades e valor)</label>
+          <div v-if="(d?.total||0) > 5000" class="sub">O PDF vai até 5 000 artigos: use o Excel ou escolha uma marca, um armazém ou «Com stock».</div>
+          <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" :disabled="!exp.cols.length" @click="exportar('csv')">CSV</button><button class="btn" :disabled="!exp.cols.length" @click="exportar('xlsx')">Excel</button><button class="btn prim" :disabled="!exp.cols.length || (d?.total||0) > 5000" @click="exportar('pdf')">PDF</button></div>
+        </div></div></div>
       <div class="lm-tabela tm-tab"><table class="st-tab">
         <thead><tr><th class="ord" @click="ordenar('item_name')">Artigo</th><th class="num ord" @click="ordenar('stock')">Stock</th><th class="num">Custo valorizado</th><th class="num">Preço venda unit.</th>
           <th class="num ord" @click="ordenar('valor')" title="Stock ao custo">Valor existências ⓘ</th><th class="num" title="Stock × preço de venda sem IVA">Valor realizável ⓘ</th></tr></thead>
