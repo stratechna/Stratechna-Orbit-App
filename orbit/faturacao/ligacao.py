@@ -111,7 +111,7 @@ def documentos_do_ensaio(lig) -> list:
     emitidos), por ordem de data — guias, faturas, notas de crédito e recibos."""
     from orbit.faturacao.emissao import DC, ORDEM_TIPO
     out = []
-    for d in frappe.get_all(DC, filters={"company": lig.company, "estado": "Ensaio concluído"},
+    for d in frappe.get_all(DC, filters={"company": lig.company, "estado": ["in", ["Ensaio concluído", "Rascunho (ensaio)"]]},
                             fields=["name", "documento_tipo", "documento", "tipo"]):
         if frappe.db.get_value(d.documento_tipo, d.documento, "docstatus") != 1:
             continue   # cancelado no Orbit: era um teste

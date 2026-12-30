@@ -463,7 +463,9 @@ class Moloni(Adaptador):
         if ja:
             res = self.obter(p.tipo, str(ja["document_id"]))
             res.ja_existia = True
-            return res
+            if p.rascunho or res.estado != "rascunho":
+                return res
+            self.apagar_rascunho(p.tipo, res.id_externo)   # 30-12-2026: rascunho do ensaio — sai antes de emitir a sério
         cliente_id = int(self.garantir_cliente(p.cliente))
         p.cliente.id_externo = str(cliente_id)        # quem chama guarda-o, para não voltar a procurar
         relacionados = None

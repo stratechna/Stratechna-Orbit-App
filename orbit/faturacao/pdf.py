@@ -86,6 +86,8 @@ def pdf_certificado(doctype: str, name: str):
         frappe.throw("Tipo de documento sem PDF certificado.")
     frappe.has_permission(doctype, "read", name, throw=True)
     c = certificado_de(doctype, name)
+    if not c and frappe.db.exists(DC, {"documento_tipo": doctype, "documento": name, "estado": "Rascunho (ensaio)"}):
+        frappe.throw("Documento de ensaio: está em rascunho no programa certificado, que só dá o PDF depois de emitido.")
     if not c:
         frappe.throw("Este documento ainda não foi emitido no programa certificado: o PDF aparece logo que for.")
     dc = frappe.get_doc(DC, c.name)

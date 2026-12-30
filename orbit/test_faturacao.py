@@ -149,6 +149,24 @@ class TestMoloni(unittest.TestCase):
         self.assertTrue(r.ja_existia)
         self.assertEqual(t.chamadas("invoices/insert"), [])
 
+    def test_a_serio_apaga_o_rascunho_do_ensaio(self):
+        """30-12-2026: um rascunho que ficou do ensaio nunca pode passar por fatura emitida."""
+        docs = {"1000": {"document_id": 1000, "status": 0, "number": -1},
+                "1234": {"document_id": 1234, "status": 1, "number": 1}}
+        m, t, _ = self.novo(**{"invoices/getAll": [{"document_id": 1000, "our_reference": "ACC-SINV-2026-00001"}],
+                               "invoices/delete": {"valid": 1},
+                               "documents/getOne": lambda d: docs[str(d["document_id"])]})
+        r = m.emitir(pedido(rascunho=False))
+        self.assertEqual([d["document_id"] for d in t.chamadas("invoices/delete")], [1000])
+        self.assertEqual(t.chamadas("invoices/insert")[0]["status"], 1)
+        self.assertEqual((r.id_externo, r.estado), ("1234", "emitido"))
+
+    def test_a_serio_nao_repete_a_ja_emitida(self):
+        m, t, _ = self.novo(**{"invoices/getAll": [{"document_id": 1234, "our_reference": "ACC-SINV-2026-00001"}],
+                               "documents/getOne": {"document_id": 1234, "status": 1, "number": 3}})
+        self.assertTrue(m.emitir(pedido(rascunho=False)).ja_existia)
+        self.assertEqual(t.chamadas("invoices/insert") + t.chamadas("invoices/delete"), [])
+
     def test_lista_de_avisos_nao_e_sucesso(self):
         m, _, _ = self.novo(**{"invoices/insert": [{"code": "2 document_set_id", "description": "inválido"}]})
         with self.assertRaises(ErroFaturacao) as c:

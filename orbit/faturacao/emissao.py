@@ -5,7 +5,8 @@ Regras (docs/PLANO-PENDENCIAS-ORBIT-PRIMEIRO.md §10.1):
 - Submeter uma Sales Invoice NÃO emite nada dentro do submit: cria um Documento Certificado «Por emitir» e põe a
   emissão na fila (C-D1). Uma falha do programa externo não desfaz a fatura nem deixa documentos sem dono.
 - O nome da fatura vai como referência no programa: repetir a emissão encontra o documento já criado.
-- Em modo Ensaio cria-se um rascunho e apaga-se; em modo Real o documento é definitivo.
+- Em modo Ensaio cria-se um rascunho e apaga-se (ou fica no programa, com «Manter os rascunhos», até o documento ser
+  cancelado no Orbit — 30-12-2026); em modo Real o documento é definitivo.
 - Uma fatura já emitida não se cancela no ERPNext: corrige-se com nota de crédito (devolução) ou anula-se no
   próprio programa (a leitura de volta traz a anulação).
 - Os pagamentos submetidos contra faturas emitidas dão recibos no programa (C-D2).
@@ -26,7 +27,8 @@ from orbit.faturacao.ligacao import adaptador_de, da_empresa
 
 DC = "Documento Certificado"
 MAX_TENTATIVAS = 5
-FEITOS = ("Emitido", "Ensaio concluído", "Anulado")
+RASCUNHO = "Rascunho (ensaio)"
+FEITOS = ("Emitido", "Ensaio concluído", RASCUNHO, "Anulado")
 
 
 # ── ganchos (hooks.py › doc_events) ─────────────────────────────────────────
@@ -202,6 +204,25 @@ def antes_de_cancelar_guia(doc, method=None):
     if n is not None:
         frappe.throw(f"Esta guia já foi comunicada pelo programa certificado ({n or 'sem número'}). Anule-a no "
                      f"programa — a anulação chega ao Orbit sozinha.")
+    _apagar_rascunho_do_ensaio("Delivery Note", doc.name)
+
+
+def _apagar_rascunho_do_ensaio(doctype, nome):
+    """30-12-2026: cancelar no Orbit um documento de ensaio apaga o rascunho que ficou no programa. Se alguém o fechou
+    lá, já é um documento fiscal e o Orbit não cancela; se já lá não está, segue."""
+    dc = frappe.db.get_value(DC, {"documento_tipo": doctype, "documento": nome, "estado": RASCUNHO},
+                             ["name", "tipo", "id_externo", "company"], as_dict=True)
+    if not dc:
+        return
+    from orbit.faturacao.ligacao import DT
+    lig = frappe.db.get_value(DT, {"company": dc.company}, "name")
+    if lig and dc.id_externo:
+        try:
+            adaptador_de(frappe.get_doc(DT, lig)).apagar_rascunho(dc.tipo, dc.id_externo)
+        except ErroFaturacao as e:
+            if "não existe" not in str(e):
+                frappe.throw(f"Não foi possível apagar o rascunho deste documento no programa certificado: {e}")
+    frappe.db.set_value(DC, dc.name, {"estado": "Anulado", "erro": "Ensaio cancelado no Orbit — rascunho apagado no programa."})
 
 
 def antes_de_cancelar_fatura(doc, method=None):
@@ -211,6 +232,7 @@ def antes_de_cancelar_fatura(doc, method=None):
         frappe.throw(f"Esta fatura já foi emitida no programa certificado ({nome or 'sem número'}). Não se "
                      f"cancela no Orbit: emita uma nota de crédito (devolução) ou anule-a no programa — a anulação "
                      f"chega ao Orbit sozinha.")
+    _apagar_rascunho_do_ensaio("Sales Invoice", doc.name)
 
 
 def antes_de_cancelar_pagamento(doc, method=None):
@@ -277,9 +299,12 @@ def emitir(documento: str):
         dc.data = (res.bruto or {}).get("date", "")[:10] or None
         dc.modo = lig.modo
         if ensaio:
-            if res.estado == "rascunho":
-                ad.apagar_rascunho("recibo" if dc.tipo == "recibo" else dc.tipo, res.id_externo)
-            dc.estado = "Ensaio concluído"
+            if res.estado == "rascunho" and lig.get("manter_rascunhos") and dc.tipo != "recibo":
+                dc.estado, dc.numero, dc.atcud = RASCUNHO, "", ""   # o número de um rascunho é «série/-1»
+            else:
+                if res.estado == "rascunho":
+                    ad.apagar_rascunho(dc.tipo, res.id_externo)
+                dc.estado = "Ensaio concluído"
         else:
             dc.estado = "Anulado" if res.estado == "anulado" else "Emitido"
             dc.save(ignore_permissions=True)

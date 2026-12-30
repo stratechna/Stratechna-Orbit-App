@@ -216,7 +216,9 @@ def comunicacao(filtros: str = "{}", pagina: int = 1):
             msg = f"ATCUD {r.atcud}" if r.atcud else "Emitido no programa certificado"
         elif r.estado == "Por emitir":
             msg = f"Nova tentativa em menos de 15 min ({cint(r.tentativas)} feitas)" if r.tentativas else "Na fila de envio"
-        elif r.estado in ("Rascunho (ensaio)", "Ensaio concluído"):
+        elif r.estado == "Rascunho (ensaio)":
+            msg = "Ligação em modo Ensaio: rascunho no programa, sem valor fiscal (apaga-se ao cancelar no Orbit)"
+        elif r.estado == "Ensaio concluído":
             msg = "Ligação em modo Ensaio: rascunho criado e apagado no programa"
         else:
             msg = (r.erro or "")[:300]

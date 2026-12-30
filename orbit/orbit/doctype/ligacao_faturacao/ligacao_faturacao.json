@@ -47,6 +47,14 @@
    "description": "Ensaio: só rascunhos, apagados a seguir. Real: documentos fiscais definitivos — só depois de um ensaio bem-sucedido."
   },
   {
+   "fieldname": "manter_rascunhos",
+   "fieldtype": "Check",
+   "label": "Manter os rascunhos do ensaio no programa",
+   "default": "0",
+   "depends_on": "eval:doc.modo=='Ensaio'",
+   "description": "Em Ensaio, o rascunho fica no programa para ser conferido. Apaga-se ao cancelar o documento no Orbit. Não o feche no programa: passaria a documento fiscal."
+  },
+  {
    "fieldname": "sec_cred",
    "fieldtype": "Section Break",
    "label": "Credenciais"
