@@ -33,6 +33,10 @@ def contas_envio(nome: str = None):
                             order_by="default_outgoing desc, email_id asc")
     lista = [{"conta": c.name, "email": c.email_id, "padrao": cint(c.default_outgoing)} for c in contas if c.email_id]
     if nome:
+        from orbit.envio_marca import conta_de_envio   # 31-12-2026: só a caixa da marca, com a regra ligada
+        m = conta_de_envio("HD Ticket", nome)
+        if m:
+            return [x for x in lista if x["conta"] == m.name]
         from orbit.interface.desk import conta_do_ticket
         c = conta_do_ticket(_t(nome, "read"))
         if c:

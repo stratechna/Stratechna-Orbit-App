@@ -1110,7 +1110,7 @@ const NovoEmail = {
         const r = await fetch("/api/method/upload_file", { method: "POST", body: fd, headers: { "X-Frappe-CSRF-Token": window.csrf_token, Accept: "application/json" } });
         const j = await r.json().catch(() => ({})); if (j.message) f.value.anexos.push({ id: j.message.name, nome: fi.name }); else toast("Não foi possível anexar " + fi.name); }
       ev.target.value = ""; };
-    onMounted(async () => { caixas.value = await api("minhas_caixas"); f.value.conta = (caixas.value[0] || {}).conta || ""; });
+    onMounted(async () => { caixas.value = await api("minhas_caixas", { doctype: props.doctype || "", name: props.name || "" }); f.value.conta = (caixas.value[0] || {}).conta || ""; });
     const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const enviar = async () => {
       const temTexto = f.value.rico ? String(f.value.html || "").replace(/<[^>]+>/g, "").trim() : f.value.texto.trim();

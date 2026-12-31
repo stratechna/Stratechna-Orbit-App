@@ -169,7 +169,8 @@ doc_events = {
     "HD Article": {"validate": "orbit.interface.conhecimento.nunca_publicar"},
     # 23-11-2026: a @menção também vai para o telemóvel (Orbit instalado como app; orbit/interface/push.py)
     "Notification Log": {"before_insert": "orbit.enderecos.aviso_antes", "after_insert": "orbit.interface.push.aviso_criado"},
-    "Communication": {"after_insert": ["orbit.organizacao.ticket_por_destinatario", "orbit.emails_crm.filtrar",
+    "Communication": {"before_insert": "orbit.envio_marca.aplicar",   # 31-12-2026: a caixa da marca
+                      "after_insert": ["orbit.organizacao.ticket_por_destinatario", "orbit.emails_crm.filtrar",
                                        # 07-12-2026: pedido de orçamento por email (orbit/orcamento_email.py)
                                        "orbit.orcamento_email.ao_receber",
                                        "orbit.interface.ciclo.atividade", "orbit.interface.marcas.de_email"]},

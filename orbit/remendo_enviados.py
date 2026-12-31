@@ -76,7 +76,12 @@ def aplicar():
             existente.reload()
             return existente
         self.flags.is_new_communication = False   # sem avisos nem respostas automáticas
-        return self._build_communication_doc()
+        antes = frappe.flags.orbit_email_lido
+        frappe.flags.orbit_email_lido = True      # já saiu: a caixa por marca (orbit/envio_marca.py) não lhe mexe
+        try:
+            return self._build_communication_doc()
+        finally:
+            frappe.flags.orbit_email_lido = antes
 
     def as_dict(self):
         d = original_as_dict(self)

@@ -625,6 +625,10 @@ def conta_do_ticket(t) -> str | None:
     marca do ticket (`Brand.orbit_email_desk`), depois a caixa por onde o ticket entrou, depois a caixa das propostas da marca
     (`orbit_email_envio`). Só caixas com envio ligado. None = a conta de saída por omissão."""
     marca = t.get("orbit_marca")
+    from orbit.envio_marca import conta_de_envio   # 31-12-2026: com a regra ligada, só a caixa da marca
+    da_marca = conta_de_envio("HD Ticket", t.get("name"))
+    if da_marca:
+        return da_marca.name
     meta = frappe.get_meta("Brand")
     emails, contas = [], []
     if marca and meta.has_field(CAMPO_DESK):

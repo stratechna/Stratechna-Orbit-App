@@ -1292,6 +1292,11 @@ def conversa(nome: str):
             if _assunto_base(m.subject) == base] or [c]
     from orbit.emails_crm import pode_responder
     conta = next((m.email_account for m in reversed(msgs) if m.email_account), c.email_account)
+    from orbit.envio_marca import conta_de_envio   # 31-12-2026: com a regra ligada, responde-se pela caixa da marca
+    da_marca = conta_de_envio(c.reference_doctype, c.reference_name,
+                              frappe.db.get_value("Email Account", conta, "email_id") if conta else None)
+    if da_marca:
+        conta = da_marca.name
     ultima = msgs[-1]
     if ultima.sent_or_received == "Received":
         para = ultima.sender
@@ -1591,10 +1596,16 @@ def aplicar_modelo(modelo: str, doctype: str = None, name: str = None, para: str
 
 
 @frappe.whitelist()
-def minhas_caixas():
+def minhas_caixas(doctype: str = None, name: str = None):
     """As caixas de onde a pessoa pode escrever: as partilhadas ligadas ao CRM e a dela («só para mim»)."""
     _guarda()
     u = frappe.session.user
+    # 31-12-2026: com a regra da caixa por marca, o registo de uma marca só escreve pela caixa dela
+    if doctype and name:
+        from orbit.envio_marca import conta_de_envio
+        c = conta_de_envio(doctype, name)
+        if c:
+            return [{"conta": c.name, "email": c.email_id, "privada": False}]
     out = []
     for a in frappe.get_all("Email Account", filters={"enable_incoming": 1, "orbit_registo_crm": ["in", ["equipa", "so_eu"]]},
                             fields=["name", "email_id", "orbit_registo_crm", "orbit_dono"], order_by="email_id asc"):
