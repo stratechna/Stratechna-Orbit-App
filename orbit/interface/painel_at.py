@@ -150,7 +150,9 @@ def _ligacao_resumo(empresa):
     return {"existe": True, "nome": lig.name, "programa": prog[0], "url_programa": prog[1], "activa": cint(lig.activa), "modo": lig.modo,
             "desde": str(desde) if desde else "", "emitidos": cint(cont.get("Emitido")), "por_enviar": cint(cont.get("Por emitir")),
             "erros": cint(cont.get("Erro")), "anulados": cint(cont.get("Anulado")), "guias": guias,
-            "series_guia": bool(lig.get("serie_guia")), "ultimo_erro": (lig.get("ultimo_erro") or "")[:300]}
+            # 31-12-2026: as séries das guias podem estar só por marca (Arnox → ARX…), não na ligação; em Ensaio não se emite
+            "series_guia": lig.modo == "Real" and bool(lig.get("serie_guia") or any(m.get("serie_guia") for m in (lig.get("series_marca") or []))),
+            "ultimo_erro": (lig.get("ultimo_erro") or "")[:300]}
 
 
 @frappe.whitelist()
